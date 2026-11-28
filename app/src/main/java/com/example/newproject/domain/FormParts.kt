@@ -39,6 +39,9 @@ internal sealed interface FormRole {
     /** 淡い面の札として組む短い段落（レベルの値）。 */
     data object LevelChip : FormRole
 
+    /** 頭に採番を持つ題（最初の H1）。表示の文字の先頭 [prefixLength] 字が採番で、字は変えず書式だけを変える。 */
+    data class TitleNumber(val prefixLength: Int) : FormRole
+
     /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
     data class Glossary(val splits: List<GlossarySplit>) : FormRole
 
@@ -87,8 +90,20 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
             word == LEVEL_WORD -> placeLevel(blocks, parts, start, sectionEnd(blocks, start, heading.level))
         }
     }
+    placeTitleNumber(blocks, parts)
     return parts
 }
+
+/** 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字の頭と一致するときだけ。 */
+private fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
+    val title = blocks.firstOrNull() as? MarkdownBlock.Heading ?: return
+    if (title.level != 1 || parts[0] != FormPart.Plain) return
+    val prefix = TitleNumberPrefix.find(title.text)?.value ?: return
+    val visible = inlineVisibleText(title.text)
+    if (!visible.startsWith(prefix) || visible.length == prefix.length) return
+    parts[0] = FormPart(FormRole.TitleNumber(prefix.length))
+}
+
 
 /** 目的の節が見出しと段落だけでできていれば、見出しを箱の頭の言葉に、段落をリード文にして箱に入れる。 */
 private fun placePurposeBox(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
@@ -190,6 +205,12 @@ private const val CAUTION_WORD = "注意点"
 private const val GLOSSARY_WORD = "関連知識"
 
 private const val LEVEL_WORD = "レベル"
+
+/**
+ * 題の頭の採番。4桁の数字に、`_` でつないだ3〜4字の英数字の組（数字を1つは含む）が続き、`_` で終わる（`0500_000F_B026_`）。
+ * 組に数字を求めるのは、`0500_000F_B01E_VSCode_Settings` の `VSCode_` のような題の語を採番に数えないため。
+ */
+private val TitleNumberPrefix = Regex("^\\d{4}(?:_(?=[A-Za-z]*\\d)[0-9A-Za-z]{3,4})+_")
 
 /** レベルの札にする段落の字数の上限（表示の文字・UTF-16）。「🧑‍💻 Intermediate」は18。 */
 private const val LEVEL_MAX_CHARS = 24

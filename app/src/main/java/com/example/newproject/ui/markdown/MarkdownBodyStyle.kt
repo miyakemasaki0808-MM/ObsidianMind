@@ -234,6 +234,9 @@ internal object MarkdownBodyStyle {
     val GlossaryTermLineHeight = 22.sp
     val GlossaryItemSpacing: Dp = 10.dp
 
+    /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
+    val TitleNumberSize = 11.sp
+
     /** レベルの札（→ features/note_typesetting.md §5.10）。面はタグの札と同じ。上下の余白は見開きの切れ端ごとに足す。 */
     val LevelChip = TextStyle(fontSize = 13.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
     val LevelChipPaddingHorizontal: Dp = 10.dp

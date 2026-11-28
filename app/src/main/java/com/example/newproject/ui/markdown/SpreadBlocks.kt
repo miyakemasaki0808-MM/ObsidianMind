@@ -127,6 +127,8 @@ internal fun measureSpreadBlock(
     val role = part.role
     val measured = if (block is MarkdownBlock.Heading && box != null && (role == FormRole.BoxLabel || role == FormRole.BoxHeading)) {
         measureBoxHead(block, role, box.kind, inputs, widthPx)
+    } else if (block is MarkdownBlock.Heading && role is FormRole.TitleNumber) {
+        measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link), inputs, widthPx, inputs.headingAccessoryPx)
     } else if (block is MarkdownBlock.Heading && role == FormRole.LevelLabel) {
         measureHeadLabel(block, kind = null, MarkdownBodyStyle.headingTopPadding(block.level), inputs, widthPx)
     } else if (block is MarkdownBlock.Paragraph && role == FormRole.LevelChip) {
@@ -239,19 +241,7 @@ private fun measureBlock(
             MeasuredSpreadBlock(SpreadBlock.Lines(layout.spreadLines(0), text.length), SpreadBlockRender.Paragraph(text, lead))
         }
 
-        is MarkdownBlock.Heading -> {
-            val text = inline(block.text)
-            val layout = measure(text, MarkdownBodyStyle.heading(block.level), widthPx - headingAccessoryPx)
-            MeasuredSpreadBlock(
-                SpreadBlock.Lines(
-                    layout.spreadLines(0),
-                    text.length,
-                    fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(block.level, density).toFloat(),
-                    minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
-                ),
-                SpreadBlockRender.Heading(block.level, text)
-            )
-        }
+        is MarkdownBlock.Heading -> measureHeading(block.level, inline(block.text), inputs, widthPx, headingAccessoryPx)
 
         is MarkdownBlock.ListBlock -> {
             val spacing = px(MarkdownBodyStyle.ListItemSpacing)
@@ -350,6 +340,21 @@ private fun measureBlock(
         )
     }
 }
+
+/** 見出しを測る（描く側の [MarkdownHeadingText] と同じ）。[text] は描く文字で、型の部品が書式を変えた文字（→ [numberedTitleText]）もそのまま測る。 */
+private fun measureHeading(level: Int, text: AnnotatedString, inputs: SpreadMeasureInputs, widthPx: Int, headingAccessoryPx: Int): MeasuredSpreadBlock =
+    with(inputs) {
+        val layout = measure(text, MarkdownBodyStyle.heading(level), widthPx - headingAccessoryPx)
+        MeasuredSpreadBlock(
+            SpreadBlock.Lines(
+                layout.spreadLines(0),
+                text.length,
+                fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(level, density).toFloat(),
+                minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
+            ),
+            SpreadBlockRender.Heading(level, text)
+        )
+    }
 
 /** 番号の札の幅。描画（`OrderedBadge`）と同じく、最小の大きさと「字の幅＋左右の余白（片側ずつ画素へ丸める）」の大きいほう。 */
 private fun orderedBadgeWidthPx(text: String, inputs: SpreadMeasureInputs): Int = with(inputs) {

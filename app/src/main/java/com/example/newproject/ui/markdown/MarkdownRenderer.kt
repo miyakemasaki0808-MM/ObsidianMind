@@ -248,6 +248,14 @@ private fun MarkdownBlockBody(
             val boxKind = part.box?.kind
             val heading: @Composable () -> Unit = when {
                 part.role == FormRole.BoxLabel && boxKind != null -> { { MarkdownHeadLabel(rememberInline(block.text), boxKind) } }
+                part.role is FormRole.TitleNumber -> {
+                    {
+                        val text = rememberInline(block.text)
+                        val accent = ReadingAccent
+                        val prefix = (part.role as FormRole.TitleNumber).prefixLength
+                        MarkdownHeadingText(block.level, remember(text, prefix, accent) { numberedTitleText(text, prefix, accent) })
+                    }
+                }
                 part.role == FormRole.LevelLabel -> {
                     { MarkdownHeadLabel(rememberInline(block.text), kind = null, topPadding = MarkdownBodyStyle.headingTopPadding(block.level)) }
                 }

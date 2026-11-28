@@ -2,8 +2,8 @@
 
 **状態:** 区切り1を実装し、実機検証まで終えた。区切り2（技術書の意味の部品）を設計し、実装に入った（2026-11-29）。題の欄を紙から外し、タグの札を本文の末尾へ移した（§5.3・判断8。2026-11-29 に実機検証まで終えた）
 **最終検証:** 2026-11-28 / `f6b7375a`（区切り1の実機検証。Pixel 10 Pro Fold の通し版で12件成功）
-**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）、箱と用語集は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`）・`ui/markdown/GlossaryText.kt`（`glossaryText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、場の強さの設定は `data/AppPreferences.kt`（`vividReadingGround`）・`ui/screen/OptionsScreen.kt`、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。これから触るのは `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
-**関連テスト:** `NoteFormJudgeTest`・`FormPartsTest`・`SpreadBoxEdgesTest`・`GlossaryTextTest`・`MarkdownBodyStyleTest`・`AppColorContrastTest`・`NoteTitleBlockTest`・`CodeTokensTest`・`CalloutFaceTest`・`EmptyPlaceTextTest`・`EndSpaceTest`・`SpreadPageSizeTest`・`ReadingPlateLookTest`、画面テストは `TypesetRoundingUiTest`・`FormPartsUiTest`・`SpreadPageWidthUiTest`・`CalloutHeaderUiTest`・`EndSpaceUiTest`
+**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）、箱と用語集は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、場の強さの設定は `data/AppPreferences.kt`（`vividReadingGround`）・`ui/screen/OptionsScreen.kt`、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。これから触るのは `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
+**関連テスト:** `NoteFormJudgeTest`・`FormPartsTest`・`SpreadBoxEdgesTest`・`FormPartTextTest`・`MarkdownBodyStyleTest`・`AppColorContrastTest`・`NoteTitleBlockTest`・`CodeTokensTest`・`CalloutFaceTest`・`EmptyPlaceTextTest`・`EndSpaceTest`・`SpreadPageSizeTest`・`ReadingPlateLookTest`、画面テストは `TypesetRoundingUiTest`・`FormPartsUiTest`・`SpreadPageWidthUiTest`・`CalloutHeaderUiTest`・`EndSpaceUiTest`
 **正本:** この文書（読む面の紙面の組み方と、ノートの型の決め方）。チャネルの割り当ては [bearing_channels](../system/bearing_channels.md) §11、見開きの割り方は [note_spread](note_spread.md)、Markdown の解析は [markdown_rendering](../system/markdown_rendering.md)
 
 **関連:** [ui_design_principles](../system/ui_design_principles.md)（基準と好み）・[note_age_paper](note_age_paper.md)（紙の地色の持ち主）・
@@ -27,7 +27,7 @@
 |---|---|---|
 | **1. プレートと書式** | 紙の形と浮き・題 > 見出し > 本文の大きさ・行間・字間・斜体をやめる・藍のアクセント | 無い |
 | **2. 型に関係ない部品** | タグの札・コードの枠・コールアウトの面・番号付きの箇条・インラインのコード・引用・表 | 無い。**どの型のノートも同じ部品で組む**（→ 判断13） |
-| **3. 型に意味のある部品** | 技術書: 目的の箱・レベルの札・見出しの番号・実行結果・用語集・注意点の箱／読書ノート: 情報カード・紹介文の帯・要点カード・関連の札・自分の言葉の面・章の扉 | 型ごとに違う |
+| **3. 型に意味のある部品** | 技術書: 目的の箱・レベルの札・題の番号・用語集・注意点の箱／読書ノート: 情報カード・紹介文の帯・要点カード・関連の札・自分の言葉の面・章の扉 | 型ごとに違う |
 
 **標準の型は層1と層2だけでできている。** 技術書と読書ノートは、その上に層3を足す。
 
@@ -89,7 +89,7 @@
 | 注意点の箱（区切り2） | 「注意点」の節が黄土の淡い箱に入り、見出しが黄土の字になる | 技術書のノート |
 | 用語集（区切り2） | 「関連知識」の `**語**: 説明` の箇条が、藍の語の行と説明の行の組になる | 技術書のノート |
 | レベルの札（区切り2） | 「レベル」の節の短い1行が淡い札になる。節はその場に残る | 技術書のノート |
-| 題と見出しの番号（区切り2） | 題の頭の採番が等幅の小さな藍の字になる。記号の無い見出しの H2 に `01` からの番号が添う | 技術書のノート |
+| 題の番号（区切り2） | 題の頭の採番が等幅の小さな藍の字になる | 技術書のノート |
 
 ## 4. 現在のユーザーフロー
 
@@ -324,8 +324,7 @@
 | 注意点の箱 | 語が「注意点」で始まる見出しの節（「注意点（シニアエンジニアからのコードレビュー）」も当たる）。画像を含む節は当てない | 黄土の淡い箱。見出しは今の段の大きさのまま字を黄土の濃い色にし、藍の線を付けない。中の部品（箇条・コード・引用・小見出し）は今の形のまま箱の中で組む |
 | 用語集 | 語が「関連知識」の見出しの節の中の箇条で、**どの項目も段を持たず `**語**: 説明`（`：` も可）の形** | 項目ごとに、語を藍の太字の1行（14sp）、説明をその下に本文の書式で組む。点は付けない。区切りの `: ` は文字として残し、色を付けずに描く |
 | レベルの札 | 語が「レベル」の見出しの節の最初のブロックが、短い段落（表示の字で24字以下・リンクだけでない）。箱の中の節は当てない | 見出しは小さな言葉（12sp・太字・控えめな色。上の余白は見出しと同じ）、段落は淡い面の札（タグの札と同じ面・13sp・余白 4/10dp）。**節は動かさない**（→ 判断18） |
-| 題の番号 | 最初のブロックが H1 で、頭が採番（英数字の組を `_` でつないだもの。`0500_000F_B026_Flask+SQLite` の `0500_000F_B026_`） | 採番の字を等幅・11sp・藍にし、題と同じ行の頭に置く。字は変えない |
-| 見出しの番号 | H2 が2つ以上あり、**どの H2 も頭に記号（絵文字・番号・約物）を持たない** | H2 の頭に `01` からの番号を等幅・13sp・藍で添える。番号は本文に無い字なので、選択のコピーと読み上げに入れない |
+| 題の番号 | 最初のブロックが H1 で、頭が採番（4桁の数字に、数字を含む英数字の組を `_` でつないだもの。`0500_000F_B026_Flask+SQLite` の `0500_000F_B026_`） | 採番の字を等幅・11sp・藍にし、題と同じ行の頭に置く。字は変えない |
 
 - **箱は重ねない。** 先に置いた箱のブロックを含む節（注意点の中の「目的」の小見出しなど）は箱にしない
 - **画像を含む注意点の節は箱にしない。** 見開きは画像をページの高さまで縮めて置くので、箱の端の余白と取り合う
@@ -346,6 +345,8 @@
   上下の余白は箱の最初と最後のブロックにしか付かないので、どこで割れても計測した高さは変わらない
 - **入れないもの（→ 判断20）:** 実行結果の欄・【件名】の番号・❌ before と ✅ after の札。Mac の写しでは書き方がそろわず
   （実行結果はコードの中の `## 実行結果` や `# 出力:` で9本、【件名】は2本、before と after は2〜5本）、型が読み取る約束にならない
+- **見出しの番号（H2 の頭の `01`）も入れない**（2026-11-29）。番号を添えられるのは、どの H2 も記号を持たないノートだけで、Mac の写しでは型を問わず15本しかない。
+  骨格のノートは頭の絵文字で見出しを見分けられる
 - **右の並べ読みは層3を持たない。** 関連ノートを眺める面なので、層1・層2で組む。広げるなら、並べ読みの解析にも型と部品の役を足す
 
 #### 読書ノート（区切り3）
@@ -434,7 +435,7 @@
 3. **注意点の箱。** 箱の仕組みを使い、見出しの色と線を役で変える。リンクだけの段落を外に出す
 4. **用語集**
 5. **レベルの札**
-6. **題の番号と見出しの番号**
+6. **題の番号**
 
 ## 8. 設計判断と代替案
 
@@ -613,7 +614,7 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - 場の強さ: 淡い3色が今の3色の色相を保ち、今のグラデーションより明るい／ダークでは設定によらず夜の紺
   - 部品の役（区切り2）: 技術書でないノートは全部「役なし」／役の数はブロックの数と同じ／目的の節に段落以外があれば箱にしない／
     注意点の箱は節の末尾のリンクだけの段落を含めない／用語集は1つでも形の違う項目があれば当てない／レベルは長い段落を札にしない／
-    見出しの番号は記号で始まる H2 が1つでもあれば付けない／`cssclasses` で型を変えると役も変わる
+    題の採番は数字を含む組だけを数える（`VSCode_` を数えない）／`cssclasses` で型を変えると役も変わる／部品の文字は字を変えない
 - **instrumentation:**
   - 見開きの計測と描画が一致する（今のテストを新しい書式で通し、コードの枠・コールアウトの面・引用が割れる場合と札の行を足す。区切り2で、箱がページをまたぐ場合を足す）
   - 全画面を出入りした後に末尾へ送ると、最後の段落が見える（`EndSpaceUiTest` に足す。今は戻った直後の見出しの位置までしか見ていない）
@@ -626,7 +627,7 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - 文字の倍率 1.3 で、1行の上限と見開きの入る条件がどちらも効く
   - 最初の1枚を引く前の場（Vault を選ぶ前・選んだ後・空の Vault）と、全画面でリンクを開いて読み込む間に古い案内が出ないこと
   - 末尾に近い見出しから開いて全画面を出入りし、末尾へ送って最後の段落が見えること
-  - 区切り2: 技術書の骨格のノートで、目的の箱・注意点の箱・用語集・レベルの札・題と見出しの番号が出る。注意点の箱の下に目次へ戻るリンクが箱の外で出る。
+  - 区切り2: 技術書の骨格のノートで、目的の箱・注意点の箱・用語集・レベルの札・題の番号が出る。注意点の箱の下に目次へ戻るリンクが箱の外で出る。
     見開きで注意点の箱がページをまたぐとき、面が閉じずに続く。標準と読書ノートの骨格のノートは区切り1のまま
 - **実機で起こせないので自動テストが持つ順序:**
 

@@ -173,6 +173,22 @@ class FormPartsTest {
     }
 
     @Test
+    fun `最初の H1 の頭の採番は、数字を含む組を下線でつないだところまで`() {
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_B026_Flask+SQLite\n本文")[0])
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_B01E_VSCode_Settings (VSCodeの設定)\n本文")[0])
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_0017_close\n本文")[0])
+    }
+
+    @Test
+    fun `採番は最初のブロックの H1 で、記法の外の字と一致し、題の全部ではないときだけ`() {
+        assertEquals(FormPart.Plain, partsOf("## 0500_000F_B026_Flask\n本文")[0])
+        assertEquals(FormPart.Plain, partsOf("本文\n\n# 0500_000F_B026_Flask")[1])
+        assertEquals(FormPart.Plain, partsOf("# 0500_000F_B026_")[0])
+        assertEquals(FormPart.Plain, partsOf("# 2026_Dict_get の使い方")[0])
+        assertEquals(FormPart.Plain, partsOf("# 0500_000F_B026_Flask", NoteForm.Standard)[0])
+    }
+
+    @Test
     fun `リンクだけの段落はリンク1つだけで他の字を持たない`() {
         assertTrue(isLinkOnly("[[0500_000F - Pythonコードレシピ|目次へ戻る]]"))
         assertTrue(isLinkOnly("  [目次](index.md) "))
