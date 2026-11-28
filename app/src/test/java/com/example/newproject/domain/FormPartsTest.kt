@@ -116,6 +116,16 @@ class FormPartsTest {
     }
 
     @Test
+    fun `箱は見出しで終わらない — 節の末尾の中身の無い小見出しは箱の外に出す`() {
+        // 見出しが箱の最後になると、脇の印の最低の高さと箱の下の余白を見開きで合算できない（→ SpreadPagination.withBoxEdges）。
+        val parts = partsOf("## 注意点\n- 本文\n\n### 補足")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain), parts)
+        val withLink = partsOf("## 注意点\n- 本文\n\n### 補足\n\n[[目次|目次へ戻る]]")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain, FormPart.Plain), withLink)
+        assertTrue("中身が見出しだけなら箱にしない", partsOf("## 注意点\n### 補足").all { it == FormPart.Plain })
+    }
+
+    @Test
     fun `箱は重ねない — 注意点の中の目的の小見出しは箱にしない`() {
         val parts = partsOf("## 注意点\n- 本文\n\n### 目的\n本文")
         assertEquals((0 until 4).map { caution(it, end = 4) }, parts)

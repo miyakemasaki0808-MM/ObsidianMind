@@ -90,7 +90,7 @@ internal fun SpreadBlock.withKeep(keep: SpreadKeep): SpreadBlock = when (this) {
  * 箱の端のブロックの寸法（→ features/note_typesetting.md 判断19）。箱の上の余白 [top] を最初の単位に、下の余白 [bottom] を最後の単位に足す。
  * **端の余白は箱の最初と最後のブロックにしか付かない**ので、ページのどこで割れても高さは変わらない（ページの境目では箱を閉じない）。
  * 最低の高さ（見出しの脇の印の枠）は最初の行を含む切れ端と比べるので、上の余白を足す。下の余白は足さない — 見出しは箱の終わりにならない
- * （箱は見出しの後ろに中身を持つ → `formPartsOf`）。画像は箱に入れない（ページの高さへ縮めるとき余白と取り合う）。
+ * （`formPartsOf` が箱の末尾の見出しを箱の外に出す）。画像は箱に入れない（ページの高さへ縮めるとき余白と取り合う）。
  */
 internal fun SpreadBlock.withBoxEdges(top: Float, bottom: Float): SpreadBlock {
     if (top == 0f && bottom == 0f) return this

@@ -179,12 +179,16 @@ private fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int
         ?: blocks.size
 
 /**
- * 箱に入れる範囲の終わり。**節の末尾から続く、リンク1つだけの段落は箱の外に出す** — 技術書のノートは末尾に目次へ戻るリンクを置くことが多く、
- * 最後の節の箱に目次への道が入ってしまう（→ 同 §5.10）。
+ * 箱に入れる範囲の終わり。節の末尾から続く、次のものは箱の外に出す。
+ * - **リンク1つだけの段落** — 技術書のノートは末尾に目次へ戻るリンクを置くことが多く、最後の節の箱に目次への道が入ってしまう（→ 同 §5.10）
+ * - **中身の無い見出し** — 箱は見出しで終わらない。見開きの計測は、箱の下の余白を見出しの脇の印の最低の高さと合算しない（→ `withBoxEdges`）
  */
 private fun boxEnd(blocks: List<MarkdownBlock>, start: Int, sectionEnd: Int): Int {
     var end = sectionEnd
-    while (end > start + 1 && (blocks[end - 1] as? MarkdownBlock.Paragraph)?.let { isLinkOnly(it.text) } == true) end--
+    while (end > start + 1) {
+        val last = blocks[end - 1]
+        if (last is MarkdownBlock.Heading || (last as? MarkdownBlock.Paragraph)?.let { isLinkOnly(it.text) } == true) end-- else break
+    }
     return end
 }
 
