@@ -987,7 +987,7 @@ private fun MemoRow(
                     else -> QuoteLine(quote, onJump = null)
                 }
                 if (choosing && quoteCandidates != null) {
-                    QuoteCandidateList(quote, quoteCandidates.candidatesFor(quote), hasHeadings) { candidate, _ ->
+                    QuoteCandidateList(quote, quoteCandidates.candidatesFor(quote, savedQuote = true), hasHeadings) { candidate, _ ->
                         choosing = false
                         onJumpToBlock(candidate.block)
                     }
@@ -1127,7 +1127,7 @@ private fun DraftQuoteField(quote: DraftQuote?, quoting: Boolean, hasHeadings: B
             }
             Text(DRAFT_QUOTE_DESTINATION, color = OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 12.dp))
             if (quote != null && quote.choosing && finder != null) {
-                QuoteCandidateList(quote.passage, finder.candidatesFor(quote.passage), hasHeadings) { candidate, model ->
+                QuoteCandidateList(quote.passage, finder.candidatesFor(quote.passage, savedQuote = false), hasHeadings) { candidate, model ->
                     actions.onChoose(quote.passage, candidate.block, model)
                 }
                 TextButton(onClick = actions.onDismissChoice) { Text("選ばずに閉じる", color = OnSurfaceMuted, fontSize = 12.sp) }
