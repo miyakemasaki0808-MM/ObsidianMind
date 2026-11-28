@@ -153,6 +153,26 @@ class FormPartsTest {
     }
 
     @Test
+    fun `レベルの節の短い段落は札になり、節はその場に残り、目次へ戻るリンクは札にしない`() {
+        val parts = partsOf("## 📶レベル\n🧑\u200d💻 Intermediate\n\n[[0500_000F - Pythonコードレシピ|目次へ戻る]]")
+        assertEquals(listOf(FormPart(FormRole.LevelLabel), FormPart(FormRole.LevelChip), FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `レベルの節の最初が長い段落・箇条・リンクだけなら札にしない`() {
+        assertTrue(partsOf("## レベル\n初級から中級へ上がるときに読み返す、少し長めの説明の段落").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n- 🔰 Beginner").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n[[目次]]").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n## 注意点\n- 本文").take(1).all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `箱の中のレベルの小見出しは箱の役のまま組む`() {
+        val parts = partsOf("## 注意点\n- 本文\n\n### レベル\n🔰 Beginner")
+        assertEquals((0 until 4).map { caution(it, end = 4) }, parts)
+    }
+
+    @Test
     fun `リンクだけの段落はリンク1つだけで他の字を持たない`() {
         assertTrue(isLinkOnly("[[0500_000F - Pythonコードレシピ|目次へ戻る]]"))
         assertTrue(isLinkOnly("  [目次](index.md) "))

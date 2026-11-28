@@ -33,6 +33,12 @@ internal sealed interface FormRole {
     /** 箱の頭の見出し。段の大きさのまま、上の余白と藍の線を付けず、字を箱の色にする。 */
     data object BoxHeading : FormRole
 
+    /** 節の頭の小さな言葉として組む見出し（レベルの見出し）。箱に入らない。 */
+    data object LevelLabel : FormRole
+
+    /** 淡い面の札として組む短い段落（レベルの値）。 */
+    data object LevelChip : FormRole
+
     /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
     data class Glossary(val splits: List<GlossarySplit>) : FormRole
 
@@ -78,6 +84,7 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
             word == PURPOSE_WORD -> placePurposeBox(blocks, parts, start, end)
             word.startsWith(CAUTION_WORD) -> placeCautionBox(blocks, parts, start, end)
             word == GLOSSARY_WORD -> placeGlossaries(blocks, parts, start, sectionEnd(blocks, start, heading.level))
+            word == LEVEL_WORD -> placeLevel(blocks, parts, start, sectionEnd(blocks, start, heading.level))
         }
     }
     return parts
@@ -108,6 +115,21 @@ private fun placeCautionBox(blocks: List<MarkdownBlock>, parts: MutableList<Form
             box = FormBox(FormBoxKind.Caution, first = index == start, last = index == end - 1)
         )
     }
+}
+
+/**
+ * レベルの節の最初のブロックが短い段落（[LEVEL_MAX_CHARS] 字以下・リンクだけでない）なら、見出しを小さな言葉に、段落を札にする。
+ * **節は動かさない**（→ features/note_typesetting.md 判断18）。箱の中の節は箱のまま組む。
+ */
+private fun placeLevel(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    val value = start + 1
+    if (value >= end) return
+    val paragraph = blocks[value] as? MarkdownBlock.Paragraph ?: return
+    if (parts[start].box != null || parts[value].box != null) return
+    val visible = inlineVisibleText(paragraph.text)
+    if (visible.isBlank() || visible.length > LEVEL_MAX_CHARS || isLinkOnly(paragraph.text)) return
+    parts[start] = parts[start].copy(role = FormRole.LevelLabel)
+    parts[value] = parts[value].copy(role = FormRole.LevelChip)
 }
 
 /** 関連知識の節の中で、どの項目も `**語**: 説明` の形の箇条を用語集にする。1つでも形の違う項目があれば、その箇条は今の箇条のまま。 */
@@ -166,3 +188,8 @@ private const val PURPOSE_WORD = "目的"
 private const val CAUTION_WORD = "注意点"
 
 private const val GLOSSARY_WORD = "関連知識"
+
+private const val LEVEL_WORD = "レベル"
+
+/** レベルの札にする段落の字数の上限（表示の文字・UTF-16）。「🧑‍💻 Intermediate」は18。 */
+private const val LEVEL_MAX_CHARS = 24

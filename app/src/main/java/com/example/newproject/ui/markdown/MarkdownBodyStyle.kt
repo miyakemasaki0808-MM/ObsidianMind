@@ -217,8 +217,8 @@ internal object MarkdownBodyStyle {
     fun formBoxInnerWidthPx(widthPx: Int, kind: FormBoxKind, density: Density): Int =
         widthPx - with(density) { formBoxPaddingHorizontal(kind).roundToPx() * 2 }
 
-    /** 箱の頭の小さな言葉（目的の見出し）。見出しの上の余白と藍の線は付けない。 */
-    val BoxLabel = TextStyle(
+    /** 頭の小さな言葉（目的の箱の見出し・レベルの見出し）。藍の線は付けない。 */
+    val HeadLabel = TextStyle(
         fontSize = 12.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Bold,
@@ -233,6 +233,11 @@ internal object MarkdownBodyStyle {
     val GlossaryTermSize = 14.sp
     val GlossaryTermLineHeight = 22.sp
     val GlossaryItemSpacing: Dp = 10.dp
+
+    /** レベルの札（→ features/note_typesetting.md §5.10）。面はタグの札と同じ。上下の余白は見開きの切れ端ごとに足す。 */
+    val LevelChip = TextStyle(fontSize = 13.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val LevelChipPaddingHorizontal: Dp = 10.dp
+    val LevelChipPaddingVertical: Dp = 4.dp
 
     val RuleThickness: Dp = 1.dp
     val RuleVerticalPadding: Dp = 8.dp

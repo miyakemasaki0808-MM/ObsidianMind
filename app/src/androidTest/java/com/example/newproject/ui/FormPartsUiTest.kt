@@ -16,6 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.ui.markdown.InlineMarkdownColors
@@ -82,13 +83,26 @@ class FormPartsUiTest {
         assertTrue("用語集が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
 
+    /** レベルの見出しは上の余白を持つ小さな言葉に、値は上下の余白を持つ札になる。どちらも計測と描画が合う。 */
+    @Test
+    fun レベルの言葉と札が_計測と描画で合う() {
+        val level = "## 📶レベル\n🔰 Beginner\n\n## 注意点\n- $lead\n\n```python\nprint(1)\n```"
+        assertPagesMatch(level, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.LevelChip }
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。
      */
-    private fun assertPagesMatch(body: String, kind: FormBoxKind?, shift: Int, pageHeightDp: Int): List<SpreadPage> {
+    private fun assertPagesMatch(
+        body: String,
+        kind: FormBoxKind?,
+        shift: Int,
+        pageHeightDp: Int,
+        expect: (FormPart) -> Boolean = { if (kind == null) it.role is FormRole.Glossary else it.box?.kind == kind }
+    ): List<SpreadPage> {
         val model = buildNoteSectionModel(body)
-        assertTrue("部品に当たっていない", model.formParts.any { if (kind == null) it.role is FormRole.Glossary else it.box?.kind == kind })
+        assertTrue("部品に当たっていない", model.formParts.any(expect))
         var pages: List<SpreadPage> = emptyList()
         var measuredBlocks: List<MeasuredSpreadBlock> = emptyList()
         var spacing = 0f

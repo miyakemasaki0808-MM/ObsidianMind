@@ -56,8 +56,11 @@ internal sealed interface SpreadBlockRender {
     /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。 */
     data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null) : SpreadBlockRender
 
-    /** 箱の頭の小さな言葉として組む見出し（→ [MarkdownBoxLabel]）。 */
-    data class BoxLabel(val text: AnnotatedString, val kind: FormBoxKind) : SpreadBlockRender
+    /** 頭の小さな言葉として組む見出し（→ [MarkdownHeadLabel]）。[topPadding] は切れ端ごとに上に空ける余白。 */
+    data class HeadLabel(val text: AnnotatedString, val kind: FormBoxKind?, val topPadding: Dp = 0.dp) : SpreadBlockRender
+
+    /** レベルの札（→ [MarkdownLevelChip]）。 */
+    data class LevelChip(val text: AnnotatedString) : SpreadBlockRender
 
     /**
      * リストの項目。[offsets] は項目の文字がブロックの中で始まる位置（項目の間に1文字ぶんの区切りを数える）。
@@ -124,6 +127,10 @@ internal fun measureSpreadBlock(
     val role = part.role
     val measured = if (block is MarkdownBlock.Heading && box != null && (role == FormRole.BoxLabel || role == FormRole.BoxHeading)) {
         measureBoxHead(block, role, box.kind, inputs, widthPx)
+    } else if (block is MarkdownBlock.Heading && role == FormRole.LevelLabel) {
+        measureHeadLabel(block, kind = null, MarkdownBodyStyle.headingTopPadding(block.level), inputs, widthPx)
+    } else if (block is MarkdownBlock.Paragraph && role == FormRole.LevelChip) {
+        measureLevelChip(block, inputs, widthPx)
     } else if (block is MarkdownBlock.ListBlock && role is FormRole.Glossary) {
         measureGlossary(block, role, inputs, widthPx)
     } else {
@@ -152,7 +159,7 @@ private fun measureGlossary(block: MarkdownBlock.ListBlock, role: FormRole.Gloss
     }
 
 /**
- * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownBoxLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
+ * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownHeadLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
  * どちらも見出しの上の余白と線を持たない（箱の上の余白が代わりになる）。脇の印の枠は見出しと同じに取る。
  */
 private fun measureBoxHead(
@@ -162,16 +169,46 @@ private fun measureBoxHead(
     inputs: SpreadMeasureInputs,
     widthPx: Int
 ): MeasuredSpreadBlock = with(inputs) {
+    if (role == FormRole.BoxLabel) return@with measureHeadLabel(block, kind, 0.dp, inputs, widthPx)
     val text = inline(block.text)
-    val label = role == FormRole.BoxLabel
-    val layout = measure(text, if (label) MarkdownBodyStyle.BoxLabel else MarkdownBodyStyle.heading(block.level), widthPx - headingAccessoryPx)
+    val layout = measure(text, MarkdownBodyStyle.heading(block.level), widthPx - headingAccessoryPx)
     MeasuredSpreadBlock(
         SpreadBlock.Lines(
             layout.spreadLines(0),
             text.length,
             minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
         ),
-        if (label) SpreadBlockRender.BoxLabel(text, kind) else SpreadBlockRender.Heading(block.level, text, boxHead = kind)
+        SpreadBlockRender.Heading(block.level, text, boxHead = kind)
+    )
+}
+
+/**
+ * 頭の小さな言葉を測る（描く側の [MarkdownHeadLabel] と同じ書式と上の余白）。上の余白は見出しと同じく切れ端ごとに足し、脇の印の枠は見出しと同じに取る。
+ * 印の枠は、上の余白と言葉を並べた列の横に置くので、最低の高さは上の余白を含む高さと比べる（見出しの [MarkdownBodyStyle.headingSpaceAbovePx] と同じ）。
+ */
+private fun measureHeadLabel(block: MarkdownBlock.Heading, kind: FormBoxKind?, topPadding: Dp, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
+    with(inputs) {
+        val text = inline(block.text)
+        val layout = measure(text, MarkdownBodyStyle.HeadLabel, widthPx - headingAccessoryPx)
+        MeasuredSpreadBlock(
+            SpreadBlock.Lines(
+                layout.spreadLines(0),
+                text.length,
+                fragmentPadding = px(topPadding),
+                minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
+            ),
+            SpreadBlockRender.HeadLabel(text, kind, topPadding)
+        )
+    }
+
+/** レベルの札を測る（描く側の [MarkdownLevelChip] と同じ）。字は札の左右の余白を片側ずつ丸めて引いた幅で測り、上下の余白を切れ端ごとに足す。 */
+private fun measureLevelChip(block: MarkdownBlock.Paragraph, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val text = inline(block.text)
+    val inner = widthPx - with(density) { MarkdownBodyStyle.LevelChipPaddingHorizontal.roundToPx() * 2 }
+    val layout = measure(text, MarkdownBodyStyle.LevelChip, inner)
+    MeasuredSpreadBlock(
+        SpreadBlock.Lines(layout.spreadLines(0), text.length, fragmentPadding = px(MarkdownBodyStyle.LevelChipPaddingVertical) * 2),
+        SpreadBlockRender.LevelChip(text)
     )
 }
 
@@ -439,12 +476,14 @@ internal fun SpreadSliceView(
             }
         }
 
-        is SpreadBlockRender.BoxLabel -> if (headingAccessory == null || slice.charStart > 0) {
-            MarkdownBoxLabel(render.text.cut(range), render.kind)
+        is SpreadBlockRender.LevelChip -> MarkdownLevelChip(render.text.cut(range))
+
+        is SpreadBlockRender.HeadLabel -> if (headingAccessory == null || slice.charStart > 0) {
+            MarkdownHeadLabel(render.text.cut(range), render.kind, render.topPadding)
         } else {
             // 見出しと同じく、印の枠は計測と同じ寸法で取る。
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { MarkdownBoxLabel(render.text.cut(range), render.kind) }
+                Box(modifier = Modifier.weight(1f)) { MarkdownHeadLabel(render.text.cut(range), render.kind, render.topPadding) }
                 Box(modifier = Modifier.size(HeadingAccessoryWidth, HeadingAccessoryHeight), contentAlignment = Alignment.Center) {
                     DisableSelection { headingAccessory(slice.blockIndex) }
                 }

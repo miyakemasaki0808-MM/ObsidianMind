@@ -247,7 +247,10 @@ private fun MarkdownBlockBody(
         is MarkdownBlock.Heading       -> {
             val boxKind = part.box?.kind
             val heading: @Composable () -> Unit = when {
-                part.role == FormRole.BoxLabel && boxKind != null -> { { MarkdownBoxLabel(rememberInline(block.text), boxKind) } }
+                part.role == FormRole.BoxLabel && boxKind != null -> { { MarkdownHeadLabel(rememberInline(block.text), boxKind) } }
+                part.role == FormRole.LevelLabel -> {
+                    { MarkdownHeadLabel(rememberInline(block.text), kind = null, topPadding = MarkdownBodyStyle.headingTopPadding(block.level)) }
+                }
                 part.role == FormRole.BoxHeading && boxKind != null -> { { MarkdownHeading(block, boxHead = boxKind) } }
                 else -> { { MarkdownHeading(block) } }
             }
@@ -261,7 +264,11 @@ private fun MarkdownBlockBody(
                 }
             }
         }
-        is MarkdownBlock.Paragraph     -> MarkdownParagraph(block.text, lead = isLeadParagraph(i, block, part))
+        is MarkdownBlock.Paragraph     -> if (part.role == FormRole.LevelChip) {
+            MarkdownLevelChip(rememberInline(block.text))
+        } else {
+            MarkdownParagraph(block.text, lead = isLeadParagraph(i, block, part))
+        }
         is MarkdownBlock.Image         -> MarkdownImage(block, imageLoader, imageMeasurements)
         is MarkdownBlock.ListBlock     -> when (val role = part.role) {
             is FormRole.Glossary -> MarkdownGlossary(block.items, role)
@@ -329,10 +336,30 @@ internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Mo
     }
 }
 
-/** 箱の頭の小さな言葉（目的の見出し）。見出しの上の余白と藍の線は付けない。見開きの計測（`measureSpreadBlock`）も同じ書式で測る。 */
+/**
+ * 頭の小さな言葉。[kind] があればその箱の頭（目的の見出し。箱の色）、無ければレベルの見出し（控えめな色）。藍の線は付けない。
+ * [topPadding] は上に空ける余白で、箱の頭では箱の上の余白が代わりになるので0。見開きの計測（`measureSpreadBlock`）も同じ書式と余白で測る。
+ */
 @Composable
-internal fun MarkdownBoxLabel(text: AnnotatedString, kind: FormBoxKind) {
-    Text(text = text, color = formBoxTone(kind).title, style = LocalTextStyle.current.merge(MarkdownBodyStyle.BoxLabel))
+internal fun MarkdownHeadLabel(text: AnnotatedString, kind: FormBoxKind?, topPadding: Dp = 0.dp) {
+    Text(
+        text = text,
+        color = kind?.let { formBoxTone(it).title } ?: OnSurfaceMuted,
+        style = LocalTextStyle.current.merge(MarkdownBodyStyle.HeadLabel),
+        modifier = Modifier.padding(top = topPadding)
+    )
+}
+
+/** レベルの札。淡い面に字の幅だけの札を置く。見開きの計測は字を札の左右の余白を引いた幅で測り、上下の余白を切れ端ごとに足す。 */
+@Composable
+internal fun MarkdownLevelChip(text: AnnotatedString) {
+    Box(
+        modifier = Modifier
+            .background(ReadingChip, RoundedCornerShape(percent = 50))
+            .padding(horizontal = MarkdownBodyStyle.LevelChipPaddingHorizontal, vertical = MarkdownBodyStyle.LevelChipPaddingVertical)
+    ) {
+        Text(text = text, color = OnSurface, style = LocalTextStyle.current.merge(MarkdownBodyStyle.LevelChip))
+    }
 }
 
 /**
