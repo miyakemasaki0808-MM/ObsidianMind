@@ -41,6 +41,18 @@ internal class NotePaperTones(
     }
 }
 
+/**
+ * 型に意味のある部品の箱（→ docs/dev/features/note_typesetting.md §5.10）。[surface] は紙に敷く薄い面、[title] は箱の頭の言葉や見出しの字の色。
+ * 値がコールアウトの面と同じでも、**部品の役として別に持つ** — 片方を動かしたときにもう片方が付いて動かない。
+ */
+internal class FormBoxTone(val surface: Color, val title: Color)
+
+/** 箱の色。目的は藍、注意点は黄土。 */
+internal class FormBoxTones(val purpose: FormBoxTone) {
+    /** 検査が全種類を見るための一覧。 */
+    val all: List<FormBoxTone> get() = listOf(purpose)
+}
+
 /** コールアウトの面の1種類。[surface] は紙に敷く薄い面、[title] は頭の線画と言葉の色。 */
 internal class CalloutFaceTone(val surface: Color, val title: Color)
 
@@ -155,6 +167,8 @@ internal class AppColorScheme(
     val codeWindowLabel: Color,
     val codeWindowRule: Color,
     val calloutFaces: CalloutFaceTones,
+    // 技術書の箱（目的・注意点）の面と字。
+    val formBoxes: FormBoxTones,
     // 意味色
     val errorText: Color,
     // 塗りとして使うエラー色は文字色と別に持つ。errorText を Badge の containerColor に

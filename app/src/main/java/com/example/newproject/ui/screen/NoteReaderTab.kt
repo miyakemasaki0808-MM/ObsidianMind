@@ -569,7 +569,8 @@ internal fun NoteReaderTab(
             quoteOffers = quoteOffers,
             endSpace = bodyPosition.endSpace,
             // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
-            tags = sectionModel?.tags.orEmpty()
+            tags = sectionModel?.tags.orEmpty(),
+            formParts = sectionModel?.formParts.orEmpty()
         )
     }
 

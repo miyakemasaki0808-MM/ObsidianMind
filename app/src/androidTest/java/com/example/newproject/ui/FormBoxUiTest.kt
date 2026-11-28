@@ -1,0 +1,121 @@
+package com.example.newproject.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.markdown.buildNoteSectionModel
+import com.example.newproject.ui.markdown.InlineMarkdownColors
+import com.example.newproject.ui.markdown.MarkdownBodyStyle
+import com.example.newproject.ui.markdown.MeasuredSpreadBlock
+import com.example.newproject.ui.markdown.SpreadMeasureInputs
+import com.example.newproject.ui.markdown.SpreadPageSlice
+import com.example.newproject.ui.markdown.isLeadParagraph
+import com.example.newproject.ui.markdown.measureSpreadBlock
+import com.example.newproject.ui.screen.SpreadPage
+import com.example.newproject.ui.screen.paginateSpread
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 技術書の箱の見開きの計測が、描画（箱の切れ端の左右と端の余白）と合うこと（→ docs/dev/features/note_typesetting.md 判断19）。
+ * 密度 2.75 では箱の上下の余白14dpが38.5px、左右の余白16dpが44pxになる。リード文の1行がちょうど入る幅の境い目を作り、
+ * ページごとの描いた高さが計測した切れ端の高さの合計と合うかを見る（1行ぶんの違いは数十画素なので、3画素までは許す）。
+ * 1つのテストで `setContent` は1回しか呼べないので、場合ごとにテストを分ける。
+ */
+@RunWith(AndroidJUnit4::class)
+class FormBoxUiTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val density = 2.75f
+    private val lead = "番号も一緒に受け取る"
+    private val note = "## 🎯 目的\n$lead$lead\n\n$lead\n\n## 🧪 構文\n本文"
+
+    @Test
+    fun リード文の1行がちょうど入る幅より1画素狭いと_計測も描画も折り返す() {
+        assertPagesMatch(shift = -1, pageHeightDp = 2000)
+    }
+
+    @Test
+    fun リード文の1行がちょうど入る幅では_計測も描画も1行にする() {
+        assertPagesMatch(shift = 0, pageHeightDp = 2000)
+    }
+
+    /** 箱がページをまたぐと、前のページの最後の切れ端は閉じず、次のページの頭の切れ端は余白を持たない。それでも高さが合う。 */
+    @Test
+    fun 箱がページをまたいでも_ページごとの計測と描画が合う() {
+        val pages = assertPagesMatch(shift = -1, pageHeightDp = 90)
+        assertTrue("箱が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex <= 2 } } > 1)
+    }
+
+    /**
+     * 本文の幅を、箱の中にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で組む。
+     * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。
+     */
+    private fun assertPagesMatch(shift: Int, pageHeightDp: Int): List<SpreadPage> {
+        val model = buildNoteSectionModel(note)
+        var pages: List<SpreadPage> = emptyList()
+        var measuredBlocks: List<MeasuredSpreadBlock> = emptyList()
+        var spacing = 0f
+        val drawn = mutableMapOf<Int, Int>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
+                val current = LocalDensity.current
+                val measurer = rememberTextMeasurer()
+                val style = LocalTextStyle.current
+                val widthPx = remember {
+                    with(current) {
+                        val line = measurer.measure(AnnotatedString(lead + lead), style.merge(MarkdownBodyStyle.Lead), density = current).size.width
+                        line + MarkdownBodyStyle.formBoxPaddingHorizontal(FormBoxKind.Purpose).roundToPx() * 2 + shift
+                    }
+                }
+                val pageHeight = with(current) { pageHeightDp.toFloat() * density }
+                spacing = with(current) { MarkdownBodyStyle.BlockSpacing.roundToPx().toFloat() }
+                measuredBlocks = remember {
+                    val inputs = SpreadMeasureInputs(measurer, style, current, widthPx, 0, InlineMarkdownColors.Light, null) { 0f }
+                    model.blocks.mapIndexed { i, block ->
+                        val part = model.formParts[i]
+                        measureSpreadBlock(block, inputs, lead = isLeadParagraph(i, block, part), part = part)
+                    }
+                }
+                pages = remember { paginateSpread(measuredBlocks.map { it.spread }, pageHeight, blockSpacing = spacing) }
+                Column {
+                    pages.forEachIndexed { p, page ->
+                        Box(modifier = Modifier.requiredWidth(with(current) { widthPx.toDp() }).onGloballyPositioned { drawn[p] = it.size.height }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing)) {
+                                page.slices.forEachIndexed { k, slice ->
+                                    SpreadPageSlice(measuredBlocks[slice.blockIndex], slice, lastOnPage = k == page.slices.lastIndex, pageHeight, null, null, null)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue("組めていない", pages.isNotEmpty())
+        pages.forEachIndexed { p, page ->
+            if (page.slices.isEmpty()) return@forEachIndexed
+            val measured = page.slices.sumOf { it.height.toDouble() }.toFloat() + spacing * (page.slices.size - 1)
+            assertEquals("幅を $shift 画素動かした ${p}ページ目", measured, (drawn[p] ?: -1).toFloat(), 3f)
+        }
+        return pages
+    }
+}

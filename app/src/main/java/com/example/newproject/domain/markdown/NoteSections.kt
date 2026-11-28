@@ -2,7 +2,9 @@ package com.example.newproject.domain.markdown
 
 import com.example.newproject.domain.HeadingIndex
 import com.example.newproject.domain.PassageIndex
+import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.buildPassageIndex
+import com.example.newproject.domain.formPartsOf
 import com.example.newproject.domain.noteFormOf
 import com.example.newproject.domain.MemoSectionMatch
 import com.example.newproject.model.NoteForm
@@ -46,6 +48,12 @@ class NoteSectionModel internal constructor(
      * このモデルは Main の外で組み立てる（→ `NoteSectionController`）ので、見出しの数に比例する仕事は Main に載らない。
      */
     internal val headingIndex: HeadingIndex = HeadingIndex(sections.map { it.title })
+
+    /**
+     * ブロックごとの、型に意味のある部品の役（→ features/note_typesetting.md §5.10）。長さは [blocks] と同じ。
+     * **解析と一緒に作る** — 縦の流しと見開きの計測が同じ役を読み、本文と別々に届かない。
+     */
+    internal val formParts: List<FormPart> = formPartsOf(form, blocks)
 
     /**
      * 引用と書き始めた頃の位置を照らし直す材料（→ features/margin_quote.md §5.5）。**解析と一緒に作る**ので、作り直すのは本文を解析し直したときだけで、

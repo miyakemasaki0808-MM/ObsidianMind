@@ -8,6 +8,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormPart
+import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.MarkdownBlock
 
 /**
@@ -194,6 +197,33 @@ internal object MarkdownBodyStyle {
     val CodeHeaderGap: Dp = 10.dp
     val CodeHeaderRule: Dp = 1.dp
 
+    /**
+     * 技術書の箱（目的・注意点 → features/note_typesetting.md §5.10）。角は プレート 16dp > 箱 > コードの枠・面・表 10dp の段。
+     * **上下の余白は箱の最初と最後のブロックだけが持つ**（→ 同 判断19）。見開きの計測は同じ値を、その行の高さに足す。
+     */
+    val FormBoxCorner: Dp = 12.dp
+
+    fun formBoxPaddingVertical(kind: FormBoxKind): Dp = when (kind) {
+        FormBoxKind.Purpose -> 14.dp
+    }
+
+    fun formBoxPaddingHorizontal(kind: FormBoxKind): Dp = when (kind) {
+        FormBoxKind.Purpose -> 16.dp
+    }
+
+    /** 箱の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
+    fun formBoxInnerWidthPx(widthPx: Int, kind: FormBoxKind, density: Density): Int =
+        widthPx - with(density) { formBoxPaddingHorizontal(kind).roundToPx() * 2 }
+
+    /** 箱の頭の小さな言葉（目的の見出し）。見出しの上の余白と藍の線は付けない。 */
+    val BoxLabel = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+
     val RuleThickness: Dp = 1.dp
     val RuleVerticalPadding: Dp = 8.dp
 
@@ -211,7 +241,9 @@ internal object MarkdownBodyStyle {
 }
 
 /**
- * 本文の [index] 番目のブロックをリード文として組むか。**本文の最初のブロックが段落のときだけ**（見出しより前の段落）。
+ * 本文の [index] 番目のブロックをリード文として組むか。**本文の最初のブロックが段落のとき**（見出しより前の段落）と、
+ * 型の部品がリード文の役を与えた段落（目的の箱の中 → features/note_typesetting.md §5.10）。
  * 縦の流しの描画と見開きの計測が同じ関数を呼ぶ。片方だけがリード文の書式で組むと、切れ端の高さが計測とずれる。
  */
-internal fun isLeadParagraph(index: Int, block: MarkdownBlock): Boolean = index == 0 && block is MarkdownBlock.Paragraph
+internal fun isLeadParagraph(index: Int, block: MarkdownBlock, part: FormPart): Boolean =
+    block is MarkdownBlock.Paragraph && (index == 0 || part.role == FormRole.BoxLead)

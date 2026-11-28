@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.model.NoteUiState
+import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.ui.markdown.QuoteOffers
@@ -255,7 +256,9 @@ internal fun NoteContentPanel(
      */
     floating: Boolean = true,
     /** 本文の末尾に並べるタグの札。本文の解析結果から渡す（→ [NoteTagRow]）。 */
-    tags: List<String> = emptyList()
+    tags: List<String> = emptyList(),
+    /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
+    formParts: List<FormPart> = emptyList()
 ) {
     val look = readingPlateLook(floating)
     Surface(
@@ -314,7 +317,8 @@ internal fun NoteContentPanel(
                                 quoteOffers = quoteOffers,
                                 endSpace = endSpace,
                                 columnInset = inset,
-                                tags = tags
+                                tags = tags,
+                                formParts = formParts
                             )
                         } else {
                             MarkdownNoteContent(
@@ -325,7 +329,8 @@ internal fun NoteContentPanel(
                                 imageMeasurements = imageMeasurements,
                                 onLink = onLink,
                                 columnInset = inset,
-                                tags = tags
+                                tags = tags,
+                                formParts = formParts
                             )
                         }
                     } else {

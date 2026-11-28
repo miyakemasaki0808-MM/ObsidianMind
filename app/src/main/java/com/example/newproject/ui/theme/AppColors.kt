@@ -204,6 +204,9 @@ internal val LightAppColors = AppColorScheme(
         example = CalloutFaceTone(surface = Color(0xFFEAF5F2), title = Color(0xFF0C796C)),
         caution = CalloutFaceTone(surface = Color(0xFFFBF3E2), title = Color(0xFF8A6414))
     ),
+    formBoxes = FormBoxTones(
+        purpose = FormBoxTone(surface = Color(0xFFF3F1FF), title = Color(0xFF6054DE))
+    ),
     errorText = Color(0xFFCC0000),
     errorSurface = Color(0xFFCC0000),
     onErrorSurface = Color.White,      // #CC0000 上で 5.89
@@ -313,6 +316,9 @@ internal val DarkAppColors = AppColorScheme(
         example = CalloutFaceTone(surface = Color(0xFF12302C), title = Color(0xFF5FD0C0)),
         caution = CalloutFaceTone(surface = Color(0xFF2E2614), title = Color(0xFFE3B85A))
     ),
+    formBoxes = FormBoxTones(
+        purpose = FormBoxTone(surface = Color(0xFF1C2244), title = Color(0xFFA79EFF))
+    ),
     errorText = Color(0xFFFF6B6B),
     // 暗所の赤は明るいので、その上に載る文字は黒。白のままだと 2.78 まで落ちる。
     errorSurface = Color(0xFFFF6B6B),
@@ -421,6 +427,7 @@ internal val OnCodeWindow: Color @Composable @ReadOnlyComposable get() = current
 internal val CodeWindowLabel: Color @Composable @ReadOnlyComposable get() = current.codeWindowLabel
 internal val CodeWindowRule: Color @Composable @ReadOnlyComposable get() = current.codeWindowRule
 internal val CalloutFaces: CalloutFaceTones @Composable @ReadOnlyComposable get() = current.calloutFaces
+internal val FormBoxes: FormBoxTones @Composable @ReadOnlyComposable get() = current.formBoxes
 
 // -- 意味色 --
 internal val ErrorText: Color @Composable @ReadOnlyComposable get() = current.errorText

@@ -515,6 +515,22 @@ class AppColorContrastTest {
     }
 
     /**
+     * 技術書の箱（→ features/note_typesetting.md §5.10）。頭の言葉・見出しの字・本文・リンク・引用の字が、どの箱の上でも読める。
+     * 値がコールアウトの面と同じでも役は別なので、箱の側でも見る。
+     */
+    @Test
+    fun `技術書の箱の上の頭の言葉と本文とリンクが読める`() {
+        schemes.forEach { (name, c) ->
+            c.formBoxes.all.forEachIndexed { i, tone ->
+                assertAtLeast(4.5, contrast(tone.title, tone.surface), "$name 箱$i の頭")
+                assertAtLeast(4.5, contrast(c.onSurface, tone.surface), "$name 箱$i の本文")
+                assertAtLeast(4.5, contrast(c.readingAccent, tone.surface), "$name 箱$i のリンク")
+                assertAtLeast(4.5, contrast(c.onSurfaceSubtle, tone.surface), "$name 箱$i の引用の字")
+            }
+        }
+    }
+
+    /**
      * ダークの読む画面は夜の紺（→ features/note_typesetting.md §5.6）。場 < 紙 < 紙の上と場に置く部品、の順に明るくする。
      * コードの窓だけはこの順の外で、紙より暗い（判断14 → `コードの窓の字と札は窓の上で読める`）。
      */
@@ -524,7 +540,8 @@ class AppColorContrastTest {
         val paper = relativeLuminance(c.notePaper.fresh)
         c.readingGroundPaleStops.forEach { assertTrue("場 $it は紙より暗い", relativeLuminance(it) < paper) }
         val parts = listOf("再会カード" to c.readingCard, "タグの札" to c.readingChip, "番号の札" to c.readingBadge) +
-            c.calloutFaces.all.mapIndexed { i, tone -> "コールアウトの面$i" to tone.surface }
+            c.calloutFaces.all.mapIndexed { i, tone -> "コールアウトの面$i" to tone.surface } +
+            c.formBoxes.all.mapIndexed { i, tone -> "技術書の箱$i" to tone.surface }
         parts.forEach { (name, color) -> assertTrue("$name は紙より明るい", relativeLuminance(color) > paper) }
         assertTrue("起動の画面と冊子の地は変えない", c.readingGradientStops != c.readingGroundPaleStops)
     }

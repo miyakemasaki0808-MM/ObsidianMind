@@ -5,6 +5,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.domain.FormBox
+import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormPart
+import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.isLeadParagraph
@@ -129,9 +133,23 @@ class MarkdownBodyStyleTest {
     @Test
     fun `リード文は本文の最初のブロックが段落のときだけ`() {
         val paragraph = MarkdownBlock.Paragraph("起きてから家を出るまで")
-        assertTrue(isLeadParagraph(0, paragraph))
-        assertFalse("2つ目の段落はリード文にしない", isLeadParagraph(1, paragraph))
-        assertFalse("最初が見出しならリード文は無い", isLeadParagraph(0, MarkdownBlock.Heading(2, "うまくいった週")))
-        assertFalse(isLeadParagraph(0, MarkdownBlock.CodeBlock("print(1)")))
+        assertTrue(isLeadParagraph(0, paragraph, FormPart.Plain))
+        assertFalse("2つ目の段落はリード文にしない", isLeadParagraph(1, paragraph, FormPart.Plain))
+        assertFalse("最初が見出しならリード文は無い", isLeadParagraph(0, MarkdownBlock.Heading(2, "うまくいった週"), FormPart.Plain))
+        assertFalse(isLeadParagraph(0, MarkdownBlock.CodeBlock("print(1)"), FormPart.Plain))
+    }
+
+    @Test
+    fun `目的の箱の中の段落は、本文のどこにあってもリード文に組む`() {
+        val inBox = FormPart(FormRole.BoxLead, FormBox(FormBoxKind.Purpose, first = false, last = true))
+        assertTrue(isLeadParagraph(3, MarkdownBlock.Paragraph("番号も一緒に受け取る。"), inBox))
+        assertFalse("段落でなければ役があってもリード文にしない", isLeadParagraph(3, MarkdownBlock.Heading(2, "目的"), inBox))
+    }
+
+    @Test
+    fun `箱の角はプレートより小さく、コードの枠より大きい`() {
+        assertTrue(MarkdownBodyStyle.FormBoxCorner > MarkdownBodyStyle.CodeWindowCorner)
+        assertTrue(MarkdownBodyStyle.FormBoxCorner > MarkdownBodyStyle.CalloutCorner)
+        assertTrue("プレート（ReadingSurfaceShape の 16dp）より小さい", MarkdownBodyStyle.FormBoxCorner < 16.dp)
     }
 }

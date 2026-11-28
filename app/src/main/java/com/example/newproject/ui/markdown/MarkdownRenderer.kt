@@ -91,6 +91,14 @@ import com.example.newproject.ui.theme.CodeWindowRule
 import com.example.newproject.ui.theme.CodeWindowLabel
 import com.example.newproject.ui.theme.CodeWindow
 import com.example.newproject.ui.theme.OnSurface
+import com.example.newproject.ui.theme.FormBoxes
+import com.example.newproject.ui.theme.FormBoxTone
+import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormPart
+import com.example.newproject.domain.FormRole
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
 
 @Composable
 internal fun MarkdownNoteContent(
@@ -121,11 +129,14 @@ internal fun MarkdownNoteContent(
     columnInset: Dp = 0.dp,
     // 本文の末尾に並べるタグの札（→ NoteTagRow）。**最後のブロックと同じ項目の中に置き、一覧の項目を増やさない** —
     // 項目の番号はブロックの番号として節の判定・進捗の報告・末尾の余白が読むので、ブロックでない項目を足すと番号の外を指す。
-    tags: List<String> = emptyList()
+    tags: List<String> = emptyList(),
+    // ブロックごとの型の部品の役（→ NoteSectionModel.formParts）。[precomputedBlocks] と同じ解析から渡す。長さが合わなければ使わない。
+    formParts: List<FormPart> = emptyList()
 ) {
     val blocks = remember(content, precomputedBlocks) {
         precomputedBlocks ?: parseMarkdownBlocks(content)
     }
+    val parts = formParts.takeIf { it.size == blocks.size }
     // リンクの装飾は文字列ごとに覚えるので、口は作り直さずに中身だけ差し替える。
     val currentOnLink by rememberUpdatedState(onLink)
     val linkTaps = remember(onLink != null) { if (onLink != null) NoteLinkTaps { currentOnLink?.invoke(it) } else null }
@@ -178,14 +189,15 @@ internal fun MarkdownNoteContent(
                     verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing)
                 ) {
                     items(blocks.size) { i ->
+                        val part = parts?.get(i) ?: FormPart.Plain
                         if (i == blocks.lastIndex && tags.isNotEmpty()) {
                             Column {
-                                MarkdownBlockItem(blocks, i, headingAccessory, imageLoader, imageMeasurements)
+                                MarkdownBlockItem(blocks, i, part, headingAccessory, imageLoader, imageMeasurements)
                                 Spacer(modifier = Modifier.height(MarkdownBodyStyle.BlockSpacing))
                                 NoteTagRow(tags)
                             }
                         } else {
-                            MarkdownBlockItem(blocks, i, headingAccessory, imageLoader, imageMeasurements)
+                            MarkdownBlockItem(blocks, i, part, headingAccessory, imageLoader, imageMeasurements)
                         }
                     }
                 }
@@ -194,26 +206,62 @@ internal fun MarkdownNoteContent(
     }
 }
 
-/** 本文の一覧の1項目。[i] 番目のブロックを描く。 */
+/**
+ * 本文の一覧の1項目。[i] 番目のブロックを、型の部品の役 [part] で描く。
+ * 箱に入るブロックは箱の切れ端の中に描く。縦の流しでは箱のブロックが続けて並ぶので、箱の終わりでなければ下のブロックの間を面で埋める。
+ */
 @Composable
 private fun MarkdownBlockItem(
     blocks: List<MarkdownBlock>,
     i: Int,
+    part: FormPart,
+    headingAccessory: (@Composable (blockIndex: Int) -> Unit)?,
+    imageLoader: NoteImageLoader?,
+    imageMeasurements: NoteImageMeasurements?
+) {
+    val box = part.box
+    if (box == null) {
+        MarkdownBlockBody(blocks, i, part, headingAccessory, imageLoader, imageMeasurements)
+    } else {
+        FormBoxSlice(
+            kind = box.kind,
+            top = box.first,
+            bottom = box.last,
+            fillBelow = if (box.last) 0.dp else MarkdownBodyStyle.BlockSpacing
+        ) {
+            MarkdownBlockBody(blocks, i, part, headingAccessory, imageLoader, imageMeasurements)
+        }
+    }
+}
+
+@Composable
+private fun MarkdownBlockBody(
+    blocks: List<MarkdownBlock>,
+    i: Int,
+    part: FormPart,
     headingAccessory: (@Composable (blockIndex: Int) -> Unit)?,
     imageLoader: NoteImageLoader?,
     imageMeasurements: NoteImageMeasurements?
 ) {
     when (val block = blocks[i]) {
-        is MarkdownBlock.Heading       -> if (headingAccessory == null) {
-            MarkdownHeading(block)
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { MarkdownHeading(block) }
-                // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。
-                DisableSelection { headingAccessory(i) }
+        is MarkdownBlock.Heading       -> {
+            val boxKind = part.box?.kind
+            val heading: @Composable () -> Unit = if (part.role == FormRole.BoxLabel && boxKind != null) {
+                { MarkdownBoxLabel(rememberInline(block.text), boxKind) }
+            } else {
+                { MarkdownHeading(block) }
+            }
+            if (headingAccessory == null) {
+                heading()
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) { heading() }
+                    // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。
+                    DisableSelection { headingAccessory(i) }
+                }
             }
         }
-        is MarkdownBlock.Paragraph     -> MarkdownParagraph(block.text, lead = isLeadParagraph(i, block))
+        is MarkdownBlock.Paragraph     -> MarkdownParagraph(block.text, lead = isLeadParagraph(i, block, part))
         is MarkdownBlock.Image         -> MarkdownImage(block, imageLoader, imageMeasurements)
         is MarkdownBlock.ListBlock     -> MarkdownList(block.items)
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
@@ -264,6 +312,64 @@ internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Mo
             style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level))
         )
     }
+}
+
+/** 箱の頭の小さな言葉（目的の見出し）。見出しの上の余白と藍の線は付けない。見開きの計測（`measureSpreadBlock`）も同じ書式で測る。 */
+@Composable
+internal fun MarkdownBoxLabel(text: AnnotatedString, kind: FormBoxKind) {
+    Text(text = text, color = formBoxTone(kind).title, style = LocalTextStyle.current.merge(MarkdownBodyStyle.BoxLabel))
+}
+
+/**
+ * 型の部品の箱の切れ端（→ features/note_typesetting.md 判断19）。[top]・[bottom] なら箱の端で、角を丸めて上・下の余白を持つ。
+ * [fillBelow] は切れ端の下へ面を伸ばす高さで、次の切れ端までのブロックの間を埋める（箱の終わりと見開きのページの最後の切れ端では 0）。
+ * 左右の余白はどの切れ端も持つ。見開きの計測（`measureSpreadBlock`）は同じ値で幅と端の高さを測る。
+ * 面は飾りなので、伸ばした分は並べ方の寸法に入らない（描くだけ）。
+ */
+@Composable
+internal fun FormBoxSlice(kind: FormBoxKind, top: Boolean, bottom: Boolean, fillBelow: Dp, content: @Composable () -> Unit) {
+    val color = formBoxTone(kind).surface
+    val vertical = MarkdownBodyStyle.formBoxPaddingVertical(kind)
+    val horizontal = MarkdownBodyStyle.formBoxPaddingHorizontal(kind)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                // 間はブロックの間（spacedBy は画素へ丸める）と同じ画素で埋め、継ぎ目に髪の毛ほどの隙間が出ないよう1画素重ねる。
+                val below = if (fillBelow > 0.dp) fillBelow.roundToPx() + 1f else 0f
+                val r = CornerRadius(MarkdownBodyStyle.FormBoxCorner.toPx())
+                val path = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height + below,
+                            topLeftCornerRadius = if (top) r else CornerRadius.Zero,
+                            topRightCornerRadius = if (top) r else CornerRadius.Zero,
+                            bottomRightCornerRadius = if (bottom) r else CornerRadius.Zero,
+                            bottomLeftCornerRadius = if (bottom) r else CornerRadius.Zero
+                        )
+                    )
+                }
+                drawPath(path, color)
+            }
+            .padding(
+                start = horizontal,
+                end = horizontal,
+                top = if (top) vertical else 0.dp,
+                bottom = if (bottom) vertical else 0.dp
+            )
+    ) {
+        content()
+    }
+}
+
+/** 箱の種類の色。 */
+@Composable
+@ReadOnlyComposable
+internal fun formBoxTone(kind: FormBoxKind): FormBoxTone = when (kind) {
+    FormBoxKind.Purpose -> FormBoxes.purpose
 }
 
 @Composable
