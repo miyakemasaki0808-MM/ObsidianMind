@@ -263,7 +263,10 @@ private fun MarkdownBlockBody(
         }
         is MarkdownBlock.Paragraph     -> MarkdownParagraph(block.text, lead = isLeadParagraph(i, block, part))
         is MarkdownBlock.Image         -> MarkdownImage(block, imageLoader, imageMeasurements)
-        is MarkdownBlock.ListBlock     -> MarkdownList(block.items)
+        is MarkdownBlock.ListBlock     -> when (val role = part.role) {
+            is FormRole.Glossary -> MarkdownGlossary(block.items, role)
+            else -> MarkdownList(block.items)
+        }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
         is MarkdownBlock.HorizontalRule -> MarkdownHorizontalRule()
         is MarkdownBlock.Blockquote    -> MarkdownBlockquote(block.content)
@@ -644,13 +647,34 @@ internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false) {
     MarkdownListRows(items.map { MarkdownListRow(it, rememberInline(it.text), showMarker = true) }, quoted)
 }
 
+/** 用語集（→ [glossaryText]）。項目ごとに語の行と説明の行を組み、点は付けない。 */
+@Composable
+internal fun MarkdownGlossary(items: List<ListItem>, role: FormRole.Glossary) {
+    val accent = ReadingAccent
+    MarkdownListRows(
+        items.mapIndexed { i, item ->
+            val text = rememberInline(item.text)
+            val split = role.splits[i]
+            MarkdownListRow(item, remember(text, split, accent) { glossaryText(text, split, accent) }, showMarker = true)
+        },
+        glossary = true
+    )
+}
+
 /** リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。 */
 internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean)
 
+/** [glossary] なら用語集で、記号を置かず、項目の間を [MarkdownBodyStyle.GlossaryItemSpacing] だけ空ける（見開きの計測も同じ）。 */
 @Composable
-internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false) {
+internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, glossary: Boolean = false) {
     val style = LocalTextStyle.current.merge(listTextStyle(quoted))
     val textColor = if (quoted) OnSurfaceSubtle else OnSurface
+    if (glossary) {
+        Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.GlossaryItemSpacing)) {
+            rows.forEach { row -> Text(text = row.text, color = textColor, style = style) }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.ListItemSpacing)) {
         rows.forEach { row ->
             val item = row.item

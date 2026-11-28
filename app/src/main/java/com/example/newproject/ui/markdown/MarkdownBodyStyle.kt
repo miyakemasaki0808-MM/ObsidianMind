@@ -226,6 +226,14 @@ internal object MarkdownBodyStyle {
         lineBreak = LineBreak.Simple
     )
 
+    /**
+     * 用語集（関連知識の `**語**: 説明` → features/note_typesetting.md §5.10）。語は藍の太字の行、説明は本文の書式の行。
+     * 語と説明は**1つの文字列の2つの段落**として組む（→ [glossaryText]）。字を変えないので、選択のコピーと見開きの割り方は今の箇条と同じに数える。
+     */
+    val GlossaryTermSize = 14.sp
+    val GlossaryTermLineHeight = 22.sp
+    val GlossaryItemSpacing: Dp = 10.dp
+
     val RuleThickness: Dp = 1.dp
     val RuleVerticalPadding: Dp = 8.dp
 

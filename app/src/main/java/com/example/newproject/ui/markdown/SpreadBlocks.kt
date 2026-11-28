@@ -67,7 +67,9 @@ internal sealed interface SpreadBlockRender {
         val items: List<ListItem>,
         val texts: List<AnnotatedString>,
         val offsets: List<Int>,
-        val quoted: Boolean = false
+        val quoted: Boolean = false,
+        /** 用語集（→ [glossaryText]）。[texts] は語と説明を組み分けた文字で、記号を置かない。 */
+        val glossary: Boolean = false
     ) : SpreadBlockRender
 
     /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。 */
@@ -119,8 +121,11 @@ internal fun measureSpreadBlock(
 ): MeasuredSpreadBlock {
     val box = part.box
     val widthPx = box?.let { MarkdownBodyStyle.formBoxInnerWidthPx(inputs.textWidthPx, it.kind, inputs.density) } ?: inputs.textWidthPx
-    val measured = if (block is MarkdownBlock.Heading && box != null && (part.role == FormRole.BoxLabel || part.role == FormRole.BoxHeading)) {
-        measureBoxHead(block, part.role, box.kind, inputs, widthPx)
+    val role = part.role
+    val measured = if (block is MarkdownBlock.Heading && box != null && (role == FormRole.BoxLabel || role == FormRole.BoxHeading)) {
+        measureBoxHead(block, role, box.kind, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role is FormRole.Glossary) {
+        measureGlossary(block, role, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -133,6 +138,18 @@ internal fun measureSpreadBlock(
     }
     return MeasuredSpreadBlock(spread, measured.render, part)
 }
+
+/** 用語集を測る（描く側の [MarkdownGlossary] と同じ文字と書式）。記号の幅と間を引かず、項目の間を用語集の間で数える。 */
+private fun measureGlossary(block: MarkdownBlock.ListBlock, role: FormRole.Glossary, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
+    with(inputs) {
+        val texts = block.items.mapIndexed { i, item -> glossaryText(inline(item.text), role.splits[i], colors.link) }
+        val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+        val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, widthPx).spreadLines(offsets[i]) }
+        MeasuredSpreadBlock(
+            listSpreadBlock(itemLines, px(MarkdownBodyStyle.GlossaryItemSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+            SpreadBlockRender.ListItems(block.items, texts, offsets, glossary = true)
+        )
+    }
 
 /**
  * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownBoxLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
@@ -445,7 +462,8 @@ internal fun SpreadSliceView(
                     showMarker = slice.charStart <= start
                 )
             },
-            render.quoted
+            render.quoted,
+            render.glossary
         )
 
         is SpreadBlockRender.QuoteLines -> MarkdownQuoteLines(

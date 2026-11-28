@@ -1,6 +1,9 @@
 package com.example.newproject.domain
 
+import com.example.newproject.domain.markdown.ListItem
+import com.example.newproject.domain.markdown.ListMarker
 import com.example.newproject.domain.markdown.MarkdownBlock
+import com.example.newproject.domain.markdown.inlineVisibleText
 import com.example.newproject.model.NoteForm
 
 /**
@@ -30,9 +33,18 @@ internal sealed interface FormRole {
     /** 箱の頭の見出し。段の大きさのまま、上の余白と藍の線を付けず、字を箱の色にする。 */
     data object BoxHeading : FormRole
 
+    /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
+    data class Glossary(val splits: List<GlossarySplit>) : FormRole
+
     /** リード文の書式で組む段落。 */
     data object BoxLead : FormRole
 }
+
+/**
+ * 用語集の1項目の切れ目。**表示の文字（記法を消した文字 → [inlineVisibleText]）で数える。**
+ * [termEnd] までが語、[descStart] からが説明で、間は区切り（`: `・`：`）。区切りは文字として残し、描かない。
+ */
+internal data class GlossarySplit(val termEnd: Int, val descStart: Int)
 
 /** 箱の種類。 */
 internal enum class FormBoxKind {
@@ -65,6 +77,7 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
         when {
             word == PURPOSE_WORD -> placePurposeBox(blocks, parts, start, end)
             word.startsWith(CAUTION_WORD) -> placeCautionBox(blocks, parts, start, end)
+            word == GLOSSARY_WORD -> placeGlossaries(blocks, parts, start, sectionEnd(blocks, start, heading.level))
         }
     }
     return parts
@@ -97,6 +110,32 @@ private fun placeCautionBox(blocks: List<MarkdownBlock>, parts: MutableList<Form
     }
 }
 
+/** 関連知識の節の中で、どの項目も `**語**: 説明` の形の箇条を用語集にする。1つでも形の違う項目があれば、その箇条は今の箇条のまま。 */
+private fun placeGlossaries(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    for (index in start + 1 until end) {
+        val list = blocks[index] as? MarkdownBlock.ListBlock ?: continue
+        val splits = list.items.map(::glossarySplitOf)
+        if (splits.isEmpty() || null in splits) continue
+        parts[index] = parts[index].copy(role = FormRole.Glossary(splits.filterNotNull()))
+    }
+}
+
+/**
+ * 用語集の項目なら、語と説明の切れ目。段を持たない点の項目で、`**語**: 説明`（`：` も可）の形のときだけ。
+ * **切れ目は表示の文字で、語・区切り・説明を別々に表示の文字にしてつないだものが、項目全体の表示の文字と一致するときだけ返す** —
+ * 一致しなければ描く側の文字の上で切れ目がずれるので、当てない。
+ */
+internal fun glossarySplitOf(item: ListItem): GlossarySplit? {
+    if (item.depth != 0 || item.checked != null || item.marker !is ListMarker.Bullet) return null
+    val match = GlossaryItem.matchEntire(item.text) ?: return null
+    val term = inlineVisibleText("**" + match.groupValues[1] + "**")
+    val separator = match.groupValues[2]
+    if (term.isEmpty() || inlineVisibleText(item.text) != term + separator + inlineVisibleText(match.groupValues[3])) return null
+    return GlossarySplit(termEnd = term.length, descStart = term.length + separator.length)
+}
+
+private val GlossaryItem = Regex("^\\*\\*(.+?)\\*\\*(\\s*[:：]\\s*)(\\S.*)$")
+
 /** [start] の見出しの節の終わり（同じか浅い段の次の見出し、無ければ本文の末尾）。`buildNoteSectionModel` と同じ区切り方。 */
 private fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
     (start + 1 until blocks.size).firstOrNull { (blocks[it] as? MarkdownBlock.Heading)?.level?.let { next -> next <= level } == true }
@@ -125,3 +164,5 @@ private const val PURPOSE_WORD = "目的"
 
 /** 「注意点（シニアエンジニアからのコードレビュー）」のように後ろに続く見出しも当てる。 */
 private const val CAUTION_WORD = "注意点"
+
+private const val GLOSSARY_WORD = "関連知識"

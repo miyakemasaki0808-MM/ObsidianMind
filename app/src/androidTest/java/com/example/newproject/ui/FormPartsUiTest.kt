@@ -16,6 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
@@ -33,13 +34,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 技術書の箱の見開きの計測が、描画（箱の切れ端の左右と端の余白）と合うこと（→ docs/dev/features/note_typesetting.md 判断19）。
+ * 技術書の部品（箱・用語集）の見開きの計測が、描画と合うこと（→ docs/dev/features/note_typesetting.md §5.10・判断19）。
  * 密度 2.75 では箱の上下の余白14dpが38.5px、左右の余白16dpが44pxになる。リード文の1行がちょうど入る幅の境い目を作り、
  * ページごとの描いた高さが計測した切れ端の高さの合計と合うかを見る（1行ぶんの違いは数十画素なので、3画素までは許す）。
  * 1つのテストで `setContent` は1回しか呼べないので、場合ごとにテストを分ける。
  */
 @RunWith(AndroidJUnit4::class)
-class FormBoxUiTest {
+class FormPartsUiTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -73,13 +74,21 @@ class FormBoxUiTest {
         assertTrue("箱が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex <= 2 } } > 1)
     }
 
+    /** 用語集は語と説明を1つの文字の2つの段落で組む。項目の途中でページが割れても、語の行の高さと項目の間が計測と合う。 */
+    @Test
+    fun 用語集がページをまたいでも_ページごとの計測と描画が合う() {
+        val glossary = "## 📚 関連知識\n- **`zip()`**: $lead$lead$lead\n- **range(len(x))**：$lead\n- **enumerate**: $lead$lead\n\n```python\nprint(1)\n```"
+        val pages = assertPagesMatch(glossary, kind = null, shift = -1, pageHeightDp = 100)
+        assertTrue("用語集が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
     /**
-     * 本文の幅を、[kind] の箱の中にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
+     * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。
      */
-    private fun assertPagesMatch(body: String, kind: FormBoxKind, shift: Int, pageHeightDp: Int): List<SpreadPage> {
+    private fun assertPagesMatch(body: String, kind: FormBoxKind?, shift: Int, pageHeightDp: Int): List<SpreadPage> {
         val model = buildNoteSectionModel(body)
-        assertTrue("箱に当たっていない", model.formParts.any { it.box?.kind == kind })
+        assertTrue("部品に当たっていない", model.formParts.any { if (kind == null) it.role is FormRole.Glossary else it.box?.kind == kind })
         var pages: List<SpreadPage> = emptyList()
         var measuredBlocks: List<MeasuredSpreadBlock> = emptyList()
         var spacing = 0f
@@ -92,7 +101,7 @@ class FormBoxUiTest {
                 val widthPx = remember {
                     with(current) {
                         val line = measurer.measure(AnnotatedString(lead + lead), style.merge(MarkdownBodyStyle.Lead), density = current).size.width
-                        line + MarkdownBodyStyle.formBoxPaddingHorizontal(kind).roundToPx() * 2 + shift
+                        line + (kind?.let { MarkdownBodyStyle.formBoxPaddingHorizontal(it).roundToPx() * 2 } ?: 0) + shift
                     }
                 }
                 val pageHeight = with(current) { pageHeightDp.toFloat() * density }

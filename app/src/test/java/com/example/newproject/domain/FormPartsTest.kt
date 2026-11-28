@@ -122,6 +122,37 @@ class FormPartsTest {
     }
 
     @Test
+    fun `関連知識の語と説明の箇条は用語集になり、切れ目は表示の文字で数える`() {
+        val body = "## 📚 関連知識\n- **`nonlocal`**: クロージャ内で外側の変数を書き換える\n- **カリー化**：引数を1つずつ取る関数の連鎖\n\n## 📶レベル\n🔰 Beginner"
+        val parts = partsOf(body)
+        // 「nonlocal: …」の「nonlocal」までが語、「: 」が区切り。全角の「：」は区切りの1文字。
+        assertEquals(
+            FormPart(FormRole.Glossary(listOf(GlossarySplit(termEnd = 8, descStart = 10), GlossarySplit(termEnd = 4, descStart = 5)))),
+            parts[1]
+        )
+        assertEquals(FormPart.Plain, parts[0])
+    }
+
+    @Test
+    fun `形の違う項目が1つでもあるか、段のある項目や関連知識の外の箇条は用語集にしない`() {
+        val mixed = "## 関連知識\n- **zip()**: 2つのリストを同時に回す\n- range(len(x)) は古い書き方"
+        assertEquals(FormPart.Plain, partsOf(mixed)[1])
+        val nested = "## 関連知識\n- **zip()**: 2つを回す\n  - **a**: 入れ子"
+        assertEquals(FormPart.Plain, partsOf(nested)[1])
+        val elsewhere = "## ユースケース\n- **zip()**: 2つのリストを同時に回す"
+        assertEquals(FormPart.Plain, partsOf(elsewhere)[1])
+        val noDescription = "## 関連知識\n- **zip()**:"
+        assertEquals(FormPart.Plain, partsOf(noDescription)[1])
+        assertEquals(FormPart.Plain, partsOf("## 関連知識\n- **zip()**: 回す", NoteForm.Standard)[1])
+    }
+
+    @Test
+    fun `関連知識の小見出しの下の箇条も節の中なら用語集になる`() {
+        val parts = partsOf("## 関連知識\n### 標準関数\n- **zip()**: 2つを回す")
+        assertTrue(parts[2].role is FormRole.Glossary)
+    }
+
+    @Test
     fun `リンクだけの段落はリンク1つだけで他の字を持たない`() {
         assertTrue(isLinkOnly("[[0500_000F - Pythonコードレシピ|目次へ戻る]]"))
         assertTrue(isLinkOnly("  [目次](index.md) "))
