@@ -75,6 +75,15 @@ class FormPartsUiTest {
         assertTrue("箱が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex <= 2 } } > 1)
     }
 
+    /** 注意点の箱がページより高い表の行で終わる。行を割った切れ端のうち、最後の切れ端だけが箱の下の余白を持つ。 */
+    @Test
+    fun 注意点の箱の末尾の高い表の行を割っても_ページごとの計測と描画が合う() {
+        val long = List(10) { lead }.joinToString("")
+        val caution = "```python\nprint(1)\n```\n\n## 注意点\n| 手法 | 気をつけること |\n|---|---|\n| remember | $long |"
+        val pages = assertPagesMatch(caution, FormBoxKind.Caution, shift = 0, pageHeightDp = 160)
+        assertTrue("表の行が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 2 } } > 1)
+    }
+
     /** 用語集は語と説明を1つの文字の2つの段落で組む。項目の途中でページが割れても、語の行の高さと項目の間が計測と合う。 */
     @Test
     fun 用語集がページをまたいでも_ページごとの計測と描画が合う() {

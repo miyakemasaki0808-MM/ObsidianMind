@@ -33,11 +33,11 @@ import com.example.newproject.ui.screen.SpreadBlock
 import com.example.newproject.ui.screen.SpreadLine
 import com.example.newproject.ui.screen.SpreadSlice
 import com.example.newproject.ui.screen.SpreadTableRow
-import com.example.newproject.ui.screen.splitTableRow
 import com.example.newproject.ui.screen.spreadKeepOf
 import com.example.newproject.ui.screen.withKeep
 import com.example.newproject.ui.screen.withBoxEdges
 import com.example.newproject.ui.screen.unitCount
+import com.example.newproject.ui.screen.chunks
 import kotlin.math.roundToInt
 
 // 本文の見開き — ブロックを描画と同じ書式で測り、ページの切れ端を描く（→ features/note_spread.md §5・§8 判断5・判断8）。
@@ -589,7 +589,7 @@ internal fun spreadTableLines(
     slice: SpreadSlice,
     fitHeightPx: Float
 ): List<SpreadTableLine> {
-    val units = table.rows.flatMapIndexed { row, spreadRow -> splitTableRow(spreadRow, fitHeightPx).map { row to it } }
+    val units = table.chunks(fitHeightPx)
     return units.subList(slice.unitStart, slice.unitEnd).map { (row, chunk) ->
         SpreadTableLine(
             header = row == 0,
