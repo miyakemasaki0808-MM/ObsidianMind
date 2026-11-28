@@ -48,9 +48,9 @@ internal class NotePaperTones(
 internal class FormBoxTone(val surface: Color, val title: Color)
 
 /** 箱の色。目的は藍、注意点は黄土。 */
-internal class FormBoxTones(val purpose: FormBoxTone) {
+internal class FormBoxTones(val purpose: FormBoxTone, val caution: FormBoxTone) {
     /** 検査が全種類を見るための一覧。 */
-    val all: List<FormBoxTone> get() = listOf(purpose)
+    val all: List<FormBoxTone> get() = listOf(purpose, caution)
 }
 
 /** コールアウトの面の1種類。[surface] は紙に敷く薄い面、[title] は頭の線画と言葉の色。 */

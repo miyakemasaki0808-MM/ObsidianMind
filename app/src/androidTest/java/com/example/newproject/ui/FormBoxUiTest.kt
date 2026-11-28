@@ -50,27 +50,36 @@ class FormBoxUiTest {
 
     @Test
     fun リード文の1行がちょうど入る幅より1画素狭いと_計測も描画も折り返す() {
-        assertPagesMatch(shift = -1, pageHeightDp = 2000)
+        assertPagesMatch(note, FormBoxKind.Purpose, shift = -1, pageHeightDp = 2000)
     }
 
     @Test
     fun リード文の1行がちょうど入る幅では_計測も描画も1行にする() {
-        assertPagesMatch(shift = 0, pageHeightDp = 2000)
+        assertPagesMatch(note, FormBoxKind.Purpose, shift = 0, pageHeightDp = 2000)
     }
 
     /** 箱がページをまたぐと、前のページの最後の切れ端は閉じず、次のページの頭の切れ端は余白を持たない。それでも高さが合う。 */
     @Test
     fun 箱がページをまたいでも_ページごとの計測と描画が合う() {
-        val pages = assertPagesMatch(shift = -1, pageHeightDp = 90)
+        val pages = assertPagesMatch(note, FormBoxKind.Purpose, shift = -1, pageHeightDp = 90)
+        assertTrue("箱が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex <= 2 } } > 1)
+    }
+
+    /** 注意点の箱は頭の見出しを段の大きさで組み、上の余白と線を持たない。中の箇条とコードが割れても高さが合う。 */
+    @Test
+    fun 注意点の箱がページをまたいでも_ページごとの計測と描画が合う() {
+        val caution = "## ⚠️ 注意点\n- $lead$lead$lead\n- $lead\n\n```python\nfor i, name in enumerate(items):\n    print(i, name)\n```\n\n[[目次|目次へ戻る]]"
+        val pages = assertPagesMatch(caution, FormBoxKind.Caution, shift = -1, pageHeightDp = 110)
         assertTrue("箱が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex <= 2 } } > 1)
     }
 
     /**
-     * 本文の幅を、箱の中にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で組む。
+     * 本文の幅を、[kind] の箱の中にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。
      */
-    private fun assertPagesMatch(shift: Int, pageHeightDp: Int): List<SpreadPage> {
-        val model = buildNoteSectionModel(note)
+    private fun assertPagesMatch(body: String, kind: FormBoxKind, shift: Int, pageHeightDp: Int): List<SpreadPage> {
+        val model = buildNoteSectionModel(body)
+        assertTrue("箱に当たっていない", model.formParts.any { it.box?.kind == kind })
         var pages: List<SpreadPage> = emptyList()
         var measuredBlocks: List<MeasuredSpreadBlock> = emptyList()
         var spacing = 0f
@@ -83,7 +92,7 @@ class FormBoxUiTest {
                 val widthPx = remember {
                     with(current) {
                         val line = measurer.measure(AnnotatedString(lead + lead), style.merge(MarkdownBodyStyle.Lead), density = current).size.width
-                        line + MarkdownBodyStyle.formBoxPaddingHorizontal(FormBoxKind.Purpose).roundToPx() * 2 + shift
+                        line + MarkdownBodyStyle.formBoxPaddingHorizontal(kind).roundToPx() * 2 + shift
                     }
                 }
                 val pageHeight = with(current) { pageHeightDp.toFloat() * density }

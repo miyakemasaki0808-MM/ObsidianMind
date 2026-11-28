@@ -205,7 +205,8 @@ internal val LightAppColors = AppColorScheme(
         caution = CalloutFaceTone(surface = Color(0xFFFBF3E2), title = Color(0xFF8A6414))
     ),
     formBoxes = FormBoxTones(
-        purpose = FormBoxTone(surface = Color(0xFFF3F1FF), title = Color(0xFF6054DE))
+        purpose = FormBoxTone(surface = Color(0xFFF3F1FF), title = Color(0xFF6054DE)),
+        caution = FormBoxTone(surface = Color(0xFFFBF3E2), title = Color(0xFF8A6414))
     ),
     errorText = Color(0xFFCC0000),
     errorSurface = Color(0xFFCC0000),
@@ -317,7 +318,8 @@ internal val DarkAppColors = AppColorScheme(
         caution = CalloutFaceTone(surface = Color(0xFF2E2614), title = Color(0xFFE3B85A))
     ),
     formBoxes = FormBoxTones(
-        purpose = FormBoxTone(surface = Color(0xFF1C2244), title = Color(0xFFA79EFF))
+        purpose = FormBoxTone(surface = Color(0xFF1C2244), title = Color(0xFFA79EFF)),
+        caution = FormBoxTone(surface = Color(0xFF2E2614), title = Color(0xFFE3B85A))
     ),
     errorText = Color(0xFFFF6B6B),
     // 暗所の赤は明るいので、その上に載る文字は黒。白のままだと 2.78 まで落ちる。

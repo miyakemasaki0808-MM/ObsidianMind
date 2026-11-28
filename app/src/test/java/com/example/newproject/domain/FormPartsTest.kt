@@ -80,6 +80,47 @@ class FormPartsTest {
         assertTrue("cssclasses で型を変えると役も変わる", asStandard.formParts.all { it == FormPart.Plain })
     }
 
+    private fun caution(index: Int, end: Int) = FormPart(
+        role = if (index == 0) FormRole.BoxHeading else FormRole.Plain,
+        box = FormBox(FormBoxKind.Caution, first = index == 0, last = index == end - 1)
+    )
+
+    @Test
+    fun `注意点の節は見出しを箱の頭にして、中の部品を役なしのまま箱に入れ、目次へ戻るリンクは外に出す`() {
+        val body = """
+            ## ⚠️ 注意点（シニアエンジニアからのコードレビュー）
+            ### なぜこう直したか
+            - 接続を閉じる
+            ```python
+            con.close()
+            ```
+            > 「突然止まった」
+
+            [[0500_000F - Pythonコードレシピ|目次へ戻る]]
+        """.trimIndent()
+        val parts = partsOf(body)
+        assertEquals((0 until 5).map { caution(it, end = 5) } + FormPart.Plain, parts)
+    }
+
+    @Test
+    fun `注意点の箱は同じか浅い段の次の見出しで終わる`() {
+        val parts = partsOf("## 注意点\n- 変数のスコープに注意\n\n## 補足\n本文")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain, FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `注意点で始まらない語と、画像を含む節と、中身の無い節は箱にしない`() {
+        assertTrue(partsOf("## ⚠️ 解説・注意点\n- 本文").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 注意点\n- 本文\n\n![[図.png]]").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 注意点\n[[目次]]").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `箱は重ねない — 注意点の中の目的の小見出しは箱にしない`() {
+        val parts = partsOf("## 注意点\n- 本文\n\n### 目的\n本文")
+        assertEquals((0 until 4).map { caution(it, end = 4) }, parts)
+    }
+
     @Test
     fun `リンクだけの段落はリンク1つだけで他の字を持たない`() {
         assertTrue(isLinkOnly("[[0500_000F - Pythonコードレシピ|目次へ戻る]]"))

@@ -246,10 +246,10 @@ private fun MarkdownBlockBody(
     when (val block = blocks[i]) {
         is MarkdownBlock.Heading       -> {
             val boxKind = part.box?.kind
-            val heading: @Composable () -> Unit = if (part.role == FormRole.BoxLabel && boxKind != null) {
-                { MarkdownBoxLabel(rememberInline(block.text), boxKind) }
-            } else {
-                { MarkdownHeading(block) }
+            val heading: @Composable () -> Unit = when {
+                part.role == FormRole.BoxLabel && boxKind != null -> { { MarkdownBoxLabel(rememberInline(block.text), boxKind) } }
+                part.role == FormRole.BoxHeading && boxKind != null -> { { MarkdownHeading(block, boxHead = boxKind) } }
+                else -> { { MarkdownHeading(block) } }
             }
             if (headingAccessory == null) {
                 heading()
@@ -285,17 +285,29 @@ private fun rememberInline(text: String): AnnotatedString {
     return remember(text, colors, linkTaps) { inlineMarkdown(text, colors, linkTaps) }
 }
 
+/** [boxHead] があれば、その箱の頭の見出しとして描く（→ [MarkdownHeadingText]）。 */
 @Composable
-internal fun MarkdownHeading(block: MarkdownBlock.Heading) {
-    MarkdownHeadingText(block.level, rememberInline(block.text))
+internal fun MarkdownHeading(block: MarkdownBlock.Heading, boxHead: FormBoxKind? = null) {
+    MarkdownHeadingText(block.level, rememberInline(block.text), boxHead = boxHead)
 }
 
 /**
  * 見出しの文字。見開きは割った切れ端（[text] の一部）をこれで描く。
  * 文字より上に積む高さ（上の余白・線・線の下の間）は、見開きの計測が [MarkdownBodyStyle.headingSpaceAbovePx] で同じだけ足す。
+ * [boxHead] があれば箱の頭の見出しで、箱の上の余白が見出しの上の余白の代わりになるので、上の余白と線を付けず字を箱の色にする
+ * （見開きの計測も上に何も足さない）。
  */
 @Composable
-internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Modifier = Modifier) {
+internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Modifier = Modifier, boxHead: FormBoxKind? = null) {
+    if (boxHead != null) {
+        Text(
+            text = text,
+            color = formBoxTone(boxHead).title,
+            style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level)),
+            modifier = modifier
+        )
+        return
+    }
     Column(modifier = modifier.padding(top = MarkdownBodyStyle.headingTopPadding(level))) {
         if (MarkdownBodyStyle.hasHeadingMark(level)) {
             // 線は飾りなので、読み上げと選択のコピーに入れない（Box は文字を持たない）。
@@ -370,6 +382,7 @@ internal fun FormBoxSlice(kind: FormBoxKind, top: Boolean, bottom: Boolean, fill
 @ReadOnlyComposable
 internal fun formBoxTone(kind: FormBoxKind): FormBoxTone = when (kind) {
     FormBoxKind.Purpose -> FormBoxes.purpose
+    FormBoxKind.Caution -> FormBoxes.caution
 }
 
 @Composable

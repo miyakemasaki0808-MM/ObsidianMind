@@ -27,6 +27,9 @@ internal sealed interface FormRole {
     /** 箱の頭の小さな言葉として組む見出し。 */
     data object BoxLabel : FormRole
 
+    /** 箱の頭の見出し。段の大きさのまま、上の余白と藍の線を付けず、字を箱の色にする。 */
+    data object BoxHeading : FormRole
+
     /** リード文の書式で組む段落。 */
     data object BoxLead : FormRole
 }
@@ -34,7 +37,10 @@ internal sealed interface FormRole {
 /** 箱の種類。 */
 internal enum class FormBoxKind {
     /** 目的の箱（藍の淡い面）。 */
-    Purpose
+    Purpose,
+
+    /** 注意点の箱（黄土の淡い面）。 */
+    Caution
 }
 
 /**
@@ -55,8 +61,10 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
         val end = boxEnd(blocks, start, sectionEnd(blocks, start, heading.level))
         // 箱は重ねない。先に置いた箱のブロックを含むなら置かない。
         if ((start until end).any { parts[it].box != null }) continue
-        when (headingWord(heading.text)) {
-            PURPOSE_WORD -> placePurposeBox(blocks, parts, start, end)
+        val word = headingWord(heading.text)
+        when {
+            word == PURPOSE_WORD -> placePurposeBox(blocks, parts, start, end)
+            word.startsWith(CAUTION_WORD) -> placeCautionBox(blocks, parts, start, end)
         }
     }
     return parts
@@ -70,6 +78,21 @@ private fun placePurposeBox(blocks: List<MarkdownBlock>, parts: MutableList<Form
         parts[index] = FormPart(
             role = if (index == start) FormRole.BoxLabel else FormRole.BoxLead,
             box = FormBox(FormBoxKind.Purpose, first = index == start, last = index == end - 1)
+        )
+    }
+}
+
+/**
+ * 注意点の節を、見出しを箱の頭にして箱に入れる。中のブロック（箇条・コード・引用・小見出し）は層1・層2のまま組む。
+ * **画像を含む節は箱にしない** — 見開きは画像をページの高さへ縮めて置くので、箱の端の余白と取り合う。
+ */
+private fun placeCautionBox(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    if (end <= start + 1) return
+    if ((start + 1 until end).any { blocks[it] is MarkdownBlock.Image }) return
+    for (index in start until end) {
+        parts[index] = FormPart(
+            role = if (index == start) FormRole.BoxHeading else FormRole.Plain,
+            box = FormBox(FormBoxKind.Caution, first = index == start, last = index == end - 1)
         )
     }
 }
@@ -99,3 +122,6 @@ private val WikiLinkOnly = Regex("^\\[\\[[^\\[\\]]+]]$")
 private val MarkdownLinkOnly = Regex("^\\[[^\\[\\]]*]\\([^()]*\\)$")
 
 private const val PURPOSE_WORD = "目的"
+
+/** 「注意点（シニアエンジニアからのコードレビュー）」のように後ろに続く見出しも当てる。 */
+private const val CAUTION_WORD = "注意点"

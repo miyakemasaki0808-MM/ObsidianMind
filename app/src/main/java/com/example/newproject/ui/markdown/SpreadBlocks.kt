@@ -53,7 +53,8 @@ internal data class MeasuredSpreadBlock(val spread: SpreadBlock, val render: Spr
 internal sealed interface SpreadBlockRender {
     /** [lead] ならリード文（→ [isLeadParagraph]）。 */
     data class Paragraph(val text: AnnotatedString, val lead: Boolean = false) : SpreadBlockRender
-    data class Heading(val level: Int, val text: AnnotatedString) : SpreadBlockRender
+    /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。 */
+    data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null) : SpreadBlockRender
 
     /** 箱の頭の小さな言葉として組む見出し（→ [MarkdownBoxLabel]）。 */
     data class BoxLabel(val text: AnnotatedString, val kind: FormBoxKind) : SpreadBlockRender
@@ -118,8 +119,8 @@ internal fun measureSpreadBlock(
 ): MeasuredSpreadBlock {
     val box = part.box
     val widthPx = box?.let { MarkdownBodyStyle.formBoxInnerWidthPx(inputs.textWidthPx, it.kind, inputs.density) } ?: inputs.textWidthPx
-    val measured = if (block is MarkdownBlock.Heading && part.role == FormRole.BoxLabel && box != null) {
-        measureBoxLabel(block, box.kind, inputs, widthPx)
+    val measured = if (block is MarkdownBlock.Heading && box != null && (part.role == FormRole.BoxLabel || part.role == FormRole.BoxHeading)) {
+        measureBoxHead(block, part.role, box.kind, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -133,20 +134,29 @@ internal fun measureSpreadBlock(
     return MeasuredSpreadBlock(spread, measured.render, part)
 }
 
-/** 箱の頭の小さな言葉を測る（描く側の [MarkdownBoxLabel] と同じ書式）。見出しの上の余白と線は持たない。脇の印の枠は見出しと同じに取る。 */
-private fun measureBoxLabel(block: MarkdownBlock.Heading, kind: FormBoxKind, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
-    with(inputs) {
-        val text = inline(block.text)
-        val layout = measure(text, MarkdownBodyStyle.BoxLabel, widthPx - headingAccessoryPx)
-        MeasuredSpreadBlock(
-            SpreadBlock.Lines(
-                layout.spreadLines(0),
-                text.length,
-                minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
-            ),
-            SpreadBlockRender.BoxLabel(text, kind)
-        )
-    }
+/**
+ * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownBoxLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
+ * どちらも見出しの上の余白と線を持たない（箱の上の余白が代わりになる）。脇の印の枠は見出しと同じに取る。
+ */
+private fun measureBoxHead(
+    block: MarkdownBlock.Heading,
+    role: FormRole,
+    kind: FormBoxKind,
+    inputs: SpreadMeasureInputs,
+    widthPx: Int
+): MeasuredSpreadBlock = with(inputs) {
+    val text = inline(block.text)
+    val label = role == FormRole.BoxLabel
+    val layout = measure(text, if (label) MarkdownBodyStyle.BoxLabel else MarkdownBodyStyle.heading(block.level), widthPx - headingAccessoryPx)
+    MeasuredSpreadBlock(
+        SpreadBlock.Lines(
+            layout.spreadLines(0),
+            text.length,
+            minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
+        ),
+        if (label) SpreadBlockRender.BoxLabel(text, kind) else SpreadBlockRender.Heading(block.level, text, boxHead = kind)
+    )
+}
 
 /** 描画の `padding`・`size`・`spacedBy` と同じく、寸法を1つずつ画素へ丸める。dp を足してから丸めない（端数の密度で描画とずれる）。 */
 private fun SpreadMeasureInputs.px(dp: Dp): Float = with(density) { dp.roundToPx().toFloat() }
@@ -400,11 +410,11 @@ internal fun SpreadSliceView(
         is SpreadBlockRender.Paragraph -> MarkdownParagraphText(render.text.cut(range), render.lead)
 
         is SpreadBlockRender.Heading -> if (headingAccessory == null || slice.charStart > 0) {
-            MarkdownHeadingText(render.level, render.text.cut(range))
+            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead)
         } else {
             // 印の枠は、印の有無にかかわらず計測と同じ寸法で取る。メモが届いても消えても組み直さずに済む。
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { MarkdownHeadingText(render.level, render.text.cut(range)) }
+                Box(modifier = Modifier.weight(1f)) { MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead) }
                 Box(modifier = Modifier.size(HeadingAccessoryWidth, HeadingAccessoryHeight), contentAlignment = Alignment.Center) {
                     // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。
                     DisableSelection { headingAccessory(slice.blockIndex) }

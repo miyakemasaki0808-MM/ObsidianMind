@@ -205,10 +205,12 @@ internal object MarkdownBodyStyle {
 
     fun formBoxPaddingVertical(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 14.dp
+        FormBoxKind.Caution -> 16.dp
     }
 
     fun formBoxPaddingHorizontal(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 16.dp
+        FormBoxKind.Caution -> 14.dp
     }
 
     /** 箱の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
