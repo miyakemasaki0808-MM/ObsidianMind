@@ -383,4 +383,38 @@ class MemoPassagesTest {
             assertTrue("$content: $source", source is QuoteSource.Resolved && source.block == 0)
         }
     }
+
+    // ── 型の部品（用語集）─────────────────────────────────────────────
+
+    /** 用語集は点を描かない（→ features/note_typesetting.md §5.10）。選択の文字は語と説明を間に何も挟まずにつなぐ。 */
+    private val glossaryNote = "---\ncssclasses: [techbook]\n---\n## 関連知識\n- **語A**: 説明Aの文\n- **語B**: 説明Bの文\n\n## 構文\n本文"
+
+    @Test
+    fun `用語集の2項目をまたいで選んだ引用は、解析し直した後も元の箇条に確定する`() {
+        val (index, _) = indexOf(glossaryNote)
+        val selected = "語A: 説明Aの文語B: 説明Bの文"
+        val attachment = quoteAttachmentFor(selected, sourceBlock = 1, hintBlock = null, index)!!
+        val quoted = attachment.quote.passage
+        assertTrue("前後を控えている", quoted.context != null)
+        val (reparsed, reparsedHeadings) = indexOf(glossaryNote)
+        assertEquals(PassageLocation.Located(1, SectionRef("関連知識")), locatePassage(quoted, "関連知識", reparsed, reparsedHeadings))
+    }
+
+    @Test
+    fun `用語集になる前に点付きで控えた引用も、今の本文で元の箇条に確定する`() {
+        // 区切り2の前は点を描いていたので、選択の文字と控えた前後に点が入っている。
+        val (before, _) = indexOf(glossaryNote.replace("cssclasses: [techbook]", "cssclasses: [standard]"))
+        val old = quotedFrom(before, 1, "•語A: 説明Aの文•語B: 説明Bの文")
+        val oneItem = quotedFrom(before, 1, "説明Aの文")
+        val (index, headings) = indexOf(glossaryNote)
+        assertEquals(PassageLocation.Located(1, SectionRef("関連知識")), locatePassage(old, "関連知識", index, headings))
+        assertEquals(PassageLocation.Located(1, SectionRef("関連知識")), locatePassage(oneItem, "関連知識", index, headings))
+    }
+
+    @Test
+    fun `通常の箇条は今までどおり点付きの文字で照らす`() {
+        val (index, headings) = indexOf("## 手順\n- 服を出す\n- 鍵を置く")
+        val quoted = quotedFrom(index, 1, "•服を出す•鍵を置く")
+        assertEquals(PassageLocation.Located(1, SectionRef("手順")), locatePassage(quoted, "手順", index, headings))
+    }
 }
