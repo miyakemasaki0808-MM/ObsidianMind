@@ -1,5 +1,6 @@
 package com.example.newproject.domain
 
+import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.model.NoteForm
 import org.junit.Assert.assertEquals
@@ -121,5 +122,22 @@ class NoteFormJudgeTest {
         assertEquals("解説・注意点", headingWord("⚠️ 解説・注意点"))
         assertEquals("ユースケースに沿った構文例", headingWord("🧪 ユースケースに沿った構文例"))
         assertEquals("", headingWord("🎯 ✨"))
+    }
+
+    @Test
+    fun `本文の解析が frontmatter の cssclasses を読んで型を載せる`() {
+        val block = "---\ncssclasses:\n  - readingnote\n---\n$techSkeleton"
+        val inline = "---\ntags: [学習]\ncssclasses: [Standard]\n---\n$techSkeleton"
+        assertEquals(NoteForm.ReadingNote, buildNoteSectionModel(block).form)
+        assertEquals(NoteForm.Standard, buildNoteSectionModel(inline).form)
+    }
+
+    @Test
+    fun `本文の解析は frontmatter が無いか読めなければ骨格とコードの枠で型を決める`() {
+        assertEquals(NoteForm.TechBook, buildNoteSectionModel(techSkeleton).form)
+        assertEquals(NoteForm.ReadingNote, buildNoteSectionModel(readingSkeleton).form)
+        assertEquals(NoteForm.Standard, buildNoteSectionModel("朝の30分を組み替えた。").form)
+        // 1語の形は読まない（→ frontmatterList）。読めない frontmatter は飛ばし、失敗にしない。
+        assertEquals(NoteForm.TechBook, buildNoteSectionModel("---\ncssclasses: readingnote\n---\n$techSkeleton").form)
     }
 }

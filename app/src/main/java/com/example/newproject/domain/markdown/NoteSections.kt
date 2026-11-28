@@ -3,7 +3,9 @@ package com.example.newproject.domain.markdown
 import com.example.newproject.domain.HeadingIndex
 import com.example.newproject.domain.PassageIndex
 import com.example.newproject.domain.buildPassageIndex
+import com.example.newproject.domain.noteFormOf
 import com.example.newproject.domain.MemoSectionMatch
+import com.example.newproject.model.NoteForm
 import com.example.newproject.model.ReunionPassage
 import com.example.newproject.model.SectionRef
 
@@ -32,8 +34,12 @@ class NoteSectionModel internal constructor(
      * **解析と一緒に Main の外で作る** — 見出しの無いノートでは本文全体（最大1MB）に比例する。
      */
     private val openingText: String,
-    /** frontmatter の `tags`。題の欄に札で並べる（→ features/note_typesetting.md §5.3）。本文と同じ解析で読み、別々に届けない。 */
-    val tags: List<String> = emptyList()
+    /** frontmatter の `tags`。本文の末尾に札で並べる（→ features/note_typesetting.md §5.3）。本文と同じ解析で読み、別々に届けない。 */
+    val tags: List<String> = emptyList(),
+    /**
+     * ノートの型（→ features/note_typesetting.md §5.9）。**本文と同じ解析で決め、別々に届けない** — 本文が出た後に型が届くと紙面が組み替わる。
+     */
+    val form: NoteForm = NoteForm.Standard
 ) {
     /**
      * 見出しの索引。**解析と一緒に作る**ので、画面は見出しをたどらずに節を引き、メモを照合できる（→ [HeadingIndex]）。
@@ -300,8 +306,10 @@ fun buildNoteSectionModel(content: String): NoteSectionModel {
     }
 
     val opening = blocks.subList(0, headingIndices.firstOrNull() ?: blocks.size)
-    val tags = frontmatterLines(content)?.let { frontmatterList(it, "tags") }.orEmpty()
-    return NoteSectionModel(headingIndices, sections, blocks, blocksToMarkdown(opening), tags)
+    val frontmatter = frontmatterLines(content)
+    val tags = frontmatter?.let { frontmatterList(it, "tags") }.orEmpty()
+    val form = noteFormOf(frontmatter?.let { frontmatterList(it, "cssclasses") }.orEmpty(), blocks)
+    return NoteSectionModel(headingIndices, sections, blocks, blocksToMarkdown(opening), tags, form)
 }
 
 /**
