@@ -1,6 +1,8 @@
 package com.example.newproject.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
@@ -221,7 +223,8 @@ class FormPartsUiTest {
                     }
                 }
                 pages = remember { paginateSpread(measuredBlocks.map { it.spread }, pageHeight, blockSpacing = spacing) }
-                Column {
+                // ページの合計は画面より高くなりうる。スクロールの無い列は後ろのページへ残りの高さしか渡さず、ページを切り詰める。
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     pages.forEachIndexed { p, page ->
                         Box(modifier = Modifier.requiredWidth(with(current) { widthPx.toDp() }).onGloballyPositioned { drawn[p] = it.size.height }) {
                             Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing)) {
