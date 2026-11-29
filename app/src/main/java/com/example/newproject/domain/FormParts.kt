@@ -56,6 +56,9 @@ internal sealed interface FormRole {
 
     /** 関連の札として組む箇条（読書ノートの関連）。項目ごとに丸い札にする。 */
     data object RelatedChips : FormRole
+
+    /** 字の後ろに「自分の言葉」の札を置く見出し（読書ノートのコメント）。札はノートの字ではない。 */
+    data object OwnWordsHeading : FormRole
 }
 
 /** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */

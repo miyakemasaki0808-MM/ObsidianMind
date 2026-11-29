@@ -123,6 +123,13 @@ class FormPartsUiTest {
         assertTrue("関連の札が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
 
+    /** 自分の言葉の札を置く見出しは、札と間を引いた幅で字を組み、札は最初の行の高さに収まる。高さが計測と合う。 */
+    @Test
+    fun 自分の言葉の札の付いた見出しが_計測と描画で合う() {
+        val comment = "## ✍️ コメント\n- $lead\n\n## 🕓 概要\n- 開始日：2025"
+        assertPagesMatch(comment, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.OwnWordsHeading }
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。

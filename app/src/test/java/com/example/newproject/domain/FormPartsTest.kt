@@ -283,4 +283,12 @@ class FormPartsTest {
         assertEquals(FormPart.Plain, readingPartsOf("## 関連\n1. リンク")[1])
         assertEquals(FormPart.Plain, readingPartsOf("## 関連ノート\n- リンク")[1])
     }
+
+    @Test
+    fun `コメントの見出しに自分の言葉の札を添え、節の中身には何も置かない`() {
+        val parts = readingPartsOf("## ✍️ コメント\n### ---I部 人材を活用する---\n- 本文")
+        assertEquals(listOf(FormPart(FormRole.OwnWordsHeading), FormPart.Plain, FormPart.Plain), parts)
+        assertEquals(FormPart.Plain, readingPartsOf("## コメント欄\n本文")[0])
+        assertEquals(FormPart.Plain, partsOf("## コメント\n本文", NoteForm.TechBook)[0])
+    }
 }

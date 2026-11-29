@@ -282,6 +282,16 @@ internal object MarkdownBodyStyle {
     val RelatedChipPaddingHorizontal: Dp = 12.dp
     val RelatedChipSpacing: Dp = 8.dp
 
+    /**
+     * 自分の言葉の札（読書ノートのコメントの見出し → features/note_typesetting.md §5.10）。見出しの字の後ろに置き、細い縁を引く。
+     * 見出しの字は札と間を引いた幅で組む。見開きの計測は [ownWordsChipWidthPx] と間を引いた幅で測る。
+     */
+    val OwnWordsChip = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val OwnWordsChipPaddingHorizontal: Dp = 8.dp
+    val OwnWordsChipPaddingVertical: Dp = 2.dp
+    val OwnWordsChipGap: Dp = 10.dp
+    const val OWN_WORDS_LABEL = "自分の言葉"
+
     /** 要点カードの字の幅。描画（左右の `padding`・札の `size`・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。 */
     fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {
         PointCardPaddingHorizontal.roundToPx() * 2 + PointBadgeSize.roundToPx() + PointBadgeGap.roundToPx()

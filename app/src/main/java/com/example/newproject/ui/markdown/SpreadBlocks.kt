@@ -54,8 +54,8 @@ internal data class MeasuredSpreadBlock(val spread: SpreadBlock, val render: Spr
 internal sealed interface SpreadBlockRender {
     /** [lead] ならリード文（→ [isLeadParagraph]）。 */
     data class Paragraph(val text: AnnotatedString, val lead: Boolean = false) : SpreadBlockRender
-    /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。 */
-    data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null) : SpreadBlockRender
+    /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。[ownWords] なら字の後ろに自分の言葉の札を置く。 */
+    data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null, val ownWords: Boolean = false) : SpreadBlockRender
 
     /** 頭の小さな言葉として組む見出し（→ [MarkdownHeadLabel]）。[topPadding] は切れ端ごとに上に空ける余白。 */
     data class HeadLabel(val text: AnnotatedString, val kind: FormBoxKind?, val topPadding: Dp = 0.dp) : SpreadBlockRender
@@ -130,6 +130,10 @@ internal fun measureSpreadBlock(
         measureBoxHead(block, role, box.kind, inputs, widthPx)
     } else if (block is MarkdownBlock.Heading && role is FormRole.TitleNumber) {
         measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link), inputs, widthPx, inputs.headingAccessoryPx)
+    } else if (block is MarkdownBlock.Heading && role == FormRole.OwnWordsHeading) {
+        val chip = ownWordsChipWidthPx(inputs.measurer, inputs.baseStyle, inputs.density) + inputs.px(MarkdownBodyStyle.OwnWordsChipGap).toInt()
+        val heading = measureHeading(block.level, inputs.inline(block.text), inputs, widthPx - chip, inputs.headingAccessoryPx)
+        heading.copy(render = (heading.render as SpreadBlockRender.Heading).copy(ownWords = true))
     } else if (block is MarkdownBlock.Heading && role == FormRole.LevelLabel) {
         measureHeadLabel(block, kind = null, MarkdownBodyStyle.headingTopPadding(block.level), inputs, widthPx)
     } else if (block is MarkdownBlock.Paragraph && role == FormRole.LevelChip) {
@@ -521,11 +525,13 @@ internal fun SpreadSliceView(
         is SpreadBlockRender.Paragraph -> MarkdownParagraphText(render.text.cut(range), render.lead)
 
         is SpreadBlockRender.Heading -> if (headingAccessory == null || slice.charStart > 0) {
-            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead)
+            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice))
         } else {
             // 印の枠は、印の有無にかかわらず計測と同じ寸法で取る。メモが届いても消えても組み直さずに済む。
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead) }
+                Box(modifier = Modifier.weight(1f)) {
+                    MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice))
+                }
                 Box(modifier = Modifier.size(HeadingAccessoryWidth, HeadingAccessoryHeight), contentAlignment = Alignment.Center) {
                     // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。
                     DisableSelection { headingAccessory(slice.blockIndex) }
@@ -627,6 +633,13 @@ internal fun SpreadPageSlice(
     ) {
         SpreadSliceView(measured, slice, fitHeightPx, imageLoader, imageMeasurements, headingAccessory)
     }
+}
+
+/** 自分の言葉の札の出し方。前のページから続く見出しの続きでは、札の幅だけ空けて字の折り返しを計測とそろえる。 */
+private fun SpreadBlockRender.Heading.ownWordsAt(slice: SpreadSlice): OwnWords = when {
+    !ownWords -> OwnWords.None
+    slice.charStart == 0 -> OwnWords.Shown
+    else -> OwnWords.Hidden
 }
 
 /** 表の切れ端で描く1行。[header] なら見出しの行（の切れ端）で、見出しの書式で描く。 */

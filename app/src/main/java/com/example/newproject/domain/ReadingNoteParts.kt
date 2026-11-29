@@ -17,6 +17,7 @@ internal fun placeReadingNoteParts(blocks: List<MarkdownBlock>, parts: MutableLi
             INFO_WORD -> placeInfoCard(blocks, parts, start, end)
             in POINT_WORDS -> placeLeadingLists(blocks, parts, start, end, FormRole.PointCards)
             RELATED_WORD -> placeLeadingLists(blocks, parts, start, end, FormRole.RelatedChips)
+            OWN_WORDS_WORD -> if (parts[start] == FormPart.Plain) parts[start] = FormPart(FormRole.OwnWordsHeading)
         }
     }
 }
@@ -77,6 +78,9 @@ private const val INFO_WORD = "概要"
 private val POINT_WORDS = setOf("要点メモ", "要点")
 
 private const val RELATED_WORD = "関連"
+
+/** 自分の言葉の札を添える見出し。節には面を敷かない（→ features/note_typesetting.md 判断24）。 */
+private const val OWN_WORDS_WORD = "コメント"
 
 private const val STATUS_KEY = "ステータス"
 

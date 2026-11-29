@@ -75,7 +75,9 @@ import com.example.newproject.ui.theme.ChatDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.defaultMinSize
 import com.example.newproject.ui.theme.ReadingBadge
 import com.example.newproject.ui.theme.CalloutFaces
@@ -265,6 +267,7 @@ private fun MarkdownBlockBody(
                     { MarkdownHeadLabel(rememberInline(block.text), kind = null, topPadding = MarkdownBodyStyle.headingTopPadding(block.level)) }
                 }
                 part.role == FormRole.BoxHeading && boxKind != null -> { { MarkdownHeading(block, boxHead = boxKind) } }
+                part.role == FormRole.OwnWordsHeading -> { { MarkdownHeadingText(block.level, rememberInline(block.text), ownWords = OwnWords.Shown) } }
                 else -> { { MarkdownHeading(block) } }
             }
             if (headingAccessory == null) {
@@ -317,14 +320,24 @@ internal fun MarkdownHeading(block: MarkdownBlock.Heading, boxHead: FormBoxKind?
     MarkdownHeadingText(block.level, rememberInline(block.text), boxHead = boxHead)
 }
 
+/** 見出しの字の後ろの「自分の言葉」の札（→ features/note_typesetting.md §5.10）。[Hidden] は札の幅だけ空ける（見開きで、前のページから続く見出しの続き）。 */
+internal enum class OwnWords { None, Shown, Hidden }
+
 /**
  * 見出しの文字。見開きは割った切れ端（[text] の一部）をこれで描く。
  * 文字より上に積む高さ（上の余白・線・線の下の間）は、見開きの計測が [MarkdownBodyStyle.headingSpaceAbovePx] で同じだけ足す。
  * [boxHead] があれば箱の頭の見出しで、箱の上の余白が見出しの上の余白の代わりになるので、上の余白と線を付けず字を箱の色にする
  * （見開きの計測も上に何も足さない）。
+ * [ownWords] が [OwnWords.None] でなければ、字の後ろに自分の言葉の札を置き、字は札と間を引いた幅で組む（見開きの計測も同じ幅で測る）。
  */
 @Composable
-internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Modifier = Modifier, boxHead: FormBoxKind? = null) {
+internal fun MarkdownHeadingText(
+    level: Int,
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    boxHead: FormBoxKind? = null,
+    ownWords: OwnWords = OwnWords.None
+) {
     if (boxHead != null) {
         Text(
             text = text,
@@ -344,12 +357,57 @@ internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Mo
             )
             Spacer(modifier = Modifier.height(MarkdownBodyStyle.HeadingMarkGap))
         }
-        Text(
-            text = text,
-            color = if (level >= 5) OnSurfaceMuted else OnSurface,
-            style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level))
-        )
+        val style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level))
+        val color = if (level >= 5) OnSurfaceMuted else OnSurface
+        if (ownWords == OwnWords.None) {
+            Text(text = text, color = color, style = style)
+        } else {
+            Row {
+                Text(text = text, color = color, style = style, modifier = Modifier.weight(1f, fill = false))
+                Spacer(modifier = Modifier.width(MarkdownBodyStyle.OwnWordsChipGap))
+                OwnWordsChip(lineHeight = style.lineHeight, visible = ownWords == OwnWords.Shown)
+            }
+        }
     }
+}
+
+/**
+ * 自分の言葉の札。見出しの最初の行の高さの中ほどに置き、見出しの高さを変えない。**札はノートの字ではない**ので選べない。
+ * 幅は見開きの計測（[ownWordsChipWidthPx]）と同じく、字の幅と左右の余白（片側ずつ画素へ丸める）。
+ */
+@Composable
+private fun OwnWordsChip(lineHeight: TextUnit, visible: Boolean) {
+    val line = with(LocalDensity.current) { lineHeight.toDp() }
+    DisableSelection {
+        Box(
+            modifier = Modifier.height(line).then(if (visible) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = MarkdownBodyStyle.OWN_WORDS_LABEL,
+                color = OnSurfaceMuted,
+                style = LocalTextStyle.current.merge(MarkdownBodyStyle.OwnWordsChip),
+                maxLines = 1,
+                modifier = Modifier
+                    .border(1.dp, ChatDivider, RoundedCornerShape(percent = 50))
+                    .padding(
+                        horizontal = MarkdownBodyStyle.OwnWordsChipPaddingHorizontal,
+                        vertical = MarkdownBodyStyle.OwnWordsChipPaddingVertical
+                    )
+            )
+        }
+    }
+}
+
+/** 自分の言葉の札の幅の画素（描く側の `OwnWordsChip` と同じ）。見開きの計測は見出しの字の幅からこれと間を引く。 */
+internal fun ownWordsChipWidthPx(measurer: TextMeasurer, baseStyle: TextStyle, density: Density): Int {
+    val label = measurer.measure(
+        AnnotatedString(MarkdownBodyStyle.OWN_WORDS_LABEL),
+        baseStyle.merge(MarkdownBodyStyle.OwnWordsChip),
+        maxLines = 1,
+        density = density
+    ).size.width
+    return label + with(density) { MarkdownBodyStyle.OwnWordsChipPaddingHorizontal.roundToPx() * 2 }
 }
 
 /**
