@@ -1,10 +1,12 @@
 package com.example.newproject.domain
 
 import com.example.newproject.domain.markdown.CalloutRole
+import com.example.newproject.domain.markdown.InlineSpanKind
 import com.example.newproject.domain.markdown.ListItem
 import com.example.newproject.domain.markdown.ListMarker
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.inlineVisibleText
+import com.example.newproject.domain.markdown.scanInlineSyntax
 
 // 読書ノートの部品（→ `docs/dev/features/note_typesetting.md` §5.10 の読書ノート）。技術書と同じく、
 // 部品は見出しの語で見つけ、その見出しの節の中だけで効く。どの部品もブロックの並びと番号を変えない（→ 同 判断18）。
@@ -72,14 +74,15 @@ private fun placeIntroBand(blocks: List<MarkdownBlock>, parts: MutableList<FormP
     val index = start + 1
     if (index >= end || parts[index] != FormPart.Plain) return
     val quote = blocks[index] as? MarkdownBlock.Blockquote ?: return
-    if (quote.content.callout?.role != CalloutRole.Quote || quote.content.blocks.isEmpty()) return
-    if (!quote.content.blocks.all(::fitsIntroBand)) return
+    val callout = quote.content.callout ?: return
+    if (callout.role != CalloutRole.Quote || quote.content.blocks.isEmpty()) return
+    if (hasPaperColoredInline(callout.title) || !quote.content.blocks.all(::fitsIntroBand)) return
     parts[index] = FormPart(FormRole.IntroBand)
 }
 
 /**
  * 帯の中に置けるブロックか。段落と、チェックボックスの無い箇条で、**リンク・インラインのコード・取り消し線を含まない**もの —
- * これらは本文の紙の上で読める色（藍・淡い面・淡い字）で描かれ、深い藍の帯の上では読めない。
+ * これらは本文の紙の上で読める色（藍・淡い面・淡い字）で描かれ、深い藍の帯の上では読めない。コールアウトの題も同じに見る（呼び手）。
  */
 private fun fitsIntroBand(block: MarkdownBlock): Boolean = when (block) {
     is MarkdownBlock.Paragraph -> block.text.lines().none(::hasPaperColoredInline)
@@ -87,9 +90,14 @@ private fun fitsIntroBand(block: MarkdownBlock): Boolean = when (block) {
     else -> false
 }
 
-private fun hasPaperColoredInline(text: String): Boolean = PaperColoredInline.any { it in text }
+/**
+ * 紙の上の色で描く記法を含むか。**表示と同じ解釈器（[scanInlineSyntax]）で読む** — 文字の一致で探すと、閉じない `` ` `` や `~~`、
+ * エスケープした記号まで記法に数え、紙の色の装飾を持たない引用を帯から外す（→ lessons L51）。段落は描くとおり1行ずつ読む。
+ */
+private fun hasPaperColoredInline(text: String): Boolean =
+    text.lines().any { line -> scanInlineSyntax(line).flatten().any { it.kind in PaperColoredSpans } }
 
-private val PaperColoredInline = listOf("[[", "](", "`", "~~")
+private val PaperColoredSpans = setOf(InlineSpanKind.WikiLink, InlineSpanKind.Link, InlineSpanKind.Code, InlineSpanKind.Strikethrough)
 
 /**
  * 節の頭の箇条（最初の小見出しより前）のうち、どの項目も段を持たない点の項目で、空でない箇条に [role] を置く。

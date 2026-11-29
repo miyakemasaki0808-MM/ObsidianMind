@@ -344,4 +344,14 @@ class FormPartsTest {
             "## 紹介文\n本文\n\n> [!quote] 本\n> 本文"
         ).forEach { assertTrue(it, readingPartsOf(it).all { part -> part == FormPart.Plain }) }
     }
+
+    @Test
+    fun `紹介文の題に紙の色で描く記法があれば帯にせず、閉じない記号やエスケープだけなら帯にする`() {
+        listOf("[[著者]]の言葉", "[公式](https://example.com)", "`Python` 入門", "~~旧題~~ 新題").forEach { title ->
+            assertTrue(title, readingPartsOf("## 紹介文\n> [!quote] $title\n> 本文").all { it == FormPart.Plain })
+        }
+        listOf("> [!quote] 本\n> 100~~200", "> [!quote] 本\n> `Hello'", "> [!quote] \\[[注]] の本\n> 本文", "> [!quote] 本\n> - \\`語\\`").forEach { quote ->
+            assertEquals(quote, FormPart(FormRole.IntroBand), readingPartsOf("## 紹介文\n$quote")[1])
+        }
+    }
 }
