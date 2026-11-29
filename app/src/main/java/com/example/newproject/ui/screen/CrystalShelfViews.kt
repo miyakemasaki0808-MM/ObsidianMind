@@ -53,6 +53,7 @@ import com.example.newproject.ui.CrystalGemSparkles
 import com.example.newproject.ui.CrystalGemTableEdge
 import com.example.newproject.ui.GemSide
 import com.example.newproject.ui.crystalDayLabel
+import com.example.newproject.ui.crystalCaseFrame
 import com.example.newproject.ui.crystalGemDescription
 import com.example.newproject.ui.gemGlowRegions
 import com.example.newproject.ui.theme.CrystalCaseFaceBottom
@@ -301,19 +302,14 @@ internal fun CrystalShelfRow(
 
 /**
  * ガラスのケースの1区切り。月の見出しが上端、最後の段か中身が下端で、そこだけ角を丸め、縁の銀の線を閉じる。
- * 区切りどうしの境に線を出さないため、角の丸い枠を区切りの外まで伸ばして描き、区切りの中だけを残す。
+ * 区切りどうしの境に線を出さないため、角の丸い枠を区切りの外まで伸ばして描き、区切りの中だけを残す（枠は `crystalCaseFrame`）。
  * 面は上端の区切りから下端の区切りへ、濃い白から淡い白へ移る。
  */
 internal fun Modifier.crystalCaseSegment(top: Boolean, bottom: Boolean): Modifier = drawBehind {
     val corner = CrystalCaseCorner.toPx()
-    val reach = corner * 2
-    val rect = RoundRect(
-        left = 0f,
-        top = if (top) 0f else -reach,
-        right = size.width,
-        bottom = if (bottom) size.height else size.height + reach,
-        cornerRadius = CornerRadius(corner)
-    )
+    val stroke = 1.dp.toPx()
+    val frame = crystalCaseFrame(size.width, size.height, top, bottom, corner, stroke)
+    val rect = RoundRect(frame.left, frame.top, frame.right, frame.bottom, CornerRadius(corner))
     val path = Path().apply { addRoundRect(rect) }
     val middle = Color.White.copy(alpha = (CrystalCaseFaceTop.alpha + CrystalCaseFaceBottom.alpha) / 2)
     val face = when {
@@ -324,10 +320,11 @@ internal fun Modifier.crystalCaseSegment(top: Boolean, bottom: Boolean): Modifie
     }
     clipRect {
         drawPath(path, face)
-        drawPath(path, CrystalCaseRim, style = Stroke(width = 1.dp.toPx()))
+        drawPath(path, CrystalCaseRim, style = Stroke(width = stroke))
         if (top) {
-            // 上端の映り込み。
-            drawLine(CrystalCaseGleam, Offset(corner, 1.dp.toPx()), Offset(size.width - corner, 1.dp.toPx()), strokeWidth = 1.dp.toPx())
+            // 上端の映り込み。縁の線のすぐ内側に置き、縁と重ねない。
+            val y = frame.top + stroke
+            drawLine(CrystalCaseGleam, Offset(corner, y), Offset(size.width - corner, y), strokeWidth = stroke)
         }
     }
 }
