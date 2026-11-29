@@ -139,6 +139,19 @@ class FormPartsUiTest {
         assertTrue("要点カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
 
+    /** 番号の札は箇条でいちばん大きな番号の幅にそろう。文字の倍率を上げても桁が増えても番号は1行で、高さが計測と合う。 */
+    @Test
+    fun 要点カードの番号が倍率と桁で広がっても_計測と描画が合う() {
+        val ten = "## 💡 要点メモ\n" + List(10) { "- $lead" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
+        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.6f) { it.role == FormRole.PointCards }
+    }
+
+    @Test
+    fun 要点カードが100項目でも_番号が1行で計測と描画が合う() {
+        val hundred = "## 💡 要点メモ\n" + List(100) { "- 要点" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
+        assertPagesMatch(hundred, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.PointCards }
+    }
+
     /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */
     @Test
     fun 関連の札がページをまたいでも_ページごとの計測と描画が合う() {
@@ -178,6 +191,7 @@ class FormPartsUiTest {
         kind: FormBoxKind?,
         shift: Int,
         pageHeightDp: Int,
+        fontScale: Float = 1f,
         expect: (FormPart) -> Boolean = { if (kind == null) it.role is FormRole.Glossary else it.box?.kind == kind }
     ): List<SpreadPage> {
         val model = buildNoteSectionModel(body)
@@ -187,7 +201,7 @@ class FormPartsUiTest {
         var spacing = 0f
         val drawn = mutableMapOf<Int, Int>()
         composeRule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 val current = LocalDensity.current
                 val measurer = rememberTextMeasurer()
                 val style = LocalTextStyle.current

@@ -154,4 +154,13 @@ class MarkdownBodyStyleTest {
         assertTrue(MarkdownBodyStyle.FormBoxCorner > MarkdownBodyStyle.CalloutCorner)
         assertTrue("プレート（ReadingSurfaceShape の 16dp）より小さい", MarkdownBodyStyle.FormBoxCorner < 16.dp)
     }
+
+    @Test
+    fun `要点カードの番号の札は最小の幅を下回らず、字が広ければ字と余白の幅に広がる`() {
+        // 22dp は 60.5px → 61px。余白 5dp は 13.75px → 片側 14px。
+        assertEquals(61, MarkdownBodyStyle.pointBadgeWidthPx(20, oddDensity))
+        assertEquals(40 + 28, MarkdownBodyStyle.pointBadgeWidthPx(40, oddDensity))
+        // 字の幅は札の幅として引く（左右の余白 12dp は片側 33px、間 12dp は 33px）。
+        assertEquals(1000 - 66 - 68 - 33, MarkdownBodyStyle.pointCardTextWidthPx(1000, 68, oddDensity))
+    }
 }

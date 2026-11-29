@@ -219,7 +219,7 @@ private fun measureInfoRows(block: MarkdownBlock.ListBlock, role: FormRole.InfoR
 private fun measurePointCards(block: MarkdownBlock.ListBlock, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
     val texts = block.items.map { inline(it.text) }
     val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
-    val width = MarkdownBodyStyle.pointCardTextWidthPx(widthPx, density)
+    val width = MarkdownBodyStyle.pointCardTextWidthPx(widthPx, pointBadgeWidthPx(measurer, baseStyle, density, block.items.size), density)
     val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, width).spreadLines(offsets[i]) }
     MeasuredSpreadBlock(
         listSpreadBlock(itemLines, px(MarkdownBodyStyle.PointCardSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
@@ -631,7 +631,8 @@ internal fun SpreadSliceView(
             },
             render.quoted,
             render.look,
-            ink = if (render.band) OnIntroBand else null
+            ink = if (render.band) OnIntroBand else null,
+            itemCount = render.items.size
         )
 
         is SpreadBlockRender.QuoteLines -> MarkdownQuoteLines(

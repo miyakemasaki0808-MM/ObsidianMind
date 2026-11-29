@@ -416,6 +416,18 @@ private fun OwnWordsChip(lineHeight: TextUnit, visible: Boolean) {
     }
 }
 
+/** 要点カードの番号の札の幅の画素（→ [MarkdownBodyStyle.pointBadgeWidthPx]）。描画と見開きの計測が同じ式で求める。 */
+internal fun pointBadgeWidthPx(measurer: TextMeasurer, baseStyle: TextStyle, density: Density, itemCount: Int): Int {
+    val widest = measurer.measure(
+        AnnotatedString(itemCount.coerceAtLeast(1).toString()),
+        baseStyle.merge(MarkdownBodyStyle.PointBadgeText),
+        maxLines = 1,
+        softWrap = false,
+        density = density
+    ).size.width
+    return MarkdownBodyStyle.pointBadgeWidthPx(widest, density)
+}
+
 /** 自分の言葉の札の幅の画素（描く側の `OwnWordsChip` と同じ）。見開きの計測は見出しの字の幅からこれと間を引く。 */
 internal fun ownWordsChipWidthPx(measurer: TextMeasurer, baseStyle: TextStyle, density: Density): Int {
     val label = measurer.measure(
@@ -863,7 +875,14 @@ internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedStrin
 
 /** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。[ink] があれば字と点をその色で描く（紹介文の帯）。 */
 @Composable
-internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, look: ListLook = ListLook.Plain, ink: Color? = null) {
+internal fun MarkdownListRows(
+    rows: List<MarkdownListRow>,
+    quoted: Boolean = false,
+    look: ListLook = ListLook.Plain,
+    ink: Color? = null,
+    // 箇条の項目の数。要点カードの札の幅を決める。見開きの切れ端では、切れ端の行ではなく箇条全体の数を渡す。
+    itemCount: Int = rows.size
+) {
     val style = LocalTextStyle.current.merge(listTextStyle(quoted))
     val textColor = ink ?: if (quoted) OnSurfaceSubtle else OnSurface
     when (look) {
@@ -890,7 +909,7 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
             return
         }
         ListLook.Points -> {
-            PointCards(rows, style)
+            PointCards(rows, style, itemCount)
             return
         }
         ListLook.Related -> {
@@ -951,12 +970,18 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
  * **番号は描くだけで、ノートの字ではない**（書き手は点の箇条で書いた）。選択のコピーと読み上げに入れない。
  */
 @Composable
-private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle) {
+private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle, itemCount: Int) {
     val surface = PointCard
     val badge = ReadingAccent
     val badgeStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.PointBadgeText).merge(
         TextStyle(lineHeight = style.lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
     )
+    val measurer = rememberTextMeasurer()
+    val baseStyle = LocalTextStyle.current
+    val density = LocalDensity.current
+    val badgeWidth = remember(itemCount, baseStyle, density) {
+        with(density) { pointBadgeWidthPx(measurer, baseStyle, density, itemCount).toDp() }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.PointCardSpacing)) {
         rows.forEach { row ->
             Row(
@@ -968,7 +993,7 @@ private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle) {
                 DisableSelection {
                     Box(
                         modifier = Modifier
-                            .width(MarkdownBodyStyle.PointBadgeSize)
+                            .width(badgeWidth)
                             .clearAndSetSemantics { }
                             .then(if (row.showMarker) Modifier else Modifier.alpha(0f))
                             .drawBehind {
@@ -982,7 +1007,7 @@ private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle) {
                             },
                         contentAlignment = Alignment.TopCenter
                     ) {
-                        Text(text = (row.ordinal + 1).toString(), color = OnPointBadge, style = badgeStyle)
+                        Text(text = (row.ordinal + 1).toString(), color = OnPointBadge, style = badgeStyle, maxLines = 1, softWrap = false)
                     }
                 }
                 Spacer(modifier = Modifier.width(MarkdownBodyStyle.PointBadgeGap))

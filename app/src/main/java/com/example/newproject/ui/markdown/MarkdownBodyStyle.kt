@@ -258,6 +258,7 @@ internal object MarkdownBodyStyle {
     val PointCardCorner: Dp = 10.dp
     val PointCardSpacing: Dp = 8.dp
     val PointBadgeSize: Dp = 22.dp
+    val PointBadgePaddingHorizontal: Dp = 5.dp
     val PointBadgeCorner: Dp = 6.dp
     val PointBadgeGap: Dp = 12.dp
     val PointBadgeText = TextStyle(
@@ -308,9 +309,18 @@ internal object MarkdownBodyStyle {
     val IntroBandPaddingVertical: Dp = 18.dp
     val IntroBandCorner: Dp = 10.dp
 
-    /** 要点カードの字の幅。描画（左右の `padding`・札の `size`・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。 */
-    fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {
-        PointCardPaddingHorizontal.roundToPx() * 2 + PointBadgeSize.roundToPx() + PointBadgeGap.roundToPx()
+    /** 要点カードの字の幅。描画（左右の `padding`・札の幅・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。[badgeWidthPx] は [pointBadgeWidthPx]。 */
+    fun pointCardTextWidthPx(widthPx: Int, badgeWidthPx: Int, density: Density): Int = widthPx - with(density) {
+        PointCardPaddingHorizontal.roundToPx() * 2 + badgeWidthPx + PointBadgeGap.roundToPx()
+    }
+
+    /**
+     * 要点カードの番号の札の幅。**箇条でいちばん大きな番号（項目の数）の字の幅で、全部の項目をそろえる** — 字の頭がそろい、
+     * 描画と見開きの計測が1つの値で合う。最小は [PointBadgeSize]、字が大きければ字の幅と左右の余白（片側ずつ画素へ丸める）。
+     * 文字の倍率を上げても桁が増えても、番号は札の中で1行に収まる。
+     */
+    fun pointBadgeWidthPx(widestNumberPx: Int, density: Density): Int = with(density) {
+        maxOf(PointBadgeSize.roundToPx(), widestNumberPx + PointBadgePaddingHorizontal.roundToPx() * 2)
     }
 
     /** 読書ノートの章・部と小見出しの番号の字の大きさ（見出しの字に対する倍率。等幅・藍 → [headingNumberText]）。 */
