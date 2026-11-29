@@ -33,8 +33,6 @@
 | `2026-11-29-crystal-gallery-s1-antigravity/P2-2` | ガラスのケースの縁の線が clipRect の境界に中心置きされ、直線部分だけ半分の太さになる | `起票` CRYS-10 |
 | `2026-11-29-crystal-gallery-s1-antigravity/P2-3` | 蒸留の保存・復元で knownNotes が空になり、✨タブの宝石の色と根拠の分野名が消える | `起票` CRYS-11 |
 | `2026-11-29-crystal-gallery-s1-antigravity/P2-4` | ✨タブの分野の配線が既定値で省略でき、根拠を開いたときの分野名を固定するテストが無い | `起票` CRYS-12 |
-| `2026-11-29-crystal-gallery-s1-antigravity/P3-1` | 宝石と夜の地のコントラスト検査が、実際に描く面（✨タブの panelBlue・光とケースと枠の重なり）を測っていない | `起票` CRYS-13 |
-| `2026-11-29-crystal-gallery-s1-antigravity/P3-2` | reading_trace_backup §11 に「Vault外を勧める案内は残す」という旧記述が残る | `統合` COPY-6 |
 | `2026-11-29-crystal-gallery-s1-antigravity/P3-3` | 開いた額の固定高の舞台のため、横画面など低い窓で下端の宝石を押すと1文が画面の外に残る | `起票` CRYS-14 |
 | `2026-11-29-typeset-s3-device/P2-1` | 文字の倍率を上げると、要点カードの見開きのページの描画が計測より高くなる | `統合` TYPE-14 |
 | `2026-11-29-typeset-s3-device/P2-2` | 関連の札の画面テストの入力が読書ノートに分類されず、描画の検査が成立していない | `起票` TEST-16 |
