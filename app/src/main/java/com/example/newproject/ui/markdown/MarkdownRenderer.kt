@@ -48,6 +48,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.newproject.domain.NoteLink
@@ -760,19 +763,32 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
 /**
  * 番号付きの箇条の番号の札。番号は原文の表記をそのまま出す（自動採番すると `1. 1. 1.` と書かれたノートで原文と食い違う）。
  * 札は行の高さ [lineHeight] の中で上下の中ほどに置き、行の高さを変えない。幅は見開きの計測（`orderedBadgeWidthPx`）と同じ式で決まる。
+ * **番号の字の部品は、項目の字と同じ高さ（行の頭）から置く。** 選択は字の部品を上から順に並べてつなぐので、
+ * 字を行の中ほどへ下げて置くと、選んだ文字で番号が項目の後ろに回り、照らし直しの文字（番号が先）と一致しない。
+ * 中ほどに見せるのは、行の高さの中で字を中央に寄せる書式（[LineHeightStyle]）と、中ほどに描く札の面でする。
  */
 @Composable
 private fun OrderedBadge(text: String, lineHeight: TextUnit, modifier: Modifier = Modifier) {
-    val top = with(LocalDensity.current) { ((lineHeight.toDp() - MarkdownBodyStyle.OrderedBadgeMinSize) / 2).coerceAtLeast(0.dp) }
+    val badge = ReadingBadge
+    val style = LocalTextStyle.current.merge(MarkdownBodyStyle.OrderedBadgeText).merge(
+        TextStyle(lineHeight = lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    )
     Box(
         modifier = modifier
-            .padding(top = top)
-            .defaultMinSize(minWidth = MarkdownBodyStyle.OrderedBadgeMinSize, minHeight = MarkdownBodyStyle.OrderedBadgeMinSize)
-            .background(ReadingBadge, RoundedCornerShape(MarkdownBodyStyle.OrderedBadgeCorner))
+            .defaultMinSize(minWidth = MarkdownBodyStyle.OrderedBadgeMinSize)
+            .drawBehind {
+                val height = MarkdownBodyStyle.OrderedBadgeMinSize.toPx().coerceAtMost(size.height)
+                drawRoundRect(
+                    color = badge,
+                    topLeft = Offset(0f, (size.height - height) / 2),
+                    size = Size(size.width, height),
+                    cornerRadius = CornerRadius(MarkdownBodyStyle.OrderedBadgeCorner.toPx())
+                )
+            }
             .padding(horizontal = MarkdownBodyStyle.OrderedBadgePaddingHorizontal),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
-        Text(text = text, color = ReadingAccent, style = LocalTextStyle.current.merge(MarkdownBodyStyle.OrderedBadgeText))
+        Text(text = text, color = ReadingAccent, style = style)
     }
 }
 
