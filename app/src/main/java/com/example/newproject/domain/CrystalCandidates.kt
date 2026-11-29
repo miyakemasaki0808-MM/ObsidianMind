@@ -123,15 +123,6 @@ internal fun markCrystalAttempted(
 internal val CRYSTAL_NEWEST_FIRST: Comparator<Crystal> =
     compareByDescending<Crystal> { it.createdAt }.thenByDescending { it.fileName }
 
-/** 今のノートを根拠に含む結晶。新しい順に最大 [CrystalLimits.SHOWN_PER_NOTE] 件。 */
-internal fun crystalsForNote(crystals: List<Crystal>, vaultRelativePath: String?): List<Crystal> {
-    if (vaultRelativePath.isNullOrBlank()) return emptyList()
-    return crystals
-        .filter { crystal -> crystal.sources.any { it.vaultRelativePath == vaultRelativePath } }
-        .sortedWith(CRYSTAL_NEWEST_FIRST)
-        .take(CrystalLimits.SHOWN_PER_NOTE)
-}
-
 /** 2つの一覧を重ねる。**同じファイルは1件にする**（読み込み中に自分で足した結晶を落とさないため）。 */
 internal fun mergeCrystals(first: List<Crystal>, second: List<Crystal>): List<Crystal> =
     (first + second).distinctBy { it.fileName }.sortedWith(CRYSTAL_NEWEST_FIRST)

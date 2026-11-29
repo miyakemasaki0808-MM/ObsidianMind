@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.newproject.domain.crystalsForNote
 import com.example.newproject.model.Crystal
 import com.example.newproject.model.NoteField
 import com.example.newproject.model.state.CrystalLogState
@@ -67,37 +66,28 @@ internal val NightCrystalCardColors = CrystalCardColors(
 )
 
 /**
- * ✨タブの要約の下に出す結晶（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
+ * ✨タブの要約の下に出す結晶の欄（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
  *
- * **このノートを根拠に含む結晶**だけを出し、無ければ一覧への入口1行だけにする。
+ * **見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置 → crystal_gallery §5.6）。
- * 結晶のカードには宝石を置かない — 分野の色を✨タブに持ち込まない。押せる行は見出しと同じ
+ * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行は見出しと同じ
  * `AccentText` に `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
  */
 @Composable
 internal fun CrystalPanel(
     crystalLog: CrystalLogState,
-    notePath: String?,
     onOpenList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
-    val shown = crystalsForNote(crystals, notePath)
 
     Surface(modifier = modifier.fillMaxWidth(), color = PanelBlue, shape = RoundedCornerShape(8.dp)) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            if (shown.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CrystalTitleMark(color = AccentText)
-                    Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
-                }
-                shown.forEach { crystal ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    CrystalCard(crystal = crystal)
-                }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CrystalTitleMark(color = AccentText)
+                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
             }
             Text(
                 text = crystalListEntryLabel(crystals.size) + " ›",

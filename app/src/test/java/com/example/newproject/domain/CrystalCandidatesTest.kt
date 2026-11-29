@@ -206,15 +206,6 @@ class CrystalCandidatesTest {
     // ── 表示 ────────────────────────────────────────────────────────────────
 
     @Test
-    fun `今のノートを根拠に含む結晶だけを新しい順に3件まで`() {
-        val crystals = (1..5).map { index -> crystal(createdAt = index.toLong(), "x.md", "y$index.md") } +
-            crystal(createdAt = 99, "other.md", "z.md")
-        val shown = crystalsForNote(crystals, "x.md")
-        assertEquals(listOf(5L, 4L, 3L), shown.map { it.createdAt })
-        assertTrue(crystalsForNote(crystals, null).isEmpty())
-    }
-
-    @Test
     fun `同じファイルは重ねても1件`() {
         val a = crystal(createdAt = 1, "x.md", "y.md")
         val merged = mergeCrystals(listOf(a), listOf(a, crystal(createdAt = 2, "x.md", "z.md")))

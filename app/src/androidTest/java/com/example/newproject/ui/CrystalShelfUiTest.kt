@@ -83,27 +83,25 @@ class CrystalShelfUiTest {
     }
 
     /**
-     * **要約の下の結晶は、見出しと1文を出し、根拠を開くとノート名と断片を出す。** ✨タブは読む途中で目に入るので、
-     * 結晶のカードに宝石も分野名も置かない（→ features/crystal_gallery.md §5.6）。✨タブからは根拠のノートを開かないので、名前に `›` は付かない。
+     * **要約の下の結晶の欄は、見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
+     * 今のノートを根拠に含む結晶があっても、✨タブにはその1文を出さない。
      */
     @Test
-    fun 要約の下の結晶は見出しと1文を出し_根拠を開くとノート名と断片を出す() {
+    fun 要約の下の結晶の欄は見出しと一覧への入口だけを出す() {
+        var opened = 0
         composeRule.setContent {
             AppTheme(darkTheme = false) {
                 CrystalPanel(
-                    crystalLog = CrystalLogState.Loaded(listOf(TWO_FIELDS)),
-                    notePath = "tech/設計メモ.md",
-                    onOpenList = {}
+                    crystalLog = CrystalLogState.Loaded(listOf(TWO_FIELDS, UNKNOWN)),
+                    onOpenList = { opened++ }
                 )
             }
         }
         composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
-        composeRule.onNodeWithText(TWO_FIELDS.sentence).assertIsDisplayed()
-        composeRule.onNodeWithText(crystalSourcesLine(TWO_FIELDS) + "  ▾").performClick()
+        composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
+        composeRule.onNodeWithText(crystalListEntryLabel(2) + " ›").assertIsDisplayed().performClick()
 
-        composeRule.onNodeWithText("設計メモ").assertIsDisplayed()
-        composeRule.onNodeWithText("設計の断片").assertIsDisplayed()
-        composeRule.onNodeWithText("設計メモ（技術・開発）").assertDoesNotExist()
+        assertEquals(1, opened)
     }
 
     // ── 画面の下端（→ reflect_crystal.md 判断11）────────────────────────────

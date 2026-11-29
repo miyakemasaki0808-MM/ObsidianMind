@@ -88,9 +88,6 @@ object CrystalLimits {
     /** 渡す候補の中に、まだ渡していない材料がこの件数以上あるときだけ試す。 */
     const val UNPRESENTED_TO_ATTEMPT = 3
 
-    /** ✨タブに出す、このノートを根拠に含む結晶の件数。 */
-    const val SHOWN_PER_NOTE = 3
-
     /** 結晶1件のファイルの上限。超えるものは書かず、読み込みでも飛ばす。 */
     const val MAX_FILE_BYTES = 16 * 1024
 }

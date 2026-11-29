@@ -118,7 +118,6 @@ internal class CrystalController(
         val requestId = ++activeRequestId
         generateJob?.cancel()
         if (vaultRelativePath.isBlank()) return
-        state.update { it.copy(notePath = vaultRelativePath) }
         // どのVaultへの試行かは、サスペンドする前のこの時点で決める。
         val vaultKey = currentVaultKey() ?: return
         generateJob = scope.launch {
