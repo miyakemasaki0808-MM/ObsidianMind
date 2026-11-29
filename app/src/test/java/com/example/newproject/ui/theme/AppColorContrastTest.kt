@@ -250,7 +250,8 @@ class AppColorContrastTest {
             "主の文字" to CrystalNightText,
             "副の文字" to CrystalNightTextMuted,
             "月の見出し" to CrystalNightHeading,
-            "額の1文" to CrystalNightSentence
+            "額の1文" to CrystalNightSentence,
+            "根拠のリンク" to CrystalNightLink
         )
         grounds.forEach { (groundName, ground) ->
             texts.forEach { (textName, text) -> assertAtLeast(4.5, contrast(text, ground), "$groundName の上の$textName") }

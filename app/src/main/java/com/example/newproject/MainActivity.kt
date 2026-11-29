@@ -428,6 +428,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("ai") {
+                            val knownNotes by viewModel.knownNotes.collectAsStateWithLifecycle()
                             AiTab(
                                 uiState = uiState,
                                 onStartDistill = { viewModel.startDistill() },
@@ -447,7 +448,8 @@ class MainActivity : ComponentActivity() {
                                 onRestoreOriginal = { viewModel.restoreDistillOriginal() },
                                 onExportOriginal = { exportDistillOriginal.launch("distill_original.md") },
                                 onLoadCrystals = { viewModel.loadCrystals() },
-                                onOpenCrystalList = { navController.navigate("crystal_list") }
+                                onOpenCrystalList = { navController.navigate("crystal_list") },
+                                crystalFieldOf = { path -> knownNotes[path]?.let { uiState.noteFields[it]?.field } }
                             )
                         }
 

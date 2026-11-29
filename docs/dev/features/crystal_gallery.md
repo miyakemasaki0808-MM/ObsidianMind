@@ -1,9 +1,9 @@
 # 結晶の展示室 — 結晶の一覧を夜の陳列にし、できた瞬間を一度だけ見せる
 
-**状態:** 構想。3つの区切りで入れる（→ §1）。データ・AI・並べ方は変えない
-**最終検証:** 未実装（実装と突き合わせていない）
-**関連コード:** これから触るのは `ui/screen/CrystalListScreen.kt`・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`CrystalShelfLegend`・`CrystalShelfRow`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalCard`）・`ui/theme/AppColors.kt`（`crystalGemColor`・`LogoNavy`・`Indigo`・`Aqua`・`LogoPurple`）・`controller/CrystalController.kt`・`model/state/CrystalLogState.kt`・`model/NoteUiStateStore.kt`（`withNoteScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
-**関連テスト:** 今あるものは `CrystalShelfTest`・`CrystalFieldsTest`・`NoteFieldPaletteTest`・`CrystalControllerTest`・`CrystalSaveInterleavingTest`・`NoteSessionCoordinatorTest`・androidTest `CrystalShelfUiTest`。足すものは §10
+**状態:** 区切り1（静止した展示室）は実装済み・実機未確認。区切り2・3は未実装（→ §1）。データ・AI・並べ方は変えない
+**最終検証:** 2026-11-29 / `7fd2b070`（区切り2・3は未実装）
+**関連コード:** 区切り1は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・額・魔法陣）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）・`ui/screen/AiTab.kt`・`MainActivity.kt`（✨タブへ分野を渡す）。区切り2・3で触るのは `controller/CrystalController.kt`・`model/state/CrystalLogState.kt`・`model/NoteUiStateStore.kt`（`withNoteScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
+**関連テスト:** `CrystalGemShapeTest`・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り2・3で足すものは §10
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
 
 **関連:** [reflect_crystal](reflect_crystal.md) 判断11（宝石の陳列と分野の色）・[bearing_channels](../system/bearing_channels.md) §2・§11（夜の地と動きの3行目）・
@@ -60,7 +60,7 @@
 | 夜の凡例 | 見出しの下に、分野の色の点と分野名が並ぶ（7つ） | 結晶が1件以上あるとき | 1 |
 | ガラスのケース | 月ごとの棚が、縁の銀の線と上端の映り込みを持つ半透明のケースになる。月の見出しの右へ細い線が消えていく | 結晶が1件以上あるとき | 1 |
 | 台座と切り子 | 宝石が16面の切り子になり、下に淡い光の台座が敷かれる。2分野の宝石は左右8面ずつ | 同上 | 1 |
-| 開いた額 | 押した宝石の段の直下に、二重線と四隅の菱形の額が開く。中に大きな宝石・1文・根拠・分野・日付 | 宝石を押したとき | 1 |
+| 開いた額 | 押した宝石の段の直下に、二重線と四隅の菱形の額が開く。中に大きな宝石・後光・止まった魔法陣・1文・根拠・分野と日付 | 宝石を押したとき | 1 |
 | ✨タブの宝石 | ✨タブの結晶のカードの左に、その結晶の小さな宝石（分野の色） | ✨タブに結晶が出るとき | 1 |
 | 棚をよぎる光 | ケースの上を斜めの光が11秒に一度よぎる | 一覧が出ている間 | 2 |
 | きらめきと光の筋 | 宝石の上で星が瞬き、光の筋が面を横切る。宝石ごとに時をずらす | 同上 | 2 |
@@ -97,7 +97,7 @@
 - **地は `LogoNavy`（`#050E1D`）に固定する。** テーマで変えない。上端に `Indigo` を、下端に `Aqua` を淡くした放射の光を重ねる（モックの値: 上 24%・下 10%）。配色は起動のオープニングの3色から取る
 - **地は何も表さない**（→ bearing_channels §2 の夜の地の行）。月・件数・分野で地の色を変えない
 - **この画面の文字と線の色は、夜の地の上の固定の組を持つ。** 主の文字 `#E6EAF2`・副の文字 `#AEB8CC`・月の見出し `#D4DCEC`。テーマのトークン（`OnSurface` など）を引かない — 引くとライトで黒い字が夜の地に乗る
-- **システムバーの記号は明るい色にする。** この画面だけ、ライトのテーマでも暗い地の扱いにする。戻ると元に戻す
+- **システムバーは切り替えない。** アプリ全体で状態バーを隠し、ナビゲーションバーの記号を明るい色に固定しているので、夜の地の上でもそのまま読める
 - **空の一覧と読み込み中も夜の地に出す。** 空の説明は副の文字の色で、パネルを敷かない
 
 ### 5.2 見出しと凡例（区切り1）
@@ -125,12 +125,14 @@
 ### 5.5 開いた額（区切り1）
 
 - 押した宝石の段の直下に開く（場所と送り方は今のまま）。地は深い藍（`#162040` の 92% → `#080F20` の 95%）、縁は銀の二重線（外 30%・内 13%）、四隅に小さな菱形
-- 上の250dp に大きな宝石（幅120dp）と、その色の後光。下に1文（16sp）・根拠の行・分野の点と名前・日付
+- 上の250dp に大きな宝石（幅120dp）と、その色の後光と魔法陣。下に1文（16sp）・根拠の行・分野の点と「分野 · 日付」の1行
+- **魔法陣は区切り1では止まった姿で描く。** 外の輪・点の輪・紫と水色の2つの三角・内の輪・内の破線の輪。区切り2で回す。アニメーションを無効にした人には、この止まった姿が出る（→ 判断6）
+- 宝石の上の静止したきらめき（一覧の宝石に2つ、大きな宝石のテーブルの角に1つ）も、区切り1で止まった姿を置く
 - 1文と根拠の行は今の `CrystalCard` の振る舞い（根拠を開く・ノート名を押して開く）をそのまま持つ。文字の色だけを夜の組に替える
 
 ### 5.6 ✨タブの結晶のカードの小さな宝石（区切り1）
 
-- **✨タブの結晶のカードすべての左に、その結晶の宝石を小さく置く**（2026-11-29、オーナー判断 → 判断3）。絵は一覧と同じ16面の切り子で、色は**今のテーマの宝石の色**（`crystalGemColor`。パネルの上で 3:1 に合わせた色）
+- **✨タブの結晶のカードすべての左に、その結晶の宝石を小さく（幅28dp）置く**（2026-11-29、オーナー判断 → 判断3）。絵は一覧と同じ16面の切り子で、色は**今のテーマの宝石の色**（`crystalGemColor`。パネルの上で 3:1 に合わせた色）
 - **地・後光・きらめきは置かない。** ✨タブは読む途中で目に入るので、宝石は静止した絵だけ。区切り2の動きは✨タブに来ない
 - 宝石は読み上げを持たない。分野を色以外で知る手がかりとして、✨タブでも根拠を開くとノートごとの分野名を添える（今は一覧でだけ添えている）
 - 見出しの「💎 結晶」は今のまま
@@ -323,7 +325,8 @@
 
 - **JVMテスト:**
   - 区切り1: 夜の地の上の文字の色が 4.5:1／暗い組の宝石の7色が夜の地とケースの面の上で 3:1（`AppColorContrastTest`・`NoteFieldPaletteTest`）
-  - 区切り1: 面の明暗の6段が基の色と同じ色相を保つ（OKLch で比べる）／2分野の宝石は左8面と右8面で別の色を持ち、同じ面に2色が乗らない
+  - 区切り1: 面の明暗の6段が基の色と同じ色相を保ち、明るい順に並び、分野なしは色味を持たない（`NoteFieldPaletteTest`）／
+    切り子は左右8面ずつで境をまたがず、外形をすき間なく埋める（`CrystalGemShapeTest`）
   - 区切り1: 並べ方・開き方・送り方・分野の今のテストがそのまま通る（`CrystalShelfTest`・`CrystalFieldsTest`）
   - 区切り2: アニメーション無効なら時計が止まった時刻を返す／動きの周期がどれも3秒以上（「ゆっくり」）
   - 区切り3: どのカードを動かすかの純関数 — できたばかりと一致するカードだけ、無ければどれも動かさない、見せた後は動かさない

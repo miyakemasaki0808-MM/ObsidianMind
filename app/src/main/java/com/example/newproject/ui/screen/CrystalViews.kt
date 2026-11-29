@@ -2,7 +2,9 @@ package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,18 +14,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.domain.crystalFields
 import com.example.newproject.domain.crystalsForNote
 import com.example.newproject.model.Crystal
 import com.example.newproject.model.NoteField
@@ -33,16 +40,38 @@ import com.example.newproject.ui.crystalListEntryLabel
 import com.example.newproject.ui.crystalSourceLabel
 import com.example.newproject.ui.crystalSourcesLine
 import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.CrystalNightLink
+import com.example.newproject.ui.theme.CrystalNightSentence
+import com.example.newproject.ui.theme.CrystalNightText
+import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelBlue
+import com.example.newproject.ui.theme.ThemeCrystalGemShades
+
+/** 結晶のカードの文字の色。✨タブはテーマの色、一覧の額は夜の地の固定の色（→ crystal_gallery §5.5）。 */
+internal class CrystalCardColors(val sentence: Color, val muted: Color, val link: Color, val sourceTitle: Color)
+
+internal val themeCrystalCardColors: CrystalCardColors
+    @Composable @ReadOnlyComposable get() = CrystalCardColors(sentence = OnSurface, muted = OnSurfaceMuted, link = AccentText, sourceTitle = OnSurface)
+
+internal val NightCrystalCardColors = CrystalCardColors(
+    sentence = CrystalNightSentence,
+    muted = CrystalNightTextMuted,
+    link = CrystalNightLink,
+    sourceTitle = CrystalNightText
+)
+
+/** ✨タブの結晶のカードの宝石の幅。読む途中で目に入るので、一覧の宝石より小さく、静止したまま（→ crystal_gallery §5.6）。 */
+private val PanelGemWidth = 28.dp
 
 /**
  * ✨タブの要約の下に出す結晶（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
  *
  * **このノートを根拠に含む結晶**だけを出し、無ければ一覧への入口1行だけにする。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使い、新しい色・形の意味を足さない。押せる行は見出しと同じ
+ * 面は要約と同じパネルを使う。各結晶の左に、一覧と同じ分野の色の小さな宝石を置く（→ crystal_gallery 判断3）。
+ * 宝石は色で分野を伝えるので、根拠を開くとノートごとの分野名を添える（[fieldOf]）。押せる行は見出しと同じ
  * `AccentText` に `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
  */
 @Composable
@@ -50,11 +79,14 @@ internal fun CrystalPanel(
     crystalLog: CrystalLogState,
     notePath: String?,
     onOpenList: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fieldOf: (String) -> NoteField? = { null }
 ) {
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
     val shown = crystalsForNote(crystals, notePath)
+    val gemShades = ThemeCrystalGemShades
+    val seam = PanelBlue
 
     Surface(modifier = modifier.fillMaxWidth(), color = PanelBlue, shape = RoundedCornerShape(8.dp)) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -63,7 +95,18 @@ internal fun CrystalPanel(
                 Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
                 shown.forEach { crystal ->
                     Spacer(modifier = Modifier.height(8.dp))
-                    CrystalCard(crystal = crystal)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CrystalGem(
+                            fields = crystalFields(crystal, fieldOf),
+                            shades = gemShades,
+                            seam = seam,
+                            width = PanelGemWidth,
+                            modifier = Modifier.padding(top = 3.dp).clearAndSetSemantics {}
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            CrystalCard(crystal = crystal, sourceField = fieldOf)
+                        }
+                    }
                 }
             }
             Text(
@@ -83,7 +126,7 @@ internal fun CrystalPanel(
 /**
  * 結晶1件。1文と「A・B から」を出し、押すと根拠（ノート名とAIへ渡した断片）を開く。
  *
- * [caption] は1文の上に出す小さな1行（一覧では分野と日付）。
+ * [caption] は1文の上に出す小さな1行。
  * [onOpenSource] を渡したときだけ、根拠のノート名を押せる。[canOpen] が偽のノート
  * （改名・移動・削除で今の走査に無い）は押せない表示にする。[sourceField] が分野を返せば、開いた根拠のノート名に添える。
  */
@@ -93,18 +136,20 @@ internal fun CrystalCard(
     caption: String? = null,
     onOpenSource: ((String) -> Unit)? = null,
     canOpen: (String) -> Boolean = { false },
-    sourceField: (String) -> NoteField? = { null }
+    sourceField: (String) -> NoteField? = { null },
+    colors: CrystalCardColors = themeCrystalCardColors,
+    sentenceSize: TextUnit = 14.sp
 ) {
     var expanded by rememberSaveable(crystal.fileName) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (caption != null) {
-            Text(text = caption, fontSize = 12.sp, color = OnSurfaceMuted)
+            Text(text = caption, fontSize = 12.sp, color = colors.muted)
         }
-        Text(text = crystal.sentence, fontSize = 14.sp, lineHeight = 22.sp, color = OnSurface)
+        Text(text = crystal.sentence, fontSize = sentenceSize, lineHeight = sentenceSize * 1.6f, color = colors.sentence)
         Text(
             text = crystalSourcesLine(crystal) + if (expanded) "  ▴" else "  ▾",
             fontSize = 12.sp,
-            color = OnSurfaceMuted,
+            color = colors.muted,
             maxLines = if (expanded) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -121,7 +166,7 @@ internal fun CrystalCard(
                     text = crystalSourceLabel(source.noteTitle, sourceField(source.vaultRelativePath)) + if (openable) " ›" else "",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (openable) AccentText else OnSurface,
+                    color = if (openable) colors.link else colors.sourceTitle,
                     modifier = if (openable) {
                         Modifier
                             .fillMaxWidth()
@@ -132,7 +177,7 @@ internal fun CrystalCard(
                         Modifier.padding(top = 6.dp)
                     }
                 )
-                Text(text = source.fragment, fontSize = 12.sp, lineHeight = 18.sp, color = OnSurfaceMuted)
+                Text(text = source.fragment, fontSize = 12.sp, lineHeight = 18.sp, color = colors.muted)
             }
         }
     }

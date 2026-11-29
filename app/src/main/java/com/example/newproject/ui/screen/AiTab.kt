@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.component.AiStatusNoticeRow
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.model.NoteField
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
@@ -89,7 +90,8 @@ fun AiTab(
     onRestoreOriginal: () -> Unit,
     onExportOriginal: () -> Unit,
     onLoadCrystals: () -> Unit,
-    onOpenCrystalList: () -> Unit
+    onOpenCrystalList: () -> Unit,
+    crystalFieldOf: (String) -> NoteField? = { null }
 ) {
     val hasNote = uiState.noteState is NoteState.Success
     // 結晶の一覧は Vault 単位。読込済みなら何もしない。
@@ -157,6 +159,7 @@ fun AiTab(
             crystalLog = uiState.crystalLog,
             notePath = uiState.crystalNotePath,
             onOpenList = onOpenCrystalList,
+            fieldOf = crystalFieldOf,
             modifier = Modifier.padding(top = 12.dp)
         )
 

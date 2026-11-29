@@ -214,6 +214,8 @@ internal val CrystalNightText = Color(0xFFE6EAF2)
 internal val CrystalNightTextMuted = Color(0xFFAEB8CC)
 internal val CrystalNightHeading = Color(0xFFD4DCEC)
 internal val CrystalNightSentence = Color(0xFFEEF2F9)
+/** 額の中の押せる根拠のノート名。 */
+internal val CrystalNightLink = Color(0xFF9FD8FF)
 /** 地の上端と下端ににじむ光。起動のオープニングの3色から取る。 */
 internal val CrystalNightGlowTop = Indigo.copy(alpha = 0.24f)
 internal val CrystalNightGlowBottom = Aqua.copy(alpha = 0.10f)
