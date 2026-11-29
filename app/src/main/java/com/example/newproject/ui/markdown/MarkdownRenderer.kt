@@ -287,6 +287,7 @@ private fun MarkdownBlockBody(
             is FormRole.Glossary -> MarkdownGlossary(block.items, role)
             is FormRole.InfoRows -> MarkdownInfoRows(block.items, role)
             FormRole.PointCards -> MarkdownList(block.items, look = ListLook.Points)
+            FormRole.RelatedChips -> MarkdownList(block.items, look = ListLook.Related)
             else -> MarkdownList(block.items)
         }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
@@ -737,7 +738,10 @@ internal enum class ListLook {
     Info,
 
     /** 要点カード。項目の間は [MarkdownBodyStyle.PointCardSpacing]。 */
-    Points
+    Points,
+
+    /** 関連の札。項目の間は [MarkdownBodyStyle.RelatedChipSpacing]。 */
+    Related
 }
 
 /**
@@ -776,6 +780,10 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
         }
         ListLook.Points -> {
             PointCards(rows, style)
+            return
+        }
+        ListLook.Related -> {
+            RelatedChips(rows)
             return
         }
     }
@@ -868,6 +876,27 @@ private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle) {
                 }
                 Spacer(modifier = Modifier.width(MarkdownBodyStyle.PointBadgeGap))
                 Text(text = row.text, color = OnSurface, style = style, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * 関連の札（→ features/note_typesetting.md §5.10）。項目ごとに字の幅だけの丸い札にし、1つずつ行を改める。
+ * 札は上下の余白を持たず、高さは字の行の高さ（→ 同 判断23）。リンクは字の中の藍のまま押せる。
+ */
+@Composable
+private fun RelatedChips(rows: List<MarkdownListRow>) {
+    val chip = ReadingChip
+    val style = LocalTextStyle.current.merge(MarkdownBodyStyle.RelatedChip)
+    Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.RelatedChipSpacing)) {
+        rows.forEach { row ->
+            Box(
+                modifier = Modifier
+                    .background(chip, RoundedCornerShape(MarkdownBodyStyle.RelatedChipCorner))
+                    .padding(horizontal = MarkdownBodyStyle.RelatedChipPaddingHorizontal)
+            ) {
+                Text(text = row.text, color = OnSurface, style = style)
             }
         }
     }

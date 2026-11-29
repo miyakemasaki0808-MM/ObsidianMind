@@ -115,6 +115,14 @@ class FormPartsUiTest {
         assertTrue("要点カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
 
+    /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */
+    @Test
+    fun 関連の札がページをまたいでも_ページごとの計測と描画が合う() {
+        val related = "## 🔗 関連\n- リンク：$lead$lead$lead$lead\n- [[VBAの絵本.pdf]]\n- $lead\n\n## ✍️ コメント\n本文"
+        val pages = assertPagesMatch(related, kind = null, shift = -1, pageHeightDp = 60) { it.role == FormRole.RelatedChips }
+        assertTrue("関連の札が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。

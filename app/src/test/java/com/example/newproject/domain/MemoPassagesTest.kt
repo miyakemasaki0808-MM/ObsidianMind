@@ -433,6 +433,9 @@ class MemoPassagesTest {
         val (before, _) = indexOf(note.replace("cssclasses: [readingnote]", "cssclasses: [standard]"))
         val old = quotedFrom(before, 1, "•人材活用•仕事環境")
         assertEquals(PassageLocation.Located(1, SectionRef("要点メモ")), locatePassage(old, "要点メモ", index, headings))
+        val related = quotedFrom(index, 3, "本")
+        assertEquals("関連の札も点を持たない", "本", index.texts[3])
+        assertEquals(PassageLocation.Located(3, SectionRef("関連")), locatePassage(related, "関連", index, headings))
     }
 
     @Test

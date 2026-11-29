@@ -274,4 +274,13 @@ class FormPartsTest {
         }
         assertTrue("技術書では要点カードにしない", partsOf("## 要点メモ\n- 人材", NoteForm.TechBook).all { it == FormPart.Plain })
     }
+
+    @Test
+    fun `関連の節の頭の箇条は関連の札になり、点の項目でない箇条はならない`() {
+        val parts = readingPartsOf("## 🔗 関連\n- リンク：[[VBAの絵本.pdf]]\n\n## ✍️ コメント\n- 本文")
+        assertEquals(FormPart(FormRole.RelatedChips), parts[1])
+        assertEquals(FormPart.Plain, parts[3])
+        assertEquals(FormPart.Plain, readingPartsOf("## 関連\n1. リンク")[1])
+        assertEquals(FormPart.Plain, readingPartsOf("## 関連ノート\n- リンク")[1])
+    }
 }

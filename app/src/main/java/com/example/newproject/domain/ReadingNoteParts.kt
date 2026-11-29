@@ -16,6 +16,7 @@ internal fun placeReadingNoteParts(blocks: List<MarkdownBlock>, parts: MutableLi
         when (headingWord(heading.text)) {
             INFO_WORD -> placeInfoCard(blocks, parts, start, end)
             in POINT_WORDS -> placeLeadingLists(blocks, parts, start, end, FormRole.PointCards)
+            RELATED_WORD -> placeLeadingLists(blocks, parts, start, end, FormRole.RelatedChips)
         }
     }
 }
@@ -74,6 +75,8 @@ private val InfoItem = Regex("^([^:：\\s　]+)([\\s　]*[:：][\\s　]*)(.*)$")
 private const val INFO_WORD = "概要"
 
 private val POINT_WORDS = setOf("要点メモ", "要点")
+
+private const val RELATED_WORD = "関連"
 
 private const val STATUS_KEY = "ステータス"
 

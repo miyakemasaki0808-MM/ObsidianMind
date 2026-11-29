@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -265,6 +266,21 @@ internal object MarkdownBodyStyle {
         letterSpacing = 0.sp,
         lineBreak = LineBreak.Simple
     )
+
+    /**
+     * 関連の札（読書ノートの関連 → features/note_typesetting.md §5.10）。項目ごとの丸い札で、面はタグの札と同じ。
+     * 要点カードと同じく上下の余白を持たず（→ 同 判断23）、札の高さは字の行の高さ。角は1行の札が丸くなる半分。
+     */
+    val RelatedChip = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 28.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+    val RelatedChipCorner: Dp = 14.dp
+    val RelatedChipPaddingHorizontal: Dp = 12.dp
+    val RelatedChipSpacing: Dp = 8.dp
 
     /** 要点カードの字の幅。描画（左右の `padding`・札の `size`・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。 */
     fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {

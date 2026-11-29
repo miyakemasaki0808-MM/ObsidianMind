@@ -140,6 +140,8 @@ internal fun measureSpreadBlock(
         measureInfoRows(block, role, inputs, widthPx)
     } else if (block is MarkdownBlock.ListBlock && role == FormRole.PointCards) {
         measurePointCards(block, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role == FormRole.RelatedChips) {
+        measureRelatedChips(block, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -195,6 +197,18 @@ private fun measurePointCards(block: MarkdownBlock.ListBlock, inputs: SpreadMeas
     MeasuredSpreadBlock(
         listSpreadBlock(itemLines, px(MarkdownBodyStyle.PointCardSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
         SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Points)
+    )
+}
+
+/** 関連の札を測る（描く側の `RelatedChips` と同じ）。字は札の左右の余白を片側ずつ丸めて引いた幅で測り、項目の間を札の間で数える。 */
+private fun measureRelatedChips(block: MarkdownBlock.ListBlock, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val texts = block.items.map { inline(it.text) }
+    val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+    val width = widthPx - px(MarkdownBodyStyle.RelatedChipPaddingHorizontal).toInt() * 2
+    val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.RelatedChip, width).spreadLines(offsets[i]) }
+    MeasuredSpreadBlock(
+        listSpreadBlock(itemLines, px(MarkdownBodyStyle.RelatedChipSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+        SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Related)
     )
 }
 
