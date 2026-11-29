@@ -1,7 +1,7 @@
 # 結晶の展示室 — 結晶の一覧を夜の陳列にし、できた瞬間を一度だけ見せる
 
-**状態:** 区切り1（静止した展示室）は実装済み・実機未確認。区切り2・3は未実装（→ §1）。データ・AI・並べ方は変えない
-**最終検証:** 2026-11-29 / `7fd2b070`（区切り2・3は未実装）
+**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2・3は未実装で、区切り3は形の決め直しが要る（→ §1・§11）。データ・AI・並べ方は変えない
+**最終検証:** 2026-11-30 / `f9174b5b`（区切り2・3は未実装）
 **関連コード:** 区切り1は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・額・魔法陣）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り2・3で触るのは `controller/CrystalController.kt`・`model/state/CrystalLogState.kt`・`model/NoteUiStateStore.kt`（`withNoteScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
 **関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り2・3で足すものは §10
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
