@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -286,6 +287,8 @@ private fun CrystalShelfDetail(
                     .fillMaxWidth()
                     .height(DetailStageHeight)
                     .clearAndSetSemantics {}
+                    // 後光は舞台より大きい。下の1文の側へにじませない。
+                    .clipToBounds()
                     .drawBehind {
                         drawGemGlow(fields, CrystalNightGemShades, center, 135.dp.toPx(), 135.dp.toPx(), alpha = 0.29f)
                         drawMagicCircle()

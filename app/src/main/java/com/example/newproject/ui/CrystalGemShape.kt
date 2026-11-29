@@ -51,3 +51,22 @@ internal val CrystalGemFacets: List<GemFacet> = listOf(
 
 /** 静止したきらめきの位置（宝石の箱の座標）。一覧の宝石の上に2つ置く。 */
 internal val CrystalGemSparkles: List<Pair<Float, Float>> = listOf(13f to 6.5f, 36f to 12.5f)
+
+/** 宝石の光を描く範囲1つ。[side] が null なら左右を分けず、1つ目の分野の色で描く。 */
+internal data class GemGlowRegion(val side: GemSide?, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+/**
+ * 宝石の光（台座・後ろの光・額の後光）を描く範囲。外周は楕円の外接の範囲で、描く箱の四辺では切らない。
+ * **2分野なら左右に分け、境は整数の画素に丸める** — 境が画素の途中だと、その1列に左右の加算の光が半分ずつ重なり、
+ * 別の分野の色相が出る（→ docs/dev/features/crystal_gallery.md 判断4）。1分野と分野なしは分けない。
+ */
+internal fun gemGlowRegions(fieldCount: Int, centerX: Float, centerY: Float, radiusX: Float, radiusY: Float): List<GemGlowRegion> {
+    val top = centerY - radiusY
+    val bottom = centerY + radiusY
+    if (fieldCount <= 1) return listOf(GemGlowRegion(null, centerX - radiusX, top, centerX + radiusX, bottom))
+    val split = kotlin.math.floor(centerX + 0.5f)
+    return listOf(
+        GemGlowRegion(GemSide.Left, centerX - radiusX, top, split, bottom),
+        GemGlowRegion(GemSide.Right, split, top, centerX + radiusX, bottom)
+    )
+}

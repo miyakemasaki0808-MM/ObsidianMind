@@ -54,6 +54,7 @@ import com.example.newproject.ui.CrystalGemTableEdge
 import com.example.newproject.ui.GemSide
 import com.example.newproject.ui.crystalDayLabel
 import com.example.newproject.ui.crystalGemDescription
+import com.example.newproject.ui.gemGlowRegions
 import com.example.newproject.ui.theme.CrystalCaseFaceBottom
 import com.example.newproject.ui.theme.CrystalCaseFaceTop
 import com.example.newproject.ui.theme.CrystalCaseGleam
@@ -148,8 +149,9 @@ internal fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) 
 }
 
 /**
- * 宝石の色の淡い光（台座・後光）。**2分野なら左半分を1つ目、右半分を2つ目の色で描き、境で重ねない**
- * （加算の光を重ねると、境に別の分野の色相が出る → crystal_gallery 判断4）。
+ * 宝石の色の淡い光（台座・後光）。描く範囲は [gemGlowRegions] が決める — 描く箱の四辺では切らず、
+ * **2分野なら左半分を1つ目、右半分を2つ目の色で描き、境で重ねない**（加算の光を重ねると、境に別の分野の色相が出る → crystal_gallery 判断4）。
+ * 光は呼び出し側の箱の外まで描くので、はみ出させたくない面は呼び出し側で切る。
  */
 internal fun DrawScope.drawGemGlow(
     fields: List<NoteField>,
@@ -168,8 +170,14 @@ internal fun DrawScope.drawGemGlow(
             drawCircle(brush, radius = radiusX, center = center, blendMode = BlendMode.Plus)
         }
     }
-    clipRect(right = center.x) { glow(left) }
-    clipRect(left = center.x) { glow(right) }
+    gemGlowRegions(fields.size, center.x, center.y, radiusX, radiusY).forEach { region ->
+        val color = if (region.side == GemSide.Right) right else left
+        if (region.side == null) {
+            glow(color)
+        } else {
+            clipRect(left = region.left, top = region.top, right = region.right, bottom = region.bottom) { glow(color) }
+        }
+    }
 }
 
 /** 一覧の上の凡例。宝石の色は分野を表すので、**色以外の手がかり**（1.4.1）として分野名を並べる。 */
