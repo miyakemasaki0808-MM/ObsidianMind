@@ -157,16 +157,18 @@ internal class NoteScanCache(
      */
     fun relativePathOf(ref: DocumentRef): String? = linkIndex.pathOf(ref)
 
-    /** 捨てる。Vault切替で呼ぶ。リンクの索引も捨てる — 前の Vault の参照を返さない。 */
+    /** 捨てる。Vault切替で呼ぶ。リンクの索引と相対パスの対応も捨てる — 前の Vault の参照を返さない。 */
     fun clear() {
         expireAfterBodyWrite()
         linkIndex = NoteLinkIndex.EMPTY
+        mutableKnownNotes.value = emptyMap()
     }
 
     /**
      * 本文を書き換えた後に呼ぶ。一覧は更新日時を持つので捨て、次の [get] で走査し直す。走っている走査には相乗りさせない。
-     * **リンクの索引は残す。** 書き換えではノートの名前・パス・参照が変わらず、ここで捨てると、
-     * 本文を出したまま次の走査が起きるまで別のノートへのリンクを開けない。
+     * **リンクの索引と [knownNotes] は残す。** 書き換えではノートの名前・パス・参照が変わらず、ここで捨てると、
+     * 本文を出したまま次の走査が起きるまで別のノートへのリンクを開けず、✨タブの結晶の宝石の色と分野名が消える
+     * （蒸留の保存は同じ✨タブで行う → features/crystal_gallery.md §5.6）。
      */
     fun expireAfterBodyWrite() {
         running = null
@@ -174,6 +176,5 @@ internal class NoteScanCache(
         notes = emptyList()
         hasPublished = false
         loadedAt = 0L
-        mutableKnownNotes.value = emptyMap()
     }
 }

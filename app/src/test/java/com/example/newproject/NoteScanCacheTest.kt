@@ -467,6 +467,34 @@ class NoteScanCacheTest {
     private fun linkFromA(text: String): NoteLinkResolution =
         resolveNoteLink(noteLinkOf(text, scanInlineSyntax(text).spans.single())!!, DocumentRef("A-ref"), cache.linkIndex)
 
+    /**
+     * **本文を書き換えた後も、相対パスと参照の対応は残る。** ✨タブの結晶は、同じタブで蒸留を保存した直後も
+     * 宝石の色と根拠の分野名をこの対応から引く（→ features/crystal_gallery.md §5.6）。Vault を替えたら捨てる。
+     */
+    @Test
+    fun `本文を書き換えた後も相対パスと参照の対応は残り、Vaultを替えると空になる`() = runTest {
+        cache.get(scan = { listOf(note("A.md", "A-ref"), note("refs/B.md", "B-ref")) }, onPublished = ::record)
+
+        cache.expireAfterBodyWrite()
+
+        assertEquals(mapOf("A.md" to DocumentRef("A-ref"), "refs/B.md" to DocumentRef("B-ref")), cache.knownNotes.value)
+        assertEquals("根拠のノートを開く経路が引く", DocumentRef("B-ref"), cache.linkIndex.atExactPath("refs/B.md")?.ref)
+
+        switchVault()
+
+        assertEquals(emptyMap<String, DocumentRef>(), cache.knownNotes.value)
+    }
+
+    @Test
+    fun `読めずに空になった走査を公開すると、相対パスと参照の対応は空になる`() = runTest {
+        cache.get(scan = { listOf(note("A.md", "A-ref")) }, onPublished = ::record)
+        cache.expireAfterBodyWrite()
+
+        cache.getVault(scanVault = { VaultScan(emptyList(), unreadableFolderPaths = setOf("")) }, onPublished = ::record)
+
+        assertEquals(emptyMap<String, DocumentRef>(), cache.knownNotes.value)
+    }
+
     private fun switchVault() {
         generation++
         cache.clear()
