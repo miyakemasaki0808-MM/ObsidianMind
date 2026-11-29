@@ -56,11 +56,12 @@ internal class QuoteCandidates(val quote: MemoPassage.Quoted, val model: NoteSec
  * 探している間と、探した後に引用か解析結果が替わった間は null（前の候補を出さない）。
  */
 internal class QuoteCandidateFinder(private val model: NoteSectionModel?, private val locateDispatcher: CoroutineDispatcher) {
+    /** [savedQuote] は保存した引用の候補か（付ける場の候補なら false → [quoteCandidates]）。 */
     @Composable
-    fun candidatesFor(quote: MemoPassage.Quoted): QuoteCandidates? {
-        val found by produceState<QuoteCandidates?>(null, quote, model, locateDispatcher) {
+    fun candidatesFor(quote: MemoPassage.Quoted, savedQuote: Boolean): QuoteCandidates? {
+        val found by produceState<QuoteCandidates?>(null, quote, model, locateDispatcher, savedQuote) {
             val forModel = model ?: return@produceState
-            value = withContext(locateDispatcher) { QuoteCandidates(quote, forModel, quoteCandidates(quote.text, forModel.passages)) }
+            value = withContext(locateDispatcher) { QuoteCandidates(quote, forModel, quoteCandidates(quote.text, forModel.passages, savedQuote)) }
         }
         return currentCandidates(found, quote, model)
     }

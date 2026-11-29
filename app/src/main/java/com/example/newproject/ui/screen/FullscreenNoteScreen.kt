@@ -267,7 +267,8 @@ internal fun FullscreenNoteScreen(
                     endSpace = position.endSpace,
                     floating = false,
                     // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
-                    tags = sectionModel?.tags.orEmpty()
+                    tags = sectionModel?.tags.orEmpty(),
+                    formParts = sectionModel?.formParts.orEmpty()
                 )
                 IconPill(
                     symbol = "✕",

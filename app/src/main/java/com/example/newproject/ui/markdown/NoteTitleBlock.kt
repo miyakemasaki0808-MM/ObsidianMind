@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,16 +17,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.theme.ChatDivider
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.ReadingChip
@@ -43,37 +39,6 @@ internal fun noteFolderLabel(vaultRelativePath: String?): String? {
         ?.filter { it.isNotBlank() }
         .orEmpty()
     return folders.takeIf { it.isNotEmpty() }?.joinToString(" / ")
-}
-
-/** 居場所の1行の中身。[folder] はフォルダの道筋（無ければ null）、[file] は拡張子を外したファイル名。 */
-internal data class NoteLocation(val folder: String?, val file: String)
-
-/**
- * 読む画面の見出しの帯に出す居場所（→ features/rediscover.md §5.1・判断7）。フォルダは [noteFolderLabel] と同じ読み方で、
- * Vault の直下と相対パスが分からないノートはファイル名だけになる。ファイル名は題から拡張子 `.md` を外したもの。
- */
-internal fun noteLocationOf(vaultRelativePath: String?, title: String): NoteLocation =
-    NoteLocation(folder = noteFolderLabel(vaultRelativePath), file = title.removeSuffix(".md"))
-
-/**
- * 居場所の1行。**1行に収め、溢れたらフォルダの側を省いてファイル名を残す** — ファイル名を先に測り、フォルダは残りの幅で末尾を省く。
- * 文字の倍率を上げても2行にしない。表示だけで押せない。
- */
-@Composable
-internal fun NoteLocationLine(location: NoteLocation, color: Color, modifier: Modifier = Modifier) {
-    Row(modifier = modifier) {
-        location.folder?.let { folder ->
-            Text(
-                text = "$folder / ",
-                color = color,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-        }
-        Text(text = location.file, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
 }
 
 /** 札に出す文字。frontmatter のタグに `#` を付ける。原文が `#` で始まっていれば重ねない。 */

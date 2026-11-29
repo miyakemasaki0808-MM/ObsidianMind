@@ -159,7 +159,7 @@ class QuoteAttachmentTest {
                 QuoteCandidate(1, SectionRef("節A"), QuoteContext("前Aの", "の後A")),
                 QuoteCandidate(5, SectionRef("節A", ordinal = 1), QuoteContext("", ""))
             ),
-            quoteCandidates("同じ一節\n次の行は鍵に入らない", index)
+            quoteCandidates("同じ一節\n次の行は鍵に入らない", index, savedQuote = false)
         )
     }
 
@@ -167,13 +167,13 @@ class QuoteAttachmentTest {
     fun `鍵が空なら候補は無い`() {
         val (index, _) = indexOf("本文")
 
-        assertTrue(quoteCandidates(" ", index).isEmpty())
+        assertTrue(quoteCandidates(" ", index, savedQuote = false).isEmpty())
     }
 
     @Test
     fun `付ける場で選んだ候補で前後の文字が決まる`() {
         val (index, _) = indexOf("## 節A\n\n前の同じ一節\n\n## 節B\n\n同じ一節の後")
-        val candidates = quoteCandidates("同じ一節", index)
+        val candidates = quoteCandidates("同じ一節", index, savedQuote = false)
 
         assertEquals(QuoteSource.Resolved(3, QuoteContext("", "の後")), resolveQuoteAt("同じ一節", candidates[1].block, index))
         assertEquals(MemoPassage.Quoted("同じ一節", null, false).text, "同じ一節")

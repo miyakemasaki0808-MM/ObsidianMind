@@ -49,11 +49,16 @@ internal sealed interface SpreadBlock {
         override val keep: SpreadKeep get() = SpreadKeep.None
     }
 
-    /** 表。行の境目で割り、ページより高い行はセルの中の行の境目で割る（→ [splitTableRow]）。 */
+    /**
+     * 表。行の境目で割り、ページより高い行はセルの中の行の境目で割る（→ [splitTableRow]）。
+     * [edgeTop]・[edgeBottom] は箱の端の余白（→ [withBoxEdges]）で、行の余白とは別に、割った単位の最初と最後にだけ付く（→ [chunks]）。
+     */
     data class Table(
         val rows: List<SpreadTableRow>,
         override val textLength: Int,
-        override val keep: SpreadKeep = SpreadKeep.None
+        override val keep: SpreadKeep = SpreadKeep.None,
+        val edgeTop: Float = 0f,
+        val edgeBottom: Float = 0f
     ) : SpreadBlock
 }
 
@@ -84,6 +89,51 @@ internal fun SpreadBlock.withKeep(keep: SpreadKeep): SpreadBlock = when (this) {
     is SpreadBlock.Lines -> copy(keep = keep)
     is SpreadBlock.Table -> copy(keep = keep)
     is SpreadBlock.Image, is SpreadBlock.Rule -> this
+}
+
+/**
+ * 箱の端のブロックの寸法（→ features/note_typesetting.md 判断19）。箱の上の余白 [top] を最初の単位に、下の余白 [bottom] を最後の単位に足す。
+ * **端の余白は箱の最初と最後のブロックにしか付かない**ので、ページのどこで割れても高さは変わらない（ページの境目では箱を閉じない）。
+ * 最低の高さ（見出しの脇の印の枠）は最初の行を含む切れ端と比べるので、上の余白を足す。下の余白は足さない — 見出しは箱の終わりにならない
+ * （`formPartsOf` が箱の末尾の見出しを箱の外に出す）。画像は箱に入れない（ページの高さへ縮めるとき余白と取り合う）。
+ */
+internal fun SpreadBlock.withBoxEdges(top: Float, bottom: Float): SpreadBlock {
+    if (top == 0f && bottom == 0f) return this
+    return when (this) {
+        is SpreadBlock.Lines -> if (lines.isEmpty()) this else copy(
+            lines = lines.mapIndexed { i, line ->
+                line.copy(height = line.height + (if (i == 0) top else 0f) + (if (i == lines.lastIndex) bottom else 0f))
+            },
+            minHeight = if (minHeight > 0f) minHeight + top else 0f
+        )
+        // 行の余白に足すと、ページより高い行を割ったときに切れ端ごとに数える。端の余白として別に持つ。
+        is SpreadBlock.Table -> if (rows.isEmpty()) this else copy(edgeTop = edgeTop + top, edgeBottom = edgeBottom + bottom)
+        is SpreadBlock.Image -> copy(height = height + top + bottom)
+        is SpreadBlock.Rule -> copy(height = height + top + bottom)
+    }
+}
+
+/** ブロックの単位の数（→ [paginateSpread] が詰める単位）。表はページより高い行を [fitHeight] で割った数で数える（→ [chunks]）。 */
+internal fun SpreadBlock.unitCount(fitHeight: Float): Int = when (this) {
+    is SpreadBlock.Lines -> lines.size
+    is SpreadBlock.Table -> chunks(fitHeight).size
+    is SpreadBlock.Image, is SpreadBlock.Rule -> 1
+}
+
+/**
+ * 表の単位（行と、その行を割った切れ端）。**ページへ詰めるのも、単位を数えるのも、切れ端を描くのもこれを使う。**
+ * 箱の端の余白は最初の単位と最後の単位にだけ足す。端の余白を持つ行は、その分だけ低い高さで割るので、余白を足してもページに収まる。
+ */
+internal fun SpreadBlock.Table.chunks(fitHeight: Float): List<Pair<Int, SpreadTableChunk>> {
+    val units = rows.flatMapIndexed { i, row ->
+        val room = fitHeight - (if (i == 0) edgeTop else 0f) - (if (i == rows.lastIndex) edgeBottom else 0f)
+        splitTableRow(row, room).map { i to it }
+    }
+    if (edgeTop == 0f && edgeBottom == 0f) return units
+    return units.mapIndexed { k, (row, chunk) ->
+        val edge = (if (k == 0) edgeTop else 0f) + (if (k == units.lastIndex) edgeBottom else 0f)
+        row to if (edge == 0f) chunk else chunk.copy(height = chunk.height + edge)
+    }
 }
 
 /** 1行。[charStart] はブロックの表示文字列の中で、この行が始まる位置（UTF-16）。 */
@@ -163,7 +213,7 @@ private fun SpreadBlock.units(pageHeight: Float): List<SpreadUnit> = when (this)
     is SpreadBlock.Lines -> lines.map { SpreadUnit(it.height, it.charStart) }
     is SpreadBlock.Image -> listOf(SpreadUnit(min(height, pageHeight), 0))
     is SpreadBlock.Rule -> listOf(SpreadUnit(height, 0))
-    is SpreadBlock.Table -> rows.flatMap { row -> splitTableRow(row, pageHeight).map { SpreadUnit(it.height, it.charStart) } }
+    is SpreadBlock.Table -> chunks(pageHeight).map { (_, chunk) -> SpreadUnit(chunk.height, chunk.charStart) }
 }
 
 private fun SpreadBlock.fragmentPadding(): Float = (this as? SpreadBlock.Lines)?.fragmentPadding ?: 0f

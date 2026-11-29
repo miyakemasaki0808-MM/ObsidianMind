@@ -90,10 +90,14 @@ private fun overlap(tail: String, head: String): Int {
 /** 付ける場や、特定できない引用を押したときに並べる候補（→ 判断13）。[context] は候補のブロックでの前後の文字で、候補を見分けるために見せる。 */
 internal data class QuoteCandidate(val block: Int, val section: SectionRef, val context: QuoteContext)
 
-/** [quote] の鍵（最初の行）を含むブロックを、本文の順にすべて。**本文に比例するので Main の外で呼ぶ。** 候補は削らない。 */
-internal fun quoteCandidates(quote: String, index: PassageIndex): List<QuoteCandidate> {
+/**
+ * [quote] の鍵（最初の行）を含むブロックを、本文の順にすべて。**本文に比例するので Main の外で呼ぶ。** 候補は削らない。
+ * [savedQuote] なら保存した引用の候補で、照らし直し（`locatePassage`）と同じく型の部品が描き方を変える前の文字でも探す。
+ * 付ける場の候補は、引用元の決め方（[quoteSourceFor]）と同じく今の文字だけで探す。
+ */
+internal fun quoteCandidates(quote: String, index: PassageIndex, savedQuote: Boolean): List<QuoteCandidate> {
     val key = quoteKey(quote)
-    return candidatesOf(key, index).mapNotNull { block ->
-        contextIn(index.texts[block], key)?.let { QuoteCandidate(block, index.sections[block], it) }
+    return candidatesOf(key, index, savedQuote).mapNotNull { block ->
+        index.contextAt(block, key, savedQuote)?.let { QuoteCandidate(block, index.sections[block], it) }
     }
 }

@@ -51,7 +51,14 @@ internal class PassageIndex internal constructor(
     /** ブロックごとの節。 */
     internal val sections: List<SectionRef>,
     /** 書き始めた位置として控えてよいブロックか（段落・リストの項目・引用の行・コード）。 */
-    readable: List<Boolean>
+    readable: List<Boolean>,
+    /**
+     * ブロックごとの、型の部品が描き方を変える前の文字（変えないブロックは null）。**前に控えた引用を見失わないためだけに照らす。**
+     * 用語集は点を描かないので [texts] は点の無い文字になるが、用語集になる前に付けた引用は点付きの文字で控えてある。
+     * **保存した引用の照らし直しと候補だけが読む**（[candidatesOf] の `savedQuote`）。新しく付ける引用の引用元・前後・候補は [texts] だけから決める —
+     * 混ぜると、今は見えない文字で別のブロックを候補に数える。
+     */
+    internal val formerTexts: List<String?> = List(texts.size) { null }
 ) {
     /**
      * ブロックごとの、書き始めた位置として控えるブロック（→ [seenPassageAt]）。そのブロックから同じ節の中で最初の、控えてよい空でないブロックで、無ければ -1。
@@ -71,9 +78,12 @@ internal class PassageIndex internal constructor(
 }
 
 internal fun buildPassageIndex(model: NoteSectionModel): PassageIndex = PassageIndex(
-    texts = model.blocks.map { normalizeForMatch(it.visibleText()) },
+    texts = model.blocks.mapIndexed { i, block -> normalizeForMatch(block.visibleText(model.formParts.getOrElse(i) { FormPart.Plain })) },
     sections = model.blocks.indices.map(model::sectionRefAt),
-    readable = model.blocks.map { it.isReadableText() }
+    readable = model.blocks.map { it.isReadableText() },
+    formerTexts = model.blocks.mapIndexed { i, block ->
+        if (model.formParts.getOrNull(i)?.role is FormRole.Glossary) normalizeForMatch(block.visibleText()) else null
+    }
 )
 
 /**
@@ -107,7 +117,7 @@ internal fun quoteSourceFor(quote: String, selectedBlock: Int?, index: PassageIn
     if (selectedBlock != null && selectedBlock in index.texts.indices) {
         contextIn(index.texts[selectedBlock], key)?.let { return QuoteSource.Resolved(selectedBlock, it) }
     }
-    val candidates = candidatesOf(key, index)
+    val candidates = candidatesOf(key, index, savedQuote = false)
     return when (candidates.size) {
         0 -> QuoteSource.Unresolved
         1 -> resolveQuoteAt(quote, candidates.single(), index)
@@ -157,7 +167,7 @@ internal fun locatePassage(
     sectionTitle: String?,
     index: PassageIndex,
     headings: HeadingIndex
-): PassageLocation = locatePassage(passage, sectionTitle, index, headings) { candidatesOf(it, index) }
+): PassageLocation = locatePassage(passage, sectionTitle, index, headings) { candidatesOf(it, index, savedQuote = true) }
 
 /** [candidatesFor] は鍵から候補のブロックを引く口。メモの一覧をまとめて照らすときは、同じ鍵を1度だけ探す（[locateMemos]）。 */
 private fun locatePassage(
@@ -224,7 +234,7 @@ private fun placementOf(passage: MemoPassage?, location: PassageLocation, passag
  */
 internal fun locateMemos(memos: List<MarginMemo>, passages: PassageIndex, headings: HeadingIndex): MemoLocations {
     val candidatesByKey = HashMap<String, List<Int>>()
-    val candidatesFor: (String) -> List<Int> = { key -> candidatesByKey.getOrPut(key) { candidatesOf(key, passages) } }
+    val candidatesFor: (String) -> List<Int> = { key -> candidatesByKey.getOrPut(key) { candidatesOf(key, passages, savedQuote = true) } }
     return MemoLocations(
         byMemo = memos.mapNotNull { memo ->
             memo.passage?.let { memo to locatePassage(it, memo.sectionTitle, passages, headings, candidatesFor) }
@@ -238,7 +248,8 @@ private fun locateQuote(quote: MemoPassage.Quoted, index: PassageIndex, candidat
     val candidates = candidatesFor(key)
     if (candidates.isEmpty()) return PassageLocation.NotFound
     val context = quote.context ?: return PassageLocation.Uncertain(candidates)
-    val matched = candidates.filter { contextIn(index.texts[it], key) == context }
+    // 前に控えた引用の前後は、用語集になる前の点付きの文字から取ってある。どちらかの文字で前後が合えば同じ一節と見る。
+    val matched = candidates.filter { block -> index.contextsAt(block, key).any { it == context } }
     val located = matched.singleOrNull() ?: return PassageLocation.Uncertain(candidates)
     return PassageLocation.Located(located, index.sections[located])
 }
@@ -265,11 +276,28 @@ private fun locateSeen(
     return PassageLocation.Located(located, index.sections[located])
 }
 
-internal fun candidatesOf(key: String, index: PassageIndex): List<Int> {
+/**
+ * [key] を含むブロック。[savedQuote] なら保存した引用か控えた位置の照らし直しで、型の部品が描き方を変える前の文字（[PassageIndex.formerTexts]）でも探す。
+ * 新しく付ける引用は今の文字だけで探す。
+ */
+internal fun candidatesOf(key: String, index: PassageIndex, savedQuote: Boolean): List<Int> {
     if (key.isEmpty()) return emptyList()
     val texts = index.texts
-    return buildList { for (block in texts.indices) if (texts[block].contains(key)) add(block) }
+    val former = index.formerTexts
+    return buildList {
+        for (block in texts.indices) {
+            if (texts[block].contains(key) || savedQuote && former[block]?.contains(key) == true) add(block)
+        }
+    }
 }
+
+/** [block] の中の [key] の前後。今の文字で取れればそれを、取れなければ変える前の文字で取る（保存した引用の候補を見せるとき）。 */
+internal fun PassageIndex.contextAt(block: Int, key: String, savedQuote: Boolean): QuoteContext? =
+    contextIn(texts[block], key) ?: if (savedQuote) formerTexts[block]?.let { contextIn(it, key) } else null
+
+/** [block] の中の [key] の前後を、今の文字と変える前の文字のそれぞれで（保存した引用の前後と比べるとき）。 */
+private fun PassageIndex.contextsAt(block: Int, key: String): List<QuoteContext> =
+    listOfNotNull(contextIn(texts[block], key), formerTexts[block]?.let { contextIn(it, key) })
 
 /**
  * [blockText] の中の [key] の最初の出現の、直前と直後の文字（各32バイトまで）。鍵が無ければ null。
@@ -322,11 +350,12 @@ internal fun normalizeForMatch(text: String): String =
  * リストの記号と項目・引用の行・表のセルは部品が分かれるので、ここも描く順に何も挟まずにつなぐ。
  * 形を変えると、選んだ文字が本文に見つからなくなる（`MarkdownNoteContent` が描く部品と一緒に直す）。
  */
-private fun MarkdownBlock.visibleText(): String = when (this) {
+private fun MarkdownBlock.visibleText(part: FormPart = FormPart.Plain): String = when (this) {
     is MarkdownBlock.Heading -> inlineVisibleText(text)
     is MarkdownBlock.Paragraph -> inlineVisibleText(text)
+    // 用語集は点を描かない（→ `MarkdownGlossary`）。
     is MarkdownBlock.ListBlock -> items.joinToString("") { item ->
-        (if (item.checked == null) listMarkerText(item) else "") + inlineVisibleText(item.text)
+        (if (item.checked == null && part.role !is FormRole.Glossary) listMarkerText(item) else "") + inlineVisibleText(item.text)
     }
     is MarkdownBlock.Blockquote -> content.visibleText()
     is MarkdownBlock.CodeBlock -> code

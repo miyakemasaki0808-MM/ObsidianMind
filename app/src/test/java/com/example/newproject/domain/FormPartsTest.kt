@@ -1,0 +1,209 @@
+package com.example.newproject.domain
+
+import com.example.newproject.domain.markdown.buildNoteSectionModel
+import com.example.newproject.domain.markdown.parseMarkdownBlocks
+import com.example.newproject.model.NoteForm
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 型に意味のある部品の役（→ `docs/dev/features/note_typesetting.md` §5.10）。
+ * 当たる書き方と、近いが当たってはいけない書き方を両方置く（→ lessons L67）。
+ */
+class FormPartsTest {
+
+    private fun partsOf(body: String, form: NoteForm = NoteForm.TechBook): List<FormPart> =
+        formPartsOf(form, parseMarkdownBlocks(body))
+
+    private val purposeLabel = FormPart(FormRole.BoxLabel, FormBox(FormBoxKind.Purpose, first = true, last = false))
+
+    private fun purposeLead(last: Boolean) = FormPart(FormRole.BoxLead, FormBox(FormBoxKind.Purpose, first = false, last = last))
+
+    @Test
+    fun `技術書でないノートは全部が役なしで、長さはブロックの数と同じ`() {
+        val body = "## 🎯 目的\n番号も一緒に受け取る。\n\n## 🧪 構文\n本文"
+        listOf(NoteForm.Standard, NoteForm.ReadingNote).forEach { form ->
+            val parts = partsOf(body, form)
+            assertEquals(parseMarkdownBlocks(body).size, parts.size)
+            assertTrue(parts.all { it == FormPart.Plain })
+        }
+    }
+
+    @Test
+    fun `目的の節の見出しは箱の頭の言葉に、段落はリード文になり、次の節は箱に入らない`() {
+        val parts = partsOf("## 🎯 目的\n番号も一緒に受け取る。\n\n## 🧪 構文\n本文")
+        assertEquals(listOf(purposeLabel, purposeLead(last = true), FormPart.Plain, FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `目的の段落が2つなら、最後の段落だけが箱の終わりになる`() {
+        val parts = partsOf("## 目的\n1つ目。\n\n2つ目。\n\n## 構文")
+        assertEquals(listOf(purposeLabel, purposeLead(last = false), purposeLead(last = true), FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `目的の節に段落でないブロックがあれば箱にしない`() {
+        assertTrue(partsOf("## 目的\n- 番号を振る\n- 位置を出す\n\n## 構文").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 目的\n本文\n\n### 補足\n本文\n\n## 構文").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `目的の見出しだけで中身が無ければ箱にしない`() {
+        assertTrue(partsOf("## 目的\n## 構文\n本文").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 目的").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `節の末尾から続くリンクだけの段落は箱の外に出す`() {
+        val parts = partsOf("## 目的\n番号も一緒に受け取る。\n\n[[0500_000F - Pythonコードレシピ|目次へ戻る]]")
+        assertEquals(listOf(purposeLabel, purposeLead(last = true), FormPart.Plain), parts)
+        // リンクだけの段落しか無ければ、箱は空になるので置かない。
+        assertTrue(partsOf("## 目的\n[[目次]]").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `見出しの語は頭と末尾の記号を外して照らし、近いが違う語には当たらない`() {
+        assertEquals(purposeLabel, partsOf("## 1. 目的：\n本文")[0])
+        assertEquals(purposeLabel, partsOf("# 🎯目的\n本文")[0])
+        assertEquals(FormPart.Plain, partsOf("## 目的と背景\n本文")[0])
+        assertEquals(FormPart.Plain, partsOf("## 🎯 目的の確認\n本文")[0])
+    }
+
+    @Test
+    fun `解析結果は型に合わせて役を持つ`() {
+        val tech = buildNoteSectionModel("## 🎯 目的\n番号も一緒に受け取る。\n\n## 🧪 構文\n本文\n\n## ⚠️ 注意点\n本文")
+        assertEquals(NoteForm.TechBook, tech.form)
+        assertEquals(purposeLabel, tech.formParts[0])
+        val asStandard = buildNoteSectionModel("---\ncssclasses: [standard]\n---\n## 🎯 目的\n本文\n\n## 🧪 構文\n本文\n\n## 注意点\n本文")
+        assertTrue("cssclasses で型を変えると役も変わる", asStandard.formParts.all { it == FormPart.Plain })
+    }
+
+    private fun caution(index: Int, end: Int) = FormPart(
+        role = if (index == 0) FormRole.BoxHeading else FormRole.Plain,
+        box = FormBox(FormBoxKind.Caution, first = index == 0, last = index == end - 1)
+    )
+
+    @Test
+    fun `注意点の節は見出しを箱の頭にして、中の部品を役なしのまま箱に入れ、目次へ戻るリンクは外に出す`() {
+        val body = """
+            ## ⚠️ 注意点（シニアエンジニアからのコードレビュー）
+            ### なぜこう直したか
+            - 接続を閉じる
+            ```python
+            con.close()
+            ```
+            > 「突然止まった」
+
+            [[0500_000F - Pythonコードレシピ|目次へ戻る]]
+        """.trimIndent()
+        val parts = partsOf(body)
+        assertEquals((0 until 5).map { caution(it, end = 5) } + FormPart.Plain, parts)
+    }
+
+    @Test
+    fun `注意点の箱は同じか浅い段の次の見出しで終わる`() {
+        val parts = partsOf("## 注意点\n- 変数のスコープに注意\n\n## 補足\n本文")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain, FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `注意点で始まらない語と、画像を含む節と、中身の無い節は箱にしない`() {
+        assertTrue(partsOf("## ⚠️ 解説・注意点\n- 本文").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 注意点\n- 本文\n\n![[図.png]]").all { it == FormPart.Plain })
+        assertTrue(partsOf("## 注意点\n[[目次]]").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `箱は見出しで終わらない — 節の末尾の中身の無い小見出しは箱の外に出す`() {
+        // 見出しが箱の最後になると、脇の印の最低の高さと箱の下の余白を見開きで合算できない（→ SpreadPagination.withBoxEdges）。
+        val parts = partsOf("## 注意点\n- 本文\n\n### 補足")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain), parts)
+        val withLink = partsOf("## 注意点\n- 本文\n\n### 補足\n\n[[目次|目次へ戻る]]")
+        assertEquals(listOf(caution(0, end = 2), caution(1, end = 2), FormPart.Plain, FormPart.Plain), withLink)
+        assertTrue("中身が見出しだけなら箱にしない", partsOf("## 注意点\n### 補足").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `箱は重ねない — 注意点の中の目的の小見出しは箱にしない`() {
+        val parts = partsOf("## 注意点\n- 本文\n\n### 目的\n本文")
+        assertEquals((0 until 4).map { caution(it, end = 4) }, parts)
+    }
+
+    @Test
+    fun `関連知識の語と説明の箇条は用語集になり、切れ目は表示の文字で数える`() {
+        val body = "## 📚 関連知識\n- **`nonlocal`**: クロージャ内で外側の変数を書き換える\n- **カリー化**：引数を1つずつ取る関数の連鎖\n\n## 📶レベル\n🔰 Beginner"
+        val parts = partsOf(body)
+        // 「nonlocal: …」の「nonlocal」までが語、「: 」が区切り。全角の「：」は区切りの1文字。
+        assertEquals(
+            FormPart(FormRole.Glossary(listOf(GlossarySplit(termEnd = 8, descStart = 10), GlossarySplit(termEnd = 4, descStart = 5)))),
+            parts[1]
+        )
+        assertEquals(FormPart.Plain, parts[0])
+    }
+
+    @Test
+    fun `形の違う項目が1つでもあるか、段のある項目や関連知識の外の箇条は用語集にしない`() {
+        val mixed = "## 関連知識\n- **zip()**: 2つのリストを同時に回す\n- range(len(x)) は古い書き方"
+        assertEquals(FormPart.Plain, partsOf(mixed)[1])
+        val nested = "## 関連知識\n- **zip()**: 2つを回す\n  - **a**: 入れ子"
+        assertEquals(FormPart.Plain, partsOf(nested)[1])
+        val elsewhere = "## ユースケース\n- **zip()**: 2つのリストを同時に回す"
+        assertEquals(FormPart.Plain, partsOf(elsewhere)[1])
+        val noDescription = "## 関連知識\n- **zip()**:"
+        assertEquals(FormPart.Plain, partsOf(noDescription)[1])
+        assertEquals(FormPart.Plain, partsOf("## 関連知識\n- **zip()**: 回す", NoteForm.Standard)[1])
+    }
+
+    @Test
+    fun `関連知識の小見出しの下の箇条も節の中なら用語集になる`() {
+        val parts = partsOf("## 関連知識\n### 標準関数\n- **zip()**: 2つを回す")
+        assertTrue(parts[2].role is FormRole.Glossary)
+    }
+
+    @Test
+    fun `レベルの節の短い段落は札になり、節はその場に残り、目次へ戻るリンクは札にしない`() {
+        val parts = partsOf("## 📶レベル\n🧑\u200d💻 Intermediate\n\n[[0500_000F - Pythonコードレシピ|目次へ戻る]]")
+        assertEquals(listOf(FormPart(FormRole.LevelLabel), FormPart(FormRole.LevelChip), FormPart.Plain), parts)
+    }
+
+    @Test
+    fun `レベルの節の最初が長い段落・箇条・リンクだけなら札にしない`() {
+        assertTrue(partsOf("## レベル\n初級から中級へ上がるときに読み返す、少し長めの説明の段落").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n- 🔰 Beginner").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n[[目次]]").all { it == FormPart.Plain })
+        assertTrue(partsOf("## レベル\n## 注意点\n- 本文").take(1).all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `箱の中のレベルの小見出しは箱の役のまま組む`() {
+        val parts = partsOf("## 注意点\n- 本文\n\n### レベル\n🔰 Beginner")
+        assertEquals((0 until 4).map { caution(it, end = 4) }, parts)
+    }
+
+    @Test
+    fun `最初の H1 の頭の採番は、数字を含む組を下線でつないだところまで`() {
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_B026_Flask+SQLite\n本文")[0])
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_B01E_VSCode_Settings (VSCodeの設定)\n本文")[0])
+        assertEquals(FormPart(FormRole.TitleNumber(15)), partsOf("# 0500_000F_0017_close\n本文")[0])
+    }
+
+    @Test
+    fun `採番は最初のブロックの H1 で、記法の外の字と一致し、題の全部ではないときだけ`() {
+        assertEquals(FormPart.Plain, partsOf("## 0500_000F_B026_Flask\n本文")[0])
+        assertEquals(FormPart.Plain, partsOf("本文\n\n# 0500_000F_B026_Flask")[1])
+        assertEquals(FormPart.Plain, partsOf("# 0500_000F_B026_")[0])
+        assertEquals(FormPart.Plain, partsOf("# 2026_Dict_get の使い方")[0])
+        assertEquals(FormPart.Plain, partsOf("# 0500_000F_B026_Flask", NoteForm.Standard)[0])
+    }
+
+    @Test
+    fun `リンクだけの段落はリンク1つだけで他の字を持たない`() {
+        assertTrue(isLinkOnly("[[0500_000F - Pythonコードレシピ|目次へ戻る]]"))
+        assertTrue(isLinkOnly("  [目次](index.md) "))
+        assertFalse(isLinkOnly("続きは [[計測]] に書いた。"))
+        assertFalse(isLinkOnly("[[a]] [[b]]"))
+        assertFalse(isLinkOnly("目次へ戻る"))
+    }
+}

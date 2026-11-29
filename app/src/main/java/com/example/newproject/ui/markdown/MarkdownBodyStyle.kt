@@ -8,6 +8,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.domain.FormBoxKind
+import com.example.newproject.domain.FormPart
+import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.MarkdownBlock
 
 /**
@@ -194,6 +197,51 @@ internal object MarkdownBodyStyle {
     val CodeHeaderGap: Dp = 10.dp
     val CodeHeaderRule: Dp = 1.dp
 
+    /**
+     * 技術書の箱（目的・注意点 → features/note_typesetting.md §5.10）。角は プレート 16dp > 箱 > コードの枠・面・表 10dp の段。
+     * **上下の余白は箱の最初と最後のブロックだけが持つ**（→ 同 判断19）。見開きの計測は同じ値を、その行の高さに足す。
+     */
+    val FormBoxCorner: Dp = 12.dp
+
+    fun formBoxPaddingVertical(kind: FormBoxKind): Dp = when (kind) {
+        FormBoxKind.Purpose -> 14.dp
+        FormBoxKind.Caution -> 16.dp
+    }
+
+    fun formBoxPaddingHorizontal(kind: FormBoxKind): Dp = when (kind) {
+        FormBoxKind.Purpose -> 16.dp
+        FormBoxKind.Caution -> 14.dp
+    }
+
+    /** 箱の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
+    fun formBoxInnerWidthPx(widthPx: Int, kind: FormBoxKind, density: Density): Int =
+        widthPx - with(density) { formBoxPaddingHorizontal(kind).roundToPx() * 2 }
+
+    /** 頭の小さな言葉（目的の箱の見出し・レベルの見出し）。藍の線は付けない。 */
+    val HeadLabel = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+
+    /**
+     * 用語集（関連知識の `**語**: 説明` → features/note_typesetting.md §5.10）。語は藍の太字の行、説明は本文の書式の行。
+     * 語と説明は**1つの文字列の2つの段落**として組む（→ [glossaryText]）。字を変えないので、選択のコピーと見開きの割り方は今の箇条と同じに数える。
+     */
+    val GlossaryTermSize = 14.sp
+    val GlossaryTermLineHeight = 22.sp
+    val GlossaryItemSpacing: Dp = 10.dp
+
+    /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
+    val TitleNumberSize = 11.sp
+
+    /** レベルの札（→ features/note_typesetting.md §5.10）。面はタグの札と同じ。上下の余白は見開きの切れ端ごとに足す。 */
+    val LevelChip = TextStyle(fontSize = 13.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val LevelChipPaddingHorizontal: Dp = 10.dp
+    val LevelChipPaddingVertical: Dp = 4.dp
+
     val RuleThickness: Dp = 1.dp
     val RuleVerticalPadding: Dp = 8.dp
 
@@ -211,7 +259,9 @@ internal object MarkdownBodyStyle {
 }
 
 /**
- * 本文の [index] 番目のブロックをリード文として組むか。**本文の最初のブロックが段落のときだけ**（見出しより前の段落）。
+ * 本文の [index] 番目のブロックをリード文として組むか。**本文の最初のブロックが段落のとき**（見出しより前の段落）と、
+ * 型の部品がリード文の役を与えた段落（目的の箱の中 → features/note_typesetting.md §5.10）。
  * 縦の流しの描画と見開きの計測が同じ関数を呼ぶ。片方だけがリード文の書式で組むと、切れ端の高さが計測とずれる。
  */
-internal fun isLeadParagraph(index: Int, block: MarkdownBlock): Boolean = index == 0 && block is MarkdownBlock.Paragraph
+internal fun isLeadParagraph(index: Int, block: MarkdownBlock, part: FormPart): Boolean =
+    block is MarkdownBlock.Paragraph && (index == 0 || part.role == FormRole.BoxLead)

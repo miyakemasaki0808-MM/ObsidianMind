@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
@@ -73,6 +74,7 @@ import com.example.newproject.ui.markdown.HeadingAccessoryWidth
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.LocalNoteLinkTaps
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
+import com.example.newproject.ui.markdown.SpreadPageSlice
 import com.example.newproject.ui.markdown.noteFolderLabel
 import com.example.newproject.ui.markdown.NoteTagRow
 import com.example.newproject.ui.markdown.noteTagRowHeightPx
@@ -143,6 +145,8 @@ internal fun NoteSpread(
         val density = LocalDensity.current
         val currentMeasureGate by rememberUpdatedState(measureGate)
         val blocks = sectionModel.blocks
+        // 型の部品の役。frontmatter だけを書き換えると本文のブロックは等しいまま役が変わるので、組み直しの鍵にも入れる。
+        val parts = sectionModel.formParts
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val baseStyle = LocalTextStyle.current
         val colors = InlineMarkdownColors(strikethrough = OnSurfaceFaint, codeBackground = ReadingChip, link = ReadingAccent)
@@ -164,10 +168,10 @@ internal fun NoteSpread(
             }
         }
 
-        var measured by remember(noteKey, blocks, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
+        var measured by remember(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
             mutableStateOf(SpreadMeasured(emptyList(), complete = blocks.isEmpty()))
         }
-        LaunchedEffect(noteKey, blocks, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
+        LaunchedEffect(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
             val widthDp = with(density) { textWidthPx.toDp().value.toInt() }
             val inputs = SpreadMeasureInputs(
                 measurer = measurer,
@@ -186,7 +190,8 @@ internal fun NoteSpread(
             var sliceStart = System.nanoTime()
             blocks.forEachIndexed { index, block ->
                 currentMeasureGate(index)
-                out += measureSpreadBlock(block, inputs, lead = isLeadParagraph(index, block))
+                val part = parts.getOrElse(index) { FormPart.Plain }
+                out += measureSpreadBlock(block, inputs, lead = isLeadParagraph(index, block, part), part = part)
                 if (System.nanoTime() - sliceStart > MEASURE_SLICE_NANOS) {
                     measured = SpreadMeasured(out.toList(), complete = false)
                     withFrameNanos { }
@@ -458,7 +463,7 @@ private fun SpreadPageView(
                                             if (k < sliceBoxes.size) sliceBoxes[k] = BlockBox(slice.blockIndex, bounds.top, bounds.bottom)
                                         }
                                     ) {
-                                        SpreadSliceView(block, slice, fitHeightPx, imageLoader, imageMeasurements, headingAccessory)
+                                        SpreadPageSlice(block, slice, lastOnPage = k == page.slices.lastIndex, fitHeightPx, imageLoader, imageMeasurements, headingAccessory)
                                     }
                                 }
                             }

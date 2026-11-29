@@ -1,0 +1,220 @@
+package com.example.newproject.domain
+
+import com.example.newproject.domain.markdown.ListItem
+import com.example.newproject.domain.markdown.ListMarker
+import com.example.newproject.domain.markdown.MarkdownBlock
+import com.example.newproject.domain.markdown.inlineVisibleText
+import com.example.newproject.model.NoteForm
+
+/**
+ * 型に意味のある部品（層3）で、1つのブロックが担う役（→ `docs/dev/features/note_typesetting.md` §5.10）。ブロックごとに1つ。
+ *
+ * **部品はブロックを足さず消さず動かさない**（→ 同 判断18）。役は「そのブロックをどう組むか」だけを決め、
+ * 節の判定・進捗・読む位置・末尾の余白・見開きは今のブロックの番号のまま読む。
+ */
+internal data class FormPart(
+    val role: FormRole = FormRole.Plain,
+    /** ブロックが入る箱の切れ端。箱に入らなければ null。 */
+    val box: FormBox? = null
+) {
+    companion object {
+        val Plain = FormPart()
+    }
+}
+
+/** ブロックの組み方。 */
+internal sealed interface FormRole {
+    /** 層1・層2のまま組む。 */
+    data object Plain : FormRole
+
+    /** 箱の頭の小さな言葉として組む見出し。 */
+    data object BoxLabel : FormRole
+
+    /** 箱の頭の見出し。段の大きさのまま、上の余白と藍の線を付けず、字を箱の色にする。 */
+    data object BoxHeading : FormRole
+
+    /** 節の頭の小さな言葉として組む見出し（レベルの見出し）。箱に入らない。 */
+    data object LevelLabel : FormRole
+
+    /** 淡い面の札として組む短い段落（レベルの値）。 */
+    data object LevelChip : FormRole
+
+    /** 頭に採番を持つ題（最初の H1）。表示の文字の先頭 [prefixLength] 字が採番で、字は変えず書式だけを変える。 */
+    data class TitleNumber(val prefixLength: Int) : FormRole
+
+    /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
+    data class Glossary(val splits: List<GlossarySplit>) : FormRole
+
+    /** リード文の書式で組む段落。 */
+    data object BoxLead : FormRole
+}
+
+/**
+ * 用語集の1項目の切れ目。**表示の文字（記法を消した文字 → [inlineVisibleText]）で数える。**
+ * [termEnd] までが語、[descStart] からが説明で、間は区切り（`: `・`：`）。区切りは文字として残し、描かない。
+ */
+internal data class GlossarySplit(val termEnd: Int, val descStart: Int)
+
+/** 箱の種類。 */
+internal enum class FormBoxKind {
+    /** 目的の箱（藍の淡い面）。 */
+    Purpose,
+
+    /** 注意点の箱（黄土の淡い面）。 */
+    Caution
+}
+
+/**
+ * 箱の切れ端（→ 同 判断19）。箱はブロックごとの切れ端で描き、[first] のブロックが箱の上の余白を、[last] のブロックが下の余白を持つ。
+ * 間のブロックはブロックの間を箱の面で埋める。
+ */
+internal data class FormBox(val kind: FormBoxKind, val first: Boolean, val last: Boolean)
+
+/**
+ * ノートの型と解析済みのブロックから、ブロックごとの役を決める。**返す一覧の長さはいつもブロックの数と同じ。**
+ * 本文の長さに比例するので、本文の解析と一緒に Main の外で呼ぶ。
+ */
+internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<FormPart> {
+    val parts = MutableList(blocks.size) { FormPart.Plain }
+    if (form != NoteForm.TechBook) return parts
+    for (start in blocks.indices) {
+        val heading = blocks[start] as? MarkdownBlock.Heading ?: continue
+        val end = boxEnd(blocks, start, sectionEnd(blocks, start, heading.level))
+        // 箱は重ねない。先に置いた箱のブロックを含むなら置かない。
+        if ((start until end).any { parts[it].box != null }) continue
+        val word = headingWord(heading.text)
+        when {
+            word == PURPOSE_WORD -> placePurposeBox(blocks, parts, start, end)
+            word.startsWith(CAUTION_WORD) -> placeCautionBox(blocks, parts, start, end)
+            word == GLOSSARY_WORD -> placeGlossaries(blocks, parts, start, sectionEnd(blocks, start, heading.level))
+            word == LEVEL_WORD -> placeLevel(blocks, parts, start, sectionEnd(blocks, start, heading.level))
+        }
+    }
+    placeTitleNumber(blocks, parts)
+    return parts
+}
+
+/** 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字の頭と一致するときだけ。 */
+private fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
+    val title = blocks.firstOrNull() as? MarkdownBlock.Heading ?: return
+    if (title.level != 1 || parts[0] != FormPart.Plain) return
+    val prefix = TitleNumberPrefix.find(title.text)?.value ?: return
+    val visible = inlineVisibleText(title.text)
+    if (!visible.startsWith(prefix) || visible.length == prefix.length) return
+    parts[0] = FormPart(FormRole.TitleNumber(prefix.length))
+}
+
+
+/** 目的の節が見出しと段落だけでできていれば、見出しを箱の頭の言葉に、段落をリード文にして箱に入れる。 */
+private fun placePurposeBox(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    if (end <= start + 1) return
+    if ((start + 1 until end).any { blocks[it] !is MarkdownBlock.Paragraph }) return
+    for (index in start until end) {
+        parts[index] = FormPart(
+            role = if (index == start) FormRole.BoxLabel else FormRole.BoxLead,
+            box = FormBox(FormBoxKind.Purpose, first = index == start, last = index == end - 1)
+        )
+    }
+}
+
+/**
+ * 注意点の節を、見出しを箱の頭にして箱に入れる。中のブロック（箇条・コード・引用・小見出し）は層1・層2のまま組む。
+ * **画像を含む節は箱にしない** — 見開きは画像をページの高さへ縮めて置くので、箱の端の余白と取り合う。
+ */
+private fun placeCautionBox(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    if (end <= start + 1) return
+    if ((start + 1 until end).any { blocks[it] is MarkdownBlock.Image }) return
+    for (index in start until end) {
+        parts[index] = FormPart(
+            role = if (index == start) FormRole.BoxHeading else FormRole.Plain,
+            box = FormBox(FormBoxKind.Caution, first = index == start, last = index == end - 1)
+        )
+    }
+}
+
+/**
+ * レベルの節の最初のブロックが短い段落（[LEVEL_MAX_CHARS] 字以下・リンクだけでない）なら、見出しを小さな言葉に、段落を札にする。
+ * **節は動かさない**（→ features/note_typesetting.md 判断18）。箱の中の節は箱のまま組む。
+ */
+private fun placeLevel(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    val value = start + 1
+    if (value >= end) return
+    val paragraph = blocks[value] as? MarkdownBlock.Paragraph ?: return
+    if (parts[start].box != null || parts[value].box != null) return
+    val visible = inlineVisibleText(paragraph.text)
+    if (visible.isBlank() || visible.length > LEVEL_MAX_CHARS || isLinkOnly(paragraph.text)) return
+    parts[start] = parts[start].copy(role = FormRole.LevelLabel)
+    parts[value] = parts[value].copy(role = FormRole.LevelChip)
+}
+
+/** 関連知識の節の中で、どの項目も `**語**: 説明` の形の箇条を用語集にする。1つでも形の違う項目があれば、その箇条は今の箇条のまま。 */
+private fun placeGlossaries(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    for (index in start + 1 until end) {
+        val list = blocks[index] as? MarkdownBlock.ListBlock ?: continue
+        val splits = list.items.map(::glossarySplitOf)
+        if (splits.isEmpty() || null in splits) continue
+        parts[index] = parts[index].copy(role = FormRole.Glossary(splits.filterNotNull()))
+    }
+}
+
+/**
+ * 用語集の項目なら、語と説明の切れ目。段を持たない点の項目で、`**語**: 説明`（`：` も可）の形のときだけ。
+ * **切れ目は表示の文字で、語・区切り・説明を別々に表示の文字にしてつないだものが、項目全体の表示の文字と一致するときだけ返す** —
+ * 一致しなければ描く側の文字の上で切れ目がずれるので、当てない。
+ */
+internal fun glossarySplitOf(item: ListItem): GlossarySplit? {
+    if (item.depth != 0 || item.checked != null || item.marker !is ListMarker.Bullet) return null
+    val match = GlossaryItem.matchEntire(item.text) ?: return null
+    val term = inlineVisibleText("**" + match.groupValues[1] + "**")
+    val separator = match.groupValues[2]
+    if (term.isEmpty() || inlineVisibleText(item.text) != term + separator + inlineVisibleText(match.groupValues[3])) return null
+    return GlossarySplit(termEnd = term.length, descStart = term.length + separator.length)
+}
+
+private val GlossaryItem = Regex("^\\*\\*(.+?)\\*\\*(\\s*[:：]\\s*)(\\S.*)$")
+
+/** [start] の見出しの節の終わり（同じか浅い段の次の見出し、無ければ本文の末尾）。`buildNoteSectionModel` と同じ区切り方。 */
+private fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
+    (start + 1 until blocks.size).firstOrNull { (blocks[it] as? MarkdownBlock.Heading)?.level?.let { next -> next <= level } == true }
+        ?: blocks.size
+
+/**
+ * 箱に入れる範囲の終わり。節の末尾から続く、次のものは箱の外に出す。
+ * - **リンク1つだけの段落** — 技術書のノートは末尾に目次へ戻るリンクを置くことが多く、最後の節の箱に目次への道が入ってしまう（→ 同 §5.10）
+ * - **中身の無い見出し** — 箱は見出しで終わらない。見開きの計測は、箱の下の余白を見出しの脇の印の最低の高さと合算しない（→ `withBoxEdges`）
+ */
+private fun boxEnd(blocks: List<MarkdownBlock>, start: Int, sectionEnd: Int): Int {
+    var end = sectionEnd
+    while (end > start + 1) {
+        val last = blocks[end - 1]
+        if (last is MarkdownBlock.Heading || (last as? MarkdownBlock.Paragraph)?.let { isLinkOnly(it.text) } == true) end-- else break
+    }
+    return end
+}
+
+/** 段落がリンク1つだけか（`[[ノート|表示名]]` か `[表示名](先)`）。 */
+internal fun isLinkOnly(text: String): Boolean {
+    val trimmed = text.trim()
+    return WikiLinkOnly.matches(trimmed) || MarkdownLinkOnly.matches(trimmed)
+}
+
+private val WikiLinkOnly = Regex("^\\[\\[[^\\[\\]]+]]$")
+private val MarkdownLinkOnly = Regex("^\\[[^\\[\\]]*]\\([^()]*\\)$")
+
+private const val PURPOSE_WORD = "目的"
+
+/** 「注意点（シニアエンジニアからのコードレビュー）」のように後ろに続く見出しも当てる。 */
+private const val CAUTION_WORD = "注意点"
+
+private const val GLOSSARY_WORD = "関連知識"
+
+private const val LEVEL_WORD = "レベル"
+
+/**
+ * 題の頭の採番。4桁の数字に、`_` でつないだ3〜4字の英数字の組（数字を1つは含む）が続き、`_` で終わる（`0500_000F_B026_`）。
+ * 組に数字を求めるのは、`0500_000F_B01E_VSCode_Settings` の `VSCode_` のような題の語を採番に数えないため。
+ */
+private val TitleNumberPrefix = Regex("^\\d{4}(?:_(?=[A-Za-z]*\\d)[0-9A-Za-z]{3,4})+_")
+
+/** レベルの札にする段落の字数の上限（表示の文字・UTF-16）。「🧑‍💻 Intermediate」は18。 */
+private const val LEVEL_MAX_CHARS = 24

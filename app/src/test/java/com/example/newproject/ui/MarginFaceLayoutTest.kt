@@ -76,7 +76,7 @@ class MarginFaceLayoutTest {
     @Test
     fun `探したときと同じ引用と解析結果なら候補を出す`() {
         val model = buildNoteSectionModel(content)
-        val found = QuoteCandidates(quote, model, quoteCandidates(quote.text, model.passages))
+        val found = QuoteCandidates(quote, model, quoteCandidates(quote.text, model.passages, savedQuote = true))
 
         assertSame(found, currentCandidates(found, quote, model))
     }
@@ -84,7 +84,7 @@ class MarginFaceLayoutTest {
     @Test
     fun `探した後に引用か解析結果が替われば前の候補を出さない`() {
         val model = buildNoteSectionModel(content)
-        val found = QuoteCandidates(quote, model, quoteCandidates(quote.text, model.passages))
+        val found = QuoteCandidates(quote, model, quoteCandidates(quote.text, model.passages, savedQuote = true))
 
         assertNull(currentCandidates(found, quote.copy(text = "頼ると"), model))
         assertNull(currentCandidates(found, quote, buildNoteSectionModel(content)))
