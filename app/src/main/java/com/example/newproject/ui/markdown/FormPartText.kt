@@ -76,6 +76,21 @@ internal fun headingNumberText(text: AnnotatedString, role: FormRole.HeadingNumb
 }
 
 /**
+ * 情報カードの文字の色（項目名・ステータスの字と面）。**縦の流しと見開きの計測が同じ色で文字を作る** —
+ * 見開きは計測で作った文字をそのまま描くので、計測で色を落とすと見開きだけ色が消える。
+ */
+internal data class InfoRowColors(val key: Color, val statusInk: Color, val statusSurface: Color) {
+    companion object {
+        /** 色を問わずに測るとき（画面テストの寸法の比較など）。 */
+        val Unspecified = InfoRowColors(Color.Unspecified, Color.Unspecified, Color.Unspecified)
+    }
+}
+
+/** [infoRowText] を [colors] で組む。 */
+internal fun infoRowText(text: AnnotatedString, split: InfoSplit, colors: InfoRowColors): AnnotatedString =
+    infoRowText(text, split, colors.key, colors.statusInk, colors.statusSurface)
+
+/**
  * 情報カードの1行の文字（→ features/note_typesetting.md §5.10・判断21）。[text] は項目の表示の文字で、字は1つも変えない。
  * 項目名と区切りを小さな字にし、項目名を [keyColor]、区切りを描かない色にする。ステータスの行は、値の字に [statusSurface] の面を敷き [statusInk] の太字にする。
  * **項目名と区切りを同じ大きさで組むので、書き手が全角の空白で項目名をそろえた行は値の頭が揃う。** 縦の流しと見開きの計測・描画が同じ文字を使う。

@@ -8,6 +8,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,9 +20,11 @@ import com.example.newproject.domain.FormBoxKind
 import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.buildNoteSectionModel
+import com.example.newproject.ui.markdown.InfoRowColors
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.MeasuredSpreadBlock
+import com.example.newproject.ui.markdown.SpreadBlockRender
 import com.example.newproject.ui.markdown.SpreadMeasureInputs
 import com.example.newproject.ui.markdown.SpreadPageSlice
 import com.example.newproject.ui.markdown.isLeadParagraph
@@ -105,6 +108,27 @@ class FormPartsUiTest {
         val overview = "## 🕓 概要\n- 開始日　　：2025/05/23\n- 現在位置　：$lead$lead$lead\n- ステータス：📖 読書中\n\n## 💡 要点メモ\n- $lead"
         val pages = assertPagesMatch(overview, FormBoxKind.Info, shift = -1, pageHeightDp = 80)
         assertTrue("情報カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
+    /** 見開きは計測で作った情報カードの文字をそのまま描く。計測が描く色を付けていれば、割った後ろの切れ端にも色が残る。 */
+    @Test
+    fun 見開きの計測が作る情報カードの文字は_項目名とステータスの札の色を持つ() {
+        val model = buildNoteSectionModel("## 🕓 概要\n- 開始日：2025/05/23\n- ステータス：📖 読書中\n\n## 💡 要点メモ\n- $lead")
+        val colors = InfoRowColors(key = Color.Red, statusInk = Color.Green, statusSurface = Color.Blue)
+        var texts: List<AnnotatedString> = emptyList()
+        composeRule.setContent {
+            val measurer = rememberTextMeasurer()
+            val style = LocalTextStyle.current
+            val current = LocalDensity.current
+            texts = remember {
+                val inputs = SpreadMeasureInputs(measurer, style, current, 600, 0, InlineMarkdownColors.Light, null, colors) { 0f }
+                (measureSpreadBlock(model.blocks[1], inputs, part = model.formParts[1]).render as SpreadBlockRender.ListItems).texts
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue("項目名の色", texts[0].spanStyles.any { it.start == 0 && it.item.color == Color.Red })
+        val tail = texts[1].subSequence(8, texts[1].length)
+        assertTrue("後ろの切れ端にもステータスの札の色", tail.spanStyles.any { it.item.color == Color.Green && it.item.background == Color.Blue })
     }
 
     /** 要点カードは札の幅と左右の余白を引いた幅で字を組み、上下の余白を持たない。項目の途中でページが割れても計測と合う。 */

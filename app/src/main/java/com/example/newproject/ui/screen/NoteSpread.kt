@@ -72,6 +72,7 @@ import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.ui.READING_FRACTION_STEPS
 import com.example.newproject.ui.markdown.HeadingAccessoryWidth
 import com.example.newproject.ui.markdown.InlineMarkdownColors
+import com.example.newproject.ui.markdown.InfoRowColors
 import com.example.newproject.ui.markdown.LocalNoteLinkTaps
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.SpreadPageSlice
@@ -97,6 +98,7 @@ import com.example.newproject.ui.shouldReportReadingProgress
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.CodePanel
 import com.example.newproject.ui.theme.ReadingAccent
+import com.example.newproject.ui.theme.FormBoxes
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
@@ -150,6 +152,8 @@ internal fun NoteSpread(
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val baseStyle = LocalTextStyle.current
         val colors = InlineMarkdownColors(strikethrough = OnSurfaceFaint, codeBackground = ReadingChip, link = ReadingAccent)
+        // 情報カードの色。計測で作った文字を見開きがそのまま描くので、明暗を替えたら組み直す（鍵に入れる）。
+        val infoColors = InfoRowColors(FormBoxes.info.title, FormBoxes.status.title, FormBoxes.status.surface)
         val currentOnLink by rememberUpdatedState(onLink)
         val linkTaps = remember(onLink != null) { if (onLink != null) NoteLinkTaps { currentOnLink?.invoke(it) } else null }
         val pageWidthPx = spreadPageWidthPx(pageWidth, gutter, if (constraints.hasBoundedWidth) constraints.maxWidth else null, density)
@@ -168,10 +172,10 @@ internal fun NoteSpread(
             }
         }
 
-        var measured by remember(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
+        var measured by remember(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, infoColors, linkTaps, accessoryPx, imageSizes) {
             mutableStateOf(SpreadMeasured(emptyList(), complete = blocks.isEmpty()))
         }
-        LaunchedEffect(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, linkTaps, accessoryPx, imageSizes) {
+        LaunchedEffect(noteKey, blocks, parts, textWidthPx, density, baseStyle, colors, infoColors, linkTaps, accessoryPx, imageSizes) {
             val widthDp = with(density) { textWidthPx.toDp().value.toInt() }
             val inputs = SpreadMeasureInputs(
                 measurer = measurer,
@@ -181,6 +185,7 @@ internal fun NoteSpread(
                 headingAccessoryPx = accessoryPx,
                 colors = colors,
                 linkTaps = linkTaps,
+                infoColors = infoColors,
                 imageHeightPx = { block ->
                     val size = imageMeasurements?.measurementOf(block) as? NoteImageMeasurement.Measured
                     with(density) { reservedImageHeightDp(widthDp, size?.width ?: 0, size?.height ?: 0, pendingImageHeightDp).dp.toPx() }

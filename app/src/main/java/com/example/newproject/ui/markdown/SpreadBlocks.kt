@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -125,6 +124,8 @@ internal class SpreadMeasureInputs(
     val headingAccessoryPx: Int,
     val colors: InlineMarkdownColors,
     val linkTaps: NoteLinkTaps?,
+    /** 情報カードの文字の色。見開きは計測で作った文字をそのまま描くので、描く色を渡す。 */
+    val infoColors: InfoRowColors = InfoRowColors.Unspecified,
     val imageHeightPx: (MarkdownBlock.Image) -> Float
 )
 
@@ -195,12 +196,12 @@ private fun measureGlossary(block: MarkdownBlock.ListBlock, role: FormRole.Gloss
 
 /**
  * 情報カードの行を測る（描く側の [MarkdownInfoRows] と同じ文字と書式）。記号の幅と間を引かず、項目の間を間・罫・間の画素で数える。
- * 色は字の幅を変えないので、計測は色を付けずに同じ大きさの文字を作る。
+ * **作った文字は見開きの描画がそのまま描く**ので、色も [SpreadMeasureInputs.infoColors] で付けて作る。
  */
 private fun measureInfoRows(block: MarkdownBlock.ListBlock, role: FormRole.InfoRows, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
     with(inputs) {
         val texts = block.items.mapIndexed { i, item ->
-            infoRowText(inline(item.text), role.splits[i], Color.Unspecified, Color.Unspecified, Color.Unspecified)
+            infoRowText(inline(item.text), role.splits[i], infoColors)
         }
         val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
         val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.InfoRow, widthPx).spreadLines(offsets[i]) }

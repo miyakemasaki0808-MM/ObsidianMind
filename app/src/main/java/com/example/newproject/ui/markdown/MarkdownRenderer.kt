@@ -824,17 +824,12 @@ internal fun MarkdownGlossary(items: List<ListItem>, role: FormRole.Glossary) {
 /** 情報カードの行（→ [infoRowText]）。項目ごとに1行で、行の間に罫を引き、点は付けない。 */
 @Composable
 internal fun MarkdownInfoRows(items: List<ListItem>, role: FormRole.InfoRows) {
-    val keyColor = FormBoxes.info.title
-    val status = FormBoxes.status
+    val colors = InfoRowColors(FormBoxes.info.title, FormBoxes.status.title, FormBoxes.status.surface)
     MarkdownListRows(
         items.mapIndexed { i, item ->
             val text = rememberInline(item.text)
             val split = role.splits[i]
-            MarkdownListRow(
-                item,
-                remember(text, split, keyColor, status) { infoRowText(text, split, keyColor, status.title, status.surface) },
-                showMarker = true
-            )
+            MarkdownListRow(item, remember(text, split, colors) { infoRowText(text, split, colors) }, showMarker = true)
         },
         look = ListLook.Info
     )
