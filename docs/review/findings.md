@@ -29,12 +29,18 @@
 
 | ID | 指摘 | 処遇 |
 |---|---|---|
+| `2026-11-29-crystal-gallery-s1-antigravity/P2-1` | 宝石の後ろの光が clipRect の既定値でキャンバスの四辺に切り詰められ、四角い段差になる | `起票` CRYS-9 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P2-2` | ガラスのケースの縁の線が clipRect の境界に中心置きされ、直線部分だけ半分の太さになる | `起票` CRYS-10 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P2-3` | 蒸留の保存・復元で knownNotes が空になり、✨タブの宝石の色と根拠の分野名が消える | `起票` CRYS-11 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P2-4` | ✨タブの分野の配線が既定値で省略でき、根拠を開いたときの分野名を固定するテストが無い | `起票` CRYS-12 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P3-1` | 宝石と夜の地のコントラスト検査が、実際に描く面（✨タブの panelBlue・光とケースと枠の重なり）を測っていない | `起票` CRYS-13 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P3-2` | reading_trace_backup §11 に「Vault外を勧める案内は残す」という旧記述が残る | `統合` COPY-6 |
+| `2026-11-29-crystal-gallery-s1-antigravity/P3-3` | 開いた額の固定高の舞台のため、横画面など低い窓で下端の宝石を押すと1文が画面の外に残る | `起票` CRYS-14 |
 | `2026-11-29-typeset-s3-device/P2-1` | 文字の倍率を上げると、要点カードの見開きのページの描画が計測より高くなる | `統合` TYPE-14 |
 | `2026-11-29-typeset-s3-device/P2-2` | 関連の札の画面テストの入力が読書ノートに分類されず、描画の検査が成立していない | `起票` TEST-16 |
 | `2026-11-29-typeset-s3-antigravity-r2/P2-1` | 画面テストが全ページをスクロールの無い列に積み、100項目の要点カードが画面の高さで切り詰められる | `統合` TYPE-14 |
 | `2026-11-29-typeset-s3-antigravity/P2-3` | 要点カードの番号の札が文字の倍率や桁数で2行に割れ、見開きの高さとずれる | `起票` TYPE-14 |
 | `2026-11-29-typeset-s2-device/P2-1` | ページより高い表の行の前に紙面の6割ほどの空白ができる | `起票` SPREAD-9 |
 | `2026-11-29-typeset-s2-device/P3-1` | 一時Vaultを選んだままノートが開かなくなり、SAF の許可し直しで戻った | `起票` VAULT-1 |
-| `2026-11-28-ui-copy-antigravity/P2-2` | 最初の場のボタン名の復唱・冊子と節の要約の手順の文が残る（オーナー判断に回す） | `統合` COPY-6 |
 | `2026-11-28-ui-copy-antigravity/P2-4` | 平文の注意が上の説明と同じ見た目で、読み飛ばされやすい | `統合` COPY-6 |
 | `2026-07-31-code-quality/P2-5` | releaseは組み立てられるが公開可能な成果物ではない | `起票` REL-1 |
