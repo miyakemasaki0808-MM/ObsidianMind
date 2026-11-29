@@ -310,10 +310,9 @@ private fun CrystalShelfDetail(
                     fields = fields,
                     shades = CrystalNightGemShades,
                     seam = CrystalNightGround.copy(alpha = 0.45f),
-                    width = gemWidth,
-                    sparkles = true
+                    width = gemWidth
                 )
-                // 大きな宝石のテーブルの角の光。
+                // 大きな宝石のきらめきは、テーブルの角の光1つだけ（→ crystal_gallery §5.5）。棚の宝石の2つは重ねない。
                 Canvas(modifier = Modifier.size(gemWidth, gemWidth * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH)) {
                     val unit = size.width / CRYSTAL_GEM_WIDTH
                     drawSparkle(Offset(13f * unit, 6.5f * unit), 11f * unit, Color.White.copy(alpha = 0.85f))
