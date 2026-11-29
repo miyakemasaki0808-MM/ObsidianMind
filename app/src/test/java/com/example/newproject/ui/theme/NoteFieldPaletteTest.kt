@@ -1,6 +1,8 @@
 package com.example.newproject.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import com.example.newproject.model.NoteField
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cbrt
@@ -134,13 +136,18 @@ class NoteFieldPaletteTest {
     // 結晶の宝石（→ reflect_crystal.md 判断11）
     // -----------------------------------------------------------------------
 
-    /** **宝石はパネルの上で見分けられる。** 押せる部品が色で分野を伝えるので、記号と同じ 3:1 を求める（ui_design_principles §1）。 */
+    /**
+     * **宝石はパネルの上で見分けられる。** 色で分野を伝えるので、記号と同じ 3:1 を求める（ui_design_principles §1）。
+     * テーマの宝石が実際に載るのは✨タブの結晶のパネル（`panelBlue`）で、ライトでは `panel` より暗い。両方で測る。
+     */
     @Test
     fun `宝石の7色はパネルの上で3対1を満たす`() {
         val violations = listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors).flatMap { (theme, scheme) ->
-            (scheme.crystalGem.fieldColors + scheme.crystalGem.neutral).mapNotNull { gem ->
-                val ratio = contrastRatio(gem, scheme.panel)
-                if (ratio >= 3.0) null else "$theme: %s がパネルの上で %.2f".format(gem.hex(), ratio)
+            listOf("panel" to scheme.panel, "panelBlue" to scheme.panelBlue).flatMap { (surface, color) ->
+                (scheme.crystalGem.base.fieldColors + scheme.crystalGem.base.neutral).mapNotNull { gem ->
+                    val ratio = contrastRatio(gem, color)
+                    if (ratio >= 3.0) null else "$theme: %s が $surface の上で %.2f".format(gem.hex(), ratio)
+                }
             }
         }
         assertTrue("パネルの上で見分けにくい宝石があります:\n${violations.joinToString("\n")}", violations.isEmpty())
@@ -153,7 +160,7 @@ class NoteFieldPaletteTest {
     @Test
     fun `宝石の色相は同じ分野の紙の色相とそろう`() {
         listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors).forEach { (theme, scheme) ->
-            scheme.crystalGem.fieldColors.zip(scheme.noteField.fieldColors).forEachIndexed { i, (gem, paper) ->
+            scheme.crystalGem.base.fieldColors.zip(scheme.noteField.fieldColors).forEachIndexed { i, (gem, paper) ->
                 val gap = abs(((oklabHue(gem) - oklabHue(paper)) % 360.0 + 540.0) % 360.0 - 180.0)
                 assertTrue("$theme の ${com.example.newproject.model.NoteField.entries[i]} で宝石と紙の色相が %.1f° ずれています".format(gap), gap <= 3.0)
             }
@@ -164,7 +171,7 @@ class NoteFieldPaletteTest {
     @Test
     fun `宝石の6色は明度が揃っている`() {
         listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors).forEach { (theme, scheme) ->
-            val lightness = scheme.crystalGem.fieldColors.map { oklabLightness(it) }
+            val lightness = scheme.crystalGem.base.fieldColors.map { oklabLightness(it) }
             assertTrue("$theme の宝石で明度が揃っていません", lightness.max() - lightness.min() <= 0.010)
         }
     }
@@ -173,14 +180,96 @@ class NoteFieldPaletteTest {
     @Test
     fun `分野の分からない宝石は色味を持たない`() {
         listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors).forEach { (theme, scheme) ->
-            val (_, a, b) = oklab(scheme.crystalGem.neutral)
+            val (_, a, b) = oklab(scheme.crystalGem.base.neutral)
             assertTrue("$theme の分野なしの宝石に色味があります", kotlin.math.sqrt(a * a + b * b) <= 0.01)
         }
     }
 
     // -----------------------------------------------------------------------
+    // 宝石の面の明暗と夜の地（→ crystal_gallery.md §5.4・判断3・判断4）
+    // -----------------------------------------------------------------------
+
+    private val shadeSets = listOf("ライト" to LightCrystalGemShades, "ダーク" to DarkCrystalGemShades)
+
+    /** **基の段はテーマの宝石の色そのもの。** 別に値を持つと、✨タブと一覧で同じ分野の宝石の色が食い違う。 */
+    @Test
+    fun `面の明暗の基の段はテーマの宝石の色`() {
+        assertTrue(LightAppColors.crystalGem.base === LightCrystalGemTones)
+        assertTrue(DarkAppColors.crystalGem.base === DarkCrystalGemTones)
+    }
+
+    /** **面の明暗は色相を保つ。** 暗い面で色相が動くと、60°刻みの隣の分野に寄って見える（判断4）。 */
+    @Test
+    fun `面の明暗の6段は基の色と同じ色相を保つ`() {
+        shadeSets.forEach { (theme, shades) ->
+            NoteField.entries.forEach { field ->
+                val base = oklabHue(shades.base.color(field))
+                shades.shadesOf(field).forEachIndexed { step, color ->
+                    val gap = abs(((oklabHue(color) - base) % 360.0 + 540.0) % 360.0 - 180.0)
+                    assertTrue("$theme の $field の${step}段目で色相が %.1f° ずれています".format(gap), gap <= 3.0)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `面の明暗の6段は明るい順に並ぶ`() {
+        shadeSets.forEach { (theme, shades) ->
+            (NoteField.entries.map { it as NoteField? } + null).forEach { field ->
+                val lightness = shades.shadesOf(field).map { oklabLightness(it) }
+                lightness.zipWithNext().forEachIndexed { step, (upper, lower) ->
+                    assertTrue("$theme の $field の${step}段目と次の段が明るい順になっていません", upper > lower + 0.05)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `分野の分からない宝石は面の明暗でも色味を持たない`() {
+        shadeSets.forEach { (theme, shades) ->
+            shades.shadesOf(null).forEach { color ->
+                val (_, a, b) = oklab(color)
+                assertTrue("$theme の分野なしの面に色味があります", kotlin.math.sqrt(a * a + b * b) <= 0.01)
+            }
+        }
+    }
+
+    /**
+     * **一覧の宝石は、夜の地とその上に重ねる面のどれの上でも 3:1。** 一覧はテーマに関わらずダークの組を使う（判断3）。
+     * 重ねる順は画面と同じ — 夜の地に上端・下端の光、その上にケース、開いた枠か額。各面は最も明るいところで見る。
+     */
+    @Test
+    fun `一覧の宝石の7色は夜の地と重ねる面の上で3対1を満たす`() {
+        val grounds = crystalGalleryGrounds()
+        val gems = DarkCrystalGemShades.base.fieldColors + DarkCrystalGemShades.base.neutral
+        val violations = grounds.flatMap { (name, ground) ->
+            gems.mapNotNull { gem ->
+                val ratio = contrastRatio(gem, ground)
+                if (ratio >= 3.0) null else "$name: %s が %.2f".format(gem.hex(), ratio)
+            }
+        }
+        assertTrue("夜の地で見分けにくい宝石があります:\n${violations.joinToString("\n")}", violations.isEmpty())
+    }
+
+    // -----------------------------------------------------------------------
     // 計算
     // -----------------------------------------------------------------------
+
+    /** 一覧で宝石と文字が載る面。`CrystalListScreen` の重なり順（夜の地 → 光 → ケース → 開いた枠・額）を写す。 */
+    private fun crystalGalleryGrounds(): List<Pair<String, Color>> =
+        listOf(
+            "夜の地" to CrystalNightGround,
+            "上端の光" to CrystalNightGlowTop.compositeOver(CrystalNightGround),
+            "下端の光" to CrystalNightGlowBottom.compositeOver(CrystalNightGround)
+        ).flatMap { (baseName, base) ->
+            val case = CrystalCaseFaceTop.compositeOver(base)
+            listOf(
+                baseName to base,
+                "$baseName・ケース" to case,
+                "$baseName・ケース・開いた枠" to CrystalSelectedCell.compositeOver(case),
+                "$baseName・ケース・額" to CrystalDetailTop.compositeOver(case)
+            )
+        }
 
     private fun Color.hex(): String =
         "#%02X%02X%02X".format((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())

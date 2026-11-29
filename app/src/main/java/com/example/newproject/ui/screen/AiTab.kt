@@ -155,7 +155,6 @@ fun AiTab(
         // 結晶は要約の下（→ features/reflect_crystal.md）。出すものが無ければ何も描かない。
         CrystalPanel(
             crystalLog = uiState.crystalLog,
-            notePath = uiState.crystalNotePath,
             onOpenList = onOpenCrystalList,
             modifier = Modifier.padding(top = 12.dp)
         )

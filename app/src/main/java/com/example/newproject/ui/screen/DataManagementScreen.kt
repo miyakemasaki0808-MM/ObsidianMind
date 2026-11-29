@@ -102,13 +102,6 @@ fun DataManagementScreen(
             color = OnSurfaceFaint,
             fontSize = 13.sp
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            // 平文であることと同期経路のリスクは、押す前に伝える（→ 判断2）。
-            text = BACKUP_PLAINTEXT_NOTICE,
-            color = OnSurfaceFaint,
-            fontSize = 12.sp
-        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -285,9 +278,3 @@ private fun DismissRow(onDismiss: () -> Unit) {
 private fun SectionTitle(text: String) {
     Text(text = text, color = OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
 }
-
-/**
- * 退避ファイルが平文であることと、Vault の中に置くと同期でクラウドへ渡ること（→ features/reading_trace_backup.md 判断2）。
- * **押す前に伝えるので、いつも出す。** そのぶん1行に絞り、指示の口調にしない（→ system/ui_copy.md §2 の4・5）。
- */
-internal const val BACKUP_PLAINTEXT_NOTICE = "中身はそのまま読める文字です。Vault の中に置くと、同期でクラウドへ渡ります。"

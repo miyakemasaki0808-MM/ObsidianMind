@@ -135,14 +135,10 @@ interface NoteFieldStateWriter {
 }
 
 /**
- * 結晶の一覧（Vault単位）と、絞り込みに使う今のノートの相対パス（ノート単位）。
- *
- * **寿命の違う2つを1つのスライスで持つ**のは、書き手が結晶の Controller だけだから。
- * リセットは寿命ごとに分かれ、一覧は Vault 切替で、パスはノート切替で落ちる。
+ * 結晶の一覧（Vault単位）。書き手は結晶の Controller だけで、Vault 切替でだけ落ちる。
  */
 data class CrystalSlice(
-    val log: CrystalLogState,
-    val notePath: String?
+    val log: CrystalLogState
 )
 
 interface CrystalStateWriter {
@@ -294,12 +290,11 @@ internal class NoteUiStateStore(
 
     val crystalWriter: CrystalStateWriter = object : CrystalStateWriter {
         override val current: CrystalSlice
-            get() = mutableState.value.let { CrystalSlice(it.crystalLog, it.crystalNotePath) }
+            get() = CrystalSlice(mutableState.value.crystalLog)
 
         override fun update(transform: (CrystalSlice) -> CrystalSlice) {
             mutableState.update { state ->
-                val next = transform(CrystalSlice(state.crystalLog, state.crystalNotePath))
-                state.copy(crystalLog = next.log, crystalNotePath = next.notePath)
+                state.copy(crystalLog = transform(CrystalSlice(state.crystalLog)).log)
             }
         }
     }
@@ -408,10 +403,8 @@ private fun NoteUiState.withNoteScopedReset(): NoteUiState = copy(
     // 残すと、次のノートの関連タブに前のノートと食い違う文が出る。
     rebuttalSentence = null,
     // 残すと、次のノートのペインに前のノートへのリンクが出る。
-    backlinks = BacklinksState.Idle,
-    // **結晶の一覧は落とさない**（Vault単位）。落とすのは絞り込みのパスだけで、
-    // 残すと次のノートの✨タブに前のノートの結晶が出る。
-    crystalNotePath = null
+    backlinks = BacklinksState.Idle
+    // **結晶の一覧は落とさない**（Vault単位）。
 )
 
 private fun NoteUiState.withVaultScopedReset(): NoteUiState = copy(

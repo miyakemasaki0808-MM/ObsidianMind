@@ -52,13 +52,6 @@ class CrystalControllerTest {
         assertEquals("渡した候補すべての指紋を記録する", 3, materials.presented.size)
     }
 
-    @Test
-    fun `ノートを表示すると絞り込みのパスが入る`() = runTest {
-        val env = Env(this)
-        env.controller().onNoteShown("a.md", "A")
-        assertEquals("a.md", env.uiStore.value.crystalNotePath)
-    }
-
     // ── 取り消しの両方向 ─────────────────────────────────────────────────────
 
     @Test

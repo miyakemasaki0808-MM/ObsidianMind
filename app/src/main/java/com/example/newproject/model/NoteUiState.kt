@@ -54,8 +54,6 @@ data class NoteUiState(
     // この Vault の結晶の一覧。**Vault単位**で、ノートを切り替えても消さない
     // （→ features/reflect_crystal.md §6）。
     val crystalLog: CrystalLogState = CrystalLogState.NotLoaded,
-    // ✨タブで結晶を絞り込む、今のノートの相対パス。**ノート単位**（一覧とは寿命が違う）。
-    val crystalNotePath: String? = null,
     // 部分要約。ノートを開いている間、最近作った3節分を持つ。**面を閉じても消さない**（→ features/margin_pane.md §5.8）。
     val sectionChat: SectionChatState = SectionChatState(),
     // 並べ読み。ペインの右で眺めている関連ノート。**ノート単位**（→ features/margin_pane.md §5.9）。

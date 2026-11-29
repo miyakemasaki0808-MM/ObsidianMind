@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter
 // ---------------------------------------------------------------------------
 
 /** ✨タブの見出し。 */
-internal const val CRYSTAL_PANEL_TITLE = "💎 結晶"
+internal const val CRYSTAL_PANEL_TITLE = "結晶"
 
 /** ノート名から拡張子を落とした表示名。 */
 internal fun crystalNoteLabel(noteTitle: String): String = noteTitle.removeSuffix(".md")
@@ -24,6 +24,10 @@ internal fun crystalSourcesLine(crystal: Crystal): String =
 
 /** 一覧への入口。 */
 internal fun crystalListEntryLabel(count: Int): String = "結晶の一覧（${count}件）"
+
+/** 展示室の見出しと、右端の数（→ crystal_gallery §5.2）。 */
+internal fun crystalGalleryTitle(): String = "結晶の一覧"
+internal fun crystalGalleryCount(count: Int): String = "${count}個"
 
 /** 一覧に出す作った日。 */
 internal fun crystalDateLabel(createdAt: Long, zone: ZoneId = ZoneId.systemDefault()): String =

@@ -1,6 +1,7 @@
 package com.example.newproject.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -228,6 +229,38 @@ class AppColorContrastTest {
             "errorText" -> listOf(panelS, blue, sheet)
             "dangerAction" -> listOf(panelS, blue)
             else -> error("面の対応表に $token がない。使用箇所を確認して追加すること")
+        }
+    }
+
+    /**
+     * **結晶の展示室の文字は、夜の地とその上に重ねるどの面でも 4.5:1。** 地はテーマで変わらないので、
+     * 文字もテーマのトークンを引かない固定の組で見る（→ docs/dev/features/crystal_gallery.md §5.1）。
+     * 重ねる順は `CrystalListScreen` と同じ — 夜の地に上端・下端の光、その上にケース、開いた枠か額。各面は最も明るいところで見る。
+     */
+    @Test
+    fun `結晶の展示室の文字は夜の地と重ねる面の上でAA基準を満たす`() {
+        val grounds = listOf(
+            "夜の地" to CrystalNightGround,
+            "上端の光" to CrystalNightGlowTop.compositeOver(CrystalNightGround),
+            "下端の光" to CrystalNightGlowBottom.compositeOver(CrystalNightGround)
+        ).flatMap { (baseName, base) ->
+            val case = CrystalCaseFaceTop.compositeOver(base)
+            listOf(
+                baseName to base,
+                "$baseName・ケース" to case,
+                "$baseName・ケース・開いた枠" to CrystalSelectedCell.compositeOver(case),
+                "$baseName・ケース・額" to CrystalDetailTop.compositeOver(case)
+            )
+        }
+        val texts = listOf(
+            "主の文字" to CrystalNightText,
+            "副の文字" to CrystalNightTextMuted,
+            "月の見出し" to CrystalNightHeading,
+            "額の1文" to CrystalNightSentence,
+            "根拠のリンク" to CrystalNightLink
+        )
+        grounds.forEach { (groundName, ground) ->
+            texts.forEach { (textName, text) -> assertAtLeast(4.5, contrast(text, ground), "$groundName の上の$textName") }
         }
     }
 

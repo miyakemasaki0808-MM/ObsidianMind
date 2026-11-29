@@ -112,6 +112,28 @@ internal class NoteFieldTones(
 }
 
 /**
+ * 結晶の宝石の面の明暗（明るい順の6段）。[base] の段が宝石の基の色で、ほかの段は同じ色相のまま明度だけを動かしたもの
+ * （→ `docs/dev/features/crystal_gallery.md` §5.4・判断4）。
+ *
+ * **値は規則で作る。** 基の色の OKLch の明度に +0.16・+0.08・0・−0.08・−0.16・−0.24 を足し、彩度は sRGB に収まるところまで下げた。
+ * 実行時に色空間の計算は持ち込まず、結果をここへ書く。**検査は関係を見る**（色相を保つ・明るい順）→ `NoteFieldPaletteTest`。
+ */
+internal class CrystalGemShades(val steps: List<NoteFieldTones>) {
+    init {
+        require(steps.size == CRYSTAL_GEM_SHADE_STEPS) { "宝石の明暗は${CRYSTAL_GEM_SHADE_STEPS}段" }
+    }
+
+    /** 宝石の基の色。凡例の点・台座の光・読み上げの外の色の手がかりはこの段を使う。 */
+    val base: NoteFieldTones get() = steps[CRYSTAL_GEM_BASE_STEP]
+
+    /** [field] の明暗6段（明るい順）。 */
+    fun shadesOf(field: NoteField?): List<Color> = steps.map { it.color(field) }
+}
+
+internal const val CRYSTAL_GEM_SHADE_STEPS = 6
+internal const val CRYSTAL_GEM_BASE_STEP = 2
+
+/**
  * 画面が参照する色の一式。明暗で差し替わるのはこの型の中身だけ。
  *
  * ブランドパレット（Indigo/Aqua/Coral など「その色であること」に意味がある値）は
@@ -124,8 +146,9 @@ internal class AppColorScheme(
     val notePaper: NotePaperTones,
     // 冊子の紙の地色（分野）。**読む面には載せない**（→ bearing_channels 判断6）。
     val noteField: NoteFieldTones,
-    // 結晶の一覧の宝石（分野）。冊子の紙と同じ色相で、パネルの上に置く（→ reflect_crystal 判断11）。
-    val crystalGem: NoteFieldTones,
+    // 結晶の宝石（分野）と面の明暗。冊子の紙と同じ色相で、パネルの上に置く（→ reflect_crystal 判断11）。
+    // 一覧は地が常に暗いので、テーマに関わらずダークの組を使う（→ crystal_gallery 判断3）。
+    val crystalGem: CrystalGemShades,
     val codePanel: Color,
     val panelTinted: Color,
     val panelBlue: Color,

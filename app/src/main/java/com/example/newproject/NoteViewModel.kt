@@ -477,7 +477,10 @@ class NoteViewModel internal constructor(
      * 開き方は関連・さがすと同じで、Rediscover 経路ではないので再会カードは出ない。
      */
     fun openCrystalSource(contentResolver: ContentResolver, vaultRelativePath: String) {
-        val note = cachedNotes.firstOrNull { it.vaultRelativePath == vaultRelativePath } ?: return
+        // 本文の書き換えの後は一覧が空でも、押せると見せた根拠（knownNotes）はリンクの索引から引ける。
+        val note = cachedNotes.firstOrNull { it.vaultRelativePath == vaultRelativePath }
+            ?: noteScan.linkIndex.atExactPath(vaultRelativePath)
+            ?: return
         openNote(
             contentResolver,
             RelatedNote(title = note.name, ref = note.ref, isWikilinked = false, lastModified = note.lastModified)

@@ -30,6 +30,7 @@ import com.example.newproject.model.NoteField
 import com.example.newproject.model.NoteFieldClassification
 import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.screen.CrystalListScreen
+import com.example.newproject.ui.screen.CrystalPanel
 import com.example.newproject.ui.theme.AppTheme
 import java.time.OffsetDateTime
 import org.junit.Assert.assertEquals
@@ -81,6 +82,28 @@ class CrystalShelfUiTest {
         assertEquals(listOf("tech/設計メモ.md"), opened)
     }
 
+    /**
+     * **要約の下の結晶の欄は、見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
+     * 今のノートを根拠に含む結晶があっても、✨タブにはその1文を出さない。
+     */
+    @Test
+    fun 要約の下の結晶の欄は見出しと一覧への入口だけを出す() {
+        var opened = 0
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CrystalPanel(
+                    crystalLog = CrystalLogState.Loaded(listOf(TWO_FIELDS, UNKNOWN)),
+                    onOpenList = { opened++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
+        composeRule.onNodeWithText(crystalListEntryLabel(2) + " ›").assertIsDisplayed().performClick()
+
+        assertEquals(1, opened)
+    }
+
     // ── 画面の下端（→ reflect_crystal.md 判断11）────────────────────────────
 
     /**
@@ -90,6 +113,17 @@ class CrystalShelfUiTest {
     @Test
     fun 画面の下端の宝石を押すと_追加の払いなしで1文が見える() {
         setMany()
+        pressAtBottomEdge(MANY[9])
+        composeRule.onNodeWithText(MANY[9].sentence).assertIsDisplayed()
+    }
+
+    /**
+     * **横持ちのスマホのような低い窓でも、下端の宝石を押すと追加の払いなしで1文が見える。** 額の舞台は窓の高さに合わせて縮む
+     * （→ features/crystal_gallery.md §5.5）。舞台を固定の高さにしていたときは、大きな宝石と魔法陣だけが見えて1文が画面の外だった。
+     */
+    @Test
+    fun 低い窓でも画面の下端の宝石を押すと_追加の払いなしで1文が見える() {
+        setMany(width = { 640.dp }, height = 400.dp)
         pressAtBottomEdge(MANY[9])
         composeRule.onNodeWithText(MANY[9].sentence).assertIsDisplayed()
     }
@@ -131,7 +165,7 @@ class CrystalShelfUiTest {
     @Test
     fun 窓の幅で1段の数が変わっても_開いた結晶は替わらない() {
         var width by mutableStateOf(400.dp)
-        setMany { width }
+        setMany(width = { width })
         pressAtBottomEdge(MANY[9])
 
         width = 720.dp
@@ -168,10 +202,10 @@ class CrystalShelfUiTest {
     private fun manyGem(crystal: Crystal) = composeRule.onNodeWithContentDescription(manyDescription(crystal))
 
     /** 61件（10月の31件と9月の30件）を、高さを絞った箱に並べる。根拠はどれも技術のノート。 */
-    private fun setMany(width: () -> Dp = { 400.dp }) {
+    private fun setMany(width: () -> Dp = { 400.dp }, height: Dp = 560.dp) {
         composeRule.setContent {
             AppTheme(darkTheme = false) {
-                Box(modifier = Modifier.requiredSize(width = width(), height = 560.dp)) {
+                Box(modifier = Modifier.requiredSize(width = width(), height = height)) {
                     CrystalListScreen(
                         state = CrystalLogState.Loaded(MANY),
                         knownNotes = mapOf("tech/設計メモ.md" to DocumentRef("tech-ref")),

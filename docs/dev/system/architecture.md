@@ -116,8 +116,7 @@ Mainのスコープから呼ぶ純関数は**入力サイズに比例するか�
 - **分野判定**は照合を requestId だけで行う（Vault切替でも `clearVaultScoped()` が同じ requestId を進めるので、旧Vaultの結果は書かれない）
   → [note_field_color](../features/note_field_color.md)
 - **結晶**は生成と保存の寿命を分ける。生成はこの行どおりノート単位で止め、**保存に入った結晶はノート切替で止めない**。
-  一覧へ足すかは **`vaultGeneration`** で照合する（→ [reflect_crystal](../features/reflect_crystal.md) 判断9）。
-  絞り込みに使う今のノートの相対パスだけはノート単位の状態で、`withNoteScopedReset()` に載せる
+  一覧へ足すかは **`vaultGeneration`** で照合する（→ [reflect_crystal](../features/reflect_crystal.md) 判断9）
 - **余白メモ**は読み書きのジョブと一覧をノート単位で止めて捨て、書きかけ（文字・書き込み先・未確定の送信）をVault単位で持つ。
   書きかけは `NoteUiState` の外（→ 下の表）なので、`withVaultScopedReset()` ではなく `onVaultChanged()` から
   `clearVaultScoped()` で捨てる。止めた保存が受理されたかは、戻って読んだ一覧と**送信そのもの（保存値と時刻）**で照合する

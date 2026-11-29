@@ -342,8 +342,6 @@ class NoteSessionCoordinatorTest {
         assertTrue(reset.crystalLog is CrystalLogState.Loaded)
 
         // ノート単位はすべて消える
-        // 結晶の絞り込みのパス。残すと次のノートの✨タブに前のノートの結晶が出る。
-        assertNull(reset.crystalNotePath)
         assertTrue(reset.summaryState is SummaryState.Idle)
         assertTrue(reset.relatedNotesState is RelatedNotesState.Idle)
         assertTrue(reset.marginMemoState is MarginMemoState.Idle)
@@ -427,7 +425,6 @@ class NoteSessionCoordinatorTest {
         assertEquals(SideReadingState.Idle, state.sideReading)
         assertNull(state.readingTraceCard)
         assertNull(state.rebuttalSentence)
-        assertNull(state.crystalNotePath)
         assertEquals(BacklinksState.Idle, state.backlinks)
         // 窓口が持つノート単位ジョブ（ノート読込・関連ノート）も同じ契約から止まる
         assertEquals(1, hostCancelCount)
@@ -1052,7 +1049,6 @@ class NoteSessionCoordinatorTest {
         assertTrue("ReadingTraceCleanup(整理)", state.readingTraceCleanupState !is ReadingTraceCleanupState.Idle)
         assertTrue("ReadingTraceBackup(退避)", state.readingTraceBackupState !is ReadingTraceBackupState.Idle)
         assertTrue("Crystal(一覧)", state.crystalLog !is CrystalLogState.NotLoaded)
-        assertTrue("Crystal(絞り込み)", state.crystalNotePath != null)
     }
 
     /**
@@ -1094,7 +1090,6 @@ class NoteSessionCoordinatorTest {
                 )
             )
         ),
-        crystalNotePath = "旧ノート.md",
         sectionChat = SectionChatState(
             listOf(SectionSummary(SectionRef("導入"), requestId = 1L, sectionTitle = "導入", sectionContext = "文脈"))
         ),
@@ -1419,7 +1414,6 @@ class NoteSessionCoordinatorTest {
 
         assertEquals(1, env.ai.generateCalls)
         assertTrue(env.ai.lastPrompt!!.contains("Candidates:"))
-        assertEquals(CRYSTAL_NOTE_PATH, coordinator.uiState.value.crystalNotePath)
         env.ai.completeAll(CRYSTAL_ANSWER)
         advanceUntilIdle()
     }

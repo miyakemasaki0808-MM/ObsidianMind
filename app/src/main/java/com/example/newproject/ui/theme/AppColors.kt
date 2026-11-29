@@ -152,6 +152,88 @@ internal val DarkCrystalGemTones = NoteFieldTones(
     reflection = Color(0xFFD38ED7)
 )
 
+/** 宝石の面の明暗。**ライト。** 3段目が [LightCrystalGemTones]（作り方は [CrystalGemShades]）。 */
+internal val LightCrystalGemShades = CrystalGemShades(
+    listOf(
+        NoteFieldTones(
+            neutral = Color(0xFFB7B7B7), technical = Color(0xFFF39D96), learning = Color(0xFFD6B365),
+            business = Color(0xFF8CCA8E), creative = Color(0xFF57CBD6), living = Color(0xFF96B7FC), reflection = Color(0xFFD9A1DE)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFF9E9E9E), technical = Color(0xFFD8847D), learning = Color(0xFFBC994B),
+            business = Color(0xFF73B076), creative = Color(0xFF37B1BC), living = Color(0xFF7D9EE1), reflection = Color(0xFFBF88C4)
+        ),
+        LightCrystalGemTones,
+        NoteFieldTones(
+            neutral = Color(0xFF6F6F6F), technical = Color(0xFFA3544F), learning = Color(0xFF8A6911),
+            business = Color(0xFF437F47), creative = Color(0xFF007E87), living = Color(0xFF4F6DAC), reflection = Color(0xFF8C5991)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFF585858), technical = Color(0xFF893D39), learning = Color(0xFF705300),
+            business = Color(0xFF2C6731), creative = Color(0xFF02646C), living = Color(0xFF3A5693), reflection = Color(0xFF744279)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFF424242), technical = Color(0xFF702725), learning = Color(0xFF553F01),
+            business = Color(0xFF11501B), creative = Color(0xFF024C52), living = Color(0xFF253F7A), reflection = Color(0xFF5C2C61)
+        )
+    )
+)
+
+/** 宝石の面の明暗。**ダーク。** 3段目が [DarkCrystalGemTones]。結晶の一覧はテーマに関わらずこの組を使う。 */
+internal val DarkCrystalGemShades = CrystalGemShades(
+    listOf(
+        NoteFieldTones(
+            neutral = Color(0xFFDEDEDE), technical = Color(0xFFFFD2CC), learning = Color(0xFFFFDA86),
+            business = Color(0xFFA9F5A9), creative = Color(0xFF85F2FF), living = Color(0xFFCFDEFF), reflection = Color(0xFFFCCBFF)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFFC4C4C4), technical = Color(0xFFFFABA2), learning = Color(0xFFE8BF5C),
+            business = Color(0xFF8FDA90), creative = Color(0xFF40DBEB), living = Color(0xFFA8C3FF), reflection = Color(0xFFEEA7F2)
+        ),
+        DarkCrystalGemTones,
+        NoteFieldTones(
+            neutral = Color(0xFF929292), technical = Color(0xFFD47168), learning = Color(0xFFB48C1F),
+            business = Color(0xFF5DA65F), creative = Color(0xFF06A5B3), living = Color(0xFF6C8FE0), reflection = Color(0xFFB976BD)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFF7B7B7B), technical = Color(0xFFB95951), learning = Color(0xFF997503),
+            business = Color(0xFF458E47), creative = Color(0xFF008B97), living = Color(0xFF5676C5), reflection = Color(0xFF9F5EA3)
+        ),
+        NoteFieldTones(
+            neutral = Color(0xFF636363), technical = Color(0xFF9F413B), learning = Color(0xFF7D5E01),
+            business = Color(0xFF2B7530), creative = Color(0xFF02717B), living = Color(0xFF405EAB), reflection = Color(0xFF86468B)
+        )
+    )
+)
+
+// 結晶の展示室（結晶の一覧）の夜の地と、その上の固定の色（→ docs/dev/features/crystal_gallery.md §5.1・判断2）。
+// **テーマで変えない。** 地は何も表さない。文字と線はテーマのトークンを引かない — 引くとライトで黒い字が夜の地に乗る。
+// 文字は地・ケース・選んだ枠・額のどの上でも 4.5:1、宝石は 3:1 → `AppColorContrastTest`・`NoteFieldPaletteTest`。
+internal val CrystalNightGround = LogoNavy
+internal val CrystalNightText = Color(0xFFE6EAF2)
+internal val CrystalNightTextMuted = Color(0xFFAEB8CC)
+internal val CrystalNightHeading = Color(0xFFD4DCEC)
+internal val CrystalNightSentence = Color(0xFFEEF2F9)
+/** 額の中の押せる根拠のノート名。 */
+internal val CrystalNightLink = Color(0xFF9FD8FF)
+/** 地の上端と下端ににじむ光。起動のオープニングの3色から取る。 */
+internal val CrystalNightGlowTop = Indigo.copy(alpha = 0.24f)
+internal val CrystalNightGlowBottom = Aqua.copy(alpha = 0.10f)
+/** ガラスのケースの面（上から下へ）と縁・映り込み。縁は月光の銀（金は学習の宝石の色に当たる → 判断5）。 */
+internal val CrystalCaseFaceTop = Color.White.copy(alpha = 0.065f)
+internal val CrystalCaseFaceBottom = Color.White.copy(alpha = 0.015f)
+internal val CrystalCaseRim = Color(0xFFBECDEB).copy(alpha = 0.17f)
+internal val CrystalCaseGleam = Color.White.copy(alpha = 0.13f)
+internal val CrystalCaseHeadingLine = Color(0xFFC9D6F2).copy(alpha = 0.35f)
+/** 開いている宝石の枠に敷く面。今の ▲ の代わりに、どれを開いているかを示す。 */
+internal val CrystalSelectedCell = Color.White.copy(alpha = 0.075f)
+/** 開いた額の地（上から下へ）・二重線・四隅の菱形。 */
+internal val CrystalDetailTop = Color(0xFF162040).copy(alpha = 0.92f)
+internal val CrystalDetailBottom = Color(0xFF080F20).copy(alpha = 0.95f)
+internal val CrystalDetailFrameOuter = Color(0xFFCDDAF5).copy(alpha = 0.30f)
+internal val CrystalDetailFrameInner = Color(0xFFCDDAF5).copy(alpha = 0.13f)
+internal val CrystalDetailDiamond = Color(0xFFD7E1F7)
+
 // ---------------------------------------------------------------------------
 // 2. 明暗それぞれの実体
 //    値を書くのはここだけ。§3のトークンは、現在のテーマからこれを引くだけの窓口。
@@ -161,7 +243,7 @@ internal val LightAppColors = AppColorScheme(
     panel = LightPanel,
     notePaper = LightNotePaperTones,
     noteField = LightNoteFieldTones,
-    crystalGem = LightCrystalGemTones,
+    crystalGem = LightCrystalGemShades,
     codePanel = Color(0xFFF1F4F8),
     panelTinted = Color(0xFFF7F3FF),
     panelBlue = Color(0xFFF0F4FF),
@@ -282,7 +364,7 @@ internal val DarkAppColors = AppColorScheme(
     // 読む画面の紙は夜の紺（→ note_typesetting §5.6）。ダークでは段階を作らない（判断5）。
     notePaper = NotePaperTones.uniform(Color(0xFF111A2E)),
     noteField = DarkNoteFieldTones,
-    crystalGem = DarkCrystalGemTones,
+    crystalGem = DarkCrystalGemShades,
     codePanel = Color(0xFF202234),
     panelTinted = Color(0xFF2B2740),
     panelBlue = Color(0xFF22273F),
@@ -405,7 +487,10 @@ internal fun noteFieldPaper(field: NoteField?): Color = current.noteField.color(
 /** 結晶の宝石の色を分野から引く。**分野が分からなければ灰色**（→ reflect_crystal 判断11）。 */
 @Composable
 @ReadOnlyComposable
-internal fun crystalGemColor(field: NoteField?): Color = current.crystalGem.color(field)
+internal fun crystalGemColor(field: NoteField?): Color = current.crystalGem.base.color(field)
+
+/** ✨タブの宝石の明暗。今のテーマの組（→ crystal_gallery §5.6）。 */
+internal val ThemeCrystalGemShades: CrystalGemShades @Composable @ReadOnlyComposable get() = current.crystalGem
 internal val CodePanel: Color @Composable @ReadOnlyComposable get() = current.codePanel
 internal val PanelTinted: Color @Composable @ReadOnlyComposable get() = current.panelTinted
 internal val PanelBlue: Color @Composable @ReadOnlyComposable get() = current.panelBlue
