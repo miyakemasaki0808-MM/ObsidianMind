@@ -137,17 +137,23 @@ private fun placeInfoCard(blocks: List<MarkdownBlock>, parts: MutableList<FormPa
 }
 
 /**
- * 情報カードの行なら、項目名と値の切れ目。段を持たない点の項目で、表示の文字が `項目：値`（`:` も可。値は空でもよい）の形のときだけ。
- * 項目名は [INFO_KEY_MAX_CHARS] 字以下で文字を含む — 「例：…」のような文の項目まで行にしないため。
+ * 情報カードの行なら、項目名と値の切れ目。段を持たない点の項目で、原文が `項目：値`（`:` も可。値は空でもよい）の形のときだけ。
+ * 項目名は表示の文字で [INFO_KEY_MAX_CHARS] 字以下で文字を含む — 「例：…」のような文の項目まで行にしないため。
+ * **区切りは原文で探し、項目名・区切り・値を別々に表示の文字にしてつないだものが、項目全体の表示の文字と一致するときだけ返す**（用語集の [glossarySplitOf] と同じ）。
+ * 一致しなければ区切りがリンクやコードの中にある（`[参考：公式](…)`・`[[2025：記録]]`・`` `key: value` ``）。
+ * 区切りの直後が `//` なら URL の頭（`https://…`）なので返さない。
  */
 internal fun infoSplitOf(item: ListItem): InfoSplit? {
     if (item.depth != 0 || item.checked != null || item.marker !is ListMarker.Bullet) return null
-    val visible = inlineVisibleText(item.text)
-    val match = InfoItem.matchEntire(visible) ?: return null
-    val key = match.groupValues[1]
+    val match = InfoItem.matchEntire(item.text) ?: return null
+    val (rawKey, separator, rawValue) = match.destructured
+    if (rawValue.startsWith("//")) return null
+    val key = inlineVisibleText(rawKey)
+    val value = inlineVisibleText(rawValue)
     if (key.length > INFO_KEY_MAX_CHARS || key.none(Char::isLetter)) return null
-    val valueStart = key.length + match.groupValues[2].length
-    val status = key == STATUS_KEY && visible.substring(valueStart).isNotBlank()
+    if (inlineVisibleText(item.text) != key + separator + value) return null
+    val valueStart = key.length + separator.length
+    val status = key == STATUS_KEY && value.isNotBlank()
     return InfoSplit(keyEnd = key.length, valueStart = valueStart, status = status)
 }
 

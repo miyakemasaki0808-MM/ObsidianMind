@@ -260,6 +260,15 @@ class FormPartsTest {
     }
 
     @Test
+    fun `区切りがリンクやコードやURLの中にある項目は情報カードの行にしない`() {
+        listOf("[参考：公式サイト](https://example.com)", "[[2025：読書記録]]", "`key: value`", "https://example.com/book").forEach {
+            assertEquals(it, null, infoSplitOf(ListItem(0, ListMarker.Bullet, it)))
+        }
+        assertEquals(InfoSplit(3, 4), infoSplitOf(ListItem(0, ListMarker.Bullet, "リンク：[公式サイト](https://example.com)")))
+        assertEquals(InfoSplit(3, 6), infoSplitOf(ListItem(0, ListMarker.Bullet, "開始日　　：2025/05/23")))
+    }
+
+    @Test
     fun `要点メモの節の頭の箇条は要点カードになり、小見出しより後ろの箇条はならない`() {
         val parts = readingPartsOf("## 💡 要点メモ\n- 人材活用\n- 仕事環境\n\n### ---コード一覧---\n- 後ろの箇条\n\n## 🔗 関連\n- リンク：本")
         assertEquals(FormPart(FormRole.PointCards), parts[1])
