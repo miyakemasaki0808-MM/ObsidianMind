@@ -130,6 +130,13 @@ class FormPartsUiTest {
         assertPagesMatch(comment, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.OwnWordsHeading }
     }
 
+    /** 章の扉は H3 でも藍の線と線の段の上の余白を持ち、番号は小さな等幅の字になる。どちらも計測と描画で合う。 */
+    @Test
+    fun 章の扉と小見出しの番号が_計測と描画で合う() {
+        val chapters = "## ✍️ コメント\n### ---1章 $lead$lead---\n#### 1.1 $lead\n- $lead\n\n## 🕓 概要\n- 開始日：2025"
+        assertPagesMatch(chapters, kind = null, shift = -1, pageHeightDp = 2000) { (it.role as? FormRole.HeadingNumber)?.door == true }
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。

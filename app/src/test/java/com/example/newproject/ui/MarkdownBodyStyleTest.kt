@@ -117,6 +117,8 @@ class MarkdownBodyStyleTest {
         // H2 の上の余白 18dp（50px）＋線 2dp（6px）＋線の下の間 10dp（28px）。
         assertEquals(84, MarkdownBodyStyle.headingSpaceAbovePx(2, oddDensity))
         assertEquals(28, MarkdownBodyStyle.headingSpaceAbovePx(3, oddDensity))
+        // 読書ノートの章の扉は、H3 でも H2 と同じ上の余白と線を持つ。
+        assertEquals(84, MarkdownBodyStyle.headingSpaceAbovePx(3, oddDensity, door = true))
     }
 
     @Test

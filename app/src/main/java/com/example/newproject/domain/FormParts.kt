@@ -39,8 +39,11 @@ internal sealed interface FormRole {
     /** 淡い面の札として組む短い段落（レベルの値）。 */
     data object LevelChip : FormRole
 
-    /** 頭に採番を持つ題（最初の H1）。表示の文字の先頭 [prefixLength] 字が採番で、字は変えず書式だけを変える。 */
-    data class TitleNumber(val prefixLength: Int) : FormRole
+    /**
+     * 頭に採番を持つ題（最初の H1）。表示の文字の [start] から [prefixLength] 字が採番で、字は変えず書式だけを変える。
+     * [start] は採番の前の記号（読書ノートの `📘 `）の字数で、技術書は 0。
+     */
+    data class TitleNumber(val prefixLength: Int, val start: Int = 0) : FormRole
 
     /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
     data class Glossary(val splits: List<GlossarySplit>) : FormRole
@@ -59,6 +62,12 @@ internal sealed interface FormRole {
 
     /** 字の後ろに「自分の言葉」の札を置く見出し（読書ノートのコメント）。札はノートの字ではない。 */
     data object OwnWordsHeading : FormRole
+
+    /**
+     * 頭に番号を持つ見出し（読書ノートの章・部と `1.1` の小見出し）。表示の文字の [numberStart] から [numberEnd] の手前までが番号、
+     * [decorations] は頭と末尾の飾り（`---`・`◆`）。字は変えず書式だけを変える。[door] なら章の扉で、段に関わらず藍の短い線を付ける。
+     */
+    data class HeadingNumber(val numberStart: Int, val numberEnd: Int, val decorations: List<IntRange>, val door: Boolean) : FormRole
 }
 
 /** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */
@@ -125,17 +134,22 @@ private fun placeTechBookParts(blocks: List<MarkdownBlock>, parts: MutableList<F
             word == LEVEL_WORD -> placeLevel(blocks, parts, start, sectionEnd(blocks, start, heading.level))
         }
     }
-    placeTitleNumber(blocks, parts)
+    placeTitleNumber(blocks, parts, leadingMark = false)
 }
 
-/** 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字の頭と一致するときだけ。 */
-private fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
+/**
+ * 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字と原文の頭が一致するときだけ。
+ * [leadingMark] なら、採番の前の記号（読書ノートの題の `📘 ` → 文字でも数字でもない字）を飛ばしてから採番を探す。
+ */
+internal fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, leadingMark: Boolean) {
     val title = blocks.firstOrNull() as? MarkdownBlock.Heading ?: return
     if (title.level != 1 || parts[0] != FormPart.Plain) return
-    val prefix = TitleNumberPrefix.find(title.text)?.value ?: return
     val visible = inlineVisibleText(title.text)
-    if (!visible.startsWith(prefix) || visible.length == prefix.length) return
-    parts[0] = FormPart(FormRole.TitleNumber(prefix.length))
+    val start = if (leadingMark) visible.indexOfFirst(Char::isLetterOrDigit).takeIf { it >= 0 } ?: return else 0
+    val prefix = TitleNumberPrefix.find(visible.substring(start))?.value ?: return
+    val end = start + prefix.length
+    if (!title.text.startsWith(visible.substring(0, end)) || visible.length == end) return
+    parts[0] = FormPart(FormRole.TitleNumber(prefix.length, start))
 }
 
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.newproject.domain.FormBoxKind
 import com.example.newproject.domain.FormPart
@@ -71,10 +72,10 @@ internal object MarkdownBodyStyle {
         )
     }
 
-    fun headingTopPadding(level: Int): Dp = if (hasHeadingMark(level)) 18.dp else 10.dp
+    fun headingTopPadding(level: Int, door: Boolean = false): Dp = if (hasHeadingMark(level, door)) 18.dp else 10.dp
 
-    /** H1・H2 の上に、藍の短い線を置く。 */
-    fun hasHeadingMark(level: Int): Boolean = level <= 2
+    /** H1・H2 の上に、藍の短い線を置く。[door] なら読書ノートの章の扉で、段に関わらず線を置く（→ features/note_typesetting.md §5.10）。 */
+    fun hasHeadingMark(level: Int, door: Boolean = false): Boolean = level <= 2 || door
     val HeadingMarkWidth: Dp = 22.dp
     val HeadingMarkHeight: Dp = 2.dp
     val HeadingMarkGap: Dp = 10.dp
@@ -84,9 +85,9 @@ internal object MarkdownBodyStyle {
      * 描画（[MarkdownHeadingText]）は同じ部品を同じ順に積むので、ここを変えずに描画だけを変えると切れ端の高さが計測とずれる。
      * **描画と同じく部品を1つずつ画素へ丸めてから足す**（`padding`・`size`・`Spacer` はそれぞれ丸める。足してから丸めると、端数の密度で1画素ずれる）。
      */
-    fun headingSpaceAbovePx(level: Int, density: Density): Int = with(density) {
-        headingTopPadding(level).roundToPx() +
-            if (hasHeadingMark(level)) HeadingMarkHeight.roundToPx() + HeadingMarkGap.roundToPx() else 0
+    fun headingSpaceAbovePx(level: Int, density: Density, door: Boolean = false): Int = with(density) {
+        headingTopPadding(level, door).roundToPx() +
+            if (hasHeadingMark(level, door)) HeadingMarkHeight.roundToPx() + HeadingMarkGap.roundToPx() else 0
     }
 
     /** コードの枠の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
@@ -296,6 +297,9 @@ internal object MarkdownBodyStyle {
     fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {
         PointCardPaddingHorizontal.roundToPx() * 2 + PointBadgeSize.roundToPx() + PointBadgeGap.roundToPx()
     }
+
+    /** 読書ノートの章・部と小見出しの番号の字の大きさ（見出しの字に対する倍率。等幅・藍 → [headingNumberText]）。 */
+    val HeadingNumberScale = 0.8.em
 
     /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
     val TitleNumberSize = 11.sp

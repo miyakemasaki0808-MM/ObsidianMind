@@ -7,6 +7,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.GlossarySplit
 import com.example.newproject.domain.InfoSplit
 
@@ -31,11 +32,11 @@ internal fun glossaryText(text: AnnotatedString, split: GlossarySplit, accent: C
 }
 
 /**
- * 頭に採番を持つ題の文字。[text] は題の表示の文字で、先頭 [prefixLength] 字（採番）を等幅の小さな藍の字にする。
+ * 頭に採番を持つ題の文字。[text] は題の表示の文字で、[start] から [prefixLength] 字（採番）を等幅の小さな藍の字にする。
  * 採番が文字の外を指すなら書式を変えずに返す。
  */
-internal fun numberedTitleText(text: AnnotatedString, prefixLength: Int, accent: Color): AnnotatedString {
-    if (prefixLength <= 0 || prefixLength >= text.length) return text
+internal fun numberedTitleText(text: AnnotatedString, prefixLength: Int, accent: Color, start: Int = 0): AnnotatedString {
+    if (prefixLength <= 0 || start < 0 || start + prefixLength >= text.length) return text
     return buildAnnotatedString {
         append(text)
         addStyle(
@@ -45,9 +46,32 @@ internal fun numberedTitleText(text: AnnotatedString, prefixLength: Int, accent:
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Medium
             ),
-            0,
-            prefixLength
+            start,
+            start + prefixLength
         )
+    }
+}
+
+/**
+ * 頭に番号を持つ見出しの文字（読書ノートの章・部と小見出し → features/note_typesetting.md §5.10）。字は1つも変えない。
+ * 番号を等幅の藍の、見出しより少し小さな字にし、頭と末尾の飾りを [faint] にする。範囲が文字の外を指すなら書式を変えずに返す。
+ */
+internal fun headingNumberText(text: AnnotatedString, role: FormRole.HeadingNumber, accent: Color, faint: Color): AnnotatedString {
+    if (role.numberStart < 0 || role.numberEnd <= role.numberStart || role.numberEnd > text.length) return text
+    if (role.decorations.any { it.first < 0 || it.last >= text.length }) return text
+    return buildAnnotatedString {
+        append(text)
+        addStyle(
+            SpanStyle(
+                color = accent,
+                fontSize = MarkdownBodyStyle.HeadingNumberScale,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium
+            ),
+            role.numberStart,
+            role.numberEnd
+        )
+        role.decorations.forEach { addStyle(SpanStyle(color = faint), it.first, it.last + 1) }
     }
 }
 

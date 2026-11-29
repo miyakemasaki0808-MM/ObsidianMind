@@ -20,7 +20,47 @@ internal fun placeReadingNoteParts(blocks: List<MarkdownBlock>, parts: MutableLi
             OWN_WORDS_WORD -> if (parts[start] == FormPart.Plain) parts[start] = FormPart(FormRole.OwnWordsHeading)
         }
     }
+    placeTitleNumber(blocks, parts, leadingMark = true)
+    placeHeadingNumbers(blocks, parts)
 }
+
+/** 役の無い見出しのうち、頭に章・部か `1.1` の番号を持つものに番号の役を置く。題の番号を持つ題は先に役を持つので外れる。 */
+private fun placeHeadingNumbers(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
+    blocks.forEachIndexed { index, block ->
+        val heading = block as? MarkdownBlock.Heading ?: return@forEachIndexed
+        if (parts[index] != FormPart.Plain) return@forEachIndexed
+        headingNumberOf(inlineVisibleText(heading.text))?.let { parts[index] = FormPart(it) }
+    }
+}
+
+/**
+ * 見出しの表示の文字 [visible] の番号。**章と部の番号の書き方はノートごとにそろっていない**（`---1章 題---`・`第1章：題`・`◆1章`・`# I部 題`）が、
+ * どの形も頭の飾りの後ろに「（第）数字＋章か部」を持つので、その番号だけを読む。飾りは字を変えずに淡くする（→ features/note_typesetting.md §5.10）。
+ * 数字を持たない見出し（`序章`・`はじめに`）は扉にしない。`1.1` の形の番号は文字の頭にあるときだけ読む（飾りの後ろは読まない）。
+ */
+internal fun headingNumberOf(visible: String): FormRole.HeadingNumber? {
+    val lead = visible.indexOfFirst { it !in HEADING_DECORATIONS }
+    if (lead < 0) return null
+    ChapterNumber.find(visible.substring(lead))?.let { match ->
+        val end = lead + match.value.length
+        val trail = visible.indexOfLast { it !in HEADING_DECORATIONS } + 1
+        val decorations = listOfNotNull(
+            (0 until lead).takeIf { lead > 0 },
+            (trail until visible.length).takeIf { trail < visible.length && trail >= end }
+        )
+        return FormRole.HeadingNumber(lead, end, decorations, door = true)
+    }
+    val sub = SubNumber.find(visible) ?: return null
+    return FormRole.HeadingNumber(0, sub.value.length, emptyList(), door = false)
+}
+
+/** 章と部の見出しの頭と末尾に置かれる飾り。長音の `ー` は語の頭に来うるので入れない。 */
+private const val HEADING_DECORATIONS = "-‐–—―=＝~〜◆◇■□●○・ \u3000"
+
+private val ChapterNumber = Regex("^(?:第\\s*[0-9０-９一二三四五六七八九十百]+\\s*[章部編]|[0-9０-９]+\\s*[章部]|[IVXⅠ-Ⅻ]+\\s*部)")
+
+/** `1.1`・`1.2.5` の形。`1.` のような箇条の番号は数えない。 */
+private val SubNumber = Regex("^\\d+(?:\\.\\d+)+(?=\\s|$)")
 
 /**
  * 節の頭の箇条（最初の小見出しより前）のうち、どの項目も段を持たない点の項目で、空でない箇条に [role] を置く。

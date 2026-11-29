@@ -55,7 +55,14 @@ internal sealed interface SpreadBlockRender {
     /** [lead] ならリード文（→ [isLeadParagraph]）。 */
     data class Paragraph(val text: AnnotatedString, val lead: Boolean = false) : SpreadBlockRender
     /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。[ownWords] なら字の後ろに自分の言葉の札を置く。 */
-    data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null, val ownWords: Boolean = false) : SpreadBlockRender
+    data class Heading(
+        val level: Int,
+        val text: AnnotatedString,
+        val boxHead: FormBoxKind? = null,
+        val ownWords: Boolean = false,
+        /** 章の扉（→ [MarkdownHeadingText] の `door`）。 */
+        val door: Boolean = false
+    ) : SpreadBlockRender
 
     /** 頭の小さな言葉として組む見出し（→ [MarkdownHeadLabel]）。[topPadding] は切れ端ごとに上に空ける余白。 */
     data class HeadLabel(val text: AnnotatedString, val kind: FormBoxKind?, val topPadding: Dp = 0.dp) : SpreadBlockRender
@@ -129,7 +136,10 @@ internal fun measureSpreadBlock(
     val measured = if (block is MarkdownBlock.Heading && box != null && (role == FormRole.BoxLabel || role == FormRole.BoxHeading)) {
         measureBoxHead(block, role, box.kind, inputs, widthPx)
     } else if (block is MarkdownBlock.Heading && role is FormRole.TitleNumber) {
-        measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link), inputs, widthPx, inputs.headingAccessoryPx)
+        measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link, role.start), inputs, widthPx, inputs.headingAccessoryPx)
+    } else if (block is MarkdownBlock.Heading && role is FormRole.HeadingNumber) {
+        val text = headingNumberText(inputs.inline(block.text), role, inputs.colors.link, inputs.colors.strikethrough)
+        measureHeading(block.level, text, inputs, widthPx, inputs.headingAccessoryPx, door = role.door)
     } else if (block is MarkdownBlock.Heading && role == FormRole.OwnWordsHeading) {
         val chip = ownWordsChipWidthPx(inputs.measurer, inputs.baseStyle, inputs.density) + inputs.px(MarkdownBodyStyle.OwnWordsChipGap).toInt()
         val heading = measureHeading(block.level, inputs.inline(block.text), inputs, widthPx - chip, inputs.headingAccessoryPx)
@@ -398,17 +408,24 @@ private fun measureBlock(
 }
 
 /** 見出しを測る（描く側の [MarkdownHeadingText] と同じ）。[text] は描く文字で、型の部品が書式を変えた文字（→ [numberedTitleText]）もそのまま測る。 */
-private fun measureHeading(level: Int, text: AnnotatedString, inputs: SpreadMeasureInputs, widthPx: Int, headingAccessoryPx: Int): MeasuredSpreadBlock =
+private fun measureHeading(
+    level: Int,
+    text: AnnotatedString,
+    inputs: SpreadMeasureInputs,
+    widthPx: Int,
+    headingAccessoryPx: Int,
+    door: Boolean = false
+): MeasuredSpreadBlock =
     with(inputs) {
         val layout = measure(text, MarkdownBodyStyle.heading(level), widthPx - headingAccessoryPx)
         MeasuredSpreadBlock(
             SpreadBlock.Lines(
                 layout.spreadLines(0),
                 text.length,
-                fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(level, density).toFloat(),
+                fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(level, density, door).toFloat(),
                 minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
             ),
-            SpreadBlockRender.Heading(level, text)
+            SpreadBlockRender.Heading(level, text, door = door)
         )
     }
 
@@ -525,12 +542,12 @@ internal fun SpreadSliceView(
         is SpreadBlockRender.Paragraph -> MarkdownParagraphText(render.text.cut(range), render.lead)
 
         is SpreadBlockRender.Heading -> if (headingAccessory == null || slice.charStart > 0) {
-            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice))
+            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice), door = render.door)
         } else {
             // 印の枠は、印の有無にかかわらず計測と同じ寸法で取る。メモが届いても消えても組み直さずに済む。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.weight(1f)) {
-                    MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice))
+                    MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice), door = render.door)
                 }
                 Box(modifier = Modifier.size(HeadingAccessoryWidth, HeadingAccessoryHeight), contentAlignment = Alignment.Center) {
                     // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。

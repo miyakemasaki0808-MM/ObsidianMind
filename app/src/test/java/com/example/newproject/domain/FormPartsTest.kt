@@ -286,9 +286,46 @@ class FormPartsTest {
 
     @Test
     fun `コメントの見出しに自分の言葉の札を添え、節の中身には何も置かない`() {
-        val parts = readingPartsOf("## ✍️ コメント\n### ---I部 人材を活用する---\n- 本文")
+        val parts = readingPartsOf("## ✍️ コメント\n### 標準モジュール\n- 本文")
         assertEquals(listOf(FormPart(FormRole.OwnWordsHeading), FormPart.Plain, FormPart.Plain), parts)
         assertEquals(FormPart.Plain, readingPartsOf("## コメント欄\n本文")[0])
         assertEquals(FormPart.Plain, partsOf("## コメント\n本文", NoteForm.TechBook)[0])
+    }
+
+    @Test
+    fun `章と部の番号は飾りの形が違っても番号だけを読み、頭と末尾の飾りを分ける`() {
+        assertEquals(FormRole.HeadingNumber(3, 5, listOf(0 until 3, 13 until 16), door = true), headingNumberOf("---I部 人材を活用する---"))
+        assertEquals(FormRole.HeadingNumber(3, 5, listOf(0 until 3, 14 until 17), door = true), headingNumberOf("---1章 業務自動化の準備---"))
+        assertEquals(FormRole.HeadingNumber(0, 3, emptyList(), door = true), headingNumberOf("第1章：なぜ宣言的UIなのか"))
+        assertEquals(FormRole.HeadingNumber(0, 3, emptyList(), door = true), headingNumberOf("第一章：個人情報取扱主任者認定制度"))
+        assertEquals(FormRole.HeadingNumber(1, 3, listOf(0 until 1), door = true), headingNumberOf("◆1章"))
+        assertEquals(FormRole.HeadingNumber(0, 2, emptyList(), door = true), headingNumberOf("1章 - Pythonインストール"))
+    }
+
+    @Test
+    fun `小見出しの番号は1点1の形だけを読み、数字の無い見出しや箇条の番号は読まない`() {
+        assertEquals(FormRole.HeadingNumber(0, 3, emptyList(), door = false), headingNumberOf("1.1 宣言的UIの世界へ"))
+        assertEquals(FormRole.HeadingNumber(0, 5, emptyList(), door = false), headingNumberOf("1.2.5 基盤モデルの作成方法"))
+        listOf("序章　わかりやすいとは？", "はじめに", "1. コードの行を超える", "---コード一覧---", "P.17 演習", "Ideas部", "◆1.1 小見出し").forEach {
+            assertEquals(it, null, headingNumberOf(it))
+        }
+    }
+
+    @Test
+    fun `読書ノートの見出しに番号の役を置き、題と役のある見出しは除く`() {
+        val parts = readingPartsOf("# 📘 0500_0001_Peopleware\n## ✍️ コメント\n### ---I部 人材を活用する---\n#### 1.1 宣言的UI\n本文")
+        assertEquals(FormPart(FormRole.TitleNumber(10, start = 3)), parts[0])
+        assertEquals(FormPart(FormRole.OwnWordsHeading), parts[1])
+        assertTrue((parts[2].role as FormRole.HeadingNumber).door)
+        assertEquals(FormPart(FormRole.HeadingNumber(0, 3, emptyList(), door = false)), parts[3])
+        assertEquals("技術書の見出しには置かない", FormPart.Plain, partsOf("## 第1章：序論\n本文", NoteForm.TechBook)[0])
+    }
+
+    @Test
+    fun `読書ノートの題の番号は頭の記号を飛ばし、数字を含む組だけを数える`() {
+        assertEquals(FormPart(FormRole.TitleNumber(10, start = 3)), readingPartsOf("# 📘 0500_000E_Kuzira Python_Excel\n本文")[0])
+        assertEquals(FormPart.Plain, readingPartsOf("# 📘 0500_FFFE - ビジネス実務法務検定3級\n本文")[0])
+        assertEquals(FormPart.Plain, readingPartsOf("# 📘 0500_0020 - Pythonによるデータ分析\n本文")[0])
+        assertEquals("技術書は頭の記号を飛ばさない", FormPart.Plain, partsOf("# 📘 0500_0001_Peopleware\n本文")[0])
     }
 }

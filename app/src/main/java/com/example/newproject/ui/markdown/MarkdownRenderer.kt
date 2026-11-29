@@ -259,8 +259,8 @@ private fun MarkdownBlockBody(
                     {
                         val text = rememberInline(block.text)
                         val accent = ReadingAccent
-                        val prefix = (part.role as FormRole.TitleNumber).prefixLength
-                        MarkdownHeadingText(block.level, remember(text, prefix, accent) { numberedTitleText(text, prefix, accent) })
+                        val role = part.role as FormRole.TitleNumber
+                        MarkdownHeadingText(block.level, remember(text, role, accent) { numberedTitleText(text, role.prefixLength, accent, role.start) })
                     }
                 }
                 part.role == FormRole.LevelLabel -> {
@@ -268,6 +268,19 @@ private fun MarkdownBlockBody(
                 }
                 part.role == FormRole.BoxHeading && boxKind != null -> { { MarkdownHeading(block, boxHead = boxKind) } }
                 part.role == FormRole.OwnWordsHeading -> { { MarkdownHeadingText(block.level, rememberInline(block.text), ownWords = OwnWords.Shown) } }
+                part.role is FormRole.HeadingNumber -> {
+                    {
+                        val text = rememberInline(block.text)
+                        val role = part.role as FormRole.HeadingNumber
+                        val accent = ReadingAccent
+                        val faint = OnSurfaceFaint
+                        MarkdownHeadingText(
+                            block.level,
+                            remember(text, role, accent, faint) { headingNumberText(text, role, accent, faint) },
+                            door = role.door
+                        )
+                    }
+                }
                 else -> { { MarkdownHeading(block) } }
             }
             if (headingAccessory == null) {
@@ -329,6 +342,7 @@ internal enum class OwnWords { None, Shown, Hidden }
  * [boxHead] があれば箱の頭の見出しで、箱の上の余白が見出しの上の余白の代わりになるので、上の余白と線を付けず字を箱の色にする
  * （見開きの計測も上に何も足さない）。
  * [ownWords] が [OwnWords.None] でなければ、字の後ろに自分の言葉の札を置き、字は札と間を引いた幅で組む（見開きの計測も同じ幅で測る）。
+ * [door] なら読書ノートの章の扉で、段に関わらず藍の短い線と線の段の上の余白を付ける（見開きの計測も同じ高さを足す）。
  */
 @Composable
 internal fun MarkdownHeadingText(
@@ -336,7 +350,8 @@ internal fun MarkdownHeadingText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
     boxHead: FormBoxKind? = null,
-    ownWords: OwnWords = OwnWords.None
+    ownWords: OwnWords = OwnWords.None,
+    door: Boolean = false
 ) {
     if (boxHead != null) {
         Text(
@@ -347,8 +362,8 @@ internal fun MarkdownHeadingText(
         )
         return
     }
-    Column(modifier = modifier.padding(top = MarkdownBodyStyle.headingTopPadding(level))) {
-        if (MarkdownBodyStyle.hasHeadingMark(level)) {
+    Column(modifier = modifier.padding(top = MarkdownBodyStyle.headingTopPadding(level, door))) {
+        if (MarkdownBodyStyle.hasHeadingMark(level, door)) {
             // 線は飾りなので、読み上げと選択のコピーに入れない（Box は文字を持たない）。
             Box(
                 modifier = Modifier
