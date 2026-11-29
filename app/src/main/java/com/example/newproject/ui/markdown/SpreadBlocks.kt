@@ -529,7 +529,7 @@ internal fun SpreadSliceView(
 
         is SpreadBlockRender.CalloutHeader -> MarkdownCalloutHeader(render.label, render.title.cut(range), showLabel = slice.unitStart == 0, face = render.face)
 
-        is SpreadBlockRender.Code -> MarkdownCodeBlock(render.text.cut(range), render.language)
+        is SpreadBlockRender.Code -> MarkdownCodeBlock(codeFragmentText(render.text, range), render.language)
 
         is SpreadBlockRender.Table -> {
             val lines = spreadTableLines(measured.spread as SpreadBlock.Table, render, slice, fitHeightPx)
@@ -609,6 +609,15 @@ internal val HeadingAccessoryHeight = 48.dp
 
 private fun overlaps(start: Int, end: Int, slice: SpreadSlice): Boolean =
     start < slice.charEnd && end > slice.charStart || start == end && start in slice.charStart until maxOf(slice.charEnd, slice.charStart + 1)
+
+/**
+ * コードの枠の切れ端の文字。切れ端の範囲は次の行の頭の手前までで、行の終わりの改行を含む。
+ * **最後の改行を落とす** — 残すと空の行を1行余分に描き、計測した切れ端より1行高くなる（ページの下端で切れる）。
+ */
+internal fun codeFragmentText(text: AnnotatedString, range: IntRange): AnnotatedString {
+    val cut = text.cut(range)
+    return if (cut.endsWith('\n')) cut.subSequence(0, cut.length - 1) else cut
+}
 
 private fun AnnotatedString.cut(range: IntRange): AnnotatedString {
     val start = range.first.coerceIn(0, length)
