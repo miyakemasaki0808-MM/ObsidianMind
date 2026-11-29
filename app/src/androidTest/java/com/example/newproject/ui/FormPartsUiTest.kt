@@ -157,7 +157,8 @@ class FormPartsUiTest {
     /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */
     @Test
     fun 関連の札がページをまたいでも_ページごとの計測と描画が合う() {
-        val related = "## 🔗 関連\n- リンク：$lead$lead$lead$lead\n- [[VBAの絵本.pdf]]\n- $lead\n\n## ✍️ コメント\n本文"
+        // 「関連」は骨格の語に数えないので、読書ノートになるよう骨格の見出しを2つ置く（要点メモは段落なのでカードにならない）。
+        val related = "## 🔗 関連\n- リンク：$lead$lead$lead$lead\n- [[VBAの絵本.pdf]]\n- $lead\n\n## ✍️ コメント\n本文\n\n## 💡 要点メモ\n本文"
         val pages = assertPagesMatch(related, kind = null, shift = -1, pageHeightDp = 60) { it.role == FormRole.RelatedChips }
         assertTrue("関連の札が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
