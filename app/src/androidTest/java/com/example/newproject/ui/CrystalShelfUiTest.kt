@@ -118,6 +118,17 @@ class CrystalShelfUiTest {
         composeRule.onNodeWithText(MANY[9].sentence).assertIsDisplayed()
     }
 
+    /**
+     * **横持ちのスマホのような低い窓でも、下端の宝石を押すと追加の払いなしで1文が見える。** 額の舞台は窓の高さに合わせて縮む
+     * （→ features/crystal_gallery.md §5.5）。舞台を固定の高さにしていたときは、大きな宝石と魔法陣だけが見えて1文が画面の外だった。
+     */
+    @Test
+    fun 低い窓でも画面の下端の宝石を押すと_追加の払いなしで1文が見える() {
+        setMany(width = { 640.dp }, height = 400.dp)
+        pressAtBottomEdge(MANY[9])
+        composeRule.onNodeWithText(MANY[9].sentence).assertIsDisplayed()
+    }
+
     /** 同じ境界で別の宝石へ替えても1文が見え、中身は1件だけ。もう一度押すと閉じる。 */
     @Test
     fun 画面の下端で別の宝石へ替えても1文が見え_中身は1件だけ_もう一度押すと閉じる() {
@@ -155,7 +166,7 @@ class CrystalShelfUiTest {
     @Test
     fun 窓の幅で1段の数が変わっても_開いた結晶は替わらない() {
         var width by mutableStateOf(400.dp)
-        setMany { width }
+        setMany(width = { width })
         pressAtBottomEdge(MANY[9])
 
         width = 720.dp
@@ -192,10 +203,10 @@ class CrystalShelfUiTest {
     private fun manyGem(crystal: Crystal) = composeRule.onNodeWithContentDescription(manyDescription(crystal))
 
     /** 61件（10月の31件と9月の30件）を、高さを絞った箱に並べる。根拠はどれも技術のノート。 */
-    private fun setMany(width: () -> Dp = { 400.dp }) {
+    private fun setMany(width: () -> Dp = { 400.dp }, height: Dp = 560.dp) {
         composeRule.setContent {
             AppTheme(darkTheme = false) {
-                Box(modifier = Modifier.requiredSize(width = width(), height = 560.dp)) {
+                Box(modifier = Modifier.requiredSize(width = width(), height = height)) {
                     CrystalListScreen(
                         state = CrystalLogState.Loaded(MANY),
                         knownNotes = mapOf("tech/設計メモ.md" to DocumentRef("tech-ref")),

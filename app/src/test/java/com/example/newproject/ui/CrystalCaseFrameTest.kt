@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,5 +29,28 @@ class CrystalCaseFrameTest {
         val middle = crystalCaseFrame(300f, 80f, top = false, bottom = false, corner = corner, stroke = stroke)
         assertTrue(middle.top + corner + stroke / 2 <= 0f)
         assertTrue(middle.bottom - corner - stroke / 2 >= 80f)
+    }
+
+    // ── 開いた額の舞台 ─────────────────────────────────────────────
+
+    @Test
+    fun `高い窓では舞台はモックどおりの高さ`() {
+        assertEquals(CRYSTAL_DETAIL_STAGE_FULL, crystalDetailStageHeight(472f))
+        assertEquals(CRYSTAL_DETAIL_STAGE_FULL, crystalDetailStageHeight(900f))
+    }
+
+    /** 下端の宝石を押すと押した段を上端へ送るので、段・舞台・1文の頭が見えている高さに収まる。 */
+    @Test
+    fun `低い窓では段と舞台と1文の頭が見えている高さに収まる`() {
+        listOf(280f, 312f, 360f, 420f).forEach { viewport ->
+            val stage = crystalDetailStageHeight(viewport)
+            assertTrue("見えている高さ $viewport で舞台 $stage", 76f + 8f + stage + 96f <= viewport)
+            assertTrue(stage < CRYSTAL_DETAIL_STAGE_FULL)
+        }
+    }
+
+    @Test
+    fun `とても低い窓でも舞台は下限より縮めない`() {
+        assertEquals(CRYSTAL_DETAIL_STAGE_MIN, crystalDetailStageHeight(120f))
     }
 }

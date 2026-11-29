@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.domain.crystalFields
@@ -56,11 +57,14 @@ import com.example.newproject.model.NoteField
 import com.example.newproject.model.NoteFieldClassification
 import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.CRYSTAL_EMPTY_MESSAGE
+import com.example.newproject.ui.CRYSTAL_DETAIL_STAGE_FULL
+import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
 import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
 import com.example.newproject.ui.CrystalShelfItem
 import com.example.newproject.ui.CrystalShelfReveal
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.crystalDetailCaption
+import com.example.newproject.ui.crystalDetailStageHeight
 import com.example.newproject.ui.crystalGalleryTitle
 import com.example.newproject.ui.crystalGalleryCount
 import com.example.newproject.ui.crystalMonthLabel
@@ -204,6 +208,7 @@ private fun CrystalShelf(
     val fieldsOf: (Crystal) -> List<NoteField> = { crystalFields(it, fieldOf) }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = crystalShelfColumns((maxWidth - CrystalShelfInnerPadding * 2).value)
+        val stageHeight = crystalDetailStageHeight(maxHeight.value).dp
         val items = crystalShelf(crystals, columns, opened, ZoneId.systemDefault())
         LaunchedEffect(revealing) {
             val fileName = revealing ?: return@LaunchedEffect
@@ -250,6 +255,7 @@ private fun CrystalShelf(
                         fieldOf = fieldOf,
                         canOpen = canOpen,
                         onOpenSource = onOpenSource,
+                        stageHeight = stageHeight,
                         modifier = Modifier.crystalCaseSegment(top = false, bottom = item.bottom)
                     )
                 }
@@ -258,9 +264,9 @@ private fun CrystalShelf(
     }
 }
 
-/** 額の上の、宝石を見せる場の高さと、その中の大きな宝石の幅。 */
-private val DetailStageHeight = 250.dp
+/** 舞台がモックどおりの高さ（250dp）のときの、大きな宝石の幅と後光の半径。舞台を縮めたら同じ比で縮める。 */
 private val DetailGemWidth = 120.dp
+private val DetailHaloRadius = 135.dp
 
 /**
  * 開いた結晶の額（→ crystal_gallery §5.5）。二重線と四隅の菱形で囲み、上に大きな宝石と後光と魔法陣、下に1文・根拠・分野と日付。
@@ -273,8 +279,12 @@ private fun CrystalShelfDetail(
     fieldOf: (String) -> NoteField?,
     canOpen: (String) -> Boolean,
     onOpenSource: (String) -> Unit,
+    stageHeight: Dp,
     modifier: Modifier = Modifier
 ) {
+    // 低い窓では舞台を縮める（`crystalDetailStageHeight`）。宝石・後光・魔法陣は舞台と同じ比で縮める。
+    val scale = stageHeight / CRYSTAL_DETAIL_STAGE_FULL.dp
+    val gemWidth = DetailGemWidth * scale
     Box(modifier = modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
         Column(
             modifier = Modifier
@@ -285,13 +295,14 @@ private fun CrystalShelfDetail(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(DetailStageHeight)
+                    .height(stageHeight)
                     .clearAndSetSemantics {}
                     // 後光は舞台より大きい。下の1文の側へにじませない。
                     .clipToBounds()
                     .drawBehind {
-                        drawGemGlow(fields, CrystalNightGemShades, center, 135.dp.toPx(), 135.dp.toPx(), alpha = 0.29f)
-                        drawMagicCircle()
+                        val halo = DetailHaloRadius.toPx() * scale
+                        drawGemGlow(fields, CrystalNightGemShades, center, halo, halo, alpha = 0.29f)
+                        drawMagicCircle(scale)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -299,11 +310,11 @@ private fun CrystalShelfDetail(
                     fields = fields,
                     shades = CrystalNightGemShades,
                     seam = CrystalNightGround.copy(alpha = 0.45f),
-                    width = DetailGemWidth,
+                    width = gemWidth,
                     sparkles = true
                 )
                 // 大きな宝石のテーブルの角の光。
-                Canvas(modifier = Modifier.size(DetailGemWidth, DetailGemWidth * 40f / CRYSTAL_GEM_WIDTH)) {
+                Canvas(modifier = Modifier.size(gemWidth, gemWidth * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH)) {
                     val unit = size.width / CRYSTAL_GEM_WIDTH
                     drawSparkle(Offset(13f * unit, 6.5f * unit), 11f * unit, Color.White.copy(alpha = 0.85f))
                 }
@@ -381,8 +392,8 @@ private fun DrawScope.drawDetailFrame() {
  * 額の中の魔法陣。外の輪・点の輪・2つの三角（紫と水色の六芒星）・内の輪・内の破線の輪。
  * 区切り1では止まった姿で、回すのは区切り2（→ crystal_gallery §5.7）。何も表さない。
  */
-private fun DrawScope.drawMagicCircle() {
-    val unit = 1.dp.toPx()
+private fun DrawScope.drawMagicCircle(scale: Float) {
+    val unit = 1.dp.toPx() * scale
     val c = center
     val ring = Color(0xFFAAC8FF)
     drawCircle(ring.copy(alpha = 0.22f), radius = 104f * unit, center = c, style = Stroke(1f * unit))
