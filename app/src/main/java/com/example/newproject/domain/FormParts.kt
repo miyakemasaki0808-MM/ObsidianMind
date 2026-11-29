@@ -47,7 +47,21 @@ internal sealed interface FormRole {
 
     /** リード文の書式で組む段落。 */
     data object BoxLead : FormRole
+
+    /** 情報カードの行として組む箇条（読書ノートの概要）。[splits] は項目ごとの項目名と値の切れ目で、項目と同じ数。 */
+    data class InfoRows(val splits: List<InfoSplit>) : FormRole
 }
+
+/** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */
+internal val FormRole.drawsListMarker: Boolean
+    get() = this !is FormRole.Glossary && this !is FormRole.InfoRows
+
+/**
+ * 情報カードの1行の切れ目。**表示の文字で数える**（用語集の [GlossarySplit] と同じ）。
+ * [keyEnd] までが項目名、[valueStart] からが値で、間は区切り（`：` と前後の空白）。区切りは文字として残し、描かない。
+ * [status] ならステータスの行で、値を札にする（値が空なら偽）。
+ */
+internal data class InfoSplit(val keyEnd: Int, val valueStart: Int, val status: Boolean = false)
 
 /**
  * 用語集の1項目の切れ目。**表示の文字（記法を消した文字 → [inlineVisibleText]）で数える。**
@@ -61,7 +75,10 @@ internal enum class FormBoxKind {
     Purpose,
 
     /** 注意点の箱（黄土の淡い面）。 */
-    Caution
+    Caution,
+
+    /** 読書ノートの情報カード（淡い面）。 */
+    Info
 }
 
 /**
@@ -76,7 +93,16 @@ internal data class FormBox(val kind: FormBoxKind, val first: Boolean, val last:
  */
 internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<FormPart> {
     val parts = MutableList(blocks.size) { FormPart.Plain }
-    if (form != NoteForm.TechBook) return parts
+    when (form) {
+        NoteForm.TechBook -> placeTechBookParts(blocks, parts)
+        NoteForm.ReadingNote -> placeReadingNoteParts(blocks, parts)
+        NoteForm.Standard -> Unit
+    }
+    return parts
+}
+
+/** 技術書の部品（→ 同 §5.10 の技術書）。 */
+private fun placeTechBookParts(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
     for (start in blocks.indices) {
         val heading = blocks[start] as? MarkdownBlock.Heading ?: continue
         val end = boxEnd(blocks, start, sectionEnd(blocks, start, heading.level))
@@ -91,7 +117,6 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
         }
     }
     placeTitleNumber(blocks, parts)
-    return parts
 }
 
 /** 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字の頭と一致するときだけ。 */
@@ -174,7 +199,7 @@ internal fun glossarySplitOf(item: ListItem): GlossarySplit? {
 private val GlossaryItem = Regex("^\\*\\*(.+?)\\*\\*(\\s*[:：]\\s*)(\\S.*)$")
 
 /** [start] の見出しの節の終わり（同じか浅い段の次の見出し、無ければ本文の末尾）。`buildNoteSectionModel` と同じ区切り方。 */
-private fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
+internal fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
     (start + 1 until blocks.size).firstOrNull { (blocks[it] as? MarkdownBlock.Heading)?.level?.let { next -> next <= level } == true }
         ?: blocks.size
 

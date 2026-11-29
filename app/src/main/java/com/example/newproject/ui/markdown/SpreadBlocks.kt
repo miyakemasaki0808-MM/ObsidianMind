@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -71,8 +72,8 @@ internal sealed interface SpreadBlockRender {
         val texts: List<AnnotatedString>,
         val offsets: List<Int>,
         val quoted: Boolean = false,
-        /** 用語集（→ [glossaryText]）。[texts] は語と説明を組み分けた文字で、記号を置かない。 */
-        val glossary: Boolean = false
+        /** 型の部品の組み方（→ [ListLook]）。部品なら [texts] は部品の書式を付けた文字で、記号を置かない。 */
+        val look: ListLook = ListLook.Plain
     ) : SpreadBlockRender
 
     /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。 */
@@ -135,6 +136,8 @@ internal fun measureSpreadBlock(
         measureLevelChip(block, inputs, widthPx)
     } else if (block is MarkdownBlock.ListBlock && role is FormRole.Glossary) {
         measureGlossary(block, role, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role is FormRole.InfoRows) {
+        measureInfoRows(block, role, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -156,7 +159,25 @@ private fun measureGlossary(block: MarkdownBlock.ListBlock, role: FormRole.Gloss
         val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, widthPx).spreadLines(offsets[i]) }
         MeasuredSpreadBlock(
             listSpreadBlock(itemLines, px(MarkdownBodyStyle.GlossaryItemSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
-            SpreadBlockRender.ListItems(block.items, texts, offsets, glossary = true)
+            SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Glossary)
+        )
+    }
+
+/**
+ * 情報カードの行を測る（描く側の [MarkdownInfoRows] と同じ文字と書式）。記号の幅と間を引かず、項目の間を間・罫・間の画素で数える。
+ * 色は字の幅を変えないので、計測は色を付けずに同じ大きさの文字を作る。
+ */
+private fun measureInfoRows(block: MarkdownBlock.ListBlock, role: FormRole.InfoRows, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
+    with(inputs) {
+        val texts = block.items.mapIndexed { i, item ->
+            infoRowText(inline(item.text), role.splits[i], Color.Unspecified, Color.Unspecified, Color.Unspecified)
+        }
+        val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+        val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.InfoRow, widthPx).spreadLines(offsets[i]) }
+        val spacing = px(MarkdownBodyStyle.InfoRowGap) * 2 + px(MarkdownBodyStyle.InfoRowRule)
+        MeasuredSpreadBlock(
+            listSpreadBlock(itemLines, spacing, (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+            SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Info)
         )
     }
 
@@ -507,7 +528,7 @@ internal fun SpreadSliceView(
                 )
             },
             render.quoted,
-            render.glossary
+            render.look
         )
 
         is SpreadBlockRender.QuoteLines -> MarkdownQuoteLines(

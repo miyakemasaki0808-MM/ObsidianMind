@@ -99,6 +99,14 @@ class FormPartsUiTest {
         assertPagesMatch(level, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.LevelChip }
     }
 
+    /** 情報カードは項目の間に間・罫・間を置く。行の途中でページが割れても、罫の高さと箱の端の余白が計測と合う。 */
+    @Test
+    fun 情報カードがページをまたいでも_ページごとの計測と描画が合う() {
+        val overview = "## 🕓 概要\n- 開始日　　：2025/05/23\n- 現在位置　：$lead$lead$lead\n- ステータス：📖 読書中\n\n## 💡 要点メモ\n- $lead"
+        val pages = assertPagesMatch(overview, FormBoxKind.Info, shift = -1, pageHeightDp = 80)
+        assertTrue("情報カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。

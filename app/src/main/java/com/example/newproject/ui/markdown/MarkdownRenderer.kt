@@ -283,6 +283,7 @@ private fun MarkdownBlockBody(
         is MarkdownBlock.Image         -> MarkdownImage(block, imageLoader, imageMeasurements)
         is MarkdownBlock.ListBlock     -> when (val role = part.role) {
             is FormRole.Glossary -> MarkdownGlossary(block.items, role)
+            is FormRole.InfoRows -> MarkdownInfoRows(block.items, role)
             else -> MarkdownList(block.items)
         }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
@@ -424,6 +425,7 @@ internal fun FormBoxSlice(kind: FormBoxKind, top: Boolean, bottom: Boolean, fill
 internal fun formBoxTone(kind: FormBoxKind): FormBoxTone = when (kind) {
     FormBoxKind.Purpose -> FormBoxes.purpose
     FormBoxKind.Caution -> FormBoxes.caution
+    FormBoxKind.Info -> FormBoxes.info
 }
 
 @Composable
@@ -695,23 +697,74 @@ internal fun MarkdownGlossary(items: List<ListItem>, role: FormRole.Glossary) {
             val split = role.splits[i]
             MarkdownListRow(item, remember(text, split, accent) { glossaryText(text, split, accent) }, showMarker = true)
         },
-        glossary = true
+        look = ListLook.Glossary
     )
+}
+
+/** 情報カードの行（→ [infoRowText]）。項目ごとに1行で、行の間に罫を引き、点は付けない。 */
+@Composable
+internal fun MarkdownInfoRows(items: List<ListItem>, role: FormRole.InfoRows) {
+    val keyColor = FormBoxes.info.title
+    val status = FormBoxes.status
+    MarkdownListRows(
+        items.mapIndexed { i, item ->
+            val text = rememberInline(item.text)
+            val split = role.splits[i]
+            MarkdownListRow(
+                item,
+                remember(text, split, keyColor, status) { infoRowText(text, split, keyColor, status.title, status.surface) },
+                showMarker = true
+            )
+        },
+        look = ListLook.Info
+    )
+}
+
+/**
+ * 箇条の組み方（→ features/note_typesetting.md §5.10）。[Plain] のほかは型の部品で、点を置かない。
+ * 見開きの計測（`measureSpreadBlock`）は、組み方ごとに描画と同じ書式と項目の間で測る。
+ */
+internal enum class ListLook {
+    Plain,
+
+    /** 用語集。項目の間は [MarkdownBodyStyle.GlossaryItemSpacing]。 */
+    Glossary,
+
+    /** 情報カードの行。項目の間は間・罫・間（[MarkdownBodyStyle.InfoRowGap]・[MarkdownBodyStyle.InfoRowRule]）。 */
+    Info
 }
 
 /** リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。 */
 internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean)
 
-/** [glossary] なら用語集で、記号を置かず、項目の間を [MarkdownBodyStyle.GlossaryItemSpacing] だけ空ける（見開きの計測も同じ）。 */
+/** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。 */
 @Composable
-internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, glossary: Boolean = false) {
+internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, look: ListLook = ListLook.Plain) {
     val style = LocalTextStyle.current.merge(listTextStyle(quoted))
     val textColor = if (quoted) OnSurfaceSubtle else OnSurface
-    if (glossary) {
-        Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.GlossaryItemSpacing)) {
-            rows.forEach { row -> Text(text = row.text, color = textColor, style = style) }
+    when (look) {
+        ListLook.Plain -> Unit
+        ListLook.Glossary -> {
+            Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.GlossaryItemSpacing)) {
+                rows.forEach { row -> Text(text = row.text, color = textColor, style = style) }
+            }
+            return
         }
-        return
+        ListLook.Info -> {
+            val infoStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.InfoRow)
+            val rule = ChatDivider
+            Column {
+                rows.forEachIndexed { i, row ->
+                    if (i > 0) {
+                        Spacer(modifier = Modifier.height(MarkdownBodyStyle.InfoRowGap))
+                        HorizontalDivider(thickness = MarkdownBodyStyle.InfoRowRule, color = rule)
+                        Spacer(modifier = Modifier.height(MarkdownBodyStyle.InfoRowGap))
+                    }
+                    Text(text = row.text, color = OnSurface, style = infoStyle)
+                }
+            }
+            return
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.ListItemSpacing)) {
         rows.forEach { row ->

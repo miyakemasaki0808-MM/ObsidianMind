@@ -206,11 +206,13 @@ internal object MarkdownBodyStyle {
     fun formBoxPaddingVertical(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 14.dp
         FormBoxKind.Caution -> 16.dp
+        FormBoxKind.Info -> 12.dp
     }
 
     fun formBoxPaddingHorizontal(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 16.dp
         FormBoxKind.Caution -> 14.dp
+        FormBoxKind.Info -> 16.dp
     }
 
     /** 箱の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
@@ -233,6 +235,17 @@ internal object MarkdownBodyStyle {
     val GlossaryTermSize = 14.sp
     val GlossaryTermLineHeight = 22.sp
     val GlossaryItemSpacing: Dp = 10.dp
+
+    /**
+     * 情報カードの行（読書ノートの概要 → features/note_typesetting.md §5.10）。項目名と区切りは小さな字、値は行の字の大きさ。
+     * 字を変えないので、選択のコピーと見開きの割り方は今の箇条と同じに数える（→ [infoRowText]）。
+     * 行の間は間・罫・間で、見開きの計測は項目の間としてこの3つを1つずつ画素へ丸めて足す。
+     */
+    val InfoRow = TextStyle(fontSize = 14.sp, lineHeight = 24.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val InfoKeySize = 12.sp
+    val InfoStatusSize = 12.sp
+    val InfoRowGap: Dp = 8.dp
+    val InfoRowRule: Dp = 1.dp
 
     /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
     val TitleNumberSize = 11.sp

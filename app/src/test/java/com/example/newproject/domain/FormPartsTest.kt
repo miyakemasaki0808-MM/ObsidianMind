@@ -1,5 +1,7 @@
 package com.example.newproject.domain
 
+import com.example.newproject.domain.markdown.ListItem
+import com.example.newproject.domain.markdown.ListMarker
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.model.NoteForm
@@ -205,5 +207,55 @@ class FormPartsTest {
         assertFalse(isLinkOnly("続きは [[計測]] に書いた。"))
         assertFalse(isLinkOnly("[[a]] [[b]]"))
         assertFalse(isLinkOnly("目次へ戻る"))
+    }
+
+    // ── 読書ノート（区切り3）────────────────────────────────────────────
+
+    private fun readingPartsOf(body: String): List<FormPart> = partsOf(body, NoteForm.ReadingNote)
+
+    private val infoLabel = FormPart(FormRole.BoxLabel, FormBox(FormBoxKind.Info, first = true, last = false))
+
+    private val overview = "## 🕓 概要\n- 開始日　　：2025/05/23\n- 現在位置　：第2章から\n- ステータス：📖 読書中\n\n![[表紙.png|300x400]]\n\n## 💡 要点メモ\n- 人材活用"
+
+    @Test
+    fun `概要の項目と値の箇条は、見出しと箇条だけが情報カードになり、後ろの画像は箱の外に出る`() {
+        val parts = readingPartsOf(overview)
+        assertEquals(infoLabel, parts[0])
+        assertEquals(FormBox(FormBoxKind.Info, first = false, last = true), parts[1].box)
+        // 項目名の後ろの全角の空白は区切りに数える。値の頭はどの行も6字目。
+        assertEquals(
+            listOf(InfoSplit(3, 6), InfoSplit(4, 6), InfoSplit(5, 6, status = true)),
+            (parts[1].role as FormRole.InfoRows).splits
+        )
+        assertEquals(FormPart.Plain, parts[2])
+    }
+
+    @Test
+    fun `値の空の行は行のまま、ステータスの値が空なら札にしない`() {
+        val parts = readingPartsOf("## 概要\n- 開始日　　：\n- ステータス：\n- 現在位置: P.20")
+        assertEquals(listOf(InfoSplit(3, 6), InfoSplit(5, 6), InfoSplit(4, 6)), (parts[1].role as FormRole.InfoRows).splits)
+    }
+
+    @Test
+    fun `1つでも項目と値の形でない項目があれば情報カードにしない`() {
+        assertTrue(readingPartsOf("## 概要\n- 開始日：2025/05/23\n- 読み途中").all { it == FormPart.Plain })
+        assertTrue("項目名が長い", readingPartsOf("## 概要\n- これはとても長い項目の名前です：値").all { it == FormPart.Plain })
+        assertTrue("段を持つ", readingPartsOf("## 概要\n- 開始日：2025\n  - 現在位置：2章").all { it == FormPart.Plain })
+        assertTrue("番号付き", readingPartsOf("## 概要\n1. 開始日：2025").all { it == FormPart.Plain })
+        assertTrue("見出しの次が段落", readingPartsOf("## 概要\n本の情報\n\n- 開始日：2025").all { it == FormPart.Plain })
+        assertTrue("語が違う", readingPartsOf("## 概要の補足\n- 開始日：2025").all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `読書ノートでないノートは概要の箇条を情報カードにしない`() {
+        assertTrue(partsOf(overview, NoteForm.TechBook).all { it == FormPart.Plain })
+        assertTrue(partsOf(overview, NoteForm.Standard).all { it == FormPart.Plain })
+    }
+
+    @Test
+    fun `情報カードの行の切れ目は表示の文字で数える`() {
+        assertEquals(InfoSplit(3, 5), infoSplitOf(ListItem(0, ListMarker.Bullet, "**開始日**: 2025")))
+        assertEquals(null, infoSplitOf(ListItem(0, ListMarker.Bullet, "：値だけ")))
+        assertEquals(null, infoSplitOf(ListItem(0, ListMarker.Bullet, "開始日：2025", checked = false)))
     }
 }

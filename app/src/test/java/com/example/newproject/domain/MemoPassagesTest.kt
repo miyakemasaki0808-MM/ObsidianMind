@@ -411,6 +411,19 @@ class MemoPassagesTest {
         assertEquals(PassageLocation.Located(1, SectionRef("関連知識")), locatePassage(oneItem, "関連知識", index, headings))
     }
 
+    /** 情報カードの行も点を描かない（→ features/note_typesetting.md §5.10 の読書ノート）。 */
+    private val infoNote = "---\ncssclasses: [readingnote]\n---\n## 概要\n- 開始日：2025/05/23\n- ステータス：読書中\n\n## 要点メモ\n- 人材"
+
+    @Test
+    fun `情報カードの行は点の無い文字で照らし、前に点付きで控えた引用も照らす`() {
+        val (index, headings) = indexOf(infoNote)
+        val now = quotedFrom(index, 1, "開始日：2025/05/23ステータス：読書中")
+        assertEquals(PassageLocation.Located(1, SectionRef("概要")), locatePassage(now, "概要", index, headings))
+        val (before, _) = indexOf(infoNote.replace("cssclasses: [readingnote]", "cssclasses: [standard]"))
+        val old = quotedFrom(before, 1, "•開始日：2025/05/23•ステータス：読書中")
+        assertEquals(PassageLocation.Located(1, SectionRef("概要")), locatePassage(old, "概要", index, headings))
+    }
+
     @Test
     fun `通常の箇条は今までどおり点付きの文字で照らす`() {
         val (index, headings) = indexOf("## 手順\n- 服を出す\n- 鍵を置く")

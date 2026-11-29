@@ -4,8 +4,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.example.newproject.domain.GlossarySplit
+import com.example.newproject.domain.InfoSplit
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.glossaryText
+import com.example.newproject.ui.markdown.infoRowText
 import com.example.newproject.ui.markdown.numberedTitleText
 import androidx.compose.ui.text.font.FontFamily
 import org.junit.Assert.assertEquals
@@ -68,5 +70,35 @@ class FormPartTextTest {
         val title = AnnotatedString("0500_000F_B026_")
         assertSame(title, numberedTitleText(title, prefixLength = 15, accent = accent))
         assertSame(title, numberedTitleText(title, prefixLength = 0, accent = accent))
+    }
+
+    @Test
+    fun `情報カードの行は字を変えず、項目名と区切りを小さな字に、区切りを描かない色にする`() {
+        val row = AnnotatedString("開始日　　：2025/05/23")
+        val key = Color(0xFF555555)
+        val out = infoRowText(row, InfoSplit(keyEnd = 3, valueStart = 6), key, Color.Red, Color.Green)
+        assertEquals(row.text, out.text)
+        assertTrue(out.spanStyles.any { it.start == 0 && it.end == 3 && it.item.color == key && it.item.fontSize == MarkdownBodyStyle.InfoKeySize })
+        // 区切りも項目名と同じ大きさにするので、全角の空白でそろえた行は値の頭が揃う。
+        assertTrue(out.spanStyles.any { it.start == 3 && it.end == 6 && it.item.color == Color.Transparent && it.item.fontSize == MarkdownBodyStyle.InfoKeySize })
+        assertTrue("ステータスでない値には何も付けない", out.spanStyles.none { it.start >= 6 })
+    }
+
+    @Test
+    fun `ステータスの値は面を敷いた太字の札にする`() {
+        val row = AnnotatedString("ステータス：📖 読書中")
+        val out = infoRowText(row, InfoSplit(keyEnd = 5, valueStart = 6, status = true), Color.Gray, Color.Red, Color.Green)
+        val value = out.spanStyles.single { it.start == 6 }
+        assertEquals(row.length, value.end)
+        assertEquals(Color.Red, value.item.color)
+        assertEquals(Color.Green, value.item.background)
+        assertEquals(FontWeight.Bold, value.item.fontWeight)
+    }
+
+    @Test
+    fun `情報カードの切れ目が文字の外を指すなら組み分けない`() {
+        val row = AnnotatedString("開始日：2025")
+        assertSame(row, infoRowText(row, InfoSplit(keyEnd = 0, valueStart = 1), Color.Gray, Color.Red, Color.Green))
+        assertSame(row, infoRowText(row, InfoSplit(keyEnd = 3, valueStart = 20), Color.Gray, Color.Red, Color.Green))
     }
 }
