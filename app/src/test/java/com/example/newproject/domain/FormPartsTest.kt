@@ -328,4 +328,20 @@ class FormPartsTest {
         assertEquals(FormPart.Plain, readingPartsOf("# 📘 0500_0020 - Pythonによるデータ分析\n本文")[0])
         assertEquals("技術書は頭の記号を飛ばさない", FormPart.Plain, partsOf("# 📘 0500_0001_Peopleware\n本文")[0])
     }
+
+    @Test
+    fun `紹介文の引用のコールアウトは帯になり、中身が段落と箇条だけのときに限る`() {
+        val intro = "## 📝 紹介文\n\n> [!quote] **必携ガイド**\n> 生成AIは統合のフェーズへ。\n>\n> - LLM\n> - RAG\n\n## 💡 要点メモ\n- 要点"
+        assertEquals(FormPart(FormRole.IntroBand), readingPartsOf(intro)[1])
+        assertEquals("cite も帯", FormPart(FormRole.IntroBand), readingPartsOf("## 紹介文\n> [!cite] 本\n> 本文")[1])
+        listOf(
+            "## 紹介文\n> 素の引用",
+            "## 紹介文\n> [!note] まとめ\n> 本文",
+            "## 紹介文\n> [!quote] 本\n> ```\n> code\n> ```",
+            "## 紹介文\n> [!quote] 本\n> [[次の本]]を読む",
+            "## 紹介文\n> [!quote] 本\n> `suspend` の話",
+            "## 紹介文\n> [!quote] 本\n> - [ ] 読む",
+            "## 紹介文\n本文\n\n> [!quote] 本\n> 本文"
+        ).forEach { assertTrue(it, readingPartsOf(it).all { part -> part == FormPart.Plain }) }
+    }
 }

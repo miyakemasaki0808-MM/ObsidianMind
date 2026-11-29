@@ -175,6 +175,9 @@ internal class AppColorScheme(
     // 読書ノートの要点カードの面と、番号の札の字（札の面は読む面のアクセント）。
     val pointCard: Color,
     val onPointBadge: Color,
+    // 読書ノートの紹介文の帯と、その上の字（ライトとダークで同じ深い藍と白）。
+    val introBand: Color,
+    val onIntroBand: Color,
     // 意味色
     val errorText: Color,
     // 塗りとして使うエラー色は文字色と別に持つ。errorText を Badge の containerColor に

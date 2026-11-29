@@ -65,6 +65,8 @@ import com.example.newproject.domain.markdown.sourceText
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.PointCard
 import com.example.newproject.ui.theme.OnPointBadge
+import com.example.newproject.ui.theme.IntroBand
+import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.ContentDivider
 import com.example.newproject.ui.theme.OnSurfaceFaint
@@ -308,7 +310,7 @@ private fun MarkdownBlockBody(
         }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
         is MarkdownBlock.HorizontalRule -> MarkdownHorizontalRule()
-        is MarkdownBlock.Blockquote    -> MarkdownBlockquote(block.content)
+        is MarkdownBlock.Blockquote    -> if (part.role == FormRole.IntroBand) MarkdownIntroBand(block.content) else MarkdownBlockquote(block.content)
         is MarkdownBlock.Table         -> MarkdownTable(block.headers, block.rows)
     }
 }
@@ -585,6 +587,44 @@ internal fun QuoteFrame(showMark: Boolean = true, content: @Composable ColumnSco
     )
 }
 
+/**
+ * 紹介文の帯（→ features/note_typesetting.md §5.10）。コールアウトの題を大きな太字、中身を引用の書式で、深い藍の上に白の字で組む。
+ * 頭の言葉（「引用」）は出さない。中身は段落と箇条だけ（→ `placeIntroBand`）。見開きの計測（`measureIntroBand`）は同じ並べ方で測る。
+ */
+@Composable
+internal fun MarkdownIntroBand(content: QuoteContent) {
+    val ink = OnIntroBand
+    IntroBandFrame {
+        content.callout?.title?.takeIf { it.isNotBlank() }?.let { IntroBandTitleText(rememberInline(it)) }
+        content.blocks.forEach { block ->
+            when (block) {
+                is MarkdownBlock.Paragraph -> MarkdownQuoteLines(block.text.lines().map { rememberInline(it) }, pull = false, ink = ink)
+                is MarkdownBlock.ListBlock -> MarkdownList(block.items, quoted = true, ink = ink)
+                else -> Unit
+            }
+        }
+    }
+}
+
+/** 紹介文の帯の面。見開きは割った切れ端をこれで囲む（ページの境目では各片をそれぞれ帯で描く）。 */
+@Composable
+internal fun IntroBandFrame(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(IntroBand, RoundedCornerShape(MarkdownBodyStyle.IntroBandCorner))
+            .padding(horizontal = MarkdownBodyStyle.IntroBandPaddingHorizontal, vertical = MarkdownBodyStyle.IntroBandPaddingVertical),
+        verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing),
+        content = content
+    )
+}
+
+/** 紹介文の帯の題。 */
+@Composable
+internal fun IntroBandTitleText(text: AnnotatedString) {
+    Text(text = text, color = OnIntroBand, style = LocalTextStyle.current.merge(MarkdownBodyStyle.IntroBandTitle))
+}
+
 /** 引用の中の1ブロック。段落は行ごとに、リストは引用の文字で描く。[pull] なら面を敷かない引用の行の書式で描く。 */
 @Composable
 private fun MarkdownQuoteChild(block: MarkdownBlock, pull: Boolean) {
@@ -601,11 +641,14 @@ private fun MarkdownQuoteChild(block: MarkdownBlock, pull: Boolean) {
     }
 }
 
-/** 引用の中の行。**1行ずつ別の文字として描く**（照らし直しの文字は行の間に何も挟まない → `MemoPassages`）。見開きは割った切れ端の行をこれで描く。 */
+/**
+ * 引用の中の行。**1行ずつ別の文字として描く**（照らし直しの文字は行の間に何も挟まない → `MemoPassages`）。見開きは割った切れ端の行をこれで描く。
+ * [ink] があれば字をその色で描く（紹介文の帯）。
+ */
 @Composable
-internal fun MarkdownQuoteLines(lines: List<AnnotatedString>, pull: Boolean) {
+internal fun MarkdownQuoteLines(lines: List<AnnotatedString>, pull: Boolean, ink: Color? = null) {
     val style = LocalTextStyle.current.merge(quoteLineStyle(pull))
-    val color = if (pull) OnSurface else OnSurfaceSubtle
+    val color = ink ?: if (pull) OnSurface else OnSurfaceSubtle
     Column {
         lines.forEach { line -> Text(text = line, color = color, style = style) }
     }
@@ -760,8 +803,8 @@ internal fun MarkdownParagraphText(text: AnnotatedString, lead: Boolean = false)
 
 /** [quoted] なら引用の中のリストで、文字を引用の書式と色で描く。[look] は型の部品の組み方で、字の書式を変えないもの。 */
 @Composable
-internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false, look: ListLook = ListLook.Plain) {
-    MarkdownListRows(items.mapIndexed { i, item -> MarkdownListRow(item, rememberInline(item.text), showMarker = true, ordinal = i) }, quoted, look)
+internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false, look: ListLook = ListLook.Plain, ink: Color? = null) {
+    MarkdownListRows(items.mapIndexed { i, item -> MarkdownListRow(item, rememberInline(item.text), showMarker = true, ordinal = i) }, quoted, look, ink)
 }
 
 /** 用語集（→ [glossaryText]）。項目ごとに語の行と説明の行を組み、点は付けない。 */
@@ -823,11 +866,11 @@ internal enum class ListLook {
  */
 internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean, val ordinal: Int = 0)
 
-/** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。 */
+/** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。[ink] があれば字と点をその色で描く（紹介文の帯）。 */
 @Composable
-internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, look: ListLook = ListLook.Plain) {
+internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, look: ListLook = ListLook.Plain, ink: Color? = null) {
     val style = LocalTextStyle.current.merge(listTextStyle(quoted))
-    val textColor = if (quoted) OnSurfaceSubtle else OnSurface
+    val textColor = ink ?: if (quoted) OnSurfaceSubtle else OnSurface
     when (look) {
         ListLook.Plain -> Unit
         ListLook.Glossary -> {

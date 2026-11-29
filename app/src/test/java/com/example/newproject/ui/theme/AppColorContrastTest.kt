@@ -537,6 +537,7 @@ class AppColorContrastTest {
             assertAtLeast(4.5, contrast(c.onSurface, c.pointCard), "$name 要点カードの字")
             assertAtLeast(4.5, contrast(c.readingAccent, c.pointCard), "$name 要点カードのリンク")
             assertAtLeast(4.5, contrast(c.onPointBadge, c.readingAccent), "$name 番号の札の字")
+            assertAtLeast(4.5, contrast(c.onIntroBand, c.introBand), "$name 紹介文の帯の字")
         }
     }
 

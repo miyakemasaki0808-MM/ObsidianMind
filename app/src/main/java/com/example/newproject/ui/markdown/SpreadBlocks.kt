@@ -2,6 +2,7 @@ package com.example.newproject.ui.markdown
 
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.listMarkerText
 import com.example.newproject.domain.markdown.sourceText
+import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.screen.QuoteChildLayout
 import com.example.newproject.ui.screen.listSpreadBlock
 import com.example.newproject.ui.screen.quoteChildSlice
@@ -80,14 +82,22 @@ internal sealed interface SpreadBlockRender {
         val offsets: List<Int>,
         val quoted: Boolean = false,
         /** 型の部品の組み方（→ [ListLook]）。部品なら [texts] は部品の書式を付けた文字で、記号を置かない。 */
-        val look: ListLook = ListLook.Plain
+        val look: ListLook = ListLook.Plain,
+        /** 紹介文の帯の中の箇条で、帯の字の色で描く。 */
+        val band: Boolean = false
     ) : SpreadBlockRender
 
-    /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。 */
-    data class QuoteLines(val lines: List<AnnotatedString>, val offsets: List<Int>, val pull: Boolean = false) : SpreadBlockRender
+    /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。[band] なら紹介文の帯の中の行。 */
+    data class QuoteLines(val lines: List<AnnotatedString>, val offsets: List<Int>, val pull: Boolean = false, val band: Boolean = false) : SpreadBlockRender
 
-    /** 引用。子（コールアウトの頭と中のブロック）を測ったものと、子が引用の単位のどこを占めるか（→ [quoteSpreadBlock]）。 */
-    data class Quote(val children: List<Pair<MeasuredSpreadBlock, QuoteChildLayout>>, val face: CalloutFace? = null) : SpreadBlockRender
+    /**
+     * 引用。子（コールアウトの頭と中のブロック）を測ったものと、子が引用の単位のどこを占めるか（→ [quoteSpreadBlock]）。
+     * [band] なら紹介文の帯で、切れ端ごとに帯の面で囲む。
+     */
+    data class Quote(val children: List<Pair<MeasuredSpreadBlock, QuoteChildLayout>>, val face: CalloutFace? = null, val band: Boolean = false) : SpreadBlockRender
+
+    /** 紹介文の帯の題（→ [IntroBandTitleText]）。 */
+    data class BandTitle(val text: AnnotatedString) : SpreadBlockRender
 
     /** コールアウトの頭。位置は題の文字で数える。 */
     data class CalloutHeader(val label: CalloutLabel, val title: AnnotatedString, val face: CalloutFace? = null) : SpreadBlockRender
@@ -140,6 +150,8 @@ internal fun measureSpreadBlock(
     } else if (block is MarkdownBlock.Heading && role is FormRole.HeadingNumber) {
         val text = headingNumberText(inputs.inline(block.text), role, inputs.colors.link, inputs.colors.strikethrough)
         measureHeading(block.level, text, inputs, widthPx, inputs.headingAccessoryPx, door = role.door)
+    } else if (block is MarkdownBlock.Blockquote && role == FormRole.IntroBand) {
+        measureIntroBand(block, inputs, widthPx)
     } else if (block is MarkdownBlock.Heading && role == FormRole.OwnWordsHeading) {
         val chip = ownWordsChipWidthPx(inputs.measurer, inputs.baseStyle, inputs.density) + inputs.px(MarkdownBodyStyle.OwnWordsChipGap).toInt()
         val heading = measureHeading(block.level, inputs.inline(block.text), inputs, widthPx - chip, inputs.headingAccessoryPx)
@@ -224,6 +236,40 @@ private fun measureRelatedChips(block: MarkdownBlock.ListBlock, inputs: SpreadMe
         listSpreadBlock(itemLines, px(MarkdownBodyStyle.RelatedChipSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
         SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Related)
     )
+}
+
+/**
+ * 紹介文の帯を測る（描く側の [MarkdownIntroBand] と同じ並べ方）。題は帯の題の書式、中身は引用の書式（面を敷かない引用の行ではなく、コールアウトの中身と同じ）で、
+ * 帯の左右の余白を片側ずつ丸めて引いた幅で測る。上下の余白は切れ端ごとに足す（各片をそれぞれ帯で描く）。
+ */
+private fun measureIntroBand(block: MarkdownBlock.Blockquote, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val inner = widthPx - px(MarkdownBodyStyle.IntroBandPaddingHorizontal).toInt() * 2
+    val children = buildList {
+        block.content.callout?.title?.takeIf { it.isNotBlank() }?.let { title ->
+            val text = inline(title)
+            add(MeasuredSpreadBlock(SpreadBlock.Lines(measure(text, MarkdownBodyStyle.IntroBandTitle, inner).spreadLines(0), text.length), SpreadBlockRender.BandTitle(text)))
+        }
+        block.content.blocks.forEach { child ->
+            val measured = when (child) {
+                is MarkdownBlock.Paragraph -> measureQuoteLines(child.text.lines(), inputs, inner, pull = false)
+                else -> measureBlock(child, inputs, inner, headingAccessoryPx = 0, quoted = true)
+            }
+            add(measured.copy(render = measured.render.inBand()))
+        }
+    }
+    val (spread, layouts) = quoteSpreadBlock(
+        children.map { it.spread },
+        spacing = px(MarkdownBodyStyle.BlockSpacing),
+        padding = px(MarkdownBodyStyle.IntroBandPaddingVertical) * 2
+    )
+    MeasuredSpreadBlock(spread, SpreadBlockRender.Quote(children.zip(layouts), band = true))
+}
+
+/** 帯の中の子を、帯の字の色で描く印を付ける。 */
+private fun SpreadBlockRender.inBand(): SpreadBlockRender = when (this) {
+    is SpreadBlockRender.QuoteLines -> copy(band = true)
+    is SpreadBlockRender.ListItems -> copy(band = true)
+    else -> this
 }
 
 /**
@@ -583,7 +629,8 @@ internal fun SpreadSliceView(
                 )
             },
             render.quoted,
-            render.look
+            render.look,
+            ink = if (render.band) OnIntroBand else null
         )
 
         is SpreadBlockRender.QuoteLines -> MarkdownQuoteLines(
@@ -593,15 +640,21 @@ internal fun SpreadSliceView(
                 if (!overlaps(start, end, slice)) return@mapNotNull null
                 render.lines[index].cut(maxOf(slice.charStart, start) - start until minOf(slice.charEnd, end) - start)
             },
-            render.pull
+            render.pull,
+            ink = if (render.band) OnIntroBand else null
         )
 
         // 子の表は行を割らずに組んだので、割らない高さで引き直す（→ quoteChildSlice）。
-        is SpreadBlockRender.Quote -> QuoteOrFaceFrame(render.face, showMark = slice.charStart == 0) {
-            render.children.forEach { (child, layout) ->
-                quoteChildSlice(slice, layout)?.let { SpreadSliceView(child, it, Float.POSITIVE_INFINITY, imageLoader, imageMeasurements, null) }
+        is SpreadBlockRender.Quote -> {
+            val children: @Composable ColumnScope.() -> Unit = {
+                render.children.forEach { (child, layout) ->
+                    quoteChildSlice(slice, layout)?.let { SpreadSliceView(child, it, Float.POSITIVE_INFINITY, imageLoader, imageMeasurements, null) }
+                }
             }
+            if (render.band) IntroBandFrame(children) else QuoteOrFaceFrame(render.face, showMark = slice.charStart == 0, content = children)
         }
+
+        is SpreadBlockRender.BandTitle -> IntroBandTitleText(render.text.cut(range))
 
         is SpreadBlockRender.CalloutHeader -> MarkdownCalloutHeader(render.label, render.title.cut(range), showLabel = slice.unitStart == 0, face = render.face)
 

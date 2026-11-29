@@ -1,5 +1,6 @@
 package com.example.newproject.domain
 
+import com.example.newproject.domain.markdown.CalloutRole
 import com.example.newproject.domain.markdown.ListItem
 import com.example.newproject.domain.markdown.ListMarker
 import com.example.newproject.domain.markdown.MarkdownBlock
@@ -18,6 +19,7 @@ internal fun placeReadingNoteParts(blocks: List<MarkdownBlock>, parts: MutableLi
             in POINT_WORDS -> placeLeadingLists(blocks, parts, start, end, FormRole.PointCards)
             RELATED_WORD -> placeLeadingLists(blocks, parts, start, end, FormRole.RelatedChips)
             OWN_WORDS_WORD -> if (parts[start] == FormPart.Plain) parts[start] = FormPart(FormRole.OwnWordsHeading)
+            INTRO_WORD -> placeIntroBand(blocks, parts, start, end)
         }
     }
     placeTitleNumber(blocks, parts, leadingMark = true)
@@ -61,6 +63,33 @@ private val ChapterNumber = Regex("^(?:第\\s*[0-9０-９一二三四五六七�
 
 /** `1.1`・`1.2.5` の形。`1.` のような箇条の番号は数えない。 */
 private val SubNumber = Regex("^\\d+(?:\\.\\d+)+(?=\\s|$)")
+
+/**
+ * 紹介文の節の、見出しの次のブロックが種類 `quote`・`cite` のコールアウトで、中身が段落と箇条だけなら、帯にする。
+ * **中身を段落と箇条に限る** — 帯は深い藍の上に白の字で組むので、コードの窓・表・入れ子の引用のように自分の地の色を持つ部品は置かない。
+ */
+private fun placeIntroBand(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int) {
+    val index = start + 1
+    if (index >= end || parts[index] != FormPart.Plain) return
+    val quote = blocks[index] as? MarkdownBlock.Blockquote ?: return
+    if (quote.content.callout?.role != CalloutRole.Quote || quote.content.blocks.isEmpty()) return
+    if (!quote.content.blocks.all(::fitsIntroBand)) return
+    parts[index] = FormPart(FormRole.IntroBand)
+}
+
+/**
+ * 帯の中に置けるブロックか。段落と、チェックボックスの無い箇条で、**リンク・インラインのコード・取り消し線を含まない**もの —
+ * これらは本文の紙の上で読める色（藍・淡い面・淡い字）で描かれ、深い藍の帯の上では読めない。
+ */
+private fun fitsIntroBand(block: MarkdownBlock): Boolean = when (block) {
+    is MarkdownBlock.Paragraph -> block.text.lines().none(::hasPaperColoredInline)
+    is MarkdownBlock.ListBlock -> block.items.none { it.checked != null || hasPaperColoredInline(it.text) }
+    else -> false
+}
+
+private fun hasPaperColoredInline(text: String): Boolean = PaperColoredInline.any { it in text }
+
+private val PaperColoredInline = listOf("[[", "](", "`", "~~")
 
 /**
  * 節の頭の箇条（最初の小見出しより前）のうち、どの項目も段を持たない点の項目で、空でない箇条に [role] を置く。
@@ -118,6 +147,8 @@ private const val INFO_WORD = "概要"
 private val POINT_WORDS = setOf("要点メモ", "要点")
 
 private const val RELATED_WORD = "関連"
+
+private const val INTRO_WORD = "紹介文"
 
 /** 自分の言葉の札を添える見出し。節には面を敷かない（→ features/note_typesetting.md 判断24）。 */
 private const val OWN_WORDS_WORD = "コメント"

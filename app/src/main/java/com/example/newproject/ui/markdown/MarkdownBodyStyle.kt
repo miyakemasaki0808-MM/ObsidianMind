@@ -293,6 +293,21 @@ internal object MarkdownBodyStyle {
     val OwnWordsChipGap: Dp = 10.dp
     const val OWN_WORDS_LABEL = "自分の言葉"
 
+    /**
+     * 紹介文の帯（読書ノートの紹介文の引用 → features/note_typesetting.md §5.10）。深い藍の帯に白の字で、題を大きな太字、中身を引用の書式で組む。
+     * 列の幅に置き、紙の端まで渡さない（→ 同 判断22）。見開きの計測は、左右の余白を片側ずつ丸めて引いた幅で中身を測り、上下の余白を切れ端ごとに足す。
+     */
+    val IntroBandTitle = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+    val IntroBandPaddingHorizontal: Dp = 22.dp
+    val IntroBandPaddingVertical: Dp = 18.dp
+    val IntroBandCorner: Dp = 10.dp
+
     /** 要点カードの字の幅。描画（左右の `padding`・札の `size`・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。 */
     fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {
         PointCardPaddingHorizontal.roundToPx() * 2 + PointBadgeSize.roundToPx() + PointBadgeGap.roundToPx()

@@ -68,6 +68,9 @@ internal sealed interface FormRole {
      * [decorations] は頭と末尾の飾り（`---`・`◆`）。字は変えず書式だけを変える。[door] なら章の扉で、段に関わらず藍の短い線を付ける。
      */
     data class HeadingNumber(val numberStart: Int, val numberEnd: Int, val decorations: List<IntRange>, val door: Boolean) : FormRole
+
+    /** 紹介文の帯として組む引用（読書ノートの紹介文の `[!quote]`）。中身は段落と箇条だけ。 */
+    data object IntroBand : FormRole
 }
 
 /** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */
