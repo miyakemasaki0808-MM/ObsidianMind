@@ -425,6 +425,17 @@ class MemoPassagesTest {
     }
 
     @Test
+    fun `要点カードの番号は字ではないので、点も番号も無い文字で照らす`() {
+        val note = "---\ncssclasses: [readingnote]\n---\n## 要点メモ\n- 人材活用\n- 仕事環境\n\n## 関連\n- 本"
+        val (index, headings) = indexOf(note)
+        val now = quotedFrom(index, 1, "人材活用仕事環境")
+        assertEquals(PassageLocation.Located(1, SectionRef("要点メモ")), locatePassage(now, "要点メモ", index, headings))
+        val (before, _) = indexOf(note.replace("cssclasses: [readingnote]", "cssclasses: [standard]"))
+        val old = quotedFrom(before, 1, "•人材活用•仕事環境")
+        assertEquals(PassageLocation.Located(1, SectionRef("要点メモ")), locatePassage(old, "要点メモ", index, headings))
+    }
+
+    @Test
     fun `通常の箇条は今までどおり点付きの文字で照らす`() {
         val (index, headings) = indexOf("## 手順\n- 服を出す\n- 鍵を置く")
         val quoted = quotedFrom(index, 1, "•服を出す•鍵を置く")

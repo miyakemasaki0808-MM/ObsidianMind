@@ -50,11 +50,14 @@ internal sealed interface FormRole {
 
     /** 情報カードの行として組む箇条（読書ノートの概要）。[splits] は項目ごとの項目名と値の切れ目で、項目と同じ数。 */
     data class InfoRows(val splits: List<InfoSplit>) : FormRole
+
+    /** 要点カードとして組む箇条（読書ノートの要点メモ）。頭の番号は描くだけで、字ではない。 */
+    data object PointCards : FormRole
 }
 
 /** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */
 internal val FormRole.drawsListMarker: Boolean
-    get() = this !is FormRole.Glossary && this !is FormRole.InfoRows
+    get() = this !is FormRole.Glossary && this !is FormRole.InfoRows && this != FormRole.PointCards
 
 /**
  * 情報カードの1行の切れ目。**表示の文字で数える**（用語集の [GlossarySplit] と同じ）。

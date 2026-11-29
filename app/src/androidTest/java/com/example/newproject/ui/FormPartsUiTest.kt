@@ -107,6 +107,14 @@ class FormPartsUiTest {
         assertTrue("情報カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
     }
 
+    /** 要点カードは札の幅と左右の余白を引いた幅で字を組み、上下の余白を持たない。項目の途中でページが割れても計測と合う。 */
+    @Test
+    fun 要点カードがページをまたいでも_ページごとの計測と描画が合う() {
+        val points = "## 💡 要点メモ\n- $lead$lead$lead\n- $lead\n- $lead$lead\n\n## ✍️ コメント\n本文"
+        val pages = assertPagesMatch(points, kind = null, shift = -1, pageHeightDp = 70) { it.role == FormRole.PointCards }
+        assertTrue("要点カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。

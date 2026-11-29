@@ -63,6 +63,8 @@ import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.domain.markdown.sourceText
 import com.example.newproject.ui.theme.ReadingAccent
+import com.example.newproject.ui.theme.PointCard
+import com.example.newproject.ui.theme.OnPointBadge
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.ContentDivider
 import com.example.newproject.ui.theme.OnSurfaceFaint
@@ -284,6 +286,7 @@ private fun MarkdownBlockBody(
         is MarkdownBlock.ListBlock     -> when (val role = part.role) {
             is FormRole.Glossary -> MarkdownGlossary(block.items, role)
             is FormRole.InfoRows -> MarkdownInfoRows(block.items, role)
+            FormRole.PointCards -> MarkdownList(block.items, look = ListLook.Points)
             else -> MarkdownList(block.items)
         }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
@@ -681,10 +684,10 @@ internal fun MarkdownParagraphText(text: AnnotatedString, lead: Boolean = false)
     )
 }
 
-/** [quoted] なら引用の中のリストで、文字を引用の書式と色で描く。 */
+/** [quoted] なら引用の中のリストで、文字を引用の書式と色で描く。[look] は型の部品の組み方で、字の書式を変えないもの。 */
 @Composable
-internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false) {
-    MarkdownListRows(items.map { MarkdownListRow(it, rememberInline(it.text), showMarker = true) }, quoted)
+internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false, look: ListLook = ListLook.Plain) {
+    MarkdownListRows(items.mapIndexed { i, item -> MarkdownListRow(item, rememberInline(item.text), showMarker = true, ordinal = i) }, quoted, look)
 }
 
 /** 用語集（→ [glossaryText]）。項目ごとに語の行と説明の行を組み、点は付けない。 */
@@ -731,11 +734,17 @@ internal enum class ListLook {
     Glossary,
 
     /** 情報カードの行。項目の間は間・罫・間（[MarkdownBodyStyle.InfoRowGap]・[MarkdownBodyStyle.InfoRowRule]）。 */
-    Info
+    Info,
+
+    /** 要点カード。項目の間は [MarkdownBodyStyle.PointCardSpacing]。 */
+    Points
 }
 
-/** リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。 */
-internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean)
+/**
+ * リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。
+ * [ordinal] は箇条の中の何番目の項目か（0起点）で、要点カードの番号に使う。見開きの切れ端でも箇条の中の番号のまま渡す。
+ */
+internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean, val ordinal: Int = 0)
 
 /** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。 */
 @Composable
@@ -763,6 +772,10 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
                     Text(text = row.text, color = OnSurface, style = infoStyle)
                 }
             }
+            return
+        }
+        ListLook.Points -> {
+            PointCards(rows, style)
             return
         }
     }
@@ -808,6 +821,53 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
                     textDecoration = if (checked == true) TextDecoration.LineThrough else TextDecoration.None,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 要点カード（→ features/note_typesetting.md §5.10）。項目ごとに藍の淡い面を敷き、頭に番号の札を置く。
+ * **カードは上下の余白を持たない**（→ 同 判断23）。面は項目の字の行の高さで描き、札は最初の行の中ほどに置く。
+ * **番号は描くだけで、ノートの字ではない**（書き手は点の箇条で書いた）。選択のコピーと読み上げに入れない。
+ */
+@Composable
+private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle) {
+    val surface = PointCard
+    val badge = ReadingAccent
+    val badgeStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.PointBadgeText).merge(
+        TextStyle(lineHeight = style.lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.PointCardSpacing)) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(surface, RoundedCornerShape(MarkdownBodyStyle.PointCardCorner))
+                    .padding(horizontal = MarkdownBodyStyle.PointCardPaddingHorizontal)
+            ) {
+                DisableSelection {
+                    Box(
+                        modifier = Modifier
+                            .width(MarkdownBodyStyle.PointBadgeSize)
+                            .clearAndSetSemantics { }
+                            .then(if (row.showMarker) Modifier else Modifier.alpha(0f))
+                            .drawBehind {
+                                val side = MarkdownBodyStyle.PointBadgeSize.toPx().coerceAtMost(size.height)
+                                drawRoundRect(
+                                    color = badge,
+                                    topLeft = Offset(0f, (size.height - side) / 2),
+                                    size = Size(size.width, side),
+                                    cornerRadius = CornerRadius(MarkdownBodyStyle.PointBadgeCorner.toPx())
+                                )
+                            },
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Text(text = (row.ordinal + 1).toString(), color = OnPointBadge, style = badgeStyle)
+                    }
+                }
+                Spacer(modifier = Modifier.width(MarkdownBodyStyle.PointBadgeGap))
+                Text(text = row.text, color = OnSurface, style = style, modifier = Modifier.weight(1f))
             }
         }
     }

@@ -15,9 +15,28 @@ internal fun placeReadingNoteParts(blocks: List<MarkdownBlock>, parts: MutableLi
         val end = sectionEnd(blocks, start, heading.level)
         when (headingWord(heading.text)) {
             INFO_WORD -> placeInfoCard(blocks, parts, start, end)
+            in POINT_WORDS -> placeLeadingLists(blocks, parts, start, end, FormRole.PointCards)
         }
     }
 }
+
+/**
+ * 節の頭の箇条（最初の小見出しより前）のうち、どの項目も段を持たない点の項目で、空でない箇条に [role] を置く。
+ * **小見出しより後ろは当てない** — 要点メモの節は後ろに「コード一覧」の小見出しと表が続くことがあり、そこは要点ではない。
+ */
+private fun placeLeadingLists(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, start: Int, end: Int, role: FormRole) {
+    for (index in start + 1 until end) {
+        val block = blocks[index]
+        if (block is MarkdownBlock.Heading) return
+        val list = block as? MarkdownBlock.ListBlock ?: continue
+        if (parts[index] != FormPart.Plain || !list.items.all(::isPlainTopItem)) continue
+        parts[index] = FormPart(role)
+    }
+}
+
+/** 段を持たない点の項目で、表示の文字が空でない。 */
+private fun isPlainTopItem(item: ListItem): Boolean =
+    item.depth == 0 && item.checked == null && item.marker is ListMarker.Bullet && inlineVisibleText(item.text).isNotBlank()
 
 /**
  * 概要の節の、見出しの次のブロックが `項目：値` の箇条なら、見出しとその箇条を情報カードの箱に入れる。
@@ -53,6 +72,8 @@ internal fun infoSplitOf(item: ListItem): InfoSplit? {
 private val InfoItem = Regex("^([^:：\\s　]+)([\\s　]*[:：][\\s　]*)(.*)$")
 
 private const val INFO_WORD = "概要"
+
+private val POINT_WORDS = setOf("要点メモ", "要点")
 
 private const val STATUS_KEY = "ステータス"
 

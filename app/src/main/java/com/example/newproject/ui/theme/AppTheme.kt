@@ -170,8 +170,11 @@ internal class AppColorScheme(
     val codeWindowLabel: Color,
     val codeWindowRule: Color,
     val calloutFaces: CalloutFaceTones,
-    // 技術書の箱（目的・注意点）の面と字。
+    // 型の部品の箱（技術書の目的・注意点、読書ノートの情報カード）の面と字。
     val formBoxes: FormBoxTones,
+    // 読書ノートの要点カードの面と、番号の札の字（札の面は読む面のアクセント）。
+    val pointCard: Color,
+    val onPointBadge: Color,
     // 意味色
     val errorText: Color,
     // 塗りとして使うエラー色は文字色と別に持つ。errorText を Badge の containerColor に

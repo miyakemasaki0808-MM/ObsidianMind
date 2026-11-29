@@ -258,4 +258,20 @@ class FormPartsTest {
         assertEquals(null, infoSplitOf(ListItem(0, ListMarker.Bullet, "：値だけ")))
         assertEquals(null, infoSplitOf(ListItem(0, ListMarker.Bullet, "開始日：2025", checked = false)))
     }
+
+    @Test
+    fun `要点メモの節の頭の箇条は要点カードになり、小見出しより後ろの箇条はならない`() {
+        val parts = readingPartsOf("## 💡 要点メモ\n- 人材活用\n- 仕事環境\n\n### ---コード一覧---\n- 後ろの箇条\n\n## 🔗 関連\n- リンク：本")
+        assertEquals(FormPart(FormRole.PointCards), parts[1])
+        assertEquals(FormPart.Plain, parts[3])
+        assertEquals(FormPart(FormRole.PointCards), readingPartsOf("## 要点\n- 1つだけ")[1])
+    }
+
+    @Test
+    fun `段を持つ項目・チェックボックス・番号付き・空の項目を含む箇条は要点カードにしない`() {
+        listOf("- 人材\n  - 細目", "- [ ] 読む", "1. 人材", "- 人材\n- 　").forEach { list ->
+            assertEquals(list, FormPart.Plain, readingPartsOf("## 要点メモ\n$list")[1])
+        }
+        assertTrue("技術書では要点カードにしない", partsOf("## 要点メモ\n- 人材", NoteForm.TechBook).all { it == FormPart.Plain })
+    }
 }

@@ -210,6 +210,8 @@ internal val LightAppColors = AppColorScheme(
         info = FormBoxTone(surface = Color(0xFFF6F7FA), title = Color(0xFF555555)),
         status = FormBoxTone(surface = Color(0xFFEAF5F2), title = Color(0xFF0C796C))
     ),
+    pointCard = Color(0xFFF4F3FD),
+    onPointBadge = Color(0xFFFFFFFF),
     errorText = Color(0xFFCC0000),
     errorSurface = Color(0xFFCC0000),
     onErrorSurface = Color.White,      // #CC0000 上で 5.89
@@ -325,6 +327,9 @@ internal val DarkAppColors = AppColorScheme(
         info = FormBoxTone(surface = Color(0xFF16203A), title = Color(0xFFC3C9DA)),
         status = FormBoxTone(surface = Color(0xFF12302C), title = Color(0xFF5FD0C0))
     ),
+    pointCard = Color(0xFF1C233D),
+    // 藍が明るいので、白ではなく夜の紙の色で字を置く。
+    onPointBadge = Color(0xFF111A2E),
     errorText = Color(0xFFFF6B6B),
     // 暗所の赤は明るいので、その上に載る文字は黒。白のままだと 2.78 まで落ちる。
     errorSurface = Color(0xFFFF6B6B),
@@ -434,6 +439,8 @@ internal val CodeWindowLabel: Color @Composable @ReadOnlyComposable get() = curr
 internal val CodeWindowRule: Color @Composable @ReadOnlyComposable get() = current.codeWindowRule
 internal val CalloutFaces: CalloutFaceTones @Composable @ReadOnlyComposable get() = current.calloutFaces
 internal val FormBoxes: FormBoxTones @Composable @ReadOnlyComposable get() = current.formBoxes
+internal val PointCard: Color @Composable @ReadOnlyComposable get() = current.pointCard
+internal val OnPointBadge: Color @Composable @ReadOnlyComposable get() = current.onPointBadge
 
 // -- 意味色 --
 internal val ErrorText: Color @Composable @ReadOnlyComposable get() = current.errorText

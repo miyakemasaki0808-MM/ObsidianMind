@@ -138,6 +138,8 @@ internal fun measureSpreadBlock(
         measureGlossary(block, role, inputs, widthPx)
     } else if (block is MarkdownBlock.ListBlock && role is FormRole.InfoRows) {
         measureInfoRows(block, role, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role == FormRole.PointCards) {
+        measurePointCards(block, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -180,6 +182,21 @@ private fun measureInfoRows(block: MarkdownBlock.ListBlock, role: FormRole.InfoR
             SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Info)
         )
     }
+
+/**
+ * 要点カードを測る（描く側の `PointCards` と同じ）。字は本文の書式で、カードの左右の余白・札・札と字の間を引いた幅で測り、項目の間をカードの間で数える。
+ * カードは上下の余白を持たないので（→ features/note_typesetting.md 判断23）、項目の途中で割れても切れ端の端に何も足さない。
+ */
+private fun measurePointCards(block: MarkdownBlock.ListBlock, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val texts = block.items.map { inline(it.text) }
+    val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+    val width = MarkdownBodyStyle.pointCardTextWidthPx(widthPx, density)
+    val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, width).spreadLines(offsets[i]) }
+    MeasuredSpreadBlock(
+        listSpreadBlock(itemLines, px(MarkdownBodyStyle.PointCardSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+        SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Points)
+    )
+}
 
 /**
  * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownHeadLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
@@ -524,7 +541,8 @@ internal fun SpreadSliceView(
                 MarkdownListRow(
                     item = render.items[index],
                     text = render.texts[index].cut(maxOf(slice.charStart, start) - start until minOf(slice.charEnd, end) - start),
-                    showMarker = slice.charStart <= start
+                    showMarker = slice.charStart <= start,
+                    ordinal = index
                 )
             },
             render.quoted,

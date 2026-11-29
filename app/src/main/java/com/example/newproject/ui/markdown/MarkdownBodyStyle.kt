@@ -247,6 +247,30 @@ internal object MarkdownBodyStyle {
     val InfoRowGap: Dp = 8.dp
     val InfoRowRule: Dp = 1.dp
 
+    /**
+     * 要点カード（読書ノートの要点メモ → features/note_typesetting.md §5.10）。項目ごとのカードで、字は本文の書式。
+     * **カードは上下の余白を持たない**（→ 同 判断23）。面は字の行の高さで描き、見開きの計測は今の箇条と同じ形で、
+     * 記号の幅（左の余白・札・札と字の間）と右の余白を引いた幅で測り、項目の間を [PointCardSpacing] で数える。
+     */
+    val PointCardPaddingHorizontal: Dp = 12.dp
+    val PointCardCorner: Dp = 10.dp
+    val PointCardSpacing: Dp = 8.dp
+    val PointBadgeSize: Dp = 22.dp
+    val PointBadgeCorner: Dp = 6.dp
+    val PointBadgeGap: Dp = 12.dp
+    val PointBadgeText = TextStyle(
+        fontSize = 12.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+
+    /** 要点カードの字の幅。描画（左右の `padding`・札の `size`・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。 */
+    fun pointCardTextWidthPx(widthPx: Int, density: Density): Int = widthPx - with(density) {
+        PointCardPaddingHorizontal.roundToPx() * 2 + PointBadgeSize.roundToPx() + PointBadgeGap.roundToPx()
+    }
+
     /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
     val TitleNumberSize = 11.sp
 

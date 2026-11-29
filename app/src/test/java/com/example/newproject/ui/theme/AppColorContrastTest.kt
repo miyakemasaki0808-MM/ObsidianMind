@@ -530,6 +530,16 @@ class AppColorContrastTest {
         }
     }
 
+    /** 読書ノートの要点カード（→ features/note_typesetting.md §5.10）。カードの上の字とリンク、藍の札の上の番号が読める。 */
+    @Test
+    fun `要点カードの上の字と番号の札が読める`() {
+        schemes.forEach { (name, c) ->
+            assertAtLeast(4.5, contrast(c.onSurface, c.pointCard), "$name 要点カードの字")
+            assertAtLeast(4.5, contrast(c.readingAccent, c.pointCard), "$name 要点カードのリンク")
+            assertAtLeast(4.5, contrast(c.onPointBadge, c.readingAccent), "$name 番号の札の字")
+        }
+    }
+
     /**
      * ダークの読む画面は夜の紺（→ features/note_typesetting.md §5.6）。場 < 紙 < 紙の上と場に置く部品、の順に明るくする。
      * コードの窓だけはこの順の外で、紙より暗い（判断14 → `コードの窓の字と札は窓の上で読める`）。
@@ -541,7 +551,7 @@ class AppColorContrastTest {
         c.readingGroundPaleStops.forEach { assertTrue("場 $it は紙より暗い", relativeLuminance(it) < paper) }
         val parts = listOf("再会カード" to c.readingCard, "タグの札" to c.readingChip, "番号の札" to c.readingBadge) +
             c.calloutFaces.all.mapIndexed { i, tone -> "コールアウトの面$i" to tone.surface } +
-            c.formBoxes.all.mapIndexed { i, tone -> "技術書の箱$i" to tone.surface }
+            c.formBoxes.all.mapIndexed { i, tone -> "型の部品の箱$i" to tone.surface } + ("要点カード" to c.pointCard)
         parts.forEach { (name, color) -> assertTrue("$name は紙より明るい", relativeLuminance(color) > paper) }
         assertTrue("起動の画面と冊子の地は変えない", c.readingGradientStops != c.readingGroundPaleStops)
     }
