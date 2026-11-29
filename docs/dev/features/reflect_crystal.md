@@ -139,7 +139,9 @@ Vault を切り替えると、読み込み中の一覧と生成中の試行を�
   公開の直前に Vault の世代を照合するので、切替の前に始まった走査が後から返っても**切替後のキャッシュ・開けるパス・分野の索引へ戻らない**
   （→ [note_field_color](note_field_color.md) の「別Vaultの遅れて届いた結果を現Vaultへ合成しない」）
 - 見た目は [ui_design_principles](../system/ui_design_principles.md) と [bearing_channels](../system/bearing_channels.md) に従う。
-  **✨タブは新しい色・形の意味を足さない**（面は要約と同じパネル）。**一覧の宝石の色は、冊子の紙と同じく分野を表す**（→ 判断11・bearing_channels 判断6）
+  **✨タブの面は要約と同じパネルのまま。** **宝石の色は、冊子の紙と同じく分野を表す**（→ 判断11・bearing_channels 判断6）
+- **一覧を夜の展示室にすることと、✨タブの結晶のカードの小さな宝石・結晶ができた瞬間の見え方は [crystal_gallery](crystal_gallery.md) が持つ**（構想）。
+  この文書は並べ方・開き方・送り方・宝石の分野を持ち、展示室はそれを変えない
 
 ## 6. 状態とデータ
 

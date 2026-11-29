@@ -101,6 +101,7 @@
 | [reflect_reading_trace.md](features/reflect_reading_trace.md) | ReadingTrace（読書痕跡・サイドカー） |
 | [reflect_margin_memo.md](features/reflect_margin_memo.md) | 余白メモ（**AIを呼ばない唯一のReflect機能**） |
 | [reflect_crystal.md](features/reflect_crystal.md) | 結晶（読んできたノートの要約から共通する筋を1文にして Vault に溜める） |
+| [crystal_gallery.md](features/crystal_gallery.md) | 結晶の展示室（構想） — 結晶の一覧をテーマに関わらず夜の陳列にし、✨タブの結晶に小さな宝石を置き、できた瞬間を一度だけ見せる |
 | [note_fullscreen.md](features/note_fullscreen.md) | 全画面ノート（独立ルート化） |
 | [note_image_rendering.md](features/note_image_rendering.md) | ノート内画像の表示（パス解決・復号・描画） |
 | [dark_mode.md](features/dark_mode.md) | ダークモード |
@@ -267,7 +268,7 @@
 | `ui/theme/` の `panel` 系トークン・読書画面の地色 | [ui_design_principles](system/ui_design_principles.md) → [note_age_paper](features/note_age_paper.md)・[note_typesetting](features/note_typesetting.md) §5.4（ダークの夜の紺） |
 | `ui/markdown/MarkdownBodyStyle.kt`・本文の書式・読む面のプレート・ノートの型 | **[note_typesetting](features/note_typesetting.md)（書式は1か所・型は本文から表示の前に）** → [note_spread](features/note_spread.md) 判断8（描画と計測が同じ書式を読む） |
 | `ui/vigilith/` | [character_vigilith](features/character_vigilith.md) → [opening_animation](features/opening_animation.md)（残っているのは起動OPの動きだけ） |
-| `controller/CrystalController.kt`・`data/Crystal*.kt`・`ui/screen/Crystal*.kt` | [reflect_crystal](features/reflect_crystal.md)（試す条件・生成と保存の寿命・再会カードとの順序） |
+| `controller/CrystalController.kt`・`data/Crystal*.kt`・`ui/screen/Crystal*.kt` | [reflect_crystal](features/reflect_crystal.md)（試す条件・生成と保存の寿命・再会カードとの順序）→ 見え方は [crystal_gallery](features/crystal_gallery.md)（夜の地・切り子・常時の動き・できた瞬間） |
 | `controller/RebuttalController.kt`・`domain/Rebuttal*.kt`・`ui/screen/RelatedTab.kt` の反証の枠 | [rebuttal_sentence](features/rebuttal_sentence.md)（候補の列挙と順位付け・関連ノートの完了からの起動・置き場） |
 | `ui/screen/ReaderLayout.kt`・`ui/screen/ReaderFoldState.kt`・Fold だけの表示と操作・補助の面 | **[fold_experience](system/fold_experience.md)（不変条件・契約・姿勢の割り当て）** → [margin_pane](features/margin_pane.md)・[desk_foundation](features/desk_foundation.md)（右で辿る・窓が変わっても並べ読みを保つ）・[note_spread](features/note_spread.md)（本の形の見開きと、レールの見開きのタブ）・[margin_quote](features/margin_quote.md)（本文の一節を札で余白へ運ぶ） |
 | `controller/SideReadingController.kt`・`controller/MarginMemoController.kt`・`ui/screen/Margin*.kt`・`ui/screen/SideReadingPane.kt` | [margin_pane](features/margin_pane.md)（並べ方の判定・書きかけと送信の照合・並べ読み）・[margin_quote](features/margin_quote.md)（引用・書いた段落の控えと照合） |
