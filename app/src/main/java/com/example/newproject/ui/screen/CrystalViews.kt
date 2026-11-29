@@ -79,8 +79,8 @@ internal fun CrystalPanel(
     crystalLog: CrystalLogState,
     notePath: String?,
     onOpenList: () -> Unit,
-    modifier: Modifier = Modifier,
-    fieldOf: (String) -> NoteField? = { null }
+    fieldOf: (String) -> NoteField?,
+    modifier: Modifier = Modifier
 ) {
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return

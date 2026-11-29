@@ -91,7 +91,8 @@ fun AiTab(
     onExportOriginal: () -> Unit,
     onLoadCrystals: () -> Unit,
     onOpenCrystalList: () -> Unit,
-    crystalFieldOf: (String) -> NoteField? = { null }
+    // 既定値を持たせない。渡し忘れると✨タブの宝石が無彩色になり、色以外の手がかり（分野名）も黙って消える。
+    crystalFieldOf: (String) -> NoteField?
 ) {
     val hasNote = uiState.noteState is NoteState.Success
     // 結晶の一覧は Vault 単位。読込済みなら何もしない。
