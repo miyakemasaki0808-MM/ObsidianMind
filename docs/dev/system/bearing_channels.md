@@ -1,6 +1,6 @@
 # 設計思想 — 佇まいのチャネル割り当て
 
-**状態:** 決定済み。色・形・動きの手触りは実装済み。出来事の強度の動き・ノートの型の書体と行間・結晶の一覧の常時の動きと夜の地は未実装。位置・本数は持ち主なしの予約
+**状態:** 決定済み。色・形・動きの手触りは実装済み。結晶の一覧の夜の地と✨タブの宝石は実装済み・実機未確認。出来事の強度の動き・ノートの型の書体と行間・結晶の一覧の常時の動きは未実装。位置・本数は持ち主なしの予約
 **最終検証:** 2026-09-04 / `d05585b`
 **関連コード:** `ui/theme/AppShapes.kt` / `ui/theme/AppColors.kt` / `domain/NotePaperAge.kt` / `ui/screen/BookletScreen.kt` / `ui/screen/BookletSheet.kt` / `ui/component/NoteComponents.kt` / `ui/screen/FullscreenNoteScreen.kt`
 **関連テスト:** `BearingChannelTest` / `AppColorContrastTest` / `NotePaperAgeTest`
@@ -30,8 +30,8 @@
 |---|---|---|---|
 | **面の色**（地色） | **読む面だけ** | **年代** — 最終更新からの経過 | [note_age_paper](../features/note_age_paper.md)（**実装・実機検証済み**）→ §9 |
 | **面の色**（地色） | **冊子の面だけ** | **分野** — 分類 | [note_field_color](../features/note_field_color.md)（**実装済み**）→ §10 |
-| **部品の色**（宝石） | **結晶の一覧と、✨タブの結晶のカードだけ** | **分野** — 根拠のノートの分類 | [reflect_crystal](../features/reflect_crystal.md) 判断11（**一覧は実装済み**）・[crystal_gallery](../features/crystal_gallery.md) 判断3（✨タブ、構想）→ §10・§11 |
-| **面の色**（地色） | **結晶の一覧だけ** | **何も表さない** — テーマに関わらず固定の夜色 | [crystal_gallery](../features/crystal_gallery.md)（構想）→ §11 |
+| **部品の色**（宝石） | **結晶の一覧と、✨タブの結晶のカードだけ** | **分野** — 根拠のノートの分類 | [reflect_crystal](../features/reflect_crystal.md) 判断11（**一覧は実装済み**）・[crystal_gallery](../features/crystal_gallery.md) 判断3（✨タブ、**実装済み・実機未確認**）→ §10・§11 |
+| **面の色**（地色） | **結晶の一覧だけ** | **何も表さない** — テーマに関わらず固定の夜色 | [crystal_gallery](../features/crystal_gallery.md)（**実装済み・実機未確認**）→ §11 |
 | **面の形** — 縁・角・重なり・余白 | 両方（**違いが意味**） | **その面の役割** — 眺める／読む | [booklet_mode](../features/booklet_mode.md) 判断9（**実装・実機検証済み**） |
 | **位置・本数** | — | **何も表さない** | **持ち主なし**（読む面の栞は 2026-09-18 に取り下げ）→ §5 |
 | **書体・行間** | **読む面だけ** | **ノートの型** — 見出しの骨格とコードの枠で決まる書き方の形（分野ではない） | [note_typesetting](../features/note_typesetting.md)（構想）→ §11 |

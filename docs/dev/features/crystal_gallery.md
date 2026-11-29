@@ -2,8 +2,8 @@
 
 **状態:** 区切り1（静止した展示室）は実装済み・実機未確認。区切り2・3は未実装（→ §1）。データ・AI・並べ方は変えない
 **最終検証:** 2026-11-29 / `7fd2b070`（区切り2・3は未実装）
-**関連コード:** 区切り1は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・額・魔法陣）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）・`ui/screen/AiTab.kt`・`MainActivity.kt`（✨タブへ分野を渡す）。区切り2・3で触るのは `controller/CrystalController.kt`・`model/state/CrystalLogState.kt`・`model/NoteUiStateStore.kt`（`withNoteScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
-**関連テスト:** `CrystalGemShapeTest`・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り2・3で足すものは §10
+**関連コード:** 区切り1は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・額・魔法陣）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）・`ui/screen/AiTab.kt`・`MainActivity.kt`（✨タブへ分野を渡す）。区切り2・3で触るのは `controller/CrystalController.kt`・`model/state/CrystalLogState.kt`・`model/NoteUiStateStore.kt`（`withNoteScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
+**関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り2・3で足すものは §10
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
 
 **関連:** [reflect_crystal](reflect_crystal.md) 判断11（宝石の陳列と分野の色）・[bearing_channels](../system/bearing_channels.md) §2・§11（夜の地と動きの3行目）・
@@ -362,4 +362,4 @@
 
 ## 12. 開発経緯
 
-> **該当なし:** 実装前。経緯は [owner/journal/](../../owner/journal/) が持つ。
+[開発日誌](../../owner/journal/)（経緯はそちらが持つ）
