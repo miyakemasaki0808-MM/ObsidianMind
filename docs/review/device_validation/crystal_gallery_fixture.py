@@ -51,6 +51,17 @@ DATES = (
 )
 
 
+# 2026年8月の1分野の結晶4件。今の Vault にあるノート1本と、無いノート1本を根拠にする。
+# 分野の分からない根拠は数えないので、端末の判定がどうでも宝石は1色になる（→ reflect_crystal.md 判断11）。
+# 上の45件は変えずに足す（すでに判定した結果を条件の変更で失わないため）。
+SINGLE_FIELD = [
+    ((2026, 8, 25), ("tech/設計メモ.md", "ghost/消えたノート.md")),
+    ((2026, 8, 18), ("diary/日記.md", "ghost/別の端末のノート.md")),
+    ((2026, 8, 11), ("study/学習ログ.md", "ghost/消えたノート.md")),
+    ((2026, 8, 4), ("life/朝の習慣.md", "ghost/別の端末のノート.md")),
+]
+
+
 def sized(value: str) -> bytes:
     data = value.encode("utf-8")
     return struct.pack(">i", len(data)) + data
@@ -75,9 +86,9 @@ def main(out: str) -> None:
             f.write(body)
     crystals = os.path.join(out, "_ReadingTraces", "crystals")
     os.makedirs(crystals, exist_ok=True)
-    for i, (y, m, d) in enumerate(DATES):
+    entries = [(date, PAIRS[i % len(PAIRS)]) for i, date in enumerate(DATES)] + SINGLE_FIELD
+    for i, ((y, m, d), pair) in enumerate(entries):
         created_at = int(datetime(y, m, d, 12, 0, tzinfo=JST).timestamp() * 1000)
-        pair = PAIRS[i % len(PAIRS)]
         sources = [
             {"vaultRelativePath": p, "noteTitle": title_of(p), "fragment": f"{title_of(p).removesuffix('.md')}の要約の断片。"}
             for p in pair
