@@ -83,26 +83,27 @@ class CrystalShelfUiTest {
     }
 
     /**
-     * **✨タブでも、根拠を開くとノート名に分野が添えられる。** ✨タブの宝石は色で分野を伝えるので、色以外の手がかりがここに要る
-     * （→ features/crystal_gallery.md §5.6）。✨タブからは根拠のノートを開かないので、名前に `›` は付かない。
+     * **要約の下の結晶は、見出しと1文を出し、根拠を開くとノート名と断片を出す。** ✨タブは読む途中で目に入るので、
+     * 結晶のカードに宝石も分野名も置かない（→ features/crystal_gallery.md §5.6）。✨タブからは根拠のノートを開かないので、名前に `›` は付かない。
      */
     @Test
-    fun 要約の下の結晶の根拠を開くとノート名に分野が添えられる() {
-        val fields = mapOf("tech/設計メモ.md" to NoteField.Technical, "diary/日記.md" to NoteField.Reflection)
+    fun 要約の下の結晶は見出しと1文を出し_根拠を開くとノート名と断片を出す() {
         composeRule.setContent {
             AppTheme(darkTheme = false) {
                 CrystalPanel(
                     crystalLog = CrystalLogState.Loaded(listOf(TWO_FIELDS)),
                     notePath = "tech/設計メモ.md",
-                    onOpenList = {},
-                    fieldOf = { fields[it] }
+                    onOpenList = {}
                 )
             }
         }
+        composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText(TWO_FIELDS.sentence).assertIsDisplayed()
         composeRule.onNodeWithText(crystalSourcesLine(TWO_FIELDS) + "  ▾").performClick()
 
-        composeRule.onNodeWithText("設計メモ（技術・開発）").assertIsDisplayed()
-        composeRule.onNodeWithText("日記（思考・内省）").assertIsDisplayed()
+        composeRule.onNodeWithText("設計メモ").assertIsDisplayed()
+        composeRule.onNodeWithText("設計の断片").assertIsDisplayed()
+        composeRule.onNodeWithText("設計メモ（技術・開発）").assertDoesNotExist()
     }
 
     // ── 画面の下端（→ reflect_crystal.md 判断11）────────────────────────────

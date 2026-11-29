@@ -1,8 +1,8 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,8 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -30,12 +33,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.newproject.domain.crystalFields
 import com.example.newproject.domain.crystalsForNote
 import com.example.newproject.model.Crystal
 import com.example.newproject.model.NoteField
 import com.example.newproject.model.state.CrystalLogState
+import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
+import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
 import com.example.newproject.ui.CRYSTAL_PANEL_TITLE
+import com.example.newproject.ui.CrystalGemOutline
 import com.example.newproject.ui.crystalListEntryLabel
 import com.example.newproject.ui.crystalSourceLabel
 import com.example.newproject.ui.crystalSourcesLine
@@ -47,7 +52,6 @@ import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelBlue
-import com.example.newproject.ui.theme.ThemeCrystalGemShades
 
 /** 結晶のカードの文字の色。✨タブはテーマの色、一覧の額は夜の地の固定の色（→ crystal_gallery §5.5）。 */
 internal class CrystalCardColors(val sentence: Color, val muted: Color, val link: Color, val sourceTitle: Color)
@@ -62,16 +66,13 @@ internal val NightCrystalCardColors = CrystalCardColors(
     sourceTitle = CrystalNightText
 )
 
-/** ✨タブの結晶のカードの宝石の幅。読む途中で目に入るので、一覧の宝石より小さく、静止したまま（→ crystal_gallery §5.6）。 */
-private val PanelGemWidth = 28.dp
-
 /**
  * ✨タブの要約の下に出す結晶（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
  *
  * **このノートを根拠に含む結晶**だけを出し、無ければ一覧への入口1行だけにする。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使う。各結晶の左に、一覧と同じ分野の色の小さな宝石を置く（→ crystal_gallery 判断3）。
- * 宝石は色で分野を伝えるので、根拠を開くとノートごとの分野名を添える（[fieldOf]）。押せる行は見出しと同じ
+ * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置 → crystal_gallery §5.6）。
+ * 結晶のカードには宝石を置かない — 分野の色を✨タブに持ち込まない。押せる行は見出しと同じ
  * `AccentText` に `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
  */
 @Composable
@@ -79,34 +80,23 @@ internal fun CrystalPanel(
     crystalLog: CrystalLogState,
     notePath: String?,
     onOpenList: () -> Unit,
-    fieldOf: (String) -> NoteField?,
     modifier: Modifier = Modifier
 ) {
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
     val shown = crystalsForNote(crystals, notePath)
-    val gemShades = ThemeCrystalGemShades
-    val seam = PanelBlue
 
     Surface(modifier = modifier.fillMaxWidth(), color = PanelBlue, shape = RoundedCornerShape(8.dp)) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             if (shown.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CrystalTitleMark(color = AccentText)
+                    Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
+                }
                 shown.forEach { crystal ->
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CrystalGem(
-                            fields = crystalFields(crystal, fieldOf),
-                            shades = gemShades,
-                            seam = seam,
-                            width = PanelGemWidth,
-                            modifier = Modifier.padding(top = 3.dp).clearAndSetSemantics {}
-                        )
-                        Box(modifier = Modifier.weight(1f)) {
-                            CrystalCard(crystal = crystal, sourceField = fieldOf)
-                        }
-                    }
+                    CrystalCard(crystal = crystal)
                 }
             }
             Text(
@@ -120,6 +110,25 @@ internal fun CrystalPanel(
                     .padding(vertical = 14.dp)
             )
         }
+    }
+}
+
+/**
+ * 見出しの前の結晶の絵。宝石の外形を見出しの色1色で塗り、冠の帯にだけ白の映り込みを重ねる。
+ * **分野を表さない** — 分野の色を使うと、どの分野の結晶かを示しているように読める（宝石の色は一覧だけが持つ）。
+ * 読み上げは持たない（見出しの文字が持つ）。
+ */
+@Composable
+private fun CrystalTitleMark(color: Color, modifier: Modifier = Modifier) {
+    val width = 16.dp
+    Canvas(modifier = modifier.size(width = width, height = width * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH).clearAndSetSemantics {}) {
+        val unit = size.width / CRYSTAL_GEM_WIDTH
+        fun path(points: List<Pair<Float, Float>>) = Path().apply {
+            points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * unit, y * unit) else lineTo(x * unit, y * unit) }
+            close()
+        }
+        drawPath(path(CrystalGemOutline), color)
+        drawPath(path(listOf(10f to 4f, 34f to 4f, 42f to 14f, 2f to 14f)), Color.White.copy(alpha = 0.28f))
     }
 }
 

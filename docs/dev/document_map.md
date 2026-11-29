@@ -101,7 +101,7 @@
 | [reflect_reading_trace.md](features/reflect_reading_trace.md) | ReadingTrace（読書痕跡・サイドカー） |
 | [reflect_margin_memo.md](features/reflect_margin_memo.md) | 余白メモ（**AIを呼ばない唯一のReflect機能**） |
 | [reflect_crystal.md](features/reflect_crystal.md) | 結晶（読んできたノートの要約から共通する筋を1文にして Vault に溜める） |
-| [crystal_gallery.md](features/crystal_gallery.md) | 結晶の展示室（構想） — 結晶の一覧をテーマに関わらず夜の陳列にし、✨タブの結晶に小さな宝石を置き、できた瞬間を一度だけ見せる |
+| [crystal_gallery.md](features/crystal_gallery.md) | 結晶の展示室（区切り1を実装） — 結晶の一覧をテーマに関わらず夜の陳列にし、✨タブの結晶の見出しに結晶の絵を置き、できた瞬間を一度だけ見せる |
 | [note_fullscreen.md](features/note_fullscreen.md) | 全画面ノート（独立ルート化） |
 | [note_image_rendering.md](features/note_image_rendering.md) | ノート内画像の表示（パス解決・復号・描画） |
 | [dark_mode.md](features/dark_mode.md) | ダークモード |

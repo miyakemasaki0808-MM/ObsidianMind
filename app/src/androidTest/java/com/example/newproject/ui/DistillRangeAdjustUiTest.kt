@@ -85,8 +85,7 @@ class DistillRangeAdjustUiTest {
                     onRestoreOriginal = {},
                     onExportOriginal = {},
                     onLoadCrystals = {},
-                    onOpenCrystalList = {},
-                    crystalFieldOf = { null }
+                    onOpenCrystalList = {}
                 )
             }
         }
@@ -129,8 +128,7 @@ class DistillRangeAdjustUiTest {
                     onRestoreOriginal = {},
                     onExportOriginal = {},
                     onLoadCrystals = {},
-                    onOpenCrystalList = {},
-                    crystalFieldOf = { null }
+                    onOpenCrystalList = {}
                 )
             }
         }
@@ -218,8 +216,7 @@ class DistillRangeAdjustUiTest {
                     onRestoreOriginal = {},
                     onExportOriginal = {},
                     onLoadCrystals = {},
-                    onOpenCrystalList = {},
-                    crystalFieldOf = { null }
+                    onOpenCrystalList = {}
                 )
             }
         }
@@ -251,8 +248,7 @@ class DistillRangeAdjustUiTest {
                     onRestoreOriginal = {},
                     onExportOriginal = {},
                     onLoadCrystals = {},
-                    onOpenCrystalList = {},
-                    crystalFieldOf = { null }
+                    onOpenCrystalList = {}
                 )
             }
         }
@@ -353,8 +349,7 @@ class DistillRangeAdjustUiTest {
                     onRestoreOriginal = {},
                     onExportOriginal = {},
                     onLoadCrystals = {},
-                    onOpenCrystalList = {},
-                    crystalFieldOf = { null }
+                    onOpenCrystalList = {}
                 )
             }
         }

@@ -468,8 +468,8 @@ class NoteScanCacheTest {
         resolveNoteLink(noteLinkOf(text, scanInlineSyntax(text).spans.single())!!, DocumentRef("A-ref"), cache.linkIndex)
 
     /**
-     * **本文を書き換えた後も、相対パスと参照の対応は残る。** ✨タブの結晶は、同じタブで蒸留を保存した直後も
-     * 宝石の色と根拠の分野名をこの対応から引く（→ features/crystal_gallery.md §5.6）。Vault を替えたら捨てる。
+     * **本文を書き換えた後も、相対パスと参照の対応は残る。** 結晶の一覧は、蒸留を保存した直後も
+     * 宝石の色と根拠の分野名・開けるかをこの対応から引く（→ features/crystal_gallery.md §5.6）。Vault を替えたら捨てる。
      */
     @Test
     fun `本文を書き換えた後も相対パスと参照の対応は残り、Vaultを替えると空になる`() = runTest {
