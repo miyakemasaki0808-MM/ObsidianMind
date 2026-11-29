@@ -63,6 +63,10 @@ import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.domain.markdown.sourceText
 import com.example.newproject.ui.theme.ReadingAccent
+import com.example.newproject.ui.theme.PointCard
+import com.example.newproject.ui.theme.OnPointBadge
+import com.example.newproject.ui.theme.IntroBand
+import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.ContentDivider
 import com.example.newproject.ui.theme.OnSurfaceFaint
@@ -73,7 +77,9 @@ import com.example.newproject.ui.theme.ChatDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.defaultMinSize
 import com.example.newproject.ui.theme.ReadingBadge
 import com.example.newproject.ui.theme.CalloutFaces
@@ -255,14 +261,28 @@ private fun MarkdownBlockBody(
                     {
                         val text = rememberInline(block.text)
                         val accent = ReadingAccent
-                        val prefix = (part.role as FormRole.TitleNumber).prefixLength
-                        MarkdownHeadingText(block.level, remember(text, prefix, accent) { numberedTitleText(text, prefix, accent) })
+                        val role = part.role as FormRole.TitleNumber
+                        MarkdownHeadingText(block.level, remember(text, role, accent) { numberedTitleText(text, role.prefixLength, accent, role.start) })
                     }
                 }
                 part.role == FormRole.LevelLabel -> {
                     { MarkdownHeadLabel(rememberInline(block.text), kind = null, topPadding = MarkdownBodyStyle.headingTopPadding(block.level)) }
                 }
                 part.role == FormRole.BoxHeading && boxKind != null -> { { MarkdownHeading(block, boxHead = boxKind) } }
+                part.role == FormRole.OwnWordsHeading -> { { MarkdownHeadingText(block.level, rememberInline(block.text), ownWords = OwnWords.Shown) } }
+                part.role is FormRole.HeadingNumber -> {
+                    {
+                        val text = rememberInline(block.text)
+                        val role = part.role as FormRole.HeadingNumber
+                        val accent = ReadingAccent
+                        val faint = OnSurfaceFaint
+                        MarkdownHeadingText(
+                            block.level,
+                            remember(text, role, accent, faint) { headingNumberText(text, role, accent, faint) },
+                            door = role.door
+                        )
+                    }
+                }
                 else -> { { MarkdownHeading(block) } }
             }
             if (headingAccessory == null) {
@@ -283,11 +303,14 @@ private fun MarkdownBlockBody(
         is MarkdownBlock.Image         -> MarkdownImage(block, imageLoader, imageMeasurements)
         is MarkdownBlock.ListBlock     -> when (val role = part.role) {
             is FormRole.Glossary -> MarkdownGlossary(block.items, role)
+            is FormRole.InfoRows -> MarkdownInfoRows(block.items, role)
+            FormRole.PointCards -> MarkdownList(block.items, look = ListLook.Points)
+            FormRole.RelatedChips -> MarkdownList(block.items, look = ListLook.Related)
             else -> MarkdownList(block.items)
         }
         is MarkdownBlock.CodeBlock     -> MarkdownCodeBlock(rememberCodeText(block), block.language)
         is MarkdownBlock.HorizontalRule -> MarkdownHorizontalRule()
-        is MarkdownBlock.Blockquote    -> MarkdownBlockquote(block.content)
+        is MarkdownBlock.Blockquote    -> if (part.role == FormRole.IntroBand) MarkdownIntroBand(block.content) else MarkdownBlockquote(block.content)
         is MarkdownBlock.Table         -> MarkdownTable(block.headers, block.rows)
     }
 }
@@ -312,14 +335,26 @@ internal fun MarkdownHeading(block: MarkdownBlock.Heading, boxHead: FormBoxKind?
     MarkdownHeadingText(block.level, rememberInline(block.text), boxHead = boxHead)
 }
 
+/** 見出しの字の後ろの「自分の言葉」の札（→ features/note_typesetting.md §5.10）。[Hidden] は札の幅だけ空ける（見開きで、前のページから続く見出しの続き）。 */
+internal enum class OwnWords { None, Shown, Hidden }
+
 /**
  * 見出しの文字。見開きは割った切れ端（[text] の一部）をこれで描く。
  * 文字より上に積む高さ（上の余白・線・線の下の間）は、見開きの計測が [MarkdownBodyStyle.headingSpaceAbovePx] で同じだけ足す。
  * [boxHead] があれば箱の頭の見出しで、箱の上の余白が見出しの上の余白の代わりになるので、上の余白と線を付けず字を箱の色にする
  * （見開きの計測も上に何も足さない）。
+ * [ownWords] が [OwnWords.None] でなければ、字の後ろに自分の言葉の札を置き、字は札と間を引いた幅で組む（見開きの計測も同じ幅で測る）。
+ * [door] なら読書ノートの章の扉で、段に関わらず藍の短い線と線の段の上の余白を付ける（見開きの計測も同じ高さを足す）。
  */
 @Composable
-internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Modifier = Modifier, boxHead: FormBoxKind? = null) {
+internal fun MarkdownHeadingText(
+    level: Int,
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    boxHead: FormBoxKind? = null,
+    ownWords: OwnWords = OwnWords.None,
+    door: Boolean = false
+) {
     if (boxHead != null) {
         Text(
             text = text,
@@ -329,8 +364,8 @@ internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Mo
         )
         return
     }
-    Column(modifier = modifier.padding(top = MarkdownBodyStyle.headingTopPadding(level))) {
-        if (MarkdownBodyStyle.hasHeadingMark(level)) {
+    Column(modifier = modifier.padding(top = MarkdownBodyStyle.headingTopPadding(level, door))) {
+        if (MarkdownBodyStyle.hasHeadingMark(level, door)) {
             // 線は飾りなので、読み上げと選択のコピーに入れない（Box は文字を持たない）。
             Box(
                 modifier = Modifier
@@ -339,12 +374,69 @@ internal fun MarkdownHeadingText(level: Int, text: AnnotatedString, modifier: Mo
             )
             Spacer(modifier = Modifier.height(MarkdownBodyStyle.HeadingMarkGap))
         }
-        Text(
-            text = text,
-            color = if (level >= 5) OnSurfaceMuted else OnSurface,
-            style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level))
-        )
+        val style = LocalTextStyle.current.merge(MarkdownBodyStyle.heading(level))
+        val color = if (level >= 5) OnSurfaceMuted else OnSurface
+        if (ownWords == OwnWords.None) {
+            Text(text = text, color = color, style = style)
+        } else {
+            Row {
+                Text(text = text, color = color, style = style, modifier = Modifier.weight(1f, fill = false))
+                Spacer(modifier = Modifier.width(MarkdownBodyStyle.OwnWordsChipGap))
+                OwnWordsChip(lineHeight = style.lineHeight, visible = ownWords == OwnWords.Shown)
+            }
+        }
     }
+}
+
+/**
+ * 自分の言葉の札。見出しの最初の行の高さの中ほどに置き、見出しの高さを変えない。**札はノートの字ではない**ので選べない。
+ * 幅は見開きの計測（[ownWordsChipWidthPx]）と同じく、字の幅と左右の余白（片側ずつ画素へ丸める）。
+ */
+@Composable
+private fun OwnWordsChip(lineHeight: TextUnit, visible: Boolean) {
+    val line = with(LocalDensity.current) { lineHeight.toDp() }
+    DisableSelection {
+        Box(
+            modifier = Modifier.height(line).then(if (visible) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = MarkdownBodyStyle.OWN_WORDS_LABEL,
+                color = OnSurfaceMuted,
+                style = LocalTextStyle.current.merge(MarkdownBodyStyle.OwnWordsChip),
+                maxLines = 1,
+                modifier = Modifier
+                    .border(1.dp, ChatDivider, RoundedCornerShape(percent = 50))
+                    .padding(
+                        horizontal = MarkdownBodyStyle.OwnWordsChipPaddingHorizontal,
+                        vertical = MarkdownBodyStyle.OwnWordsChipPaddingVertical
+                    )
+            )
+        }
+    }
+}
+
+/** 要点カードの番号の札の幅の画素（→ [MarkdownBodyStyle.pointBadgeWidthPx]）。描画と見開きの計測が同じ式で求める。 */
+internal fun pointBadgeWidthPx(measurer: TextMeasurer, baseStyle: TextStyle, density: Density, itemCount: Int): Int {
+    val widest = measurer.measure(
+        AnnotatedString(itemCount.coerceAtLeast(1).toString()),
+        baseStyle.merge(MarkdownBodyStyle.PointBadgeText),
+        maxLines = 1,
+        softWrap = false,
+        density = density
+    ).size.width
+    return MarkdownBodyStyle.pointBadgeWidthPx(widest, density)
+}
+
+/** 自分の言葉の札の幅の画素（描く側の `OwnWordsChip` と同じ）。見開きの計測は見出しの字の幅からこれと間を引く。 */
+internal fun ownWordsChipWidthPx(measurer: TextMeasurer, baseStyle: TextStyle, density: Density): Int {
+    val label = measurer.measure(
+        AnnotatedString(MarkdownBodyStyle.OWN_WORDS_LABEL),
+        baseStyle.merge(MarkdownBodyStyle.OwnWordsChip),
+        maxLines = 1,
+        density = density
+    ).size.width
+    return label + with(density) { MarkdownBodyStyle.OwnWordsChipPaddingHorizontal.roundToPx() * 2 }
 }
 
 /**
@@ -424,6 +516,7 @@ internal fun FormBoxSlice(kind: FormBoxKind, top: Boolean, bottom: Boolean, fill
 internal fun formBoxTone(kind: FormBoxKind): FormBoxTone = when (kind) {
     FormBoxKind.Purpose -> FormBoxes.purpose
     FormBoxKind.Caution -> FormBoxes.caution
+    FormBoxKind.Info -> FormBoxes.info
 }
 
 @Composable
@@ -506,6 +599,44 @@ internal fun QuoteFrame(showMark: Boolean = true, content: @Composable ColumnSco
     )
 }
 
+/**
+ * 紹介文の帯（→ features/note_typesetting.md §5.10）。コールアウトの題を大きな太字、中身を引用の書式で、深い藍の上に白の字で組む。
+ * 頭の言葉（「引用」）は出さない。中身は段落と箇条だけ（→ `placeIntroBand`）。見開きの計測（`measureIntroBand`）は同じ並べ方で測る。
+ */
+@Composable
+internal fun MarkdownIntroBand(content: QuoteContent) {
+    val ink = OnIntroBand
+    IntroBandFrame {
+        content.callout?.title?.takeIf { it.isNotBlank() }?.let { IntroBandTitleText(rememberInline(it)) }
+        content.blocks.forEach { block ->
+            when (block) {
+                is MarkdownBlock.Paragraph -> MarkdownQuoteLines(block.text.lines().map { rememberInline(it) }, pull = false, ink = ink)
+                is MarkdownBlock.ListBlock -> MarkdownList(block.items, quoted = true, ink = ink)
+                else -> Unit
+            }
+        }
+    }
+}
+
+/** 紹介文の帯の面。見開きは割った切れ端をこれで囲む（ページの境目では各片をそれぞれ帯で描く）。 */
+@Composable
+internal fun IntroBandFrame(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(IntroBand, RoundedCornerShape(MarkdownBodyStyle.IntroBandCorner))
+            .padding(horizontal = MarkdownBodyStyle.IntroBandPaddingHorizontal, vertical = MarkdownBodyStyle.IntroBandPaddingVertical),
+        verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing),
+        content = content
+    )
+}
+
+/** 紹介文の帯の題。 */
+@Composable
+internal fun IntroBandTitleText(text: AnnotatedString) {
+    Text(text = text, color = OnIntroBand, style = LocalTextStyle.current.merge(MarkdownBodyStyle.IntroBandTitle))
+}
+
 /** 引用の中の1ブロック。段落は行ごとに、リストは引用の文字で描く。[pull] なら面を敷かない引用の行の書式で描く。 */
 @Composable
 private fun MarkdownQuoteChild(block: MarkdownBlock, pull: Boolean) {
@@ -522,11 +653,14 @@ private fun MarkdownQuoteChild(block: MarkdownBlock, pull: Boolean) {
     }
 }
 
-/** 引用の中の行。**1行ずつ別の文字として描く**（照らし直しの文字は行の間に何も挟まない → `MemoPassages`）。見開きは割った切れ端の行をこれで描く。 */
+/**
+ * 引用の中の行。**1行ずつ別の文字として描く**（照らし直しの文字は行の間に何も挟まない → `MemoPassages`）。見開きは割った切れ端の行をこれで描く。
+ * [ink] があれば字をその色で描く（紹介文の帯）。
+ */
 @Composable
-internal fun MarkdownQuoteLines(lines: List<AnnotatedString>, pull: Boolean) {
+internal fun MarkdownQuoteLines(lines: List<AnnotatedString>, pull: Boolean, ink: Color? = null) {
     val style = LocalTextStyle.current.merge(quoteLineStyle(pull))
-    val color = if (pull) OnSurface else OnSurfaceSubtle
+    val color = ink ?: if (pull) OnSurface else OnSurfaceSubtle
     Column {
         lines.forEach { line -> Text(text = line, color = color, style = style) }
     }
@@ -679,10 +813,10 @@ internal fun MarkdownParagraphText(text: AnnotatedString, lead: Boolean = false)
     )
 }
 
-/** [quoted] なら引用の中のリストで、文字を引用の書式と色で描く。 */
+/** [quoted] なら引用の中のリストで、文字を引用の書式と色で描く。[look] は型の部品の組み方で、字の書式を変えないもの。 */
 @Composable
-internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false) {
-    MarkdownListRows(items.map { MarkdownListRow(it, rememberInline(it.text), showMarker = true) }, quoted)
+internal fun MarkdownList(items: List<ListItem>, quoted: Boolean = false, look: ListLook = ListLook.Plain, ink: Color? = null) {
+    MarkdownListRows(items.mapIndexed { i, item -> MarkdownListRow(item, rememberInline(item.text), showMarker = true, ordinal = i) }, quoted, look, ink)
 }
 
 /** 用語集（→ [glossaryText]）。項目ごとに語の行と説明の行を組み、点は付けない。 */
@@ -695,23 +829,93 @@ internal fun MarkdownGlossary(items: List<ListItem>, role: FormRole.Glossary) {
             val split = role.splits[i]
             MarkdownListRow(item, remember(text, split, accent) { glossaryText(text, split, accent) }, showMarker = true)
         },
-        glossary = true
+        look = ListLook.Glossary
     )
 }
 
-/** リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。 */
-internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean)
-
-/** [glossary] なら用語集で、記号を置かず、項目の間を [MarkdownBodyStyle.GlossaryItemSpacing] だけ空ける（見開きの計測も同じ）。 */
+/** 情報カードの行（→ [infoRowText]）。項目ごとに1行で、行の間に罫を引き、点は付けない。 */
 @Composable
-internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = false, glossary: Boolean = false) {
+internal fun MarkdownInfoRows(items: List<ListItem>, role: FormRole.InfoRows) {
+    val colors = InfoRowColors(FormBoxes.info.title, FormBoxes.status.title, FormBoxes.status.surface)
+    MarkdownListRows(
+        items.mapIndexed { i, item ->
+            val text = rememberInline(item.text)
+            val split = role.splits[i]
+            MarkdownListRow(item, remember(text, split, colors) { infoRowText(text, split, colors) }, showMarker = true)
+        },
+        look = ListLook.Info
+    )
+}
+
+/**
+ * 箇条の組み方（→ features/note_typesetting.md §5.10）。[Plain] のほかは型の部品で、点を置かない。
+ * 見開きの計測（`measureSpreadBlock`）は、組み方ごとに描画と同じ書式と項目の間で測る。
+ */
+internal enum class ListLook {
+    Plain,
+
+    /** 用語集。項目の間は [MarkdownBodyStyle.GlossaryItemSpacing]。 */
+    Glossary,
+
+    /** 情報カードの行。項目の間は間・罫・間（[MarkdownBodyStyle.InfoRowGap]・[MarkdownBodyStyle.InfoRowRule]）。 */
+    Info,
+
+    /** 要点カード。項目の間は [MarkdownBodyStyle.PointCardSpacing]。 */
+    Points,
+
+    /** 関連の札。項目の間は [MarkdownBodyStyle.RelatedChipSpacing]。 */
+    Related
+}
+
+/**
+ * リストの1項目の描き方。[showMarker] が false なら記号の幅だけ空ける（見開きで、前のページから続く項目の続き）。
+ * [ordinal] は箇条の中の何番目の項目か（0起点）で、要点カードの番号に使う。見開きの切れ端でも箇条の中の番号のまま渡す。
+ */
+internal data class MarkdownListRow(val item: ListItem, val text: AnnotatedString, val showMarker: Boolean, val ordinal: Int = 0)
+
+/** [look] が型の部品なら、記号を置かずその組み方で並べる（→ [ListLook]。見開きの計測も同じ）。[ink] があれば字と点をその色で描く（紹介文の帯）。 */
+@Composable
+internal fun MarkdownListRows(
+    rows: List<MarkdownListRow>,
+    quoted: Boolean = false,
+    look: ListLook = ListLook.Plain,
+    ink: Color? = null,
+    // 箇条の項目の数。要点カードの札の幅を決める。見開きの切れ端では、切れ端の行ではなく箇条全体の数を渡す。
+    itemCount: Int = rows.size
+) {
     val style = LocalTextStyle.current.merge(listTextStyle(quoted))
-    val textColor = if (quoted) OnSurfaceSubtle else OnSurface
-    if (glossary) {
-        Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.GlossaryItemSpacing)) {
-            rows.forEach { row -> Text(text = row.text, color = textColor, style = style) }
+    val textColor = ink ?: if (quoted) OnSurfaceSubtle else OnSurface
+    when (look) {
+        ListLook.Plain -> Unit
+        ListLook.Glossary -> {
+            Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.GlossaryItemSpacing)) {
+                rows.forEach { row -> Text(text = row.text, color = textColor, style = style) }
+            }
+            return
         }
-        return
+        ListLook.Info -> {
+            val infoStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.InfoRow)
+            val rule = ChatDivider
+            Column {
+                rows.forEachIndexed { i, row ->
+                    if (i > 0) {
+                        Spacer(modifier = Modifier.height(MarkdownBodyStyle.InfoRowGap))
+                        HorizontalDivider(thickness = MarkdownBodyStyle.InfoRowRule, color = rule)
+                        Spacer(modifier = Modifier.height(MarkdownBodyStyle.InfoRowGap))
+                    }
+                    Text(text = row.text, color = OnSurface, style = infoStyle)
+                }
+            }
+            return
+        }
+        ListLook.Points -> {
+            PointCards(rows, style, itemCount)
+            return
+        }
+        ListLook.Related -> {
+            RelatedChips(rows)
+            return
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.ListItemSpacing)) {
         rows.forEach { row ->
@@ -755,6 +959,80 @@ internal fun MarkdownListRows(rows: List<MarkdownListRow>, quoted: Boolean = fal
                     textDecoration = if (checked == true) TextDecoration.LineThrough else TextDecoration.None,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 要点カード（→ features/note_typesetting.md §5.10）。項目ごとに藍の淡い面を敷き、頭に番号の札を置く。
+ * **カードは上下の余白を持たない**（→ 同 判断23）。面は項目の字の行の高さで描き、札は最初の行の中ほどに置く。
+ * **番号は描くだけで、ノートの字ではない**（書き手は点の箇条で書いた）。選択のコピーと読み上げに入れない。
+ */
+@Composable
+private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle, itemCount: Int) {
+    val surface = PointCard
+    val badge = ReadingAccent
+    val badgeStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.PointBadgeText).merge(
+        TextStyle(lineHeight = style.lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    )
+    val measurer = rememberTextMeasurer()
+    val baseStyle = LocalTextStyle.current
+    val density = LocalDensity.current
+    val badgeWidth = remember(itemCount, baseStyle, density) {
+        with(density) { pointBadgeWidthPx(measurer, baseStyle, density, itemCount).toDp() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.PointCardSpacing)) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(surface, RoundedCornerShape(MarkdownBodyStyle.PointCardCorner))
+                    .padding(horizontal = MarkdownBodyStyle.PointCardPaddingHorizontal)
+            ) {
+                DisableSelection {
+                    Box(
+                        modifier = Modifier
+                            .width(badgeWidth)
+                            .clearAndSetSemantics { }
+                            .then(if (row.showMarker) Modifier else Modifier.alpha(0f))
+                            .drawBehind {
+                                val side = MarkdownBodyStyle.PointBadgeSize.toPx().coerceAtMost(size.height)
+                                drawRoundRect(
+                                    color = badge,
+                                    topLeft = Offset(0f, (size.height - side) / 2),
+                                    size = Size(size.width, side),
+                                    cornerRadius = CornerRadius(MarkdownBodyStyle.PointBadgeCorner.toPx())
+                                )
+                            },
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Text(text = (row.ordinal + 1).toString(), color = OnPointBadge, style = badgeStyle, maxLines = 1, softWrap = false)
+                    }
+                }
+                Spacer(modifier = Modifier.width(MarkdownBodyStyle.PointBadgeGap))
+                Text(text = row.text, color = OnSurface, style = style, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * 関連の札（→ features/note_typesetting.md §5.10）。項目ごとに字の幅だけの丸い札にし、1つずつ行を改める。
+ * 札は上下の余白を持たず、高さは字の行の高さ（→ 同 判断23）。リンクは字の中の藍のまま押せる。
+ */
+@Composable
+private fun RelatedChips(rows: List<MarkdownListRow>) {
+    val chip = ReadingChip
+    val style = LocalTextStyle.current.merge(MarkdownBodyStyle.RelatedChip)
+    Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.RelatedChipSpacing)) {
+        rows.forEach { row ->
+            Box(
+                modifier = Modifier
+                    .background(chip, RoundedCornerShape(MarkdownBodyStyle.RelatedChipCorner))
+                    .padding(horizontal = MarkdownBodyStyle.RelatedChipPaddingHorizontal)
+            ) {
+                Text(text = row.text, color = OnSurface, style = style)
             }
         }
     }

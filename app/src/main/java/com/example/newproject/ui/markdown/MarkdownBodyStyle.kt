@@ -4,9 +4,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.newproject.domain.FormBoxKind
 import com.example.newproject.domain.FormPart
@@ -70,10 +72,10 @@ internal object MarkdownBodyStyle {
         )
     }
 
-    fun headingTopPadding(level: Int): Dp = if (hasHeadingMark(level)) 18.dp else 10.dp
+    fun headingTopPadding(level: Int, door: Boolean = false): Dp = if (hasHeadingMark(level, door)) 18.dp else 10.dp
 
-    /** H1・H2 の上に、藍の短い線を置く。 */
-    fun hasHeadingMark(level: Int): Boolean = level <= 2
+    /** H1・H2 の上に、藍の短い線を置く。[door] なら読書ノートの章の扉で、段に関わらず線を置く（→ features/note_typesetting.md §5.10）。 */
+    fun hasHeadingMark(level: Int, door: Boolean = false): Boolean = level <= 2 || door
     val HeadingMarkWidth: Dp = 22.dp
     val HeadingMarkHeight: Dp = 2.dp
     val HeadingMarkGap: Dp = 10.dp
@@ -83,9 +85,9 @@ internal object MarkdownBodyStyle {
      * 描画（[MarkdownHeadingText]）は同じ部品を同じ順に積むので、ここを変えずに描画だけを変えると切れ端の高さが計測とずれる。
      * **描画と同じく部品を1つずつ画素へ丸めてから足す**（`padding`・`size`・`Spacer` はそれぞれ丸める。足してから丸めると、端数の密度で1画素ずれる）。
      */
-    fun headingSpaceAbovePx(level: Int, density: Density): Int = with(density) {
-        headingTopPadding(level).roundToPx() +
-            if (hasHeadingMark(level)) HeadingMarkHeight.roundToPx() + HeadingMarkGap.roundToPx() else 0
+    fun headingSpaceAbovePx(level: Int, density: Density, door: Boolean = false): Int = with(density) {
+        headingTopPadding(level, door).roundToPx() +
+            if (hasHeadingMark(level, door)) HeadingMarkHeight.roundToPx() + HeadingMarkGap.roundToPx() else 0
     }
 
     /** コードの枠の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
@@ -206,11 +208,13 @@ internal object MarkdownBodyStyle {
     fun formBoxPaddingVertical(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 14.dp
         FormBoxKind.Caution -> 16.dp
+        FormBoxKind.Info -> 12.dp
     }
 
     fun formBoxPaddingHorizontal(kind: FormBoxKind): Dp = when (kind) {
         FormBoxKind.Purpose -> 16.dp
         FormBoxKind.Caution -> 14.dp
+        FormBoxKind.Info -> 16.dp
     }
 
     /** 箱の中の字の幅。描画（左右の `padding`）と同じく片側ずつ画素へ丸めて引く。 */
@@ -233,6 +237,94 @@ internal object MarkdownBodyStyle {
     val GlossaryTermSize = 14.sp
     val GlossaryTermLineHeight = 22.sp
     val GlossaryItemSpacing: Dp = 10.dp
+
+    /**
+     * 情報カードの行（読書ノートの概要 → features/note_typesetting.md §5.10）。項目名と区切りは小さな字、値は行の字の大きさ。
+     * 字を変えないので、選択のコピーと見開きの割り方は今の箇条と同じに数える（→ [infoRowText]）。
+     * 行の間は間・罫・間で、見開きの計測は項目の間としてこの3つを1つずつ画素へ丸めて足す。
+     */
+    val InfoRow = TextStyle(fontSize = 14.sp, lineHeight = 24.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val InfoKeySize = 12.sp
+    val InfoStatusSize = 12.sp
+    val InfoRowGap: Dp = 8.dp
+    val InfoRowRule: Dp = 1.dp
+
+    /**
+     * 要点カード（読書ノートの要点メモ → features/note_typesetting.md §5.10）。項目ごとのカードで、字は本文の書式。
+     * **カードは上下の余白を持たない**（→ 同 判断23）。面は字の行の高さで描き、見開きの計測は今の箇条と同じ形で、
+     * 記号の幅（左の余白・札・札と字の間）と右の余白を引いた幅で測り、項目の間を [PointCardSpacing] で数える。
+     */
+    val PointCardPaddingHorizontal: Dp = 12.dp
+    val PointCardCorner: Dp = 10.dp
+    val PointCardSpacing: Dp = 8.dp
+    val PointBadgeSize: Dp = 22.dp
+    val PointBadgePaddingHorizontal: Dp = 5.dp
+    val PointBadgeCorner: Dp = 6.dp
+    val PointBadgeGap: Dp = 12.dp
+    val PointBadgeText = TextStyle(
+        fontSize = 12.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+
+    /**
+     * 関連の札（読書ノートの関連 → features/note_typesetting.md §5.10）。項目ごとの丸い札で、面はタグの札と同じ。
+     * 要点カードと同じく上下の余白を持たず（→ 同 判断23）、札の高さは字の行の高さ。角は1行の札が丸くなる半分。
+     */
+    val RelatedChip = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 28.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+    val RelatedChipCorner: Dp = 14.dp
+    val RelatedChipPaddingHorizontal: Dp = 12.dp
+    val RelatedChipSpacing: Dp = 8.dp
+
+    /**
+     * 自分の言葉の札（読書ノートのコメントの見出し → features/note_typesetting.md §5.10）。見出しの字の後ろに置き、細い縁を引く。
+     * 見出しの字は札と間を引いた幅で組む。見開きの計測は [ownWordsChipWidthPx] と間を引いた幅で測る。
+     */
+    val OwnWordsChip = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineBreak = LineBreak.Simple)
+    val OwnWordsChipPaddingHorizontal: Dp = 8.dp
+    val OwnWordsChipPaddingVertical: Dp = 2.dp
+    val OwnWordsChipGap: Dp = 10.dp
+    const val OWN_WORDS_LABEL = "自分の言葉"
+
+    /**
+     * 紹介文の帯（読書ノートの紹介文の引用 → features/note_typesetting.md §5.10）。深い藍の帯に白の字で、題を大きな太字、中身を引用の書式で組む。
+     * 列の幅に置き、紙の端まで渡さない（→ 同 判断22）。見開きの計測は、左右の余白を片側ずつ丸めて引いた幅で中身を測り、上下の余白を切れ端ごとに足す。
+     */
+    val IntroBandTitle = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+        lineBreak = LineBreak.Simple
+    )
+    val IntroBandPaddingHorizontal: Dp = 22.dp
+    val IntroBandPaddingVertical: Dp = 18.dp
+    val IntroBandCorner: Dp = 10.dp
+
+    /** 要点カードの字の幅。描画（左右の `padding`・札の幅・間の `Spacer`）と同じく1つずつ画素へ丸めて引く。[badgeWidthPx] は [pointBadgeWidthPx]。 */
+    fun pointCardTextWidthPx(widthPx: Int, badgeWidthPx: Int, density: Density): Int = widthPx - with(density) {
+        PointCardPaddingHorizontal.roundToPx() * 2 + badgeWidthPx + PointBadgeGap.roundToPx()
+    }
+
+    /**
+     * 要点カードの番号の札の幅。**箇条でいちばん大きな番号（項目の数）の字の幅で、全部の項目をそろえる** — 字の頭がそろい、
+     * 描画と見開きの計測が1つの値で合う。最小は [PointBadgeSize]、字が大きければ字の幅と左右の余白（片側ずつ画素へ丸める）。
+     * 文字の倍率を上げても桁が増えても、番号は札の中で1行に収まる。
+     */
+    fun pointBadgeWidthPx(widestNumberPx: Int, density: Density): Int = with(density) {
+        maxOf(PointBadgeSize.roundToPx(), widestNumberPx + PointBadgePaddingHorizontal.roundToPx() * 2)
+    }
+
+    /** 読書ノートの章・部と小見出しの番号の字の大きさ（見出しの字に対する倍率。等幅・藍 → [headingNumberText]）。 */
+    val HeadingNumberScale = 0.8.em
 
     /** 題の頭の採番の字の大きさ（等幅・藍 → [numberedTitleText]）。行の高さは題の書式のまま。 */
     val TitleNumberSize = 11.sp

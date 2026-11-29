@@ -2,6 +2,7 @@ package com.example.newproject.ui.markdown
 
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.listMarkerText
 import com.example.newproject.domain.markdown.sourceText
+import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.screen.QuoteChildLayout
 import com.example.newproject.ui.screen.listSpreadBlock
 import com.example.newproject.ui.screen.quoteChildSlice
@@ -53,8 +55,15 @@ internal data class MeasuredSpreadBlock(val spread: SpreadBlock, val render: Spr
 internal sealed interface SpreadBlockRender {
     /** [lead] ならリード文（→ [isLeadParagraph]）。 */
     data class Paragraph(val text: AnnotatedString, val lead: Boolean = false) : SpreadBlockRender
-    /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。 */
-    data class Heading(val level: Int, val text: AnnotatedString, val boxHead: FormBoxKind? = null) : SpreadBlockRender
+    /** [boxHead] があれば、その箱の頭の見出し（→ [MarkdownHeadingText]）。[ownWords] なら字の後ろに自分の言葉の札を置く。 */
+    data class Heading(
+        val level: Int,
+        val text: AnnotatedString,
+        val boxHead: FormBoxKind? = null,
+        val ownWords: Boolean = false,
+        /** 章の扉（→ [MarkdownHeadingText] の `door`）。 */
+        val door: Boolean = false
+    ) : SpreadBlockRender
 
     /** 頭の小さな言葉として組む見出し（→ [MarkdownHeadLabel]）。[topPadding] は切れ端ごとに上に空ける余白。 */
     data class HeadLabel(val text: AnnotatedString, val kind: FormBoxKind?, val topPadding: Dp = 0.dp) : SpreadBlockRender
@@ -71,15 +80,23 @@ internal sealed interface SpreadBlockRender {
         val texts: List<AnnotatedString>,
         val offsets: List<Int>,
         val quoted: Boolean = false,
-        /** 用語集（→ [glossaryText]）。[texts] は語と説明を組み分けた文字で、記号を置かない。 */
-        val glossary: Boolean = false
+        /** 型の部品の組み方（→ [ListLook]）。部品なら [texts] は部品の書式を付けた文字で、記号を置かない。 */
+        val look: ListLook = ListLook.Plain,
+        /** 紹介文の帯の中の箇条で、帯の字の色で描く。 */
+        val band: Boolean = false
     ) : SpreadBlockRender
 
-    /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。 */
-    data class QuoteLines(val lines: List<AnnotatedString>, val offsets: List<Int>, val pull: Boolean = false) : SpreadBlockRender
+    /** 引用の中の行（1行ずつ別の文字）。[offsets] は行の文字がブロックの中で始まる位置。[band] なら紹介文の帯の中の行。 */
+    data class QuoteLines(val lines: List<AnnotatedString>, val offsets: List<Int>, val pull: Boolean = false, val band: Boolean = false) : SpreadBlockRender
 
-    /** 引用。子（コールアウトの頭と中のブロック）を測ったものと、子が引用の単位のどこを占めるか（→ [quoteSpreadBlock]）。 */
-    data class Quote(val children: List<Pair<MeasuredSpreadBlock, QuoteChildLayout>>, val face: CalloutFace? = null) : SpreadBlockRender
+    /**
+     * 引用。子（コールアウトの頭と中のブロック）を測ったものと、子が引用の単位のどこを占めるか（→ [quoteSpreadBlock]）。
+     * [band] なら紹介文の帯で、切れ端ごとに帯の面で囲む。
+     */
+    data class Quote(val children: List<Pair<MeasuredSpreadBlock, QuoteChildLayout>>, val face: CalloutFace? = null, val band: Boolean = false) : SpreadBlockRender
+
+    /** 紹介文の帯の題（→ [IntroBandTitleText]）。 */
+    data class BandTitle(val text: AnnotatedString) : SpreadBlockRender
 
     /** コールアウトの頭。位置は題の文字で数える。 */
     data class CalloutHeader(val label: CalloutLabel, val title: AnnotatedString, val face: CalloutFace? = null) : SpreadBlockRender
@@ -107,6 +124,8 @@ internal class SpreadMeasureInputs(
     val headingAccessoryPx: Int,
     val colors: InlineMarkdownColors,
     val linkTaps: NoteLinkTaps?,
+    /** 情報カードの文字の色。見開きは計測で作った文字をそのまま描くので、描く色を渡す。 */
+    val infoColors: InfoRowColors = InfoRowColors.Unspecified,
     val imageHeightPx: (MarkdownBlock.Image) -> Float
 )
 
@@ -128,13 +147,28 @@ internal fun measureSpreadBlock(
     val measured = if (block is MarkdownBlock.Heading && box != null && (role == FormRole.BoxLabel || role == FormRole.BoxHeading)) {
         measureBoxHead(block, role, box.kind, inputs, widthPx)
     } else if (block is MarkdownBlock.Heading && role is FormRole.TitleNumber) {
-        measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link), inputs, widthPx, inputs.headingAccessoryPx)
+        measureHeading(block.level, numberedTitleText(inputs.inline(block.text), role.prefixLength, inputs.colors.link, role.start), inputs, widthPx, inputs.headingAccessoryPx)
+    } else if (block is MarkdownBlock.Heading && role is FormRole.HeadingNumber) {
+        val text = headingNumberText(inputs.inline(block.text), role, inputs.colors.link, inputs.colors.strikethrough)
+        measureHeading(block.level, text, inputs, widthPx, inputs.headingAccessoryPx, door = role.door)
+    } else if (block is MarkdownBlock.Blockquote && role == FormRole.IntroBand) {
+        measureIntroBand(block, inputs, widthPx)
+    } else if (block is MarkdownBlock.Heading && role == FormRole.OwnWordsHeading) {
+        val chip = ownWordsChipWidthPx(inputs.measurer, inputs.baseStyle, inputs.density) + inputs.px(MarkdownBodyStyle.OwnWordsChipGap).toInt()
+        val heading = measureHeading(block.level, inputs.inline(block.text), inputs, widthPx - chip, inputs.headingAccessoryPx)
+        heading.copy(render = (heading.render as SpreadBlockRender.Heading).copy(ownWords = true))
     } else if (block is MarkdownBlock.Heading && role == FormRole.LevelLabel) {
         measureHeadLabel(block, kind = null, MarkdownBodyStyle.headingTopPadding(block.level), inputs, widthPx)
     } else if (block is MarkdownBlock.Paragraph && role == FormRole.LevelChip) {
         measureLevelChip(block, inputs, widthPx)
     } else if (block is MarkdownBlock.ListBlock && role is FormRole.Glossary) {
         measureGlossary(block, role, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role is FormRole.InfoRows) {
+        measureInfoRows(block, role, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role == FormRole.PointCards) {
+        measurePointCards(block, inputs, widthPx)
+    } else if (block is MarkdownBlock.ListBlock && role == FormRole.RelatedChips) {
+        measureRelatedChips(block, inputs, widthPx)
     } else {
         measureBlock(block, inputs, widthPx, inputs.headingAccessoryPx, quoted = false, lead = lead)
     }
@@ -156,9 +190,88 @@ private fun measureGlossary(block: MarkdownBlock.ListBlock, role: FormRole.Gloss
         val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, widthPx).spreadLines(offsets[i]) }
         MeasuredSpreadBlock(
             listSpreadBlock(itemLines, px(MarkdownBodyStyle.GlossaryItemSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
-            SpreadBlockRender.ListItems(block.items, texts, offsets, glossary = true)
+            SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Glossary)
         )
     }
+
+/**
+ * 情報カードの行を測る（描く側の [MarkdownInfoRows] と同じ文字と書式）。記号の幅と間を引かず、項目の間を間・罫・間の画素で数える。
+ * **作った文字は見開きの描画がそのまま描く**ので、色も [SpreadMeasureInputs.infoColors] で付けて作る。
+ */
+private fun measureInfoRows(block: MarkdownBlock.ListBlock, role: FormRole.InfoRows, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock =
+    with(inputs) {
+        val texts = block.items.mapIndexed { i, item ->
+            infoRowText(inline(item.text), role.splits[i], infoColors)
+        }
+        val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+        val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.InfoRow, widthPx).spreadLines(offsets[i]) }
+        val spacing = px(MarkdownBodyStyle.InfoRowGap) * 2 + px(MarkdownBodyStyle.InfoRowRule)
+        MeasuredSpreadBlock(
+            listSpreadBlock(itemLines, spacing, (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+            SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Info)
+        )
+    }
+
+/**
+ * 要点カードを測る（描く側の `PointCards` と同じ）。字は本文の書式で、カードの左右の余白・札・札と字の間を引いた幅で測り、項目の間をカードの間で数える。
+ * カードは上下の余白を持たないので（→ features/note_typesetting.md 判断23）、項目の途中で割れても切れ端の端に何も足さない。
+ */
+private fun measurePointCards(block: MarkdownBlock.ListBlock, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val texts = block.items.map { inline(it.text) }
+    val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+    val width = MarkdownBodyStyle.pointCardTextWidthPx(widthPx, pointBadgeWidthPx(measurer, baseStyle, density, block.items.size), density)
+    val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.Paragraph, width).spreadLines(offsets[i]) }
+    MeasuredSpreadBlock(
+        listSpreadBlock(itemLines, px(MarkdownBodyStyle.PointCardSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+        SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Points)
+    )
+}
+
+/** 関連の札を測る（描く側の `RelatedChips` と同じ）。字は札の左右の余白を片側ずつ丸めて引いた幅で測り、項目の間を札の間で数える。 */
+private fun measureRelatedChips(block: MarkdownBlock.ListBlock, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val texts = block.items.map { inline(it.text) }
+    val offsets = texts.runningFold(0) { offset, text -> offset + text.length + 1 }.dropLast(1)
+    val width = widthPx - px(MarkdownBodyStyle.RelatedChipPaddingHorizontal).toInt() * 2
+    val itemLines = texts.mapIndexed { i, text -> measure(text, MarkdownBodyStyle.RelatedChip, width).spreadLines(offsets[i]) }
+    MeasuredSpreadBlock(
+        listSpreadBlock(itemLines, px(MarkdownBodyStyle.RelatedChipSpacing), (offsets.lastOrNull() ?: 0) + (texts.lastOrNull()?.length ?: 0)),
+        SpreadBlockRender.ListItems(block.items, texts, offsets, look = ListLook.Related)
+    )
+}
+
+/**
+ * 紹介文の帯を測る（描く側の [MarkdownIntroBand] と同じ並べ方）。題は帯の題の書式、中身は引用の書式（面を敷かない引用の行ではなく、コールアウトの中身と同じ）で、
+ * 帯の左右の余白を片側ずつ丸めて引いた幅で測る。上下の余白は切れ端ごとに足す（各片をそれぞれ帯で描く）。
+ */
+private fun measureIntroBand(block: MarkdownBlock.Blockquote, inputs: SpreadMeasureInputs, widthPx: Int): MeasuredSpreadBlock = with(inputs) {
+    val inner = widthPx - px(MarkdownBodyStyle.IntroBandPaddingHorizontal).toInt() * 2
+    val children = buildList {
+        block.content.callout?.title?.takeIf { it.isNotBlank() }?.let { title ->
+            val text = inline(title)
+            add(MeasuredSpreadBlock(SpreadBlock.Lines(measure(text, MarkdownBodyStyle.IntroBandTitle, inner).spreadLines(0), text.length), SpreadBlockRender.BandTitle(text)))
+        }
+        block.content.blocks.forEach { child ->
+            val measured = when (child) {
+                is MarkdownBlock.Paragraph -> measureQuoteLines(child.text.lines(), inputs, inner, pull = false)
+                else -> measureBlock(child, inputs, inner, headingAccessoryPx = 0, quoted = true)
+            }
+            add(measured.copy(render = measured.render.inBand()))
+        }
+    }
+    val (spread, layouts) = quoteSpreadBlock(
+        children.map { it.spread },
+        spacing = px(MarkdownBodyStyle.BlockSpacing),
+        padding = px(MarkdownBodyStyle.IntroBandPaddingVertical) * 2
+    )
+    MeasuredSpreadBlock(spread, SpreadBlockRender.Quote(children.zip(layouts), band = true))
+}
+
+/** 帯の中の子を、帯の字の色で描く印を付ける。 */
+private fun SpreadBlockRender.inBand(): SpreadBlockRender = when (this) {
+    is SpreadBlockRender.QuoteLines -> copy(band = true)
+    is SpreadBlockRender.ListItems -> copy(band = true)
+    else -> this
+}
 
 /**
  * 箱の頭の見出しを測る。[role] が頭の小さな言葉なら [MarkdownHeadLabel] の書式で、頭の見出しなら段の書式で（→ [MarkdownHeadingText] の `boxHead`）。
@@ -342,17 +455,24 @@ private fun measureBlock(
 }
 
 /** 見出しを測る（描く側の [MarkdownHeadingText] と同じ）。[text] は描く文字で、型の部品が書式を変えた文字（→ [numberedTitleText]）もそのまま測る。 */
-private fun measureHeading(level: Int, text: AnnotatedString, inputs: SpreadMeasureInputs, widthPx: Int, headingAccessoryPx: Int): MeasuredSpreadBlock =
+private fun measureHeading(
+    level: Int,
+    text: AnnotatedString,
+    inputs: SpreadMeasureInputs,
+    widthPx: Int,
+    headingAccessoryPx: Int,
+    door: Boolean = false
+): MeasuredSpreadBlock =
     with(inputs) {
         val layout = measure(text, MarkdownBodyStyle.heading(level), widthPx - headingAccessoryPx)
         MeasuredSpreadBlock(
             SpreadBlock.Lines(
                 layout.spreadLines(0),
                 text.length,
-                fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(level, density).toFloat(),
+                fragmentPadding = MarkdownBodyStyle.headingSpaceAbovePx(level, density, door).toFloat(),
                 minHeight = if (headingAccessoryPx > 0) px(HeadingAccessoryHeight) else 0f
             ),
-            SpreadBlockRender.Heading(level, text)
+            SpreadBlockRender.Heading(level, text, door = door)
         )
     }
 
@@ -469,11 +589,13 @@ internal fun SpreadSliceView(
         is SpreadBlockRender.Paragraph -> MarkdownParagraphText(render.text.cut(range), render.lead)
 
         is SpreadBlockRender.Heading -> if (headingAccessory == null || slice.charStart > 0) {
-            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead)
+            MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice), door = render.door)
         } else {
             // 印の枠は、印の有無にかかわらず計測と同じ寸法で取る。メモが届いても消えても組み直さずに済む。
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead) }
+                Box(modifier = Modifier.weight(1f)) {
+                    MarkdownHeadingText(render.level, render.text.cut(range), boxHead = render.boxHead, ownWords = render.ownWordsAt(slice), door = render.door)
+                }
                 Box(modifier = Modifier.size(HeadingAccessoryWidth, HeadingAccessoryHeight), contentAlignment = Alignment.Center) {
                     // 脇の印は本文ではないので、選択のコピーに入れない（→ features/margin_quote.md §11）。
                     DisableSelection { headingAccessory(slice.blockIndex) }
@@ -503,11 +625,14 @@ internal fun SpreadSliceView(
                 MarkdownListRow(
                     item = render.items[index],
                     text = render.texts[index].cut(maxOf(slice.charStart, start) - start until minOf(slice.charEnd, end) - start),
-                    showMarker = slice.charStart <= start
+                    showMarker = slice.charStart <= start,
+                    ordinal = index
                 )
             },
             render.quoted,
-            render.glossary
+            render.look,
+            ink = if (render.band) OnIntroBand else null,
+            itemCount = render.items.size
         )
 
         is SpreadBlockRender.QuoteLines -> MarkdownQuoteLines(
@@ -517,15 +642,21 @@ internal fun SpreadSliceView(
                 if (!overlaps(start, end, slice)) return@mapNotNull null
                 render.lines[index].cut(maxOf(slice.charStart, start) - start until minOf(slice.charEnd, end) - start)
             },
-            render.pull
+            render.pull,
+            ink = if (render.band) OnIntroBand else null
         )
 
         // 子の表は行を割らずに組んだので、割らない高さで引き直す（→ quoteChildSlice）。
-        is SpreadBlockRender.Quote -> QuoteOrFaceFrame(render.face, showMark = slice.charStart == 0) {
-            render.children.forEach { (child, layout) ->
-                quoteChildSlice(slice, layout)?.let { SpreadSliceView(child, it, Float.POSITIVE_INFINITY, imageLoader, imageMeasurements, null) }
+        is SpreadBlockRender.Quote -> {
+            val children: @Composable ColumnScope.() -> Unit = {
+                render.children.forEach { (child, layout) ->
+                    quoteChildSlice(slice, layout)?.let { SpreadSliceView(child, it, Float.POSITIVE_INFINITY, imageLoader, imageMeasurements, null) }
+                }
             }
+            if (render.band) IntroBandFrame(children) else QuoteOrFaceFrame(render.face, showMark = slice.charStart == 0, content = children)
         }
+
+        is SpreadBlockRender.BandTitle -> IntroBandTitleText(render.text.cut(range))
 
         is SpreadBlockRender.CalloutHeader -> MarkdownCalloutHeader(render.label, render.title.cut(range), showLabel = slice.unitStart == 0, face = render.face)
 
@@ -574,6 +705,13 @@ internal fun SpreadPageSlice(
     ) {
         SpreadSliceView(measured, slice, fitHeightPx, imageLoader, imageMeasurements, headingAccessory)
     }
+}
+
+/** 自分の言葉の札の出し方。前のページから続く見出しの続きでは、札の幅だけ空けて字の折り返しを計測とそろえる。 */
+private fun SpreadBlockRender.Heading.ownWordsAt(slice: SpreadSlice): OwnWords = when {
+    !ownWords -> OwnWords.None
+    slice.charStart == 0 -> OwnWords.Shown
+    else -> OwnWords.Hidden
 }
 
 /** 表の切れ端で描く1行。[header] なら見出しの行（の切れ端）で、見出しの書式で描く。 */

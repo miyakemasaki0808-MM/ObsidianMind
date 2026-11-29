@@ -411,6 +411,33 @@ class MemoPassagesTest {
         assertEquals(PassageLocation.Located(1, SectionRef("関連知識")), locatePassage(oneItem, "関連知識", index, headings))
     }
 
+    /** 情報カードの行も点を描かない（→ features/note_typesetting.md §5.10 の読書ノート）。 */
+    private val infoNote = "---\ncssclasses: [readingnote]\n---\n## 概要\n- 開始日：2025/05/23\n- ステータス：読書中\n\n## 要点メモ\n- 人材"
+
+    @Test
+    fun `情報カードの行は点の無い文字で照らし、前に点付きで控えた引用も照らす`() {
+        val (index, headings) = indexOf(infoNote)
+        val now = quotedFrom(index, 1, "開始日：2025/05/23ステータス：読書中")
+        assertEquals(PassageLocation.Located(1, SectionRef("概要")), locatePassage(now, "概要", index, headings))
+        val (before, _) = indexOf(infoNote.replace("cssclasses: [readingnote]", "cssclasses: [standard]"))
+        val old = quotedFrom(before, 1, "•開始日：2025/05/23•ステータス：読書中")
+        assertEquals(PassageLocation.Located(1, SectionRef("概要")), locatePassage(old, "概要", index, headings))
+    }
+
+    @Test
+    fun `要点カードの番号は字ではないので、点も番号も無い文字で照らす`() {
+        val note = "---\ncssclasses: [readingnote]\n---\n## 要点メモ\n- 人材活用\n- 仕事環境\n\n## 関連\n- 本"
+        val (index, headings) = indexOf(note)
+        val now = quotedFrom(index, 1, "人材活用仕事環境")
+        assertEquals(PassageLocation.Located(1, SectionRef("要点メモ")), locatePassage(now, "要点メモ", index, headings))
+        val (before, _) = indexOf(note.replace("cssclasses: [readingnote]", "cssclasses: [standard]"))
+        val old = quotedFrom(before, 1, "•人材活用•仕事環境")
+        assertEquals(PassageLocation.Located(1, SectionRef("要点メモ")), locatePassage(old, "要点メモ", index, headings))
+        val related = quotedFrom(index, 3, "本")
+        assertEquals("関連の札も点を持たない", "本", index.texts[3])
+        assertEquals(PassageLocation.Located(3, SectionRef("関連")), locatePassage(related, "関連", index, headings))
+    }
+
     @Test
     fun `通常の箇条は今までどおり点付きの文字で照らす`() {
         val (index, headings) = indexOf("## 手順\n- 服を出す\n- 鍵を置く")

@@ -1,6 +1,8 @@
 package com.example.newproject.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
@@ -8,6 +10,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,9 +22,11 @@ import com.example.newproject.domain.FormBoxKind
 import com.example.newproject.domain.FormPart
 import com.example.newproject.domain.FormRole
 import com.example.newproject.domain.markdown.buildNoteSectionModel
+import com.example.newproject.ui.markdown.InfoRowColors
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.MeasuredSpreadBlock
+import com.example.newproject.ui.markdown.SpreadBlockRender
 import com.example.newproject.ui.markdown.SpreadMeasureInputs
 import com.example.newproject.ui.markdown.SpreadPageSlice
 import com.example.newproject.ui.markdown.isLeadParagraph
@@ -99,6 +104,87 @@ class FormPartsUiTest {
         assertPagesMatch(level, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.LevelChip }
     }
 
+    /** 情報カードは項目の間に間・罫・間を置く。行の途中でページが割れても、罫の高さと箱の端の余白が計測と合う。 */
+    @Test
+    fun 情報カードがページをまたいでも_ページごとの計測と描画が合う() {
+        val overview = "## 🕓 概要\n- 開始日　　：2025/05/23\n- 現在位置　：$lead$lead$lead\n- ステータス：📖 読書中\n\n## 💡 要点メモ\n- $lead"
+        val pages = assertPagesMatch(overview, FormBoxKind.Info, shift = -1, pageHeightDp = 80)
+        assertTrue("情報カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
+    /** 見開きは計測で作った情報カードの文字をそのまま描く。計測が描く色を付けていれば、割った後ろの切れ端にも色が残る。 */
+    @Test
+    fun 見開きの計測が作る情報カードの文字は_項目名とステータスの札の色を持つ() {
+        val model = buildNoteSectionModel("## 🕓 概要\n- 開始日：2025/05/23\n- ステータス：📖 読書中\n\n## 💡 要点メモ\n- $lead")
+        val colors = InfoRowColors(key = Color.Red, statusInk = Color.Green, statusSurface = Color.Blue)
+        var texts: List<AnnotatedString> = emptyList()
+        composeRule.setContent {
+            val measurer = rememberTextMeasurer()
+            val style = LocalTextStyle.current
+            val current = LocalDensity.current
+            texts = remember {
+                val inputs = SpreadMeasureInputs(measurer, style, current, 600, 0, InlineMarkdownColors.Light, null, colors) { 0f }
+                (measureSpreadBlock(model.blocks[1], inputs, part = model.formParts[1]).render as SpreadBlockRender.ListItems).texts
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue("項目名の色", texts[0].spanStyles.any { it.start == 0 && it.item.color == Color.Red })
+        val tail = texts[1].subSequence(8, texts[1].length)
+        assertTrue("後ろの切れ端にもステータスの札の色", tail.spanStyles.any { it.item.color == Color.Green && it.item.background == Color.Blue })
+    }
+
+    /** 要点カードは札の幅と左右の余白を引いた幅で字を組み、上下の余白を持たない。項目の途中でページが割れても計測と合う。 */
+    @Test
+    fun 要点カードがページをまたいでも_ページごとの計測と描画が合う() {
+        val points = "## 💡 要点メモ\n- $lead$lead$lead\n- $lead\n- $lead$lead\n\n## ✍️ コメント\n本文"
+        val pages = assertPagesMatch(points, kind = null, shift = -1, pageHeightDp = 70) { it.role == FormRole.PointCards }
+        assertTrue("要点カードが1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
+    /** 番号の札は箇条でいちばん大きな番号の幅にそろう。文字の倍率を上げても桁が増えても番号は1行で、高さが計測と合う。 */
+    @Test
+    fun 要点カードの番号が倍率と桁で広がっても_計測と描画が合う() {
+        val ten = "## 💡 要点メモ\n" + List(10) { "- $lead" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
+        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.6f) { it.role == FormRole.PointCards }
+    }
+
+    @Test
+    fun 要点カードが100項目でも_番号が1行で計測と描画が合う() {
+        val hundred = "## 💡 要点メモ\n" + List(100) { "- 要点" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
+        assertPagesMatch(hundred, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.PointCards }
+    }
+
+    /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */
+    @Test
+    fun 関連の札がページをまたいでも_ページごとの計測と描画が合う() {
+        // 「関連」は骨格の語に数えないので、読書ノートになるよう骨格の見出しを2つ置く（要点メモは段落なのでカードにならない）。
+        val related = "## 🔗 関連\n- リンク：$lead$lead$lead$lead\n- [[VBAの絵本.pdf]]\n- $lead\n\n## ✍️ コメント\n本文\n\n## 💡 要点メモ\n本文"
+        val pages = assertPagesMatch(related, kind = null, shift = -1, pageHeightDp = 60) { it.role == FormRole.RelatedChips }
+        assertTrue("関連の札が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
+    /** 自分の言葉の札を置く見出しは、札と間を引いた幅で字を組み、札は最初の行の高さに収まる。高さが計測と合う。 */
+    @Test
+    fun 自分の言葉の札の付いた見出しが_計測と描画で合う() {
+        val comment = "## ✍️ コメント\n- $lead\n\n## 🕓 概要\n- 開始日：2025"
+        assertPagesMatch(comment, kind = null, shift = 0, pageHeightDp = 2000) { it.role == FormRole.OwnWordsHeading }
+    }
+
+    /** 章の扉は H3 でも藍の線と線の段の上の余白を持ち、番号は小さな等幅の字になる。どちらも計測と描画で合う。 */
+    @Test
+    fun 章の扉と小見出しの番号が_計測と描画で合う() {
+        val chapters = "## ✍️ コメント\n### ---1章 $lead$lead---\n#### 1.1 $lead\n- $lead\n\n## 🕓 概要\n- 開始日：2025"
+        assertPagesMatch(chapters, kind = null, shift = -1, pageHeightDp = 2000) { (it.role as? FormRole.HeadingNumber)?.door == true }
+    }
+
+    /** 紹介文の帯は題・行・箇条を帯の余白の内側で組み、ページをまたぐと各片をそれぞれ帯で描く。どの片も計測と合う。 */
+    @Test
+    fun 紹介文の帯がページをまたいでも_ページごとの計測と描画が合う() {
+        val intro = "## 📝 紹介文\n> [!quote] **$lead**\n> $lead$lead\n> $lead\n>\n> - $lead\n> - $lead$lead\n\n## 💡 要点メモ\n- $lead"
+        val pages = assertPagesMatch(intro, kind = null, shift = -1, pageHeightDp = 90) { it.role == FormRole.IntroBand }
+        assertTrue("帯が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 1 } } > 1)
+    }
+
     /**
      * 本文の幅を、[kind] の箱の中（null なら箱の外）にリード文の2文が1行でちょうど入る幅から [shift] 画素動かし、ページの高さ [pageHeightDp] で [body] を組む。
      * ページごとに、切れ端を見開きのページと同じ並べ方（ブロックの間を空けて縦に積む）で描き、描いた高さと計測を比べる。
@@ -108,6 +194,7 @@ class FormPartsUiTest {
         kind: FormBoxKind?,
         shift: Int,
         pageHeightDp: Int,
+        fontScale: Float = 1f,
         expect: (FormPart) -> Boolean = { if (kind == null) it.role is FormRole.Glossary else it.box?.kind == kind }
     ): List<SpreadPage> {
         val model = buildNoteSectionModel(body)
@@ -117,7 +204,7 @@ class FormPartsUiTest {
         var spacing = 0f
         val drawn = mutableMapOf<Int, Int>()
         composeRule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 val current = LocalDensity.current
                 val measurer = rememberTextMeasurer()
                 val style = LocalTextStyle.current
@@ -137,7 +224,8 @@ class FormPartsUiTest {
                     }
                 }
                 pages = remember { paginateSpread(measuredBlocks.map { it.spread }, pageHeight, blockSpacing = spacing) }
-                Column {
+                // ページの合計は画面より高くなりうる。スクロールの無い列は後ろのページへ残りの高さしか渡さず、ページを切り詰める。
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     pages.forEachIndexed { p, page ->
                         Box(modifier = Modifier.requiredWidth(with(current) { widthPx.toDp() }).onGloballyPositioned { drawn[p] = it.size.height }) {
                             Column(verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing)) {

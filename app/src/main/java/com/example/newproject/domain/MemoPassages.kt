@@ -54,7 +54,7 @@ internal class PassageIndex internal constructor(
     readable: List<Boolean>,
     /**
      * ブロックごとの、型の部品が描き方を変える前の文字（変えないブロックは null）。**前に控えた引用を見失わないためだけに照らす。**
-     * 用語集は点を描かないので [texts] は点の無い文字になるが、用語集になる前に付けた引用は点付きの文字で控えてある。
+     * 点を描かない箇条（用語集・情報カードなど → [drawsListMarker]）は [texts] が点の無い文字になるが、部品になる前に付けた引用は点付きの文字で控えてある。
      * **保存した引用の照らし直しと候補だけが読む**（[candidatesOf] の `savedQuote`）。新しく付ける引用の引用元・前後・候補は [texts] だけから決める —
      * 混ぜると、今は見えない文字で別のブロックを候補に数える。
      */
@@ -82,7 +82,7 @@ internal fun buildPassageIndex(model: NoteSectionModel): PassageIndex = PassageI
     sections = model.blocks.indices.map(model::sectionRefAt),
     readable = model.blocks.map { it.isReadableText() },
     formerTexts = model.blocks.mapIndexed { i, block ->
-        if (model.formParts.getOrNull(i)?.role is FormRole.Glossary) normalizeForMatch(block.visibleText()) else null
+        if (model.formParts.getOrNull(i)?.role?.drawsListMarker == false) normalizeForMatch(block.visibleText()) else null
     }
 )
 
@@ -353,9 +353,9 @@ internal fun normalizeForMatch(text: String): String =
 private fun MarkdownBlock.visibleText(part: FormPart = FormPart.Plain): String = when (this) {
     is MarkdownBlock.Heading -> inlineVisibleText(text)
     is MarkdownBlock.Paragraph -> inlineVisibleText(text)
-    // 用語集は点を描かない（→ `MarkdownGlossary`）。
+    // 用語集や情報カードは点を描かない（→ `drawsListMarker`）。
     is MarkdownBlock.ListBlock -> items.joinToString("") { item ->
-        (if (item.checked == null && part.role !is FormRole.Glossary) listMarkerText(item) else "") + inlineVisibleText(item.text)
+        (if (item.checked == null && part.role.drawsListMarker) listMarkerText(item) else "") + inlineVisibleText(item.text)
     }
     is MarkdownBlock.Blockquote -> content.visibleText()
     is MarkdownBlock.CodeBlock -> code

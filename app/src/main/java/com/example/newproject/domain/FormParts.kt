@@ -39,15 +39,50 @@ internal sealed interface FormRole {
     /** 淡い面の札として組む短い段落（レベルの値）。 */
     data object LevelChip : FormRole
 
-    /** 頭に採番を持つ題（最初の H1）。表示の文字の先頭 [prefixLength] 字が採番で、字は変えず書式だけを変える。 */
-    data class TitleNumber(val prefixLength: Int) : FormRole
+    /**
+     * 頭に採番を持つ題（最初の H1）。表示の文字の [start] から [prefixLength] 字が採番で、字は変えず書式だけを変える。
+     * [start] は採番の前の記号（読書ノートの `📘 `）の字数で、技術書は 0。
+     */
+    data class TitleNumber(val prefixLength: Int, val start: Int = 0) : FormRole
 
     /** 用語集として組む箇条。[splits] は項目ごとの語と説明の切れ目で、項目と同じ数。 */
     data class Glossary(val splits: List<GlossarySplit>) : FormRole
 
     /** リード文の書式で組む段落。 */
     data object BoxLead : FormRole
+
+    /** 情報カードの行として組む箇条（読書ノートの概要）。[splits] は項目ごとの項目名と値の切れ目で、項目と同じ数。 */
+    data class InfoRows(val splits: List<InfoSplit>) : FormRole
+
+    /** 要点カードとして組む箇条（読書ノートの要点メモ）。頭の番号は描くだけで、字ではない。 */
+    data object PointCards : FormRole
+
+    /** 関連の札として組む箇条（読書ノートの関連）。項目ごとに丸い札にする。 */
+    data object RelatedChips : FormRole
+
+    /** 字の後ろに「自分の言葉」の札を置く見出し（読書ノートのコメント）。札はノートの字ではない。 */
+    data object OwnWordsHeading : FormRole
+
+    /**
+     * 頭に番号を持つ見出し（読書ノートの章・部と `1.1` の小見出し）。表示の文字の [numberStart] から [numberEnd] の手前までが番号、
+     * [decorations] は頭と末尾の飾り（`---`・`◆`）。字は変えず書式だけを変える。[door] なら章の扉で、段に関わらず藍の短い線を付ける。
+     */
+    data class HeadingNumber(val numberStart: Int, val numberEnd: Int, val decorations: List<IntRange>, val door: Boolean) : FormRole
+
+    /** 紹介文の帯として組む引用（読書ノートの紹介文の `[!quote]`）。中身は段落と箇条だけ。 */
+    data object IntroBand : FormRole
 }
+
+/** 点を描くか。**描かない箇条は、引用の照らし直しの文字も点を持たない**（→ `MemoPassages`）。 */
+internal val FormRole.drawsListMarker: Boolean
+    get() = this !is FormRole.Glossary && this !is FormRole.InfoRows && this != FormRole.PointCards && this != FormRole.RelatedChips
+
+/**
+ * 情報カードの1行の切れ目。**表示の文字で数える**（用語集の [GlossarySplit] と同じ）。
+ * [keyEnd] までが項目名、[valueStart] からが値で、間は区切り（`：` と前後の空白）。区切りは文字として残し、描かない。
+ * [status] ならステータスの行で、値を札にする（値が空なら偽）。
+ */
+internal data class InfoSplit(val keyEnd: Int, val valueStart: Int, val status: Boolean = false)
 
 /**
  * 用語集の1項目の切れ目。**表示の文字（記法を消した文字 → [inlineVisibleText]）で数える。**
@@ -61,7 +96,10 @@ internal enum class FormBoxKind {
     Purpose,
 
     /** 注意点の箱（黄土の淡い面）。 */
-    Caution
+    Caution,
+
+    /** 読書ノートの情報カード（淡い面）。 */
+    Info
 }
 
 /**
@@ -76,7 +114,16 @@ internal data class FormBox(val kind: FormBoxKind, val first: Boolean, val last:
  */
 internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<FormPart> {
     val parts = MutableList(blocks.size) { FormPart.Plain }
-    if (form != NoteForm.TechBook) return parts
+    when (form) {
+        NoteForm.TechBook -> placeTechBookParts(blocks, parts)
+        NoteForm.ReadingNote -> placeReadingNoteParts(blocks, parts)
+        NoteForm.Standard -> Unit
+    }
+    return parts
+}
+
+/** 技術書の部品（→ 同 §5.10 の技術書）。 */
+private fun placeTechBookParts(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
     for (start in blocks.indices) {
         val heading = blocks[start] as? MarkdownBlock.Heading ?: continue
         val end = boxEnd(blocks, start, sectionEnd(blocks, start, heading.level))
@@ -90,18 +137,22 @@ internal fun formPartsOf(form: NoteForm, blocks: List<MarkdownBlock>): List<Form
             word == LEVEL_WORD -> placeLevel(blocks, parts, start, sectionEnd(blocks, start, heading.level))
         }
     }
-    placeTitleNumber(blocks, parts)
-    return parts
+    placeTitleNumber(blocks, parts, leadingMark = false)
 }
 
-/** 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字の頭と一致するときだけ。 */
-private fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>) {
+/**
+ * 最初のブロックが頭に採番を持つ H1 なら、採番の字を小さな等幅の字にする。採番は記法の外にあり、表示の文字と原文の頭が一致するときだけ。
+ * [leadingMark] なら、採番の前の記号（読書ノートの題の `📘 ` → 文字でも数字でもない字）を飛ばしてから採番を探す。
+ */
+internal fun placeTitleNumber(blocks: List<MarkdownBlock>, parts: MutableList<FormPart>, leadingMark: Boolean) {
     val title = blocks.firstOrNull() as? MarkdownBlock.Heading ?: return
     if (title.level != 1 || parts[0] != FormPart.Plain) return
-    val prefix = TitleNumberPrefix.find(title.text)?.value ?: return
     val visible = inlineVisibleText(title.text)
-    if (!visible.startsWith(prefix) || visible.length == prefix.length) return
-    parts[0] = FormPart(FormRole.TitleNumber(prefix.length))
+    val start = if (leadingMark) visible.indexOfFirst(Char::isLetterOrDigit).takeIf { it >= 0 } ?: return else 0
+    val prefix = TitleNumberPrefix.find(visible.substring(start))?.value ?: return
+    val end = start + prefix.length
+    if (!title.text.startsWith(visible.substring(0, end)) || visible.length == end) return
+    parts[0] = FormPart(FormRole.TitleNumber(prefix.length, start))
 }
 
 
@@ -174,7 +225,7 @@ internal fun glossarySplitOf(item: ListItem): GlossarySplit? {
 private val GlossaryItem = Regex("^\\*\\*(.+?)\\*\\*(\\s*[:：]\\s*)(\\S.*)$")
 
 /** [start] の見出しの節の終わり（同じか浅い段の次の見出し、無ければ本文の末尾）。`buildNoteSectionModel` と同じ区切り方。 */
-private fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
+internal fun sectionEnd(blocks: List<MarkdownBlock>, start: Int, level: Int): Int =
     (start + 1 until blocks.size).firstOrNull { (blocks[it] as? MarkdownBlock.Heading)?.level?.let { next -> next <= level } == true }
         ?: blocks.size
 
