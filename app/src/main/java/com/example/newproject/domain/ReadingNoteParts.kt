@@ -61,7 +61,11 @@ internal fun headingNumberOf(visible: String): FormRole.HeadingNumber? {
 /** 章と部の見出しの頭と末尾に置かれる飾り。長音の `ー` は語の頭に来うるので入れない。 */
 private const val HEADING_DECORATIONS = "-‐–—―=＝~〜◆◇■□●○・ \u3000"
 
-private val ChapterNumber = Regex("^(?:第\\s*[0-9０-９一二三四五六七八九十百]+\\s*[章部編]|[0-9０-９]+\\s*[章部]|[IVXⅠ-Ⅻ]+\\s*部)")
+/**
+ * 章・部・編の番号。**後ろに漢字が続くものは数えない** — `3部署`・`第1部門`・`第1編集部` は語の頭で、章ではない。
+ * 仮名や約物や空白が続くもの（`第1章のまとめ`・`第1章：`・`1章 - `）は番号として読む。
+ */
+private val ChapterNumber = Regex("^(?:第\\s*[0-9０-９一二三四五六七八九十百]+\\s*[章部編]|[0-9０-９]+\\s*[章部]|[IVXⅠ-Ⅻ]+\\s*部)(?!\\p{IsHan})")
 
 /** `1.1`・`1.2.5` の形。`1.` のような箇条の番号は数えない。 */
 private val SubNumber = Regex("^\\d+(?:\\.\\d+)+(?=\\s|$)")

@@ -300,13 +300,17 @@ class FormPartsTest {
         assertEquals(FormRole.HeadingNumber(0, 3, emptyList(), door = true), headingNumberOf("第一章：個人情報取扱主任者認定制度"))
         assertEquals(FormRole.HeadingNumber(1, 3, listOf(0 until 1), door = true), headingNumberOf("◆1章"))
         assertEquals(FormRole.HeadingNumber(0, 2, emptyList(), door = true), headingNumberOf("1章 - Pythonインストール"))
+        assertEquals("仮名が続くなら番号", FormRole.HeadingNumber(0, 3, emptyList(), door = true), headingNumberOf("第1章のまとめ"))
     }
 
     @Test
     fun `小見出しの番号は1点1の形だけを読み、数字の無い見出しや箇条の番号は読まない`() {
         assertEquals(FormRole.HeadingNumber(0, 3, emptyList(), door = false), headingNumberOf("1.1 宣言的UIの世界へ"))
         assertEquals(FormRole.HeadingNumber(0, 5, emptyList(), door = false), headingNumberOf("1.2.5 基盤モデルの作成方法"))
-        listOf("序章　わかりやすいとは？", "はじめに", "1. コードの行を超える", "---コード一覧---", "P.17 演習", "Ideas部", "◆1.1 小見出し").forEach {
+        listOf(
+            "序章　わかりやすいとは？", "はじめに", "1. コードの行を超える", "---コード一覧---", "P.17 演習", "Ideas部", "◆1.1 小見出し",
+            "3部署の連携", "2部門の統合", "第1部門の役割", "第1編集部の記録", "X部門の課題", "第2章立ての考え方"
+        ).forEach {
             assertEquals(it, null, headingNumberOf(it))
         }
     }
