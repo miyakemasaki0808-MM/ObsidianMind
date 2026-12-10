@@ -72,6 +72,7 @@ import com.example.newproject.ui.crystalDayLabel
 import com.example.newproject.ui.crystalDetailSparkleIntensity
 import com.example.newproject.ui.crystalGemDescription
 import com.example.newproject.ui.crystalGemStreak
+import com.example.newproject.ui.crystalGemStreakBlades
 import com.example.newproject.ui.crystalShelfSparkleIntensity
 import com.example.newproject.ui.crystalStablePhase
 import com.example.newproject.ui.gemGlowRegions
@@ -184,7 +185,7 @@ internal fun CrystalGem(
 
             if (clock != null) {
                 crystalGemStreak(clock, streakOffset)?.let { streak ->
-                    drawGemLightStreak(streak.progress, streak.intensity)
+                    drawGemLightStreak(streak)
                 }
             }
         }
@@ -284,33 +285,24 @@ private fun DrawScope.drawInternalCaustic(
 }
 
 /** 宝石の切り子面を左から右へ走る2本の鋭い光の筋（5.5秒周期）。宝石の外形にクリップされた中で描く。 */
-private fun DrawScope.drawGemLightStreak(progress: Float, intensity: Float) {
-    val peakAlpha = (0.72f * intensity).coerceIn(0f, 1f)
-    if (peakAlpha <= 0.005f) return
-    val sweepX = (-0.45f + progress * 1.9f) * size.width
-    val tilt = size.height * 0.42f
-
-    fun drawBlade(offsetX: Float, halfWidth: Float, alpha: Float) {
-        val x0 = sweepX + offsetX
+private fun DrawScope.drawGemLightStreak(streak: com.example.newproject.ui.CrystalGemStreak) {
+    crystalGemStreakBlades(size.width, size.height, streak).forEach { blade ->
         val brush = Brush.linearGradient(
             0f to Color.Transparent,
-            0.5f to Color.White.copy(alpha = alpha),
+            0.5f to Color.White.copy(alpha = blade.peakAlpha),
             1f to Color.Transparent,
-            start = Offset(x0 - halfWidth, 0f),
-            end = Offset(x0 + halfWidth, tilt * 0.25f)
+            start = Offset(blade.gradientStartX, blade.gradientStartY),
+            end = Offset(blade.gradientEndX, blade.gradientEndY)
         )
-        val blade = Path().apply {
-            moveTo(x0 - halfWidth + tilt * 0.35f, 0f)
-            lineTo(x0 + halfWidth + tilt * 0.35f, 0f)
-            lineTo(x0 + halfWidth - tilt * 0.35f, size.height)
-            lineTo(x0 - halfWidth - tilt * 0.35f, size.height)
+        val path = Path().apply {
+            moveTo(blade.topCenterX - blade.halfWidth, 0f)
+            lineTo(blade.topCenterX + blade.halfWidth, 0f)
+            lineTo(blade.bottomCenterX + blade.halfWidth, blade.height)
+            lineTo(blade.bottomCenterX - blade.halfWidth, blade.height)
             close()
         }
-        drawPath(blade, brush, blendMode = BlendMode.Plus)
+        drawPath(path, brush, blendMode = BlendMode.Plus)
     }
-
-    drawBlade(offsetX = 0f, halfWidth = size.width * 0.11f, alpha = peakAlpha)
-    drawBlade(offsetX = size.width * 0.16f, halfWidth = size.width * 0.04f, alpha = peakAlpha * 0.55f)
 }
 
 private fun gemPath(points: List<Pair<Float, Float>>, unit: Float): Path = Path().apply {

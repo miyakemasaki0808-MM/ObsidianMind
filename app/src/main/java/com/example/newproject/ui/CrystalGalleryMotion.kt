@@ -205,6 +205,37 @@ internal fun crystalDetailSparkleIntensity(
 /** 宝石の面を左から右へ横切る光の筋の状態。[progress] は 0f..1f、[intensity] は輝度の係数 0f..1f。 */
 internal data class CrystalGemStreak(val progress: Float, val intensity: Float)
 
+/**
+ * 宝石の光の筋を構成する1本の斜め帯の座標と法線グラデーション端点。
+ * 帯の中心線（`topCenterX` → `bottomCenterX`）上で常にグラデーション位置 `t = 0.5`（[peakAlpha]）、
+ * 左右の縁（`±halfWidth`）で `t = 0` / `t = 1`（透明）になるよう法線方向へ端点を置く。
+ */
+internal data class CrystalStreakBlade(
+    val topCenterX: Float,
+    val bottomCenterX: Float,
+    val halfWidth: Float,
+    val height: Float,
+    val gradientStartX: Float,
+    val gradientStartY: Float,
+    val gradientEndX: Float,
+    val gradientEndY: Float,
+    val peakAlpha: Float
+) {
+    /** 点 ([x], [y]) がこの帯の中にあれば `TileMode.Clamp` の線形グラデーションが返すアルファ（0f..[peakAlpha]）を返す。 */
+    fun alphaAt(x: Float, y: Float): Float {
+        if (height <= 0f || halfWidth <= 0f || peakAlpha <= 0f || y < 0f || y > height) return 0f
+        val centerAtY = topCenterX + (bottomCenterX - topCenterX) * (y / height)
+        if (x < centerAtY - halfWidth || x > centerAtY + halfWidth) return 0f
+        val dx = gradientEndX - gradientStartX
+        val dy = gradientEndY - gradientStartY
+        val denom = dx * dx + dy * dy
+        if (denom <= 0f) return 0f
+        val t = (((x - gradientStartX) * dx + (y - gradientStartY) * dy) / denom).coerceIn(0f, 1f)
+        val triangle = if (t <= 0.5f) t * 2f else (1f - t) * 2f
+        return peakAlpha * triangle.coerceIn(0f, 1f)
+    }
+}
+
 private const val STREAK_ACTIVE_FRACTION = 0.24f
 
 /** 宝石の光の筋（5.5秒周期）。周期の一部の間だけ鋭い光沢が左から右へ走り、残りは静かに休む。 */
@@ -218,6 +249,48 @@ internal fun crystalGemStreak(
     val u = (p / STREAK_ACTIVE_FRACTION).coerceIn(0f, 1f)
     val fade = sin(u.toDouble() * PI).toFloat().coerceIn(0f, 1f)
     return CrystalGemStreak(progress = u, intensity = fade)
+}
+
+/**
+ * 宝石の光の筋の二重反射（主の筋＋控えめな細い副の筋）の描画座標。
+ * どちらの筋も帯の中心線を基準に法線方向へグラデーションを張るため、上端から下端まで細い副の筋も消えずに光り、2本の間には透明な谷ができる。
+ */
+internal fun crystalGemStreakBlades(
+    width: Float,
+    height: Float,
+    streak: CrystalGemStreak
+): List<CrystalStreakBlade> {
+    if (width <= 0f || height <= 0f) return emptyList()
+    val peakAlpha = (0.72f * streak.intensity).coerceIn(0f, 1f)
+    if (peakAlpha <= 0.005f) return emptyList()
+    val sweepX = (-0.45f + streak.progress * 1.9f) * width
+    val topShift = height * 0.42f * 0.35f
+    val slope = -2f * topShift / height
+    val norm = kotlin.math.hypot(1f, slope)
+    val nx = 1f / norm
+    val ny = -slope / norm
+    val midY = height / 2f
+
+    fun blade(offsetX: Float, halfWidth: Float, alpha: Float): CrystalStreakBlade {
+        val midX = sweepX + offsetX
+        val perpSpan = halfWidth / norm
+        return CrystalStreakBlade(
+            topCenterX = midX + topShift,
+            bottomCenterX = midX - topShift,
+            halfWidth = halfWidth,
+            height = height,
+            gradientStartX = midX - nx * perpSpan,
+            gradientStartY = midY - ny * perpSpan,
+            gradientEndX = midX + nx * perpSpan,
+            gradientEndY = midY + ny * perpSpan,
+            peakAlpha = alpha
+        )
+    }
+
+    return listOf(
+        blade(offsetX = 0f, halfWidth = width * 0.10f, alpha = peakAlpha),
+        blade(offsetX = width * 0.17f, halfWidth = width * 0.04f, alpha = peakAlpha * 0.48f)
+    )
 }
 
 /**

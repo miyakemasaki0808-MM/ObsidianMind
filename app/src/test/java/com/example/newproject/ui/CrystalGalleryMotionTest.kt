@@ -138,6 +138,42 @@ class CrystalGalleryMotionTest {
     }
 
     @Test
+    fun `宝石の光の筋はピーク時点で腰付近の主の筋と細い副の筋がともに光り間に谷ができる`() {
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        clock.advanceToFrame(0L)
+        // 5.5秒周期の活動区間（0.24）の中央＝ピーク輝度のフレーム（progress = 0.5, intensity = 1.0）
+        clock.advanceToFrame(nanosOfSeconds(CRYSTAL_STREAK_PERIOD_SECONDS * 0.12))
+
+        val streak = crystalGemStreak(clock, phaseOffset = 0f)
+        assertNotNull(streak)
+        val blades = crystalGemStreakBlades(width = CRYSTAL_GEM_WIDTH, height = CRYSTAL_GEM_HEIGHT, streak = streak!!)
+        assertEquals(2, blades.size)
+
+        val (mainBlade, thinBlade) = blades
+        val girdleY = 14f
+        fun centerXAt(blade: CrystalStreakBlade, y: Float): Float =
+            blade.topCenterX + (blade.bottomCenterX - blade.topCenterX) * (y / blade.height)
+        fun totalAlphaAt(x: Float, y: Float): Float =
+            blades.sumOf { it.alphaAt(x, y).toDouble() }.toFloat()
+
+        val mainX = centerXAt(mainBlade, girdleY)
+        val thinX = centerXAt(thinBlade, girdleY)
+        val valleyX = ((mainX + mainBlade.halfWidth) + (thinX - thinBlade.halfWidth)) / 2f
+
+        val mainAlpha = totalAlphaAt(mainX, girdleY)
+        val thinAlpha = totalAlphaAt(thinX, girdleY)
+        val valleyAlpha = totalAlphaAt(valleyX, girdleY)
+
+        assertTrue("主の筋の中心が光っていない: $mainAlpha", mainAlpha > 0.6f)
+        assertTrue("細い副の筋の中心が光っていない: $thinAlpha", thinAlpha > 0.25f)
+        assertTrue("2本の筋の間に谷が無い: valley=$valleyAlpha, thin=$thinAlpha", valleyAlpha < thinAlpha * 0.2f)
+
+        // 上端（テーブル y=4）や下端付近（y=34）でも細い副の筋が透明に潰れないこと
+        assertEquals(thinBlade.peakAlpha, thinBlade.alphaAt(centerXAt(thinBlade, 4f), 4f), 0.001f)
+        assertEquals(thinBlade.peakAlpha, thinBlade.alphaAt(centerXAt(thinBlade, 34f), 34f), 0.001f)
+    }
+
+    @Test
     fun `宝石ごとの位相はファイル名に対して安定し、別ファイルや用途間で散る`() {
         val first = crystalStablePhase("2026-12-10_a.json", salt = 1)
         val repeated = crystalStablePhase("2026-12-10_a.json", salt = 1)
