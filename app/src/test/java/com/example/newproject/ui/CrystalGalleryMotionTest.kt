@@ -135,6 +135,20 @@ class CrystalGalleryMotionTest {
         assertNotNull(row2Band)
         assertEquals("Month下端とRow1上端で帯の中心が一致する", monthBand!!.bottomCenterX, row1Band!!.topCenterX, 0.001f)
         assertEquals("Row1下端とRow2上端で帯の中心が一致する", row1Band.bottomCenterX, row2Band!!.topCenterX, 0.001f)
+
+        // 低い窓（240px）で額の高さが窓内（120px）でも窓超え（400px）でも、棚の下端と額の上端の中心座標が一致すること
+        listOf(120f, 400f).forEach { detailHeight ->
+            val shortRow = crystalCaseSweepBand(clock, caseWidth = 340f, viewportHeight = 240f, segmentYInViewport = 0f, segmentHeight = 76f)
+            val detail = crystalCaseSweepBand(clock, caseWidth = 340f, viewportHeight = 240f, segmentYInViewport = 76f, segmentHeight = detailHeight)
+            assertNotNull(shortRow)
+            assertNotNull(detail)
+            assertEquals(
+                "額の高さ $detailHeight で棚下端と額上端の帯がずれている",
+                shortRow!!.bottomCenterX,
+                detail!!.topCenterX,
+                0.001f
+            )
+        }
     }
 
     @Test

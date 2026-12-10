@@ -156,13 +156,12 @@ internal fun crystalCaseSweepBand(
     segmentYInViewport: Float,
     segmentHeight: Float
 ): CrystalSweepBand? {
-    if (!clock.animatorsEnabled || caseWidth <= 0f || segmentHeight <= 0f) return null
+    if (!clock.animatorsEnabled || caseWidth <= 0f || viewportHeight <= 0f || segmentHeight <= 0f) return null
     val phase = clock.phase(CRYSTAL_SWEEP_PERIOD_SECONDS)
     if (phase >= SWEEP_ACTIVE_FRACTION) return null
     val progress = phase / SWEEP_ACTIVE_FRACTION
     val halfWidth = (caseWidth * 0.16f).coerceAtLeast(36f)
-    val spanHeight = viewportHeight.coerceAtLeast(segmentHeight)
-    val startBaseX = -spanHeight * SWEEP_SLOPE - halfWidth * 1.4f
+    val startBaseX = -viewportHeight * SWEEP_SLOPE - halfWidth * 1.4f
     val endBaseX = caseWidth + halfWidth * 1.4f
     val baseX = startBaseX + (endBaseX - startBaseX) * progress
     val topX = baseX + segmentYInViewport * SWEEP_SLOPE
