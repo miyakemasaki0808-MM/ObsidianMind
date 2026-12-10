@@ -1,5 +1,7 @@
 package com.example.newproject.ui.screen
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,8 +25,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,13 +39,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,30 +59,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.example.newproject.domain.crystalFields
 import com.example.newproject.model.Crystal
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.NoteField
 import com.example.newproject.model.NoteFieldClassification
 import com.example.newproject.model.state.CrystalLogState
-import com.example.newproject.ui.CRYSTAL_EMPTY_MESSAGE
 import com.example.newproject.ui.CRYSTAL_DETAIL_STAGE_FULL
-import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
-import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
+import com.example.newproject.ui.CRYSTAL_EMPTY_MESSAGE
+import com.example.newproject.ui.CrystalGalleryClock
+import com.example.newproject.ui.CrystalMagicCircleAngles
 import com.example.newproject.ui.CrystalShelfItem
 import com.example.newproject.ui.CrystalShelfReveal
+import com.example.newproject.ui.CrystalStageMotes
+import com.example.newproject.ui.CrystalStageStardust
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.crystalDetailCaption
+import com.example.newproject.ui.crystalDetailFloatOffsetDp
 import com.example.newproject.ui.crystalDetailStageHeight
-import com.example.newproject.ui.crystalGalleryTitle
 import com.example.newproject.ui.crystalGalleryCount
+import com.example.newproject.ui.crystalGalleryTitle
+import com.example.newproject.ui.crystalMagicCircleAngles
 import com.example.newproject.ui.crystalMonthLabel
+import com.example.newproject.ui.crystalMoteFrame
 import com.example.newproject.ui.crystalShelf
 import com.example.newproject.ui.crystalShelfColumns
 import com.example.newproject.ui.crystalShelfDetailKey
 import com.example.newproject.ui.crystalShelfRevealFor
 import com.example.newproject.ui.crystalShelfRowIndex
 import com.example.newproject.ui.crystalShelfToggle
+import com.example.newproject.ui.crystalStardustIntensity
 import com.example.newproject.ui.theme.Aqua
 import com.example.newproject.ui.theme.CrystalDetailBottom
 import com.example.newproject.ui.theme.CrystalDetailDiamond
@@ -108,6 +127,7 @@ fun CrystalListScreen(
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { onLoad() }
+    val (_, readClock) = rememberCrystalGalleryClock()
     val fieldOf: (String) -> NoteField? = { path -> knownNotes[path]?.let { noteFields[it]?.field } }
 
     Column(
@@ -140,11 +160,78 @@ fun CrystalListScreen(
                     crystals = state.crystals,
                     fieldOf = fieldOf,
                     canOpen = { path -> path in knownNotes },
-                    onOpenSource = onOpenSource
+                    onOpenSource = onOpenSource,
+                    readClock = readClock
                 )
             }
         }
     }
+}
+
+/**
+ * 展示室に1つだけ置く時計をライフサイクルと OS 設定につなぐ。
+ *
+ * - `ValueAnimator.areAnimatorsEnabled()` は前面に戻るたび（`ON_RESUME`）に読み直す。
+ * - ライフサイクルが `STARTED` 以上の間だけフレームを進める。ルートを離れて破棄されたら止まる。
+ * - フレーム番号（`frameTick`）は返すラムダの中でだけ読む。**`@Composable` の本体で読むと毎フレーム一覧が組み直される。**
+ */
+@Composable
+internal fun rememberCrystalGalleryClock(): Pair<CrystalGalleryClock, () -> CrystalGalleryClock> {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    var animatorsEnabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    val clock = remember { CrystalGalleryClock(animatorsEnabled = animatorsEnabled) }
+    var paused by remember(clock) { mutableStateOf(clock.isPaused) }
+    var frameTick by remember { mutableLongStateOf(0L) }
+
+    DisposableEffect(clock) {
+        clock.bindStateObserver {
+            animatorsEnabled = clock.animatorsEnabled
+            paused = clock.isPaused
+            frameTick++
+        }
+        onDispose { clock.bindStateObserver(null) }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
+        val enabled = ValueAnimator.areAnimatorsEnabled()
+        animatorsEnabled = enabled
+        clock.setAnimatorsEnabled(enabled)
+        frameTick++
+    }
+
+    val started = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(clock, started, animatorsEnabled, paused) {
+        clock.setAnimatorsEnabled(animatorsEnabled)
+        if (!started) {
+            clock.onLifecycleStopped()
+            frameTick++
+            return@LaunchedEffect
+        }
+        if (!animatorsEnabled || paused) {
+            frameTick++
+            return@LaunchedEffect
+        }
+        try {
+            while (true) {
+                withInfiniteAnimationFrameNanos { frameNanos ->
+                    if (clock.advanceToFrame(frameNanos)) {
+                        frameTick++
+                    }
+                }
+            }
+        } finally {
+            clock.onLifecycleStopped()
+        }
+    }
+
+    val readClock: () -> CrystalGalleryClock = remember(clock) {
+        {
+            frameTick
+            clock
+        }
+    }
+    return clock to readClock
 }
 
 /** 地の上端と下端ににじむ藍と水色の光。楕円の光は、円の光を縦に縮めて描く。 */
@@ -199,12 +286,14 @@ private fun CrystalShelf(
     crystals: List<Crystal>,
     fieldOf: (String) -> NoteField?,
     canOpen: (String) -> Boolean,
-    onOpenSource: (String) -> Unit
+    onOpenSource: (String) -> Unit,
+    readClock: () -> CrystalGalleryClock
 ) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     // 押して開いた結晶。押したときにだけ変わり、送る合図になる。画面を作り直したら持ち越さない。
     var revealing by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val viewportAnchor = remember { CrystalViewportAnchor() }
     val fieldsOf: (Crystal) -> List<NoteField> = { crystalFields(it, fieldOf) }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = crystalShelfColumns((maxWidth - CrystalShelfInnerPadding * 2).value)
@@ -222,7 +311,15 @@ private fun CrystalShelf(
                 CrystalShelfReveal.ToRow -> crystalShelfRowIndex(items, fileName)?.let { listState.animateScrollToItem(it) }
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    viewportAnchor.topInWindow = coords.positionInWindow().y
+                    viewportAnchor.heightPx = coords.size.height.toFloat()
+                }
+        ) {
             itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
                 when (item) {
                     CrystalShelfItem.Legend -> CrystalShelfLegend(modifier = Modifier.padding(bottom = 16.dp))
@@ -232,7 +329,13 @@ private fun CrystalShelf(
                         modifier = Modifier
                             // 棚と棚の間は地のまま空ける。最初の棚は凡例の下の余白に任せる。
                             .padding(top = if (index == 1) 0.dp else 16.dp)
-                            .crystalCaseSegment(top = true, bottom = false)
+                            .crystalCaseSegment(
+                                top = true,
+                                bottom = false,
+                                viewportAnchor = viewportAnchor,
+                                readClock = readClock,
+                                foregroundSweep = true
+                            )
                     )
 
                     is CrystalShelfItem.Row -> CrystalShelfRow(
@@ -240,12 +343,19 @@ private fun CrystalShelf(
                         columns = columns,
                         opened = opened,
                         fieldsOf = fieldsOf,
+                        readClock = readClock,
                         onToggle = { crystal ->
                             opened = crystalShelfToggle(opened, crystal.fileName)
                             revealing = opened
                         },
                         modifier = Modifier
-                            .crystalCaseSegment(top = false, bottom = item.bottom)
+                            .crystalCaseSegment(
+                                top = false,
+                                bottom = item.bottom,
+                                viewportAnchor = viewportAnchor,
+                                readClock = readClock,
+                                foregroundSweep = true
+                            )
                             .padding(bottom = if (item.bottom) 10.dp else 0.dp)
                     )
 
@@ -256,7 +366,14 @@ private fun CrystalShelf(
                         canOpen = canOpen,
                         onOpenSource = onOpenSource,
                         stageHeight = stageHeight,
-                        modifier = Modifier.crystalCaseSegment(top = false, bottom = item.bottom)
+                        readClock = readClock,
+                        modifier = Modifier.crystalCaseSegment(
+                            top = false,
+                            bottom = item.bottom,
+                            viewportAnchor = viewportAnchor,
+                            readClock = readClock,
+                            foregroundSweep = false
+                        )
                     )
                 }
             }
@@ -269,8 +386,8 @@ private val DetailGemWidth = 120.dp
 private val DetailHaloRadius = 135.dp
 
 /**
- * 開いた結晶の額（→ crystal_gallery §5.5）。二重線と四隅の菱形で囲み、上に大きな宝石と後光と魔法陣、下に1文・根拠・分野と日付。
- * 1文と根拠は✨タブと同じ結晶のカードの振る舞いを持ち、色だけを夜の組に替える。
+ * 開いた結晶の額（→ crystal_gallery §5.5・§5.7）。二重線と四隅の菱形で囲み、上に大きな宝石と後光と魔法陣、下に1文・根拠・分野と日付。
+ * 後光と魔法陣は舞台の中央に固定し、手前の宝石（とテーブル角の星）だけを 6dp（低い窓では舞台比）でゆっくり浮き沈みさせる。
  */
 @Composable
 private fun CrystalShelfDetail(
@@ -280,9 +397,10 @@ private fun CrystalShelfDetail(
     canOpen: (String) -> Boolean,
     onOpenSource: (String) -> Unit,
     stageHeight: Dp,
+    readClock: () -> CrystalGalleryClock,
     modifier: Modifier = Modifier
 ) {
-    // 低い窓では舞台を縮める（`crystalDetailStageHeight`）。宝石・後光・魔法陣は舞台と同じ比で縮める。
+    // 低い窓では舞台を縮める（`crystalDetailStageHeight`）。宝石・後光・魔法陣・浮き幅は舞台と同じ比で縮める。
     val scale = stageHeight / CRYSTAL_DETAIL_STAGE_FULL.dp
     val gemWidth = DetailGemWidth * scale
     Box(modifier = modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
@@ -297,12 +415,14 @@ private fun CrystalShelfDetail(
                     .fillMaxWidth()
                     .height(stageHeight)
                     .clearAndSetSemantics {}
-                    // 後光は舞台より大きい。下の1文の側へにじませない。
+                    // 後光と浮き沈みは舞台の中で切り、下の1文の側へにじませない。
                     .clipToBounds()
                     .drawBehind {
+                        val clock = readClock()
                         val halo = DetailHaloRadius.toPx() * scale
                         drawGemGlow(fields, CrystalNightGemShades, center, halo, halo, alpha = 0.29f)
-                        drawMagicCircle(scale)
+                        drawMagicCircle(scale, crystalMagicCircleAngles(clock))
+                        drawStageParticles(clock, scale)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -310,13 +430,15 @@ private fun CrystalShelfDetail(
                     fields = fields,
                     shades = CrystalNightGemShades,
                     seam = CrystalNightGround.copy(alpha = 0.45f),
-                    width = gemWidth
+                    width = gemWidth,
+                    sparkleKind = GemSparkleKind.Detail,
+                    phaseKey = crystal.fileName,
+                    readClock = readClock,
+                    modifier = Modifier.graphicsLayer {
+                        val clock = readClock()
+                        translationY = crystalDetailFloatOffsetDp(clock, scale).dp.toPx()
+                    }
                 )
-                // 大きな宝石のきらめきは、テーブルの角の光1つだけ（→ crystal_gallery §5.5）。棚の宝石の2つは重ねない。
-                Canvas(modifier = Modifier.size(gemWidth, gemWidth * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH)) {
-                    val unit = size.width / CRYSTAL_GEM_WIDTH
-                    drawSparkle(Offset(13f * unit, 6.5f * unit), 11f * unit, Color.White.copy(alpha = 0.85f))
-                }
             }
             Column(modifier = Modifier.padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CrystalCard(
@@ -389,19 +511,15 @@ private fun DrawScope.drawDetailFrame() {
 
 /**
  * 額の中の魔法陣。外の輪・点の輪・2つの三角（紫と水色の六芒星）・内の輪・内の破線の輪。
- * 区切り1では止まった姿で、回すのは区切り2（→ crystal_gallery §5.7）。何も表さない。
+ * 点の輪と六芒星は一体で90秒で時計回りに1回転し、内の破線の輪は56秒で逆回転する（→ crystal_gallery §5.7）。
+ * アニメーション無効のときは角度がどちらも0度になり、区切り1の静止した姿と一致する。何も表さない。
  */
-private fun DrawScope.drawMagicCircle(scale: Float) {
+private fun DrawScope.drawMagicCircle(scale: Float, angles: CrystalMagicCircleAngles) {
     val unit = 1.dp.toPx() * scale
     val c = center
     val ring = Color(0xFFAAC8FF)
     drawCircle(ring.copy(alpha = 0.22f), radius = 104f * unit, center = c, style = Stroke(1f * unit))
-    drawCircle(
-        ring.copy(alpha = 0.30f),
-        radius = 97f * unit,
-        center = c,
-        style = Stroke(5f * unit, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f * unit, 24f * unit)))
-    )
+
     fun triangle(points: List<Offset>, color: Color) {
         val path = Path().apply {
             moveTo(c.x + points[0].x * unit, c.y + points[0].y * unit)
@@ -410,14 +528,64 @@ private fun DrawScope.drawMagicCircle(scale: Float) {
         }
         drawPath(path, color, style = Stroke(1f * unit))
     }
-    // モックの 220 の箱の中心（110, 110）からの差。
-    triangle(listOf(Offset(0f, -78f), Offset(67.5f, 39f), Offset(-67.5f, 39f)), LogoPurple.copy(alpha = 0.38f))
-    triangle(listOf(Offset(0f, 78f), Offset(-67.5f, -39f), Offset(67.5f, -39f)), Aqua.copy(alpha = 0.34f))
+
+    rotate(degrees = angles.outerDegrees, pivot = c) {
+        drawCircle(
+            ring.copy(alpha = 0.30f),
+            radius = 97f * unit,
+            center = c,
+            style = Stroke(5f * unit, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f * unit, 24f * unit)))
+        )
+        // モックの 220 の箱の中心（110, 110）からの差。
+        triangle(listOf(Offset(0f, -78f), Offset(67.5f, 39f), Offset(-67.5f, 39f)), LogoPurple.copy(alpha = 0.38f))
+        triangle(listOf(Offset(0f, 78f), Offset(-67.5f, -39f), Offset(67.5f, -39f)), Aqua.copy(alpha = 0.34f))
+    }
+
     drawCircle(ring.copy(alpha = 0.16f), radius = 78f * unit, center = c, style = Stroke(1f * unit))
-    drawCircle(
-        Aqua.copy(alpha = 0.32f),
-        radius = 62f * unit,
-        center = c,
-        style = Stroke(1.2f * unit, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f * unit, 5f * unit, 2f * unit, 5f * unit)))
-    )
+
+    rotate(degrees = angles.innerDegrees, pivot = c) {
+        drawCircle(
+            Aqua.copy(alpha = 0.32f),
+            radius = 62f * unit,
+            center = c,
+            style = Stroke(1.2f * unit, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f * unit, 5f * unit, 2f * unit, 5f * unit)))
+        )
+    }
+}
+
+/** 開いた額の舞台にだけ出す、昇る光の粒（7秒周期）と瞬く星屑（3.6秒周期）。色は月光色にそろえ、分野を表さない。 */
+private fun DrawScope.drawStageParticles(clock: CrystalGalleryClock, scale: Float) {
+    if (!clock.animatorsEnabled) return
+    val unit = 1.dp.toPx() * scale
+
+    CrystalStageMotes.forEach { spec ->
+        val frame = crystalMoteFrame(clock, spec) ?: return@forEach
+        if (frame.alpha <= 0.01f) return@forEach
+        val color = Color(frame.argb)
+        val center = Offset(
+            x = size.width * frame.xFraction + frame.driftDp * unit,
+            y = size.height * frame.yFraction
+        )
+        val radius = (frame.radiusDp * 2.6f * unit).coerceAtLeast(1f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to color.copy(alpha = frame.alpha),
+                1f to color.copy(alpha = 0f),
+                center = center,
+                radius = radius
+            ),
+            radius = radius,
+            center = center,
+            blendMode = BlendMode.Plus
+        )
+    }
+
+    CrystalStageStardust.forEach { spec ->
+        val k = crystalStardustIntensity(clock, spec)
+        if (k <= 0.01f) return@forEach
+        val color = Color(spec.argb).copy(alpha = 0.75f * k)
+        val center = Offset(size.width * spec.xFraction, size.height * spec.yFraction)
+        val radius = spec.radiusDp * (0.4f + 0.8f * k) * unit
+        drawSparkle(center, radius, color)
+    }
 }
