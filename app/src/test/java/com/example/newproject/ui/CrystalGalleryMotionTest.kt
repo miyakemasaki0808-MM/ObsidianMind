@@ -1,0 +1,154 @@
+package com.example.newproject.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 結晶の展示室 区切り2（常時の動き）の単一時計と位相・座標の純関数テスト（→ docs/dev/features/crystal_gallery.md §5.7・§10）。 */
+class CrystalGalleryMotionTest {
+
+    private fun nanosOfSeconds(seconds: Double): Long = (seconds * 1_000_000_000.0).toLong()
+
+    @Test
+    fun `アニメーション無効ならフレームが届いても時計は止まった時刻を返す`() {
+        val disabledFromStart = CrystalGalleryClock(animatorsEnabled = false)
+        assertFalse(disabledFromStart.advanceToFrame(nanosOfSeconds(1.0)))
+        assertFalse(disabledFromStart.advanceToFrame(nanosOfSeconds(5.5)))
+        assertEquals(0f, disabledFromStart.seconds(), 0f)
+        assertEquals(0f, disabledFromStart.phase(CRYSTAL_SWEEP_PERIOD_SECONDS), 0f)
+
+        // 動いている途中で OS 設定が無効に替わった場合も、止まった時刻を返し、区切り1の静止状態になる。
+        val toggledOff = CrystalGalleryClock(animatorsEnabled = true)
+        toggledOff.advanceToFrame(nanosOfSeconds(1.0))
+        toggledOff.advanceToFrame(nanosOfSeconds(4.0))
+        assertEquals(3.0f, toggledOff.seconds(), 0.001f)
+
+        toggledOff.setAnimatorsEnabled(false)
+        assertFalse(toggledOff.advanceToFrame(nanosOfSeconds(10.0)))
+        assertEquals(0f, toggledOff.seconds(), 0f)
+        assertNull(crystalCaseSweepBand(toggledOff, caseWidth = 340f, viewportHeight = 640f, segmentYInViewport = 0f, segmentHeight = 80f))
+        assertNull(crystalGemStreak(toggledOff, phaseOffset = 0f))
+        assertEquals(0f, crystalDetailFloatOffsetDp(toggledOff, stageScale = 1f), 0f)
+        assertEquals(CrystalMagicCircleAngles(0f, 0f), crystalMagicCircleAngles(toggledOff))
+        assertNull(crystalMoteFrame(toggledOff, CrystalStageMotes.first()))
+        assertEquals(0f, crystalStardustIntensity(toggledOff, CrystalStageStardust.first()), 0f)
+    }
+
+    @Test
+    fun `止めている間は時計が進まず、続けると止めた位置から跳ばずに進む`() {
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        clock.advanceToFrame(nanosOfSeconds(10.0))
+        clock.advanceToFrame(nanosOfSeconds(12.5))
+        assertEquals(2.5f, clock.seconds(), 0.0001f)
+
+        // 区切り3のできた瞬間が走る間（12.5s〜20.0s）は時計を止める。
+        clock.pause()
+        assertTrue(clock.isPaused)
+        assertFalse(clock.advanceToFrame(nanosOfSeconds(15.0)))
+        assertFalse(clock.advanceToFrame(nanosOfSeconds(20.0)))
+        assertEquals(2.5f, clock.seconds(), 0.0001f)
+
+        // 再開した最初のフレームは新しい基準時刻を取るだけで跳ばず、次のフレーム差から加算を再開する。
+        clock.resume()
+        assertFalse(clock.isPaused)
+        assertFalse(clock.advanceToFrame(nanosOfSeconds(30.0)))
+        assertEquals(2.5f, clock.seconds(), 0.0001f)
+
+        assertTrue(clock.advanceToFrame(nanosOfSeconds(31.2)))
+        assertEquals(3.7f, clock.seconds(), 0.0001f)
+    }
+
+    @Test
+    fun `非表示から前面へ戻った直後の最初のフレームで時刻が跳ばない`() {
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        clock.advanceToFrame(nanosOfSeconds(1.0))
+        clock.advanceToFrame(nanosOfSeconds(2.0))
+        assertEquals(1.0f, clock.seconds(), 0.0001f)
+
+        clock.onLifecycleStopped()
+        // 60秒後に前面へ戻った最初のフレームで60秒跳ばないこと。
+        assertFalse(clock.advanceToFrame(nanosOfSeconds(62.0)))
+        assertEquals(1.0f, clock.seconds(), 0.0001f)
+        assertTrue(clock.advanceToFrame(nanosOfSeconds(62.5)))
+        assertEquals(1.5f, clock.seconds(), 0.0001f)
+    }
+
+    @Test
+    fun `常時の動きの周期はどれも3秒以上である`() {
+        assertEquals(8, CrystalGalleryMotionPeriods.size)
+        CrystalGalleryMotionPeriods.forEach { (name, period) ->
+            assertTrue(
+                "$name の周期（${period}秒）が ${CRYSTAL_MIN_MOTION_PERIOD_SECONDS}秒未満です（→ bearing_channels §11）",
+                period >= CRYSTAL_MIN_MOTION_PERIOD_SECONDS
+            )
+        }
+    }
+
+    @Test
+    fun `各動きの関数が実際に宣言された周期で1周する`() {
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        clock.advanceToFrame(0L)
+
+        // 浮き沈み: 1/4周期で最大（+3dp）、半周期で0、1周期で0に戻る
+        clock.advanceToFrame(nanosOfSeconds(CRYSTAL_FLOAT_PERIOD_SECONDS * 0.25))
+        assertEquals(CRYSTAL_FLOAT_RANGE_DP / 2f, crystalDetailFloatOffsetDp(clock, stageScale = 1f), 0.01f)
+        clock.advanceToFrame(nanosOfSeconds(CRYSTAL_FLOAT_PERIOD_SECONDS * 0.5))
+        assertEquals(0f, crystalDetailFloatOffsetDp(clock, stageScale = 1f), 0.01f)
+        clock.advanceToFrame(nanosOfSeconds(CRYSTAL_FLOAT_PERIOD_SECONDS * 0.75))
+        assertEquals(-CRYSTAL_FLOAT_RANGE_DP / 2f, crystalDetailFloatOffsetDp(clock, stageScale = 1f), 0.01f)
+
+        // 低い窓（stageScale = 0.5f）では浮き幅も半分に縮む
+        assertEquals(-(CRYSTAL_FLOAT_RANGE_DP / 2f) * 0.5f, crystalDetailFloatOffsetDp(clock, stageScale = 0.5f), 0.01f)
+
+        // 魔法陣: 外は時計回り（正）、内は逆回転（負）
+        val magicClock = CrystalGalleryClock(animatorsEnabled = true)
+        magicClock.advanceToFrame(0L)
+        magicClock.advanceToFrame(nanosOfSeconds(CRYSTAL_MAGIC_OUTER_PERIOD_SECONDS * 0.5))
+        assertEquals(180f, crystalMagicCircleAngles(magicClock).outerDegrees, 0.05f)
+        assertTrue(crystalMagicCircleAngles(magicClock).innerDegrees < 0f)
+    }
+
+    @Test
+    fun `ケースの区切りをまたいでも棚をよぎる斜めの帯がずれずに1本につながる`() {
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        clock.advanceToFrame(0L)
+        // 11秒周期の活動区間の中央（phase = 0.14）へ進める
+        clock.advanceToFrame(nanosOfSeconds(CRYSTAL_SWEEP_PERIOD_SECONDS * 0.14))
+
+        val monthY = 48f
+        val monthH = 40f
+        val row1Y = monthY + monthH
+        val row1H = 76f
+        val row2Y = row1Y + row1H
+        val row2H = 86f
+
+        val monthBand = crystalCaseSweepBand(clock, caseWidth = 340f, viewportHeight = 680f, segmentYInViewport = monthY, segmentHeight = monthH)
+        val row1Band = crystalCaseSweepBand(clock, caseWidth = 340f, viewportHeight = 680f, segmentYInViewport = row1Y, segmentHeight = row1H)
+        val row2Band = crystalCaseSweepBand(clock, caseWidth = 340f, viewportHeight = 680f, segmentYInViewport = row2Y, segmentHeight = row2H)
+
+        assertNotNull(monthBand)
+        assertNotNull(row1Band)
+        assertNotNull(row2Band)
+        assertEquals("Month下端とRow1上端で帯の中心が一致する", monthBand!!.bottomCenterX, row1Band!!.topCenterX, 0.001f)
+        assertEquals("Row1下端とRow2上端で帯の中心が一致する", row1Band.bottomCenterX, row2Band!!.topCenterX, 0.001f)
+    }
+
+    @Test
+    fun `宝石ごとの位相はファイル名に対して安定し、別ファイルや用途間で散る`() {
+        val first = crystalStablePhase("2026-12-10_a.json", salt = 1)
+        val repeated = crystalStablePhase("2026-12-10_a.json", salt = 1)
+        val otherSalt = crystalStablePhase("2026-12-10_a.json", salt = 2)
+        val otherFile = crystalStablePhase("2026-12-09_b.json", salt = 1)
+
+        assertEquals(first, repeated, 0f)
+        assertTrue(first in 0f..<1f)
+        assertTrue(otherSalt in 0f..<1f)
+        assertTrue(otherFile in 0f..<1f)
+        assertNotEquals(first, otherSalt)
+        assertNotEquals(first, otherFile)
+    }
+}

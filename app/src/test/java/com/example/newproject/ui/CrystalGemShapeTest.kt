@@ -49,6 +49,19 @@ class CrystalGemShapeTest {
         assertTrue("光は左上から当たるので、右の面の平均は左より暗い段", right > left)
     }
 
+    @Test
+    fun `切り子内部の稜線は面の頂点をつなぎ、左上の光を受ける側ほど明るい`() {
+        val vertices = CrystalGemFacets.flatMap { it.points }.toSet()
+        CrystalGemInnerRidges.forEach { ridge ->
+            assertTrue("始点が面の頂点にない: ${ridge.from}", ridge.from in vertices)
+            assertTrue("終点が面の頂点にない: ${ridge.to}", ridge.to in vertices)
+            assertTrue(ridge.alpha in 0.05f..1.0f)
+        }
+        val leftCrown = CrystalGemInnerRidges.filter { it.from.first < CRYSTAL_GEM_MIDLINE && it.to.second <= 14f }.map { it.alpha }.average()
+        val rightPavilion = CrystalGemInnerRidges.filter { it.from.first > CRYSTAL_GEM_MIDLINE && it.to.second > 14f }.map { it.alpha }.average()
+        assertTrue("左上から光が当たるので、左冠の稜線は右下の稜線より明るい", leftCrown > rightPavilion)
+    }
+
     private fun area(points: List<Pair<Float, Float>>): Double {
         var twice = 0.0
         points.indices.forEach { i ->
