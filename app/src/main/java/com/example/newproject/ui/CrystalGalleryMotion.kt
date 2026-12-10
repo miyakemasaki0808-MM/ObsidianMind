@@ -47,12 +47,16 @@ private const val NANOS_PER_SECOND = 1_000_000_000.0
  * - 画面が非表示から戻った直後や再開直後に時刻が跳ばないよう、停止のたびに前フレームの基準時刻を切る。
  */
 internal class CrystalGalleryClock(
-    animatorsEnabled: Boolean = true
+    animatorsEnabled: Boolean = true,
+    lifecycleStarted: Boolean = true
 ) {
     var animatorsEnabled: Boolean = animatorsEnabled
         private set
 
     var isPaused: Boolean = false
+        private set
+
+    var isLifecycleStarted: Boolean = lifecycleStarted
         private set
 
     private var elapsedNanos: Long = 0L
@@ -84,13 +88,22 @@ internal class CrystalGalleryClock(
         onStateChanged?.invoke()
     }
 
+    fun setLifecycleStarted(started: Boolean) {
+        if (!started) {
+            lastFrameNanos = null
+        }
+        if (isLifecycleStarted == started) return
+        isLifecycleStarted = started
+        onStateChanged?.invoke()
+    }
+
     fun onLifecycleStopped() {
         lastFrameNanos = null
     }
 
     /** フレーム時刻（ナノ秒）で時計を進める。経過時間が実際に進んだときだけ真を返す。 */
     fun advanceToFrame(frameNanos: Long): Boolean {
-        if (!animatorsEnabled || isPaused) {
+        if (!animatorsEnabled || isPaused || !isLifecycleStarted) {
             lastFrameNanos = null
             return false
         }

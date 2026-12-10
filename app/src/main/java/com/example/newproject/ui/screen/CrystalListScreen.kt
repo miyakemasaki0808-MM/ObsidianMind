@@ -60,9 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import com.example.newproject.domain.crystalFields
 import com.example.newproject.model.Crystal
 import com.example.newproject.model.DocumentRef
@@ -169,52 +168,78 @@ fun CrystalListScreen(
 }
 
 /**
+ * ライフサイクルイベントを時計へ直接反映する監視器。
+ * 再コンポーズを挟まずに `ON_STOP → ON_START` が連続して届いても、`ON_STOP` の時点で同期的に基準時刻を切るため非表示時間が加算されない。
+ */
+internal fun crystalGalleryLifecycleObserver(
+    clock: CrystalGalleryClock,
+    areAnimatorsEnabled: () -> Boolean
+): LifecycleEventObserver = LifecycleEventObserver { owner, event ->
+    when (event) {
+        Lifecycle.Event.ON_START -> clock.setLifecycleStarted(true)
+        Lifecycle.Event.ON_RESUME -> {
+            clock.setLifecycleStarted(true)
+            clock.setAnimatorsEnabled(areAnimatorsEnabled())
+        }
+        Lifecycle.Event.ON_STOP,
+        Lifecycle.Event.ON_DESTROY -> {
+            clock.setLifecycleStarted(false)
+            clock.onLifecycleStopped()
+        }
+        else -> clock.setLifecycleStarted(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+}
+
+/**
  * 展示室に1つだけ置く時計をライフサイクルと OS 設定につなぐ。
  *
  * - `ValueAnimator.areAnimatorsEnabled()` は前面に戻るたび（`ON_RESUME`）に読み直す。
- * - ライフサイクルが `STARTED` 以上の間だけフレームを進める。ルートを離れて破棄されたら止まる。
+ * - ライフサイクルが `STARTED` 以上の間だけフレームを進める。`ON_STOP` はイベント監視器で同期的に受け、再コンポーズ前の即復帰でも跳ばない。
  * - フレーム番号（`frameTick`）は返すラムダの中でだけ読む。**`@Composable` の本体で読むと毎フレーム一覧が組み直される。**
  */
 @Composable
-internal fun rememberCrystalGalleryClock(): Pair<CrystalGalleryClock, () -> CrystalGalleryClock> {
+internal fun rememberCrystalGalleryClock(
+    areAnimatorsEnabled: () -> Boolean = { ValueAnimator.areAnimatorsEnabled() },
+    awaitFrameNanos: suspend ((Long) -> Unit) -> Unit = { onFrame -> withInfiniteAnimationFrameNanos(onFrame) }
+): Pair<CrystalGalleryClock, () -> CrystalGalleryClock> {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-    var animatorsEnabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
-    val clock = remember { CrystalGalleryClock(animatorsEnabled = animatorsEnabled) }
+    val clock = remember {
+        CrystalGalleryClock(
+            animatorsEnabled = areAnimatorsEnabled(),
+            lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        )
+    }
+    var animatorsEnabled by remember(clock) { mutableStateOf(clock.animatorsEnabled) }
     var paused by remember(clock) { mutableStateOf(clock.isPaused) }
+    var started by remember(clock) { mutableStateOf(clock.isLifecycleStarted) }
     var frameTick by remember { mutableLongStateOf(0L) }
 
-    DisposableEffect(clock) {
+    DisposableEffect(lifecycleOwner, clock) {
+        clock.setLifecycleStarted(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        clock.setAnimatorsEnabled(areAnimatorsEnabled())
         clock.bindStateObserver {
             animatorsEnabled = clock.animatorsEnabled
             paused = clock.isPaused
+            started = clock.isLifecycleStarted
             frameTick++
         }
-        onDispose { clock.bindStateObserver(null) }
+        val observer = crystalGalleryLifecycleObserver(clock, areAnimatorsEnabled)
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            clock.bindStateObserver(null)
+            clock.setLifecycleStarted(false)
+        }
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
-        val enabled = ValueAnimator.areAnimatorsEnabled()
-        animatorsEnabled = enabled
-        clock.setAnimatorsEnabled(enabled)
-        frameTick++
-    }
-
-    val started = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     LaunchedEffect(clock, started, animatorsEnabled, paused) {
-        clock.setAnimatorsEnabled(animatorsEnabled)
-        if (!started) {
-            clock.onLifecycleStopped()
-            frameTick++
-            return@LaunchedEffect
-        }
-        if (!animatorsEnabled || paused) {
+        if (!started || !animatorsEnabled || paused) {
             frameTick++
             return@LaunchedEffect
         }
         try {
             while (true) {
-                withInfiniteAnimationFrameNanos { frameNanos ->
+                awaitFrameNanos { frameNanos ->
                     if (clock.advanceToFrame(frameNanos)) {
                         frameTick++
                     }

@@ -1,5 +1,8 @@
 package com.example.newproject.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.example.newproject.ui.screen.crystalGalleryLifecycleObserver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -65,12 +68,29 @@ class CrystalGalleryMotionTest {
     @Test
     fun `非表示から前面へ戻った直後の最初のフレームで時刻が跳ばない`() {
         val clock = CrystalGalleryClock(animatorsEnabled = true)
+        var currentState = Lifecycle.State.RESUMED
+        val fakeOwner = object : LifecycleOwner {
+            override val lifecycle: Lifecycle = object : Lifecycle() {
+                override val currentState: State get() = currentState
+                override fun addObserver(observer: androidx.lifecycle.LifecycleObserver) = Unit
+                override fun removeObserver(observer: androidx.lifecycle.LifecycleObserver) = Unit
+            }
+        }
+        val observer = crystalGalleryLifecycleObserver(clock, areAnimatorsEnabled = { true })
+
         clock.advanceToFrame(nanosOfSeconds(1.0))
         clock.advanceToFrame(nanosOfSeconds(2.0))
         assertEquals(1.0f, clock.seconds(), 0.0001f)
 
-        clock.onLifecycleStopped()
-        // 60秒後に前面へ戻った最初のフレームで60秒跳ばないこと。
+        // 再コンポーズやフレーム配信を1回も挟まずに ON_STOP → ON_START → ON_RESUME が連続して届く
+        currentState = Lifecycle.State.CREATED
+        observer.onStateChanged(fakeOwner, Lifecycle.Event.ON_STOP)
+        currentState = Lifecycle.State.STARTED
+        observer.onStateChanged(fakeOwner, Lifecycle.Event.ON_START)
+        currentState = Lifecycle.State.RESUMED
+        observer.onStateChanged(fakeOwner, Lifecycle.Event.ON_RESUME)
+
+        // 60秒後に最初のフレームが届いても経過秒は停止前（1.0秒）のまま跳ばず、次のフレーム差から進むこと。
         assertFalse(clock.advanceToFrame(nanosOfSeconds(62.0)))
         assertEquals(1.0f, clock.seconds(), 0.0001f)
         assertTrue(clock.advanceToFrame(nanosOfSeconds(62.5)))
