@@ -1,9 +1,9 @@
 # 結晶の展示室 — 結晶の一覧を夜の陳列にし、できた瞬間を一度だけ見せる
 
-**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2・3は設計済み・未実装で、区切り3は見せる場所を展示室へ移した（→ 判断9）。データ・AI・並べ方は変えない
-**最終検証:** 2026-11-30 / `f9174b5b`（区切り2・3は未実装）
-**関連コード:** 区切り1は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・額・魔法陣）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り2・3で触るのは `ui/screen/CrystalListScreen.kt`・`ui/screen/CrystalShelfViews.kt`・`controller/CrystalController.kt`・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
-**関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り2・3で足すものは §10
+**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認待ち。区切り3は設計済み・未実装で、見せる場所を展示室へ移した（→ 判断9）。データ・AI・並べ方は変えない
+**最終検証:** 2026-11-30 / `f9174b5b`（区切り2は机上ゲート通過・実機確認待ち、区切り3は未実装）
+**関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3で触るのは `ui/screen/CrystalListScreen.kt`・`ui/screen/CrystalShelfViews.kt`・`controller/CrystalController.kt`・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
+**関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`CrystalGalleryMotionTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`。区切り3で足すものは §10
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
 
 **関連:** [reflect_crystal](reflect_crystal.md) 判断11（宝石の陳列と分野の色）・[bearing_channels](../system/bearing_channels.md) §2・§11（夜の地と動きの3行目）・
@@ -118,9 +118,9 @@
 - **宝石は16面の切り子にする。** 外形は今と同じ（幅44・高さ40の5角形）で、冠（上の帯）を5面、腰から下を6面、テーブル（上端）の映り込みを1面とし、左右に分ける。座標はモックの多角形を使う
 - **面の明暗は、宝石の色の OKLch の明度だけを動かして作る。** 色相と彩度を保つので、暗い面でも分野の色相がずれない（今の白と黒を混ぜる作り方は、暗い側で色相が動く）。明暗は6段
 - **2分野の宝石は、左8面と右8面を別の色で塗る。** 混ぜない（→ [reflect_crystal](reflect_crystal.md) 判断11）。境には夜の地の色の細い線を引く
-- **光は左右それぞれの色で描き、境で重ねない。** 加算の光（台座・額の後光）を2色で重ねると、120°離れた2色の中間に別の分野の色相が出る（→ 判断4）
+- **光は左右それぞれの色で描き、境で重ねない。** 加算の光（台座・額の後光・宝石内部の透過反射）を2色で重ねると、120°離れた2色の中間に別の分野の色相が出る（→ 判断4）
 - **一覧の宝石の色は、暗いテーマの宝石の色（`DarkCrystalGemTones`）をテーマに関わらず使う。** 地が常に暗いため（→ 判断3）
-- 面の上に、テーブルの稜線（白 75%）と腰の稜線（白 35%）を引き、左上から右下への白い映り込み（50% → 0%）を全体に重ねる
+- **クリスタル光沢（2026-12-11、モック比較のうえオーナー判断）:** 全体に白い線形グラデーション（50% → 0%）を被せる当初の形は彩度が白濁してマットに見えるため外し、中腹の深い陰影・下部に集まる内部透過反射（2分野は整数の画素境界で左右に分ける）・冠上側の輪郭のはっきりした斜めの鏡面ハイライト・切り子内部14本の稜線ハイライト・テーブル（白 92%）と腰（白 52%）および光を受ける外縁の稜線を重ねて硬質なガラス感を出す
 
 ### 5.5 開いた額（区切り1）
 
@@ -152,11 +152,15 @@
 | 魔法陣（外の輪が90秒で1回転、内の輪が56秒で逆回転） | 同左 | 開いた1つだけ |
 | 光の粒（昇って消える）と星屑（瞬く） | 7秒・3.6秒 | 開いた1つだけ |
 
-- **時計は画面に1つだけ持つ。** すべての動きはその時計から位相で導く。宝石ごとに無限のアニメーションを立てない
-- **時計の値は描く段で読み、組み直しを起こさない。** 時計を読むのは Canvas と `drawBehind` の中だけにし、`@Composable` の本体では読まない。
+- **時計は画面に1つだけ持つ。** すべての動きはその時計から位相で導く。宝石ごとに無限のアニメーションを立てない。宝石ごとの位相はファイル名から決定的に導き、送り直しや組み直しで位相が跳ばないようにする
+- **時計の値は描く段で読み、組み直しを起こさない。** 時計を読むのは Canvas・`drawBehind`・`DrawModifierNode`・`graphicsLayer` の中だけにし、`@Composable` の本体では読まない。
   本体で読むと毎フレーム一覧の項目が組み直される
+- **棚をよぎる光とケースの継ぎ目（2026-12-11、オーナー判断）:** ケースは一覧の項目ごとの区切り（`Month`・`Row`・`Detail`）に分かれるため、描画時点の一覧窓内の y 座標で斜めの傾きを通し、区切りの境で帯がずれずケース全体で1本につながるようにする。見出しと宝石の段ではガラス前面（宝石の手前）に通し、開いた額の段では額の背後のケース面だけに描いて額の文字と大きな宝石には被せない
 - **描くのは見えている棚だけ。** 一覧は画面を満たした先の項目を組まないので、見えていない宝石は描かない
-- **魔法陣・光の粒・星屑・浮き沈みは、開いた1つだけに付ける**
+- **魔法陣・光の粒・星屑・浮き沈みは、開いた1つだけに付ける（2026-12-11、オーナー判断）:**
+  - 浮き沈みは後光と魔法陣を舞台中央に固定し、手前の宝石（とテーブル角の星）だけを 6dp（低い窓では舞台と同じ比で縮小）上下させる。大きな宝石にもテーブル角の星1つの瞬き（4.8秒）と面を横切る2本の鋭い光の筋（5.5秒）を通す
+  - 魔法陣は点の輪と六芒星（紫と水色の2つの三角）を一体で外の輪（90秒・時計回り）とし、内の破線の輪を内の輪（56秒・逆回転）とする
+  - 光の粒（7秒）と星屑（3.6秒）は月光の白〜淡い銀青に統一し、分野の色を持ち込まない
 - **端末のアニメーションを無効にしている間は、すべて止めて区切り1の姿にする**（→ 判断6）。
   判定は `ValueAnimator.areAnimatorsEnabled()`（API 26。SDK のバイナリに在ることを確かめた）を、画面が前面に戻るたびに読み直す。
   設定の変更を知らせる口（`registerDurationScaleChangeListener`）は API 33 からなので使わない — 設定アプリへ行って戻れば前面に戻るので、読み直しで足りる
