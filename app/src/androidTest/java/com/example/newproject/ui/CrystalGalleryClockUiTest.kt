@@ -1,6 +1,9 @@
 package com.example.newproject.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -9,15 +12,22 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.newproject.model.Crystal
+import com.example.newproject.model.CrystalSource
 import com.example.newproject.model.NoteField
+import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.screen.CrystalGem
+import com.example.newproject.ui.screen.CrystalListScreenContent
 import com.example.newproject.ui.screen.CrystalNightGemShades
 import com.example.newproject.ui.screen.GemSparkleKind
 import com.example.newproject.ui.screen.rememberCrystalGalleryClock
+import com.example.newproject.ui.theme.AppTheme
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -135,6 +145,68 @@ class CrystalGalleryClockUiTest {
         assertTrue("描画された光の筋の状態が60フレームの間で変化する", drawnStreaks.size > 5)
     }
 
+    /**
+     * 空一覧では展示室の時計へのフレーム要求・配信が0回であり、
+     * 1件追加すると時計が進行し、再び空一覧になると配信が止まること。
+     */
+    @Test
+    fun 空一覧ではフレームを要求せず_1件追加すると進行し_再び空になると止まる() {
+        composeRule.mainClock.autoAdvance = false
+        val frameDriver = ManualFrameDriver()
+        val sample = Crystal(
+            createdAt = 1_700_000_000_000L,
+            sentence = "結晶の1文。",
+            sources = listOf(CrystalSource("a.md", "a", "断片")),
+            fileName = "a.json"
+        )
+        var logState by mutableStateOf<CrystalLogState>(CrystalLogState.Loaded(emptyList()))
+        var activeClock: CrystalGalleryClock? = null
+
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CrystalListScreenContent(
+                    state = logState,
+                    knownNotes = emptyMap(),
+                    noteFields = emptyMap(),
+                    onLoad = {},
+                    onOpenSource = {},
+                    onBack = {},
+                    areAnimatorsEnabled = { true },
+                    awaitFrameNanos = frameDriver::awaitFrame,
+                    onClockBound = { activeClock = it }
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+
+        // 空一覧では時計が組まれず、フレーム要求も配信も0回
+        assertNull(activeClock)
+        assertEquals(0, frameDriver.requestCount)
+        assertFalse(frameDriver.hasPendingWaiter)
+
+        // 1件追加すると時計が起動して進行する
+        logState = CrystalLogState.Loaded(listOf(sample))
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        assertTrue(frameDriver.hasPendingWaiter)
+        composeRule.runOnUiThread {
+            assertTrue(frameDriver.dispatch(1_000_000_000L))
+            assertTrue(frameDriver.dispatch(2_200_000_000L))
+        }
+        assertEquals(1.2f, activeClock!!.seconds(), 0.0001f)
+
+        // 再び空一覧に戻すと時計が破棄され、フレーム配信が止まる
+        logState = CrystalLogState.Loaded(emptyList())
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        assertNull(activeClock)
+        assertFalse(frameDriver.hasPendingWaiter)
+        composeRule.runOnUiThread {
+            assertFalse(frameDriver.dispatch(3_000_000_000L))
+        }
+    }
+
     internal class TestLifecycle(initial: Lifecycle.State) : LifecycleOwner {
         private val registry = LifecycleRegistry(this).apply { currentState = initial }
         override val lifecycle: Lifecycle get() = registry
@@ -145,8 +217,13 @@ class CrystalGalleryClockUiTest {
 
     internal class ManualFrameDriver {
         private var waiter: CancellableContinuation<Long>? = null
+        var requestCount: Int = 0
+            private set
+        val hasPendingWaiter: Boolean
+            get() = waiter != null
 
         suspend fun awaitFrame(onFrame: (Long) -> Unit) {
+            requestCount++
             val nanos = suspendCancellableCoroutine<Long> { cont ->
                 waiter = cont
                 cont.invokeOnCancellation {

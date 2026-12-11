@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import com.example.newproject.model.state.CrystalLogState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -38,6 +39,10 @@ internal val CrystalGalleryMotionPeriods: Map<String, Float> = mapOf(
 )
 
 private const val NANOS_PER_SECOND = 1_000_000_000.0
+
+/** 展示室の常時の動きの時計を動かしてよい状態か。読込中や0件の空一覧では時計を起動しない。 */
+internal fun crystalGalleryShouldRunClock(state: CrystalLogState): Boolean =
+    state is CrystalLogState.Loaded && state.crystals.isNotEmpty()
 
 /**
  * 展示室の画面に1つだけ置く時計。

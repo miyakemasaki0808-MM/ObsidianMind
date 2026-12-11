@@ -2,7 +2,10 @@ package com.example.newproject.ui
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.example.newproject.model.Crystal
+import com.example.newproject.model.CrystalSource
 import com.example.newproject.model.NoteField
+import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.screen.crystalGalleryLifecycleObserver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -247,6 +250,20 @@ class CrystalGalleryMotionTest {
         // 寸法か分野が変わったときだけ再生成される
         memo.getOrBuild(key.copy(widthPx = 240f)) { "resized-gem-paths" }
         assertEquals(2, memo.buildCount)
+    }
+
+    @Test
+    fun `展示室の時計は結晶が1件以上読み込まれた状態でのみ起動条件を満たす`() {
+        val sample = Crystal(
+            createdAt = 1_700_000_000_000L,
+            sentence = "結晶の1文。",
+            sources = listOf(CrystalSource("a.md", "a", "断片")),
+            fileName = "a.json"
+        )
+        assertFalse(crystalGalleryShouldRunClock(CrystalLogState.NotLoaded))
+        assertFalse(crystalGalleryShouldRunClock(CrystalLogState.Loading))
+        assertFalse(crystalGalleryShouldRunClock(CrystalLogState.Loaded(emptyList())))
+        assertTrue(crystalGalleryShouldRunClock(CrystalLogState.Loaded(listOf(sample))))
     }
 
     @Test

@@ -81,6 +81,7 @@ import com.example.newproject.ui.crystalDetailCaption
 import com.example.newproject.ui.crystalDetailFloatOffsetDp
 import com.example.newproject.ui.crystalDetailStageHeight
 import com.example.newproject.ui.crystalGalleryCount
+import com.example.newproject.ui.crystalGalleryShouldRunClock
 import com.example.newproject.ui.crystalGalleryTitle
 import com.example.newproject.ui.crystalMagicCircleAngles
 import com.example.newproject.ui.crystalMonthLabel
@@ -125,8 +126,29 @@ fun CrystalListScreen(
     onOpenSource: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    CrystalListScreenContent(
+        state = state,
+        knownNotes = knownNotes,
+        noteFields = noteFields,
+        onLoad = onLoad,
+        onOpenSource = onOpenSource,
+        onBack = onBack
+    )
+}
+
+@Composable
+internal fun CrystalListScreenContent(
+    state: CrystalLogState,
+    knownNotes: Map<String, DocumentRef>,
+    noteFields: Map<DocumentRef, NoteFieldClassification>,
+    onLoad: () -> Unit,
+    onOpenSource: (String) -> Unit,
+    onBack: () -> Unit,
+    areAnimatorsEnabled: () -> Boolean = { ValueAnimator.areAnimatorsEnabled() },
+    awaitFrameNanos: suspend ((Long) -> Unit) -> Unit = { onFrame -> withInfiniteAnimationFrameNanos(onFrame) },
+    onClockBound: ((CrystalGalleryClock?) -> Unit)? = null
+) {
     LaunchedEffect(Unit) { onLoad() }
-    val (_, readClock) = rememberCrystalGalleryClock()
     val fieldOf: (String) -> NoteField? = { path -> knownNotes[path]?.let { noteFields[it]?.field } }
 
     Column(
@@ -146,7 +168,7 @@ fun CrystalListScreen(
                 CircularProgressIndicator(modifier = Modifier.padding(24.dp), color = CrystalNightTextMuted)
             }
 
-            is CrystalLogState.Loaded -> if (state.crystals.isEmpty()) {
+            is CrystalLogState.Loaded -> if (!crystalGalleryShouldRunClock(state)) {
                 Text(
                     text = CRYSTAL_EMPTY_MESSAGE,
                     fontSize = 14.sp,
@@ -160,7 +182,9 @@ fun CrystalListScreen(
                     fieldOf = fieldOf,
                     canOpen = { path -> path in knownNotes },
                     onOpenSource = onOpenSource,
-                    readClock = readClock
+                    areAnimatorsEnabled = areAnimatorsEnabled,
+                    awaitFrameNanos = awaitFrameNanos,
+                    onClockBound = onClockBound
                 )
             }
         }
@@ -305,6 +329,7 @@ private fun CrystalGalleryHeader(count: Int?, onBack: () -> Unit) {
 /**
  * 宝石の棚。**開いた中身を画面の中へ送るのは棚の側** — 中身の項目は画面の外だと一覧に組まれず、
  * 自分の副作用では送れない。送るのは宝石を押したときだけで、項目が組み直されただけでは送り直さない。
+ * 常時の動きの時計は棚が表示されている間だけここで起動する（読込中や空の一覧ではフレームを要求しない）。
  */
 @Composable
 private fun CrystalShelf(
@@ -312,8 +337,18 @@ private fun CrystalShelf(
     fieldOf: (String) -> NoteField?,
     canOpen: (String) -> Boolean,
     onOpenSource: (String) -> Unit,
-    readClock: () -> CrystalGalleryClock
+    areAnimatorsEnabled: () -> Boolean,
+    awaitFrameNanos: suspend ((Long) -> Unit) -> Unit,
+    onClockBound: ((CrystalGalleryClock?) -> Unit)?
 ) {
+    val (clock, readClock) = rememberCrystalGalleryClock(
+        areAnimatorsEnabled = areAnimatorsEnabled,
+        awaitFrameNanos = awaitFrameNanos
+    )
+    DisposableEffect(clock, onClockBound) {
+        onClockBound?.invoke(clock)
+        onDispose { onClockBound?.invoke(null) }
+    }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     // 押して開いた結晶。押したときにだけ変わり、送る合図になる。画面を作り直したら持ち越さない。
     var revealing by remember { mutableStateOf<String?>(null) }
