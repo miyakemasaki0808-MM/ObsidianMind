@@ -1,11 +1,18 @@
 package com.example.newproject.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -22,11 +29,13 @@ import com.example.newproject.ui.screen.CrystalNightGemShades
 import com.example.newproject.ui.screen.GemSparkleKind
 import com.example.newproject.ui.screen.rememberCrystalGalleryClock
 import com.example.newproject.ui.theme.AppTheme
+import com.example.newproject.ui.theme.CrystalNightGround
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -143,6 +152,74 @@ class CrystalGalleryClockUiTest {
         assertEquals("60フレーム進めても静止パスの追加生成は0回", 1, staticBuilds)
         assertTrue("描画された星の状態が60フレームの間で変化する", drawnSparkles.size > 5)
         assertTrue("描画された光の筋の状態が60フレームの間で変化する", drawnStreaks.size > 5)
+    }
+
+    /**
+     * 2分野の宝石（幅120dp）を光の筋ピーク時刻で固定したとき、
+     * 中央の境界線が白く塗りつぶされず暗い線として残り、同時に細い副の筋の中心が谷より明るいこと。
+     */
+    @Test
+    fun 光の筋のピークでも2分野の中央境界線が白く消えず_細い副の筋が谷より明るい() {
+        val phaseKey = "2026-12-10.json"
+        val streakOffset = crystalStablePhase(phaseKey, salt = 202)
+        val peakPhase = ((0.12f - streakOffset) + 1f) % 1f
+        val peakNanos = (peakPhase.toDouble() * CRYSTAL_STREAK_PERIOD_SECONDS * 1_000_000_000.0).toLong()
+        val fixedClock = CrystalGalleryClock(animatorsEnabled = true).apply {
+            advanceToFrame(0L)
+            advanceToFrame(peakNanos)
+        }
+        val streak = crystalGemStreak(fixedClock, streakOffset)
+        assertNotNull(streak)
+
+        composeRule.setContent {
+            Box(modifier = Modifier.background(CrystalNightGround)) {
+                CrystalGem(
+                    fields = listOf(NoteField.Technical, NoteField.Reflection),
+                    shades = CrystalNightGemShades,
+                    seam = CrystalNightGround.copy(alpha = 0.45f),
+                    width = 120.dp,
+                    sparkleKind = GemSparkleKind.None,
+                    phaseKey = phaseKey,
+                    readClock = { fixedClock },
+                    modifier = Modifier.testTag("two-field-gem")
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("two-field-gem").captureToImage().asAndroidBitmap()
+        fun brightness(pixel: Int): Int =
+            android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) + android.graphics.Color.blue(pixel)
+
+        // 中央の境界線: 白（765）に潰れず、45%の暗い継ぎ目が効いた中間の暗さを保つこと
+        val seamPixel = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+        val seamMaxChannel = maxOf(
+            android.graphics.Color.red(seamPixel),
+            android.graphics.Color.green(seamPixel),
+            android.graphics.Color.blue(seamPixel)
+        )
+        assertTrue(
+            "中央の境界線が白く塗りつぶされています: #${Integer.toHexString(seamPixel)}",
+            seamMaxChannel < 220
+        )
+
+        // 腰付近で細い副の筋の中心が谷より明るいこと
+        val blades = crystalGemStreakBlades(bitmap.width.toFloat(), bitmap.height.toFloat(), streak!!)
+        val (mainBlade, thinBlade) = blades
+        val girdleY = (bitmap.height * (14f / CRYSTAL_GEM_HEIGHT)).toInt().coerceIn(0, bitmap.height - 1)
+        fun centerXAt(blade: CrystalStreakBlade, y: Float): Float =
+            blade.topCenterX + (blade.bottomCenterX - blade.topCenterX) * (y / blade.height)
+        val mainX = centerXAt(mainBlade, girdleY.toFloat())
+        val thinX = centerXAt(thinBlade, girdleY.toFloat())
+        val valleyX = (((mainX + mainBlade.halfWidth) + (thinX - thinBlade.halfWidth)) / 2f).toInt().coerceIn(0, bitmap.width - 1)
+        val thinPixelX = thinX.toInt().coerceIn(0, bitmap.width - 1)
+
+        val thinBrightness = brightness(bitmap.getPixel(thinPixelX, girdleY))
+        val valleyBrightness = brightness(bitmap.getPixel(valleyX, girdleY))
+        assertTrue(
+            "細い副の筋（$thinBrightness）が谷（$valleyBrightness）より明るくありません",
+            thinBrightness > valleyBrightness
+        )
     }
 
     /**

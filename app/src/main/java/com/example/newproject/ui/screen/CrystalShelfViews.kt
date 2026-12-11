@@ -347,10 +347,6 @@ private fun DrawScope.drawCrystalGemStaticBody(cache: CrystalGemStaticCache) {
             drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
         }
     }
-
-    cache.outerLines.forEach { line ->
-        drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
-    }
 }
 
 private fun DrawScope.drawCrystalGemDynamicOverlay(
@@ -371,6 +367,11 @@ private fun DrawScope.drawCrystalGemDynamicOverlay(
                 drawGemLightStreak(streak, scratchPath)
             }
         }
+    }
+
+    // 外縁と2分野の境界線は光の筋の上・星の下に重ね、ピーク時にも暗い境界線が白く潰れないようにする。
+    cache.outerLines.forEach { line ->
+        drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
     }
 
     var drawnSparkle = 0f
