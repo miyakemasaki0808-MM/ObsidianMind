@@ -284,6 +284,92 @@ class CrystalGalleryClockUiTest {
         }
     }
 
+    /**
+     * 同じ Composition を維持して `LocalLifecycleOwner` を `CREATED` から既存の `RESUMED` へ差し替えても、
+     * 監視登録時に開始条件が同期されてフレーム待ちが成立し、停止時は進まないこと。
+     */
+    @Test
+    fun ライフサイクル所有者をCREATEDからRESUMEDへ差し替えるとフレーム待ちが始まり停止時は進まない() {
+        composeRule.mainClock.autoAdvance = false
+        val frameDriver = ManualFrameDriver()
+        lateinit var stoppedOwner: TestLifecycle
+        lateinit var resumedOwner: TestLifecycle
+        lateinit var currentOwner: androidx.compose.runtime.MutableState<LifecycleOwner>
+        var capturedClock: CrystalGalleryClock? = null
+
+        composeRule.runOnUiThread {
+            stoppedOwner = TestLifecycle(Lifecycle.State.CREATED)
+            resumedOwner = TestLifecycle(Lifecycle.State.RESUMED)
+            currentOwner = mutableStateOf(stoppedOwner)
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides currentOwner.value) {
+                val (clock, _) = rememberCrystalGalleryClock(
+                    areAnimatorsEnabled = { true },
+                    awaitFrameNanos = frameDriver::awaitFrame
+                )
+                capturedClock = clock
+            }
+        }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertFalse("CREATED の間はフレーム待ちしない", frameDriver.hasPendingWaiter)
+        assertEquals(0f, capturedClock!!.seconds(), 0f)
+
+        composeRule.runOnUiThread { currentOwner.value = resumedOwner }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertTrue("RESUMED の所有者へ差し替えるとフレーム待ちが成立する", frameDriver.hasPendingWaiter)
+        composeRule.runOnUiThread {
+            assertTrue(frameDriver.dispatch(1_000_000_000L))
+            assertTrue(frameDriver.dispatch(1_500_000_000L))
+        }
+        assertEquals(0.5f, capturedClock!!.seconds(), 0.0001f)
+    }
+
+    /**
+     * 時計生成時はアニメーション無効で、監視登録時から有効になった場合も
+     * 開始条件が同期されてフレーム待ちが成立し、無効へ戻すと進まないこと。
+     */
+    @Test
+    fun 時計生成時は無効で監視登録時から有効になってもフレーム待ちが始まり無効時は進まない() {
+        composeRule.mainClock.autoAdvance = false
+        val frameDriver = ManualFrameDriver()
+        lateinit var owner: TestLifecycle
+        var readCount = 0
+        var enabledAfterInit = true
+        var capturedClock: CrystalGalleryClock? = null
+
+        composeRule.runOnUiThread {
+            owner = TestLifecycle(Lifecycle.State.RESUMED)
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                val (clock, _) = rememberCrystalGalleryClock(
+                    areAnimatorsEnabled = {
+                        readCount++
+                        // 初回（時計生成時）は無効、監視登録時以降は enabledAfterInit を返す
+                        if (readCount == 1) false else enabledAfterInit
+                    },
+                    awaitFrameNanos = frameDriver::awaitFrame
+                )
+                capturedClock = clock
+            }
+        }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertTrue("監視登録時の有効化が開始条件へ同期されフレーム待ちが成立する", frameDriver.hasPendingWaiter)
+        composeRule.runOnUiThread {
+            assertTrue(frameDriver.dispatch(1_000_000_000L))
+            assertTrue(frameDriver.dispatch(1_800_000_000L))
+        }
+        assertEquals(0.8f, capturedClock!!.seconds(), 0.0001f)
+
+        // 無効へ戻して ON_RESUME を流すとフレーム待ちが止まり時刻も 0f に戻る
+        enabledAfterInit = false
+        composeRule.runOnUiThread { owner.handle(Lifecycle.Event.ON_PAUSE); owner.handle(Lifecycle.Event.ON_RESUME) }
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertFalse("アニメーション無効時はフレーム待ちしない", frameDriver.hasPendingWaiter)
+        assertEquals(0f, capturedClock!!.seconds(), 0f)
+    }
+
     internal class TestLifecycle(initial: Lifecycle.State) : LifecycleOwner {
         private val registry = LifecycleRegistry(this).apply { currentState = initial }
         override val lifecycle: Lifecycle get() = registry

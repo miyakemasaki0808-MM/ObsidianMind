@@ -239,14 +239,17 @@ internal fun rememberCrystalGalleryClock(
     var frameTick by remember { mutableLongStateOf(0L) }
 
     DisposableEffect(lifecycleOwner, clock) {
-        clock.setLifecycleStarted(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        clock.setAnimatorsEnabled(areAnimatorsEnabled())
-        clock.bindStateObserver {
+        fun syncFromClock() {
             animatorsEnabled = clock.animatorsEnabled
             paused = clock.isPaused
             started = clock.isLifecycleStarted
             frameTick++
         }
+        clock.bindStateObserver(::syncFromClock)
+        clock.setLifecycleStarted(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        clock.setAnimatorsEnabled(areAnimatorsEnabled())
+        // 監視登録前に時計の状態が変わっていても、フレームループの開始条件へ必ず現在値を反映する。
+        syncFromClock()
         val observer = crystalGalleryLifecycleObserver(clock, areAnimatorsEnabled)
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
