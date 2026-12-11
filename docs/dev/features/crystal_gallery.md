@@ -1,7 +1,7 @@
 # 結晶の展示室 — 結晶の一覧を夜の陳列にし、できた瞬間を一度だけ見せる
 
-**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認待ち。区切り3は設計済み・未実装で、見せる場所を展示室へ移した（→ 判断9）。データ・AI・並べ方は変えない
-**最終検証:** 2026-11-30 / `f9174b5b`（区切り2は机上ゲート通過・実機確認待ち、区切り3は未実装）
+**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認済み（低い窓の画面テストの揺れが1件残る → §11）。区切り3は設計済み・未実装で、見せる場所を展示室へ移した（→ 判断9）。データ・AI・並べ方は変えない
+**最終検証:** 2026-12-11 / `23da17c8`（区切り2の実機検証。Pixel 10 Pro Fold の通し版で `GAL-12`〜`GAL-17` 成功。区切り3は未実装）
 **関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3で触るのは `ui/screen/CrystalListScreen.kt`・`ui/screen/CrystalShelfViews.kt`・`controller/CrystalController.kt`・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
 **関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`CrystalGalleryMotionTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`・`CrystalGalleryClockUiTest`。区切り3で足すものは §10
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
@@ -378,7 +378,7 @@
   - `CrystalShelfUiTest` が新しい見え方で通る（宝石を押すと段の直下に開き、もう一度押すと閉じる、下端の送り）
   - 区切り2: `CrystalGalleryClockUiTest` — 手動時計でフレームを配らずに停止と再開を通しても60秒後の初回フレームで時計が跳ばない／`CrystalGem` を60フレーム進めても静止パス生成は初回のみで星と光の筋が変化する／空一覧ではフレームを要求せず1件追加で進行し再び空で止まる
   - 区切り3: 一覧で、事前に先読みされただけの画面外の段では開始せず、表示範囲に入ったときに一度だけ動き、出入りや一覧への再入場でも再び動かない（時計を止めて確かめる）
-- **実機確認:** ケースは [結晶の展示室の実機ケース](../../review/device_validation/crystal_gallery.md)（区切り1は `GAL-01`〜`GAL-11`）
+- **実機確認:** ケースは [結晶の展示室の実機ケース](../../review/device_validation/crystal_gallery.md)（区切り1は `GAL-01`〜`GAL-11`、区切り2は `GAL-12`〜`GAL-17`）
   - 区切り1: ライトとダークの両方で一覧が夜の地になり、システムバーの記号が読める。戻ると✨タブは今のテーマのまま
   - 区切り1: 1分野・2分野・分野なしの宝石が切り子で見分けられ、台座が敷かれ、開いた額が出る。✨タブは結晶の絵と見出しと一覧への入口だけ
   - 区切り1: 31個の月・空の一覧・読み込み中。スマホと開いた Fold
@@ -398,6 +398,7 @@
 - **後光の放射のグラデーションは、ぼかしほど柔らかくない。** 実機で見て足りなければ、段を増やすか値を決め直す
 - **再会の演出は、できた瞬間の強さにそろえる。** 引き当て・再会・束の入れ替わりの強さは、まだ決まっていない（→ [bearing_channels](../system/bearing_channels.md) §8）
 - **文言は実機で見て決め直す。** 見出しの「結晶の一覧」と「N個」
+- **低い窓（640×400dp）で下端の宝石を押すと1文が見える画面テストが、実機のカバー画面で5回に1回落ちた。** アプリの表示不良かテストのタイミングかは決まっていない
 
 ## 12. 開発経緯
 

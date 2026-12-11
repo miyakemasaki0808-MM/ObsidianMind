@@ -1,6 +1,6 @@
 # 設計思想 — 佇まいのチャネル割り当て
 
-**状態:** 決定済み。色・形・動きの手触りは実装済み。結晶の一覧の夜の地は実装済み、結晶の一覧の常時の動きは実装済み・実機未確認。出来事の強度の動き・ノートの型の書体と行間は未実装。位置・本数は持ち主なしの予約
+**状態:** 決定済み。色・形・動きの手触りは実装済み。結晶の一覧の夜の地は実装済み、結晶の一覧の常時の動きは実装済み・実機確認済み。出来事の強度の動き・ノートの型の書体と行間は未実装。位置・本数は持ち主なしの予約
 **最終検証:** 2026-09-04 / `d05585b`
 **関連コード:** `ui/theme/AppShapes.kt` / `ui/theme/AppColors.kt` / `domain/NotePaperAge.kt` / `ui/screen/BookletScreen.kt` / `ui/screen/BookletSheet.kt` / `ui/component/NoteComponents.kt` / `ui/screen/FullscreenNoteScreen.kt`
 **関連テスト:** `BearingChannelTest` / `AppColorContrastTest` / `NotePaperAgeTest`
@@ -37,7 +37,7 @@
 | **書体・行間** | **読む面だけ** | **ノートの型** — 見出しの骨格とコードの枠で決まる書き方の形（分野ではない） | [note_typesetting](../features/note_typesetting.md)（構想）→ §11 |
 | **動き — 自動で起きる、一瞬** | 両方・結晶の一覧 | **出来事の強度** — 引き当て・再会・束の入れ替わり・結晶ができた瞬間 | [crystal_gallery](../features/crystal_gallery.md) §5.8（結晶ができた瞬間。結晶の一覧で見せる。強さはここで決めた。構想）。再会の演出は未実装で、これにそろえる |
 | **動き — 指に追従する、連続** | 冊子の面・読む面（本文の見開きのめくり） | **操作の手触り** — 何を繰っているか | [booklet_mode](../features/booklet_mode.md) 判断10（**実装・実機検証済み**）・[note_spread](../features/note_spread.md) 判断7（めくる1枚が縦の折り目を軸に硬いまま回る。冊子の天綴じと斜めの折り目は借りない。**実装・実機検証済み**） |
-| **動き — 自動で続く、ゆっくり** | **結晶の一覧だけ** | **何も表さない** — その場の空気 | [crystal_gallery](../features/crystal_gallery.md) §5.7（**実装済み・実機未確認**）→ §11 |
+| **動き — 自動で続く、ゆっくり** | **結晶の一覧だけ** | **何も表さない** — その場の空気 | [crystal_gallery](../features/crystal_gallery.md) §5.7（**実装・実機検証済み**）→ §11 |
 
 **動きの2行は 2026-09-03 に1行を割ったもの**で、行を足したのではない → §8。
 **3行目は 2026-11-26 に足した行**で、空ける行の代わりに載る面を1つに限った → §11。
