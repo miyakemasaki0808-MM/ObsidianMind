@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,6 +56,8 @@ import com.example.newproject.ui.CRYSTAL_GEM_MIDLINE
 import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
 import com.example.newproject.ui.CRYSTAL_NO_FIELD_LABEL
 import com.example.newproject.ui.CrystalGalleryClock
+import com.example.newproject.ui.CrystalGemCacheKey
+import com.example.newproject.ui.CrystalGemCacheMemo
 import com.example.newproject.ui.CrystalGemCrownBrightGlint
 import com.example.newproject.ui.CrystalGemFacets
 import com.example.newproject.ui.CrystalGemGirdleEdge
@@ -113,11 +118,167 @@ internal class CrystalViewportAnchor {
 private const val SPARKLE_PHASE_SALT = 101
 private const val STREAK_PHASE_SALT = 202
 
+/** 宝石1個分の静止描画キャッシュ。寸法・分野・継ぎ目色が変わらない間はパスとブラシを1度だけ組み立てて再利用する。 */
+private class CrystalGemStaticCache(
+    val unit: Float,
+    val outlinePath: Path,
+    val facetDraws: List<Pair<Path, Color>>,
+    val depthBrush: Brush,
+    val primarySpecularPath: Path,
+    val primarySpecularBrush: Brush,
+    val secondarySpecularPath: Path,
+    val crownBrightGlintPath: Path,
+    val ridgeLines: List<CachedGemLine>,
+    val outerLines: List<CachedGemLine>,
+    val caustics: List<CachedCausticRegion>
+)
+
+private class CachedGemLine(
+    val start: Offset,
+    val end: Offset,
+    val color: Color,
+    val strokeWidth: Float
+)
+
+private class CachedCausticRegion(
+    val clipLeft: Float?,
+    val clipRight: Float?,
+    val coreCenter: Offset,
+    val coreRadius: Float,
+    val coreBrush: Brush,
+    val bounceCenter: Offset,
+    val bounceRadius: Float,
+    val bounceBrush: Brush
+)
+
+private fun buildCrystalGemStaticCache(
+    size: Size,
+    fields: List<NoteField>,
+    shades: CrystalGemShades,
+    seam: Color
+): CrystalGemStaticCache {
+    val left = shades.shadesOf(fields.getOrNull(0))
+    val right = shades.shadesOf(fields.getOrNull(1) ?: fields.getOrNull(0))
+    val split = fields.size > 1
+    val unit = size.width / CRYSTAL_GEM_WIDTH
+
+    val outlinePath = gemPath(CrystalGemOutline, unit)
+    val facetDraws = CrystalGemFacets.map { facet ->
+        val color = if (facet.side == GemSide.Left) left[facet.shade] else right[facet.shade]
+        gemPath(facet.points, unit) to color
+    }
+    val depthBrush = Brush.linearGradient(
+        0f to Color.Transparent,
+        0.45f to CrystalNightGround.copy(alpha = 0.24f),
+        0.72f to CrystalNightGround.copy(alpha = 0.34f),
+        1f to CrystalNightGround.copy(alpha = 0.10f),
+        start = Offset(0f, 4f * unit),
+        end = Offset(size.width, 38f * unit)
+    )
+    val primarySpecularPath = gemPath(CrystalGemPrimarySpecular, unit)
+    val primarySpecularBrush = Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.62f),
+        0.52f to Color.White.copy(alpha = 0.24f),
+        1f to Color.White.copy(alpha = 0.03f),
+        start = Offset(6f * unit, 4f * unit),
+        end = Offset(18f * unit, 20f * unit)
+    )
+    val secondarySpecularPath = gemPath(CrystalGemSecondarySpecular, unit)
+    val crownBrightGlintPath = gemPath(CrystalGemCrownBrightGlint, unit)
+
+    val ridgeWidth = max(0.45f, 0.42f * unit)
+    val ridgeLines = CrystalGemInnerRidges.map { ridge ->
+        CachedGemLine(
+            start = Offset(ridge.from.first * unit, ridge.from.second * unit),
+            end = Offset(ridge.to.first * unit, ridge.to.second * unit),
+            color = Color.White.copy(alpha = ridge.alpha),
+            strokeWidth = ridgeWidth
+        )
+    }
+
+    fun edgeLine(edge: Pair<Pair<Float, Float>, Pair<Float, Float>>, color: Color, width: Float): CachedGemLine =
+        CachedGemLine(
+            start = Offset(edge.first.first * unit, edge.first.second * unit),
+            end = Offset(edge.second.first * unit, edge.second.second * unit),
+            color = color,
+            strokeWidth = width * unit
+        )
+
+    val outerLines = buildList {
+        add(edgeLine(CrystalGemGirdleEdge, Color.White.copy(alpha = 0.52f), 0.6f))
+        add(edgeLine(CrystalGemTableEdge, Color.White.copy(alpha = 0.92f), 0.85f))
+        add(edgeLine(CrystalGemLeftCrownRimEdge, Color.White.copy(alpha = 0.68f), 0.65f))
+        add(edgeLine(CrystalGemRightPavilionRimEdge, Color.White.copy(alpha = 0.30f), 0.55f))
+        if (split) {
+            add(
+                CachedGemLine(
+                    start = Offset(CRYSTAL_GEM_MIDLINE * unit, 4.4f * unit),
+                    end = Offset(CRYSTAL_GEM_MIDLINE * unit, 37.6f * unit),
+                    color = seam,
+                    strokeWidth = 0.9f * unit
+                )
+            )
+        }
+    }
+
+    val coreCenter = Offset(22f * unit, 28f * unit)
+    val coreRadius = 15f * unit
+    val bounceCenter = Offset(26f * unit, 24f * unit)
+    val bounceRadius = 9f * unit
+    val caustics = gemGlowRegions(
+        fieldCount = fields.size,
+        centerX = CRYSTAL_GEM_MIDLINE * unit,
+        centerY = size.height / 2f,
+        radiusX = size.width,
+        radiusY = size.height
+    ).map { region ->
+        val sideShades = if (region.side == GemSide.Right) right else left
+        val bright = sideShades[0]
+        val base = sideShades[2]
+        CachedCausticRegion(
+            clipLeft = if (region.side == null) null else region.left,
+            clipRight = if (region.side == null) null else region.right,
+            coreCenter = coreCenter,
+            coreRadius = coreRadius,
+            coreBrush = Brush.radialGradient(
+                0f to bright.copy(alpha = 0.52f),
+                0.45f to base.copy(alpha = 0.24f),
+                1f to base.copy(alpha = 0f),
+                center = coreCenter,
+                radius = coreRadius
+            ),
+            bounceCenter = bounceCenter,
+            bounceRadius = bounceRadius,
+            bounceBrush = Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.26f),
+                0.5f to bright.copy(alpha = 0.16f),
+                1f to Color.Transparent,
+                center = bounceCenter,
+                radius = bounceRadius
+            )
+        )
+    }
+
+    return CrystalGemStaticCache(
+        unit = unit,
+        outlinePath = outlinePath,
+        facetDraws = facetDraws,
+        depthBrush = depthBrush,
+        primarySpecularPath = primarySpecularPath,
+        primarySpecularBrush = primarySpecularBrush,
+        secondarySpecularPath = secondarySpecularPath,
+        crownBrightGlintPath = crownBrightGlintPath,
+        ridgeLines = ridgeLines,
+        outerLines = outerLines,
+        caustics = caustics
+    )
+}
+
 /**
  * 宝石1つ（16面の切り子＋内部透過・鏡面反射）。[fields] の1つ目で左8面、2つ目で右8面を塗り、1つなら両方、空なら灰色にする。
  * **混ぜない** — 6分野は色相を等間隔に置いたので、2色の中間が別の分野の色相になる（→ reflect_crystal.md 判断11）。
- * 内部の透過光も [gemGlowRegions] で左右を整数画素で分けて描き、2分野の境に [seam] の細い線を引く。
- * 時計 [readClock] は Canvas の描画段の中でだけ読む。読み上げは持たない（押せる枠が持つ）。
+ * 静止形状のパスとブラシは [CrystalGemCacheMemo] と `drawWithCache` で保持し、時計 [readClock] は動く層（光の筋・星）だけで読む。
+ * 読み上げは持たない（押せる枠が持つ）。
  */
 @Composable
 internal fun CrystalGem(
@@ -128,164 +289,128 @@ internal fun CrystalGem(
     width: Dp = 40.dp,
     sparkleKind: GemSparkleKind = GemSparkleKind.None,
     phaseKey: String = "",
-    readClock: (() -> CrystalGalleryClock)? = null
+    readClock: (() -> CrystalGalleryClock)? = null,
+    onStaticPathsBuilt: (() -> Unit)? = null,
+    onDynamicDrawn: ((sparkle: Float, streakProgress: Float) -> Unit)? = null
 ) {
-    val left = shades.shadesOf(fields.getOrNull(0))
-    val right = shades.shadesOf(fields.getOrNull(1) ?: fields.getOrNull(0))
-    val split = fields.size > 1
+    val staticMemo = remember(shades) { CrystalGemCacheMemo<CrystalGemStaticCache>() }
     val sparkleOffset = crystalStablePhase(phaseKey, salt = SPARKLE_PHASE_SALT)
     val streakOffset = crystalStablePhase(phaseKey, salt = STREAK_PHASE_SALT)
 
-    Canvas(modifier = modifier.size(width = width, height = width * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH)) {
-        val clock = readClock?.invoke()
-        val unit = size.width / CRYSTAL_GEM_WIDTH
-        val outlinePath = gemPath(CrystalGemOutline, unit)
-
-        CrystalGemFacets.forEach { facet ->
-            drawPath(gemPath(facet.points, unit), if (facet.side == GemSide.Left) left[facet.shade] else right[facet.shade])
-        }
-
-        // クリスタル光沢: 全体を白く霞ませず、中腹の深い陰影・下部の内部透過反射・冠の鋭い鏡面・切り子稜線ハイライトを重ねる。
-        clipPath(outlinePath) {
-            drawRect(
-                Brush.linearGradient(
-                    0f to Color.Transparent,
-                    0.45f to CrystalNightGround.copy(alpha = 0.24f),
-                    0.72f to CrystalNightGround.copy(alpha = 0.34f),
-                    1f to CrystalNightGround.copy(alpha = 0.10f),
-                    start = Offset(0f, 4f * unit),
-                    end = Offset(size.width, 38f * unit)
-                )
-            )
-
-            drawInternalCaustic(fields.size, left, right, unit)
-
-            drawPath(
-                gemPath(CrystalGemPrimarySpecular, unit),
-                Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.62f),
-                    0.52f to Color.White.copy(alpha = 0.24f),
-                    1f to Color.White.copy(alpha = 0.03f),
-                    start = Offset(6f * unit, 4f * unit),
-                    end = Offset(18f * unit, 20f * unit)
-                )
-            )
-            drawPath(gemPath(CrystalGemSecondarySpecular, unit), Color.White.copy(alpha = 0.28f))
-            drawPath(gemPath(CrystalGemCrownBrightGlint, unit), Color.White.copy(alpha = 0.32f))
-
-            val ridgeWidth = max(0.45f, 0.42f * unit)
-            CrystalGemInnerRidges.forEach { ridge ->
-                drawLine(
-                    color = Color.White.copy(alpha = ridge.alpha),
-                    start = Offset(ridge.from.first * unit, ridge.from.second * unit),
-                    end = Offset(ridge.to.first * unit, ridge.to.second * unit),
-                    strokeWidth = ridgeWidth
-                )
-            }
-
-            if (clock != null) {
-                crystalGemStreak(clock, streakOffset)?.let { streak ->
-                    drawGemLightStreak(streak)
+    Spacer(
+        modifier = modifier
+            .size(width = width, height = width * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH)
+            .drawWithCache {
+                val key = CrystalGemCacheKey(size.width, size.height, fields, seam.value)
+                val cache = staticMemo.getOrBuild(key) {
+                    onStaticPathsBuilt?.invoke()
+                    buildCrystalGemStaticCache(size, fields, shades, seam)
+                }
+                val scratchPath = Path()
+                onDrawBehind {
+                    drawCrystalGemStaticBody(cache)
+                    val clock = readClock?.invoke()
+                    drawCrystalGemDynamicOverlay(
+                        clock = clock,
+                        cache = cache,
+                        scratchPath = scratchPath,
+                        sparkleKind = sparkleKind,
+                        sparkleOffset = sparkleOffset,
+                        streakOffset = streakOffset,
+                        onDynamicDrawn = onDynamicDrawn
+                    )
                 }
             }
-        }
+    )
+}
 
-        gemEdge(CrystalGemGirdleEdge, unit, Color.White.copy(alpha = 0.52f), 0.6f)
-        gemEdge(CrystalGemTableEdge, unit, Color.White.copy(alpha = 0.92f), 0.85f)
-        gemEdge(CrystalGemLeftCrownRimEdge, unit, Color.White.copy(alpha = 0.68f), 0.65f)
-        gemEdge(CrystalGemRightPavilionRimEdge, unit, Color.White.copy(alpha = 0.30f), 0.55f)
+private fun DrawScope.drawCrystalGemStaticBody(cache: CrystalGemStaticCache) {
+    cache.facetDraws.forEach { (path, color) -> drawPath(path, color) }
 
-        if (split) {
-            drawLine(seam, Offset(CRYSTAL_GEM_MIDLINE * unit, 4.4f * unit), Offset(CRYSTAL_GEM_MIDLINE * unit, 37.6f * unit), strokeWidth = 0.9f * unit)
-        }
-
-        when (sparkleKind) {
-            GemSparkleKind.None -> Unit
-            GemSparkleKind.Shelf -> if (clock == null || !clock.animatorsEnabled) {
-                CrystalGemSparkles.forEach { (x, y) ->
-                    drawSparkle(Offset(x * unit, y * unit), 5.5f * unit, Color.White.copy(alpha = 0.55f))
-                }
+    clipPath(cache.outlinePath) {
+        drawRect(cache.depthBrush)
+        cache.caustics.forEach { caustic ->
+            if (caustic.clipLeft == null || caustic.clipRight == null) {
+                drawCircle(caustic.coreBrush, radius = caustic.coreRadius, center = caustic.coreCenter, blendMode = BlendMode.Plus)
+                drawCircle(caustic.bounceBrush, radius = caustic.bounceRadius, center = caustic.bounceCenter, blendMode = BlendMode.Plus)
             } else {
-                CrystalGemSparkles.forEachIndexed { idx, (x, y) ->
-                    val k = crystalShelfSparkleIntensity(clock, sparkleOffset, idx)
-                    if (k > 0.01f) {
-                        drawSparkle(Offset(x * unit, y * unit), (2.2f + 4.8f * k) * unit, Color.White.copy(alpha = 0.85f * k))
-                    }
-                }
-            }
-
-            GemSparkleKind.Detail -> {
-                val (x, y) = CrystalGemSparkles.first()
-                if (clock == null || !clock.animatorsEnabled) {
-                    drawSparkle(Offset(x * unit, y * unit), 11f * unit, Color.White.copy(alpha = 0.85f))
-                } else {
-                    val k = crystalDetailSparkleIntensity(clock, sparkleOffset)
-                    drawSparkle(Offset(x * unit, y * unit), (6.5f + 6.0f * k) * unit, Color.White.copy(alpha = 0.92f * k))
+                clipRect(left = caustic.clipLeft, top = 0f, right = caustic.clipRight, bottom = size.height) {
+                    drawCircle(caustic.coreBrush, radius = caustic.coreRadius, center = caustic.coreCenter, blendMode = BlendMode.Plus)
+                    drawCircle(caustic.bounceBrush, radius = caustic.bounceRadius, center = caustic.bounceCenter, blendMode = BlendMode.Plus)
                 }
             }
         }
+        drawPath(cache.primarySpecularPath, cache.primarySpecularBrush)
+        drawPath(cache.secondarySpecularPath, Color.White.copy(alpha = 0.28f))
+        drawPath(cache.crownBrightGlintPath, Color.White.copy(alpha = 0.32f))
+        cache.ridgeLines.forEach { line ->
+            drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
+        }
+    }
+
+    cache.outerLines.forEach { line ->
+        drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
     }
 }
 
-/**
- * 宝石の下部に集まる内部透過反射。2分野のときは [gemGlowRegions] で左右を整数の画素境界に分け、
- * 左の分野と右の分野の加算光が1画素も重ならないようにする（→ crystal_gallery 判断4）。
- */
-private fun DrawScope.drawInternalCaustic(
-    fieldCount: Int,
-    leftShades: List<Color>,
-    rightShades: List<Color>,
-    unit: Float
+private fun DrawScope.drawCrystalGemDynamicOverlay(
+    clock: CrystalGalleryClock?,
+    cache: CrystalGemStaticCache,
+    scratchPath: Path,
+    sparkleKind: GemSparkleKind,
+    sparkleOffset: Float,
+    streakOffset: Float,
+    onDynamicDrawn: ((sparkle: Float, streakProgress: Float) -> Unit)? = null
 ) {
-    val midX = CRYSTAL_GEM_MIDLINE * unit
-    val coreCenter = Offset(22f * unit, 28f * unit)
-    val coreRadius = 15f * unit
-    val bounceCenter = Offset(26f * unit, 24f * unit)
-    val bounceRadius = 9f * unit
-
-    fun causticFor(shades: List<Color>) {
-        val bright = shades[0]
-        val base = shades[2]
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to bright.copy(alpha = 0.52f),
-                0.45f to base.copy(alpha = 0.24f),
-                1f to base.copy(alpha = 0f),
-                center = coreCenter,
-                radius = coreRadius
-            ),
-            radius = coreRadius,
-            center = coreCenter,
-            blendMode = BlendMode.Plus
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.26f),
-                0.5f to bright.copy(alpha = 0.16f),
-                1f to Color.Transparent,
-                center = bounceCenter,
-                radius = bounceRadius
-            ),
-            radius = bounceRadius,
-            center = bounceCenter,
-            blendMode = BlendMode.Plus
-        )
-    }
-
-    gemGlowRegions(fieldCount, centerX = midX, centerY = size.height / 2f, radiusX = size.width, radiusY = size.height).forEach { region ->
-        val shades = if (region.side == GemSide.Right) rightShades else leftShades
-        if (region.side == null) {
-            causticFor(shades)
-        } else {
-            clipRect(left = region.left, top = 0f, right = region.right, bottom = size.height) {
-                causticFor(shades)
+    val unit = cache.unit
+    var drawnStreakProgress = -1f
+    if (clock != null && clock.animatorsEnabled) {
+        crystalGemStreak(clock, streakOffset)?.let { streak ->
+            drawnStreakProgress = streak.progress
+            clipPath(cache.outlinePath) {
+                drawGemLightStreak(streak, scratchPath)
             }
         }
     }
+
+    var drawnSparkle = 0f
+    when (sparkleKind) {
+        GemSparkleKind.None -> Unit
+        GemSparkleKind.Shelf -> if (clock == null || !clock.animatorsEnabled) {
+            drawnSparkle = 0.55f
+            CrystalGemSparkles.forEach { (x, y) ->
+                drawSparkle(Offset(x * unit, y * unit), 5.5f * unit, Color.White.copy(alpha = 0.55f), scratchPath)
+            }
+        } else {
+            CrystalGemSparkles.forEachIndexed { idx, (x, y) ->
+                val k = crystalShelfSparkleIntensity(clock, sparkleOffset, idx)
+                if (k > drawnSparkle) drawnSparkle = k
+                if (k > 0.01f) {
+                    drawSparkle(Offset(x * unit, y * unit), (2.2f + 4.8f * k) * unit, Color.White.copy(alpha = 0.85f * k), scratchPath)
+                }
+            }
+        }
+
+        GemSparkleKind.Detail -> {
+            val (x, y) = CrystalGemSparkles.first()
+            if (clock == null || !clock.animatorsEnabled) {
+                drawnSparkle = 0.85f
+                drawSparkle(Offset(x * unit, y * unit), 11f * unit, Color.White.copy(alpha = 0.85f), scratchPath)
+            } else {
+                val k = crystalDetailSparkleIntensity(clock, sparkleOffset)
+                drawnSparkle = k
+                drawSparkle(Offset(x * unit, y * unit), (6.5f + 6.0f * k) * unit, Color.White.copy(alpha = 0.92f * k), scratchPath)
+            }
+        }
+    }
+    onDynamicDrawn?.invoke(drawnSparkle, drawnStreakProgress)
 }
 
-/** 宝石の切り子面を左から右へ走る2本の鋭い光の筋（5.5秒周期）。宝石の外形にクリップされた中で描く。 */
-private fun DrawScope.drawGemLightStreak(streak: com.example.newproject.ui.CrystalGemStreak) {
+/** 宝石の切り子面を左から右へ走る2本の鋭い光の筋（5.5秒周期）。作業用 [scratchPath] を巻き戻して再利用する。 */
+private fun DrawScope.drawGemLightStreak(
+    streak: com.example.newproject.ui.CrystalGemStreak,
+    scratchPath: Path
+) {
     crystalGemStreakBlades(size.width, size.height, streak).forEach { blade ->
         val brush = Brush.linearGradient(
             0f to Color.Transparent,
@@ -294,14 +419,13 @@ private fun DrawScope.drawGemLightStreak(streak: com.example.newproject.ui.Cryst
             start = Offset(blade.gradientStartX, blade.gradientStartY),
             end = Offset(blade.gradientEndX, blade.gradientEndY)
         )
-        val path = Path().apply {
-            moveTo(blade.topCenterX - blade.halfWidth, 0f)
-            lineTo(blade.topCenterX + blade.halfWidth, 0f)
-            lineTo(blade.bottomCenterX + blade.halfWidth, blade.height)
-            lineTo(blade.bottomCenterX - blade.halfWidth, blade.height)
-            close()
-        }
-        drawPath(path, brush, blendMode = BlendMode.Plus)
+        scratchPath.rewind()
+        scratchPath.moveTo(blade.topCenterX - blade.halfWidth, 0f)
+        scratchPath.lineTo(blade.topCenterX + blade.halfWidth, 0f)
+        scratchPath.lineTo(blade.bottomCenterX + blade.halfWidth, blade.height)
+        scratchPath.lineTo(blade.bottomCenterX - blade.halfWidth, blade.height)
+        scratchPath.close()
+        drawPath(scratchPath, brush, blendMode = BlendMode.Plus)
     }
 }
 
@@ -310,15 +434,10 @@ private fun gemPath(points: List<Pair<Float, Float>>, unit: Float): Path = Path(
     close()
 }
 
-private fun DrawScope.gemEdge(edge: Pair<Pair<Float, Float>, Pair<Float, Float>>, unit: Float, color: Color, width: Float) {
-    val (from, to) = edge
-    drawLine(color, Offset(from.first * unit, from.second * unit), Offset(to.first * unit, to.second * unit), strokeWidth = width * unit)
-}
-
-/** 4方向の星。中心から [radius] まで伸びる細い十字の光。 */
-internal fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
+/** 4方向の星。中心から [radius] まで伸びる細い十字の光。[scratchPath] が渡されたら巻き戻して再利用する。 */
+internal fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color, scratchPath: Path? = null) {
     val waist = radius * 0.15f
-    val path = Path().apply {
+    val path = (scratchPath?.apply { rewind() } ?: Path()).apply {
         moveTo(center.x, center.y - radius)
         lineTo(center.x + waist, center.y - waist)
         lineTo(center.x + radius, center.y)

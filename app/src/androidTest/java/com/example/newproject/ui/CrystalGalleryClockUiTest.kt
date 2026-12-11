@@ -1,17 +1,24 @@
 package com.example.newproject.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.newproject.model.NoteField
+import com.example.newproject.ui.screen.CrystalGem
+import com.example.newproject.ui.screen.CrystalNightGemShades
+import com.example.newproject.ui.screen.GemSparkleKind
 import com.example.newproject.ui.screen.rememberCrystalGalleryClock
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +80,59 @@ class CrystalGalleryClockUiTest {
             frameDriver.dispatch(62_900_000_000L)
         }
         assertEquals(1.9f, capturedClock!!.seconds(), 0.0001f)
+    }
+
+    /**
+     * 実際の [CrystalGem] で寸法と分野を固定して60フレーム進めたとき、
+     * 初回描画の後は静止パスの生成が0回（合計1回）であり、その間に星と光の筋の状態が変化すること。
+     */
+    @Test
+    fun 実際のCrystalGemで60フレーム進めても静止パスの生成は初回のみで星と光の筋は変化する() {
+        composeRule.mainClock.autoAdvance = false
+        val frameDriver = ManualFrameDriver()
+        var staticBuilds = 0
+        val drawnSparkles = mutableSetOf<Int>()
+        val drawnStreaks = mutableSetOf<Int>()
+
+        composeRule.setContent {
+            val (_, readClock) = rememberCrystalGalleryClock(
+                areAnimatorsEnabled = { true },
+                awaitFrameNanos = frameDriver::awaitFrame
+            )
+            CrystalGem(
+                fields = listOf(NoteField.Technical, NoteField.Reflection),
+                shades = CrystalNightGemShades,
+                seam = Color(0x80050E1D),
+                width = 40.dp,
+                sparkleKind = GemSparkleKind.Shelf,
+                phaseKey = "2026-12-10.json",
+                readClock = readClock,
+                onStaticPathsBuilt = { staticBuilds++ },
+                onDynamicDrawn = { sparkle, streak ->
+                    drawnSparkles += (sparkle * 1000f).toInt()
+                    drawnStreaks += (streak * 1000f).toInt()
+                }
+            )
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        assertEquals("初回描画で静止パスが1回だけ作られる", 1, staticBuilds)
+
+        composeRule.runOnUiThread { frameDriver.dispatch(0L) }
+        drawnSparkles.clear()
+        drawnStreaks.clear()
+
+        for (frame in 1..60) {
+            composeRule.runOnUiThread {
+                frameDriver.dispatch(frame * 100_000_000L)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+
+        assertEquals("60フレーム進めても静止パスの追加生成は0回", 1, staticBuilds)
+        assertTrue("描画された星の状態が60フレームの間で変化する", drawnSparkles.size > 5)
+        assertTrue("描画された光の筋の状態が60フレームの間で変化する", drawnStreaks.size > 5)
     }
 
     internal class TestLifecycle(initial: Lifecycle.State) : LifecycleOwner {

@@ -2,6 +2,7 @@ package com.example.newproject.ui
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.example.newproject.model.NoteField
 import com.example.newproject.ui.screen.crystalGalleryLifecycleObserver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -205,6 +206,47 @@ class CrystalGalleryMotionTest {
         // 上端（テーブル y=4）や下端付近（y=34）でも細い副の筋が透明に潰れないこと
         assertEquals(thinBlade.peakAlpha, thinBlade.alphaAt(centerXAt(thinBlade, 4f), 4f), 0.001f)
         assertEquals(thinBlade.peakAlpha, thinBlade.alphaAt(centerXAt(thinBlade, 34f), 34f), 0.001f)
+    }
+
+    @Test
+    fun `寸法と分野を固定して60フレーム進めても静止キャッシュの生成は初回1回だけで星と光の筋は変化する`() {
+        val memo = CrystalGemCacheMemo<String>()
+        val clock = CrystalGalleryClock(animatorsEnabled = true)
+        val key = CrystalGemCacheKey(
+            widthPx = 120f,
+            heightPx = 109f,
+            fields = listOf(NoteField.Technical, NoteField.Reflection),
+            seamArgb = 0x80050E1DUL
+        )
+        val sparkleOffset = crystalStablePhase("2026-12-10.json", salt = 101)
+        val streakOffset = crystalStablePhase("2026-12-10.json", salt = 202)
+
+        // 初回描画（時刻 0）
+        clock.advanceToFrame(0L)
+        memo.getOrBuild(key) { "static-gem-paths" }
+        assertEquals(1, memo.buildCount)
+
+        val sparklesObserved = mutableSetOf<Int>()
+        val streaksObserved = mutableSetOf<Int>()
+
+        // 5.5秒全体を覆うよう60フレーム（1フレームあたり100ms）進める
+        for (frame in 1..60) {
+            clock.advanceToFrame(nanosOfSeconds(frame * 0.1))
+            memo.getOrBuild(key) { "static-gem-paths" }
+            val s0 = (crystalShelfSparkleIntensity(clock, sparkleOffset, 0) * 1000f).toInt()
+            val st = ((crystalGemStreak(clock, streakOffset)?.progress ?: -1f) * 1000f).toInt()
+            sparklesObserved += s0
+            streaksObserved += st
+        }
+
+        // 初回描画の後の固定パス生成は0回（合計1回のまま）
+        assertEquals(1, memo.buildCount)
+        assertTrue("60フレームの間に星の状態が変化していない", sparklesObserved.size > 5)
+        assertTrue("60フレームの間に光の筋の状態が変化していない", streaksObserved.size > 5)
+
+        // 寸法か分野が変わったときだけ再生成される
+        memo.getOrBuild(key.copy(widthPx = 240f)) { "resized-gem-paths" }
+        assertEquals(2, memo.buildCount)
     }
 
     @Test

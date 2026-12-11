@@ -402,3 +402,35 @@ internal fun crystalStardustIntensity(clock: CrystalGalleryClock, spec: CrystalS
     val wave = (0.5 - 0.5 * cos(p.toDouble() * 2.0 * PI)).toFloat()
     return (wave * wave).coerceIn(0f, 1f)
 }
+
+/**
+ * 宝石の静止形状（外形・16面の切り子・鏡面・内部透過のブラシ）を識別する鍵。
+ * 寸法・分野・継ぎ目色が変わらない限り、時計が進んでも同じキャッシュを使い回す。
+ */
+internal data class CrystalGemCacheKey(
+    val widthPx: Float,
+    val heightPx: Float,
+    val fields: List<com.example.newproject.model.NoteField>,
+    val seamArgb: ULong
+)
+
+/** 宝石の静止キャッシュを保持し、鍵が変わったときだけ [build] を1回呼ぶメモ。 */
+internal class CrystalGemCacheMemo<T : Any> {
+    private var lastKey: CrystalGemCacheKey? = null
+    private var cached: T? = null
+    var buildCount: Int = 0
+        private set
+
+    fun getOrBuild(key: CrystalGemCacheKey, build: () -> T): T {
+        val existing = cached
+        if (existing != null && lastKey == key) {
+            return existing
+        }
+        buildCount++
+        return build().also {
+            lastKey = key
+            cached = it
+        }
+    }
+}
+
