@@ -18,9 +18,45 @@ internal const val CRYSTAL_GEM_MIDLINE = 22f
 /** 宝石の外形。映り込みはこの形に重ねる。 */
 internal val CrystalGemOutline: List<Pair<Float, Float>> = listOf(10f to 4f, 34f to 4f, 42f to 14f, 22f to 38f, 2f to 14f)
 
-/** テーブル（上端）の稜線と、冠と腰の境の稜線。 */
+/** テーブル（上端）の稜線・冠と腰の境の稜線・光を受ける外縁の稜線。 */
 internal val CrystalGemTableEdge: Pair<Pair<Float, Float>, Pair<Float, Float>> = (10f to 4f) to (34f to 4f)
 internal val CrystalGemGirdleEdge: Pair<Pair<Float, Float>, Pair<Float, Float>> = (2f to 14f) to (42f to 14f)
+internal val CrystalGemLeftCrownRimEdge: Pair<Pair<Float, Float>, Pair<Float, Float>> = (2f to 14f) to (10f to 4f)
+internal val CrystalGemRightPavilionRimEdge: Pair<Pair<Float, Float>, Pair<Float, Float>> = (42f to 14f) to (22f to 38f)
+
+/** 切り子の面どうしの境に引く細い稜線のハイライト。[alpha] は左上からの光を受ける強さ。 */
+internal data class GemRidge(val from: Pair<Float, Float>, val to: Pair<Float, Float>, val alpha: Float)
+
+/** 切り子内部の14本の稜線。左上ほど強く光を受け、右下の影側ほど控えめにする。 */
+internal val CrystalGemInnerRidges: List<GemRidge> = listOf(
+    // 冠
+    GemRidge(from = 10f to 4f, to = 9f to 14f, alpha = 0.42f),
+    GemRidge(from = 16f to 4f, to = 9f to 14f, alpha = 0.34f),
+    GemRidge(from = 16f to 4f, to = 15.5f to 14f, alpha = 0.36f),
+    GemRidge(from = 22f to 4f, to = 15.5f to 14f, alpha = 0.28f),
+    GemRidge(from = 22f to 4f, to = 22f to 14f, alpha = 0.24f),
+    GemRidge(from = 22f to 4f, to = 28.5f to 14f, alpha = 0.22f),
+    GemRidge(from = 28f to 4f, to = 28.5f to 14f, alpha = 0.26f),
+    GemRidge(from = 28f to 4f, to = 35f to 14f, alpha = 0.20f),
+    GemRidge(from = 34f to 4f, to = 35f to 14f, alpha = 0.18f),
+    // 腰から下
+    GemRidge(from = 9f to 14f, to = 22f to 38f, alpha = 0.24f),
+    GemRidge(from = 15.5f to 14f, to = 22f to 38f, alpha = 0.28f),
+    GemRidge(from = 22f to 14f, to = 22f to 38f, alpha = 0.22f),
+    GemRidge(from = 28.5f to 14f, to = 22f to 38f, alpha = 0.20f),
+    GemRidge(from = 35f to 14f, to = 22f to 38f, alpha = 0.16f)
+)
+
+/**
+ * 硬質な鏡面ハイライトの多角形（宝石の外形で切って重ねる）。
+ * 全体をぼんやり白く霞ませるとマットに見えるため、輪郭のはっきりした斜めの反射面を冠の上側に置く。
+ */
+internal val CrystalGemPrimarySpecular: List<Pair<Float, Float>> =
+    listOf(2f to 4f, 24.5f to 4f, 13.5f to 22f, 2f to 16f)
+internal val CrystalGemSecondarySpecular: List<Pair<Float, Float>> =
+    listOf(27f to 4f, 31.5f to 4f, 25f to 14f, 22.5f to 14f)
+internal val CrystalGemCrownBrightGlint: List<Pair<Float, Float>> =
+    listOf(10.4f to 4.4f, 15.6f to 4.4f, 9.8f to 12.6f)
 
 /**
  * 16面の切り子。冠（上の帯）を左右5面ずつ、腰から下を左右3面ずつ。光は左上から当たるので、右の面は左より1段暗い。
