@@ -2,6 +2,8 @@ package com.example.newproject.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,8 +48,9 @@ import kotlin.math.roundToInt
  * 見開きの左右のページが、縦に流す本文の紙と同じ縁・上端の光・影を持つこと（→ docs/dev/features/note_typesetting.md §5.1）。
  * ダークの紙と地の比は 1.1 に届かないので、縁と光が無いとページの輪郭と溝が沈む。
  *
- * 画素で見るので、密度は端末から取らずに決めて渡す。**見開きの箱が窓に収まらない密度は skip する** — はみ出した箱は中央へ寄せて
- * 置かれ、紙の内側を影や縁として読んでしまう（→ docs/dev/system/instrumentation_testing.md 判断11）。密度1は狭い窓にも収まる。
+ * 画素で見るので、密度は端末から取らずに決めて渡し、**ページの大きさは窓に収まるように決める** — はみ出した箱は中央へ寄せて
+ * 置かれ、紙の内側を影や縁として読んでしまう（→ docs/dev/system/instrumentation_testing.md 判断11）。見開きとして成り立つ大きさ
+ * （[MIN_PAGE_DP]・[MIN_HEIGHT_DP]）を割る密度だけを skip する。密度1は幅720pxの窓でも走る。
  */
 @RunWith(Parameterized::class)
 class SpreadPlateUiTest(private val density: Float) {
@@ -75,7 +78,7 @@ class SpreadPlateUiTest(private val density: Float) {
         val ground = Color(0xFFE8E9FC)
         val image = spread(dark = false, paper = Color(0xFFFDFEFF), ground = ground)
         pageStarts().forEach { (name, left) ->
-            val x = left + px(PAGE_DP / 2)
+            val x = left + pageWidthPx() / 2
             val bottom = (image.height - 1 downTo 0).first { image[x, it].near(Color(0xFFFDFEFF)) }
             assertBrighter("$name の下の影", ground, image[x, bottom + px(2)])
             // ページャの中で影を落とすと、ページャの横の縁で切れて、外側の角の影が途切れる。
@@ -93,8 +96,8 @@ class SpreadPlateUiTest(private val density: Float) {
         assertTrue("左ページの余白が見つからない", column.size > rest.height / 2)
 
         composeRule.onNodeWithTag(TAG).performTouchInput {
-            down(Offset(centerX + 250.dp.toPx(), centerY))
-            repeat(10) { moveBy(Offset(-20.dp.toPx(), 0f)) }
+            down(Offset(centerX + pageWidthPx() * 0.75f, centerY))
+            repeat(10) { moveBy(Offset(-pageWidthPx() * 0.06f, 0f)) }
         }
         composeRule.waitForIdle()
         val turning = composeRule.onNodeWithTag(TAG).captureToImage().toPixelMap()
@@ -145,7 +148,11 @@ class SpreadPlateUiTest(private val density: Float) {
 
     private fun px(dp: Int) = (dp * density).roundToInt()
 
-    private fun pageWidthPx() = spreadPageWidthPx(PAGE_DP.dp, GUTTER_DP.dp, px(PAGE_DP * 2 + GUTTER_DP), Density(density))
+    /** 窓から決めたページの大きさ。組んだ後に決まる（→ [spread]）。 */
+    private var pageDp = 0
+    private var heightDp = 0
+
+    private fun pageWidthPx() = spreadPageWidthPx(pageDp.dp, GUTTER_DP.dp, px(pageDp * 2 + GUTTER_DP), Density(density))
 
     /** 左右のページの左端（画素）。 */
     private fun pageStarts() = listOf("左のページ" to px(MARGIN_DP), "右のページ" to px(MARGIN_DP) + pageWidthPx() + px(GUTTER_DP))
@@ -156,13 +163,15 @@ class SpreadPlateUiTest(private val density: Float) {
             CompositionLocalProvider(LocalDensity provides Density(density)) {
                 AppTheme(darkTheme = dark) {
                     // 影の光源は窓の中央の上にある。箱を端へ寄せると、光源の側の影が紙の下に隠れる。
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        pageDp = minOf(340, ((maxWidth.value - MARGIN_DP * 2 - GUTTER_DP) / 2).toInt())
+                        heightDp = minOf(520, (maxHeight.value - MARGIN_DP * 2).toInt())
                         Box(
                             modifier = Modifier
                                 .testTag(TAG)
                                 .background(ground)
                                 .padding(MARGIN_DP.dp)
-                                .requiredSize(width = (PAGE_DP * 2 + GUTTER_DP).dp, height = PAGE_HEIGHT_DP.dp)
+                                .requiredSize(width = (pageDp * 2 + GUTTER_DP).dp, height = heightDp.dp)
                         ) {
                             NoteSpread(
                                 noteKey = "content://vault/spread-plate.md",
@@ -174,7 +183,7 @@ class SpreadPlateUiTest(private val density: Float) {
                                 headingAccessory = null,
                                 onLink = null,
                                 onReadingProgress = { _, _, _, _ -> },
-                                pageWidth = PAGE_DP.dp,
+                                pageWidth = pageDp.dp,
                                 gutter = GUTTER_DP.dp,
                                 leftPageTop = cardHeight?.let { height -> { Box(modifier = Modifier.fillMaxWidth().height(height.dp).background(Color.Blue)) } }
                             )
@@ -184,9 +193,9 @@ class SpreadPlateUiTest(private val density: Float) {
             }
         }
         composeRule.waitForIdle()
-        val needed = IntSize(px(PAGE_DP * 2 + GUTTER_DP) + px(MARGIN_DP) * 2, px(PAGE_HEIGHT_DP) + px(MARGIN_DP) * 2)
-        val placed = composeRule.onNodeWithTag(TAG).fetchSemanticsNode().size
-        assumeTrue("見開きの箱が窓に収まらない（要 $needed、置けたのは $placed）", placed == needed)
+        assumeTrue("この窓では見開きのページが小さすぎる（${pageDp}×${heightDp}dp）", pageDp >= MIN_PAGE_DP && heightDp >= MIN_HEIGHT_DP)
+        val needed = IntSize(px(pageDp * 2 + GUTTER_DP) + px(MARGIN_DP) * 2, px(heightDp) + px(MARGIN_DP) * 2)
+        assertEquals("見開きの箱が窓からはみ出し、読む画素の位置が決まらない", needed, composeRule.onNodeWithTag(TAG).fetchSemanticsNode().size)
         return composeRule.onNodeWithTag(TAG).captureToImage().toPixelMap()
     }
 
@@ -197,8 +206,8 @@ class SpreadPlateUiTest(private val density: Float) {
 
         private const val TAG = "spread-plate"
         private const val MARGIN_DP = 24
-        private const val PAGE_DP = 340
-        private const val PAGE_HEIGHT_DP = 520
+        private const val MIN_PAGE_DP = 280
+        private const val MIN_HEIGHT_DP = 400
         private const val GUTTER_DP = 16
 
         /** 角の丸み（16dp）を越え、文字の始まる前の列。 */
