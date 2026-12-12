@@ -12,9 +12,10 @@ set -u
 readonly MAX_ROUNDS=3
 
 # モデルはオーナーの使い分けに合わせて毎回指定する。~/.codex/config.toml の既定はアプリと共有で、
-# 実機検証用（gpt-6.1-sol・中）なので、指定しないとレビューが弱いモデルで走る。
-readonly REVIEW_MODEL="gpt-6-astra"
+# アプリで使うものに替わるので、指定しないとどのモデルで見たかが回ごとに変わる。
+readonly FIRST_MODEL="gpt-6.3-astra"
 readonly FIRST_EFFORT="xhigh"
+readonly RE_REVIEW_MODEL="gpt-6.2-sol"
 readonly RE_REVIEW_EFFORT="high"
 
 usage() {
@@ -86,8 +87,12 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
 fi
 
 round=$((rounds + 1))
+model="$RE_REVIEW_MODEL"
 effort="$RE_REVIEW_EFFORT"
-[ "$round" -eq 1 ] && effort="$FIRST_EFFORT"
+if [ "$round" -eq 1 ]; then
+  model="$FIRST_MODEL"
+  effort="$FIRST_EFFORT"
+fi
 head="$(git rev-parse --short HEAD)"
 branch="$(git branch --show-current)"
 body="docs/review/$(date +%F)-${series}-r${round}.md"
@@ -136,7 +141,7 @@ untracked_before="$(git ls-files --others --exclude-standard | sort)"
 head_before="$(git rev-parse HEAD)"
 start="$(date +%s)"
 codex exec \
-  -m "$REVIEW_MODEL" \
+  -m "$model" \
   -c "model_reasoning_effort=${effort}" \
   -s workspace-write \
   -c 'sandbox_workspace_write.network_access=true' \
@@ -181,7 +186,7 @@ left=0
 [ -n "$remaining" ] && left="$(printf '%s\n' $remaining | wc -l | tr -d ' ')"
 
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-  "$(date +%FT%T)" "$series" "$round" "$range" "$REVIEW_MODEL" "$effort" "$seconds" "${tokens:-?}" "$p1" "$p2" "$p3" "$left" "$codex_status" \
+  "$(date +%FT%T)" "$series" "$round" "$range" "$model" "$effort" "$seconds" "${tokens:-?}" "$p1" "$p2" "$p3" "$left" "$codex_status" \
   >> "${state_dir}/log.tsv"
 
 if [ -n "$tampered" ] && { [ "$codex_status" -ne 0 ] || [ ! -s "$body" ]; }; then
@@ -209,7 +214,7 @@ new_stalled=0
 printf 'rounds=%s\nclosed=%s\nlast_head=%s\nlast_body=%s\nopen=%s\nresidual=%s\nstalled=%s\n' \
   "$round" "$new_closed" "$head" "$stem" "$new_open" "$residual" "$new_stalled" > "$state"
 
-echo "review: ${body}（${REVIEW_MODEL}・推論 ${effort}・${seconds}秒・${tokens:-?}トークン・P1 ${p1}件・P2 ${p2}件・P3 ${p3}件・前回の残り ${left}件）"
+echo "review: ${body}（${model}・推論 ${effort}・${seconds}秒・${tokens:-?}トークン・P1 ${p1}件・P2 ${p2}件・P3 ${p3}件・前回の残り ${left}件）"
 if [ -n "$unreadable" ]; then
   echo "review: 前回の指摘の判定を §1 から読めなかった（${unreadable}）。残りとして数えた。本文の §1 を読んで扱いを決める" >&2
 fi
