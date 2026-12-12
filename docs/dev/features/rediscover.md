@@ -233,7 +233,7 @@ SAF の再帰走査は1フォルダごとに IPC が発生して重い。**連�
 - **JVMテスト:** `NoteOpenRouteContractTest`（ノートを開く経路が先頭から開く境界を通ること）
 - **instrumentation:** `GradientHeaderTest`（見出しの霞を右へ広げない口が、右の余白へ霞を出さないこと）
 - **instrumentation:** `VaultScanInstrumentationTest`（実物SAFでの走査）/ `NoteReadingFlowTest`（読書画面。
-  低い横長の枠で再会カードがあってもノート名と本文が見え、「読んだ」へ届くこと。別のノートを開くと先頭から始まること）
+  低い横長の枠で再会カードがあっても本文が見え、「読んだ」へ届くこと。別のノートを開くと先頭から始まること）
 - **保証していないこと:**
   - **抽選の分布は検証していない。** `notes.random()` に委ねており、偏りのテストは無い
   - **走査キャッシュのTTL境界は端末で狙っていない**（端末は Debug APK の `VigilithNoteScan` の行で前後を見るまで。境界は制御時計のテスト）。60秒は見積もり
