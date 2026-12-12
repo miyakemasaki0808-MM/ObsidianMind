@@ -132,13 +132,4 @@ class KotlinCommentScannerTest {
         assertEquals("経緯の目印", emptyList<Pair<Int, String>>(), KotlinCommentScanner.historyMarkLines(source))
         assertEquals("連続KDoc", emptyList<Int>(), KotlinCommentScanner.detachedKDocOffsets(source))
     }
-
-    @Test
-    fun `コードだけを残したソースは長さと改行が元と同じ`() {
-        val source = "a(\"x, \${f(1)})\") // c)\n/* d\n */ b('(', \"\"\"e\n)\"\"\")"
-        val code = KotlinCommentScanner.codeOnly(source)
-        assertEquals(source.length, code.length)
-        assertEquals(source.indices.filter { source[it] == '\n' }, code.indices.filter { code[it] == '\n' })
-        assertEquals(listOf("a(", "{f(1)}", ")", "b(", ",", ")"), code.split(Regex("""\s+""")).filter { it.isNotEmpty() })
-    }
 }

@@ -25,21 +25,6 @@ internal object KotlinCommentScanner {
         return found
     }
 
-    /**
-     * コメントと、文字列・文字リテラルの中身を空白に替えたソース。**長さと改行は変えない**ので、位置と行番号はそのまま使える。
-     * 文字列は引用符ごと替え、**テンプレート `${...}` の中は波括弧ごと残す** — そこは実行されるコードである。
-     */
-    fun codeOnly(source: String): String {
-        val comments = mutableListOf<Comment>()
-        val literals = mutableListOf<IntRange>()
-        Lexer(source, comments, literals).code(0, untilClosingBrace = false)
-        val code = StringBuilder(source)
-        (comments.map { it.start until it.end } + literals).forEach { range ->
-            for (i in range) if (i < code.length && code[i] != '\n') code[i] = ' '
-        }
-        return code.toString()
-    }
-
     /** 直後にもう1つ KDoc が続いている（＝どの宣言にも付かない）KDoc の開始位置。 */
     fun detachedKDocOffsets(source: String): List<Int> =
         comments(source)
@@ -81,11 +66,7 @@ internal object KotlinCommentScanner {
 
     private val QUOTED = Regex("""「[^」]*」|"[^"]*"""")
 
-    private class Lexer(
-        private val s: String,
-        private val out: MutableList<Comment>,
-        private val literals: MutableList<IntRange> = mutableListOf()
-    ) {
+    private class Lexer(private val s: String, private val out: MutableList<Comment>) {
 
         /** コードを読む。[untilClosingBrace] なら対応する `}` の直後の位置を返す（テンプレートの終わり）。 */
         fun code(from: Int, untilClosingBrace: Boolean): Int {
@@ -101,7 +82,7 @@ internal object KotlinCommentScanner {
                     s.startsWith("/*", i) -> i = blockComment(i)
                     s.startsWith("\"\"\"", i) -> i = rawString(i)
                     s[i] == '"' -> i = string(i)
-                    s[i] == '\'' -> i = charLiteral(i).also { literals += i until it }
+                    s[i] == '\'' -> i = charLiteral(i)
                     s[i] == '{' -> { depth++; i++ }
                     s[i] == '}' -> {
                         if (untilClosingBrace && depth == 0) return i + 1
@@ -130,43 +111,33 @@ internal object KotlinCommentScanner {
 
         private fun string(start: Int): Int {
             var i = start + 1
-            var text = start
             while (i < s.length) {
                 when {
                     s[i] == '\\' -> i += 2
-                    s[i] == '"' -> { i++; break }
-                    s.startsWith("\${", i) -> { i = template(text, i); text = i }
+                    s[i] == '"' -> return i + 1
+                    s.startsWith("\${", i) -> i = code(i + 2, untilClosingBrace = true)
                     // 閉じない文字列で残りを丸ごと飲み込まない。
-                    s[i] == '\n' -> break
+                    s[i] == '\n' -> return i
                     else -> i++
                 }
             }
-            literals += text until i
             return i
         }
 
         /** 閉じの `"""` の前に余分な `"` が続いたら、それは中身（`""""` は中身が `"`）。 */
         private fun rawString(start: Int): Int {
             var i = start + 3
-            var text = start
             while (i < s.length) {
                 when {
                     s.startsWith("\"\"\"", i) -> {
                         while (i < s.length && s[i] == '"') i++
-                        break
+                        return i
                     }
-                    s.startsWith("\${", i) -> { i = template(text, i); text = i }
+                    s.startsWith("\${", i) -> i = code(i + 2, untilClosingBrace = true)
                     else -> i++
                 }
             }
-            literals += text until i
             return i
-        }
-
-        /** 文字列の中の `${...}`。[text] から `$` までを文字として記録し、波括弧の中はコードとして読む。閉じた直後の位置を返す。 */
-        private fun template(text: Int, start: Int): Int {
-            literals += text..start
-            return code(start + 2, untilClosingBrace = true)
         }
 
         private fun charLiteral(start: Int): Int {

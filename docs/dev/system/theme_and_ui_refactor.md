@@ -161,7 +161,7 @@ AIタブの空状態は `Panel` を22%でグラデーションへ重ねており
 |---|---:|---|
 | 文字トークン（明暗とも） | 4.5:1 | `AppColorContrastTest` |
 | 塗りボタン3役（明暗とも） | 3:1 | 同上 |
-| 無効な塗りボタンの文字（配色は `filledButtonColors` だけ） | 4.5:1 | 同上・`FilledButtonColorsUsageTest` |
+| 無効な塗りボタンの文字（`filledButtonColors` の組） | 4.5:1 | 同上・`FilledButtonColorsUiTest`（画面テスト） |
 | バッジの記号 | 3:1 | 同上 |
 | グラデーション上の文字 | **全停止色に対して**基準 | 同上（総当たり） |
 | 明暗で反転すべきトークン | 反転していること | 同上 |
