@@ -19,33 +19,42 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.ui.markdown.MarkdownTable
 import com.example.newproject.ui.theme.AppTheme
+import com.example.newproject.ui.theme.LightAppColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlin.math.roundToInt
 
 /**
  * 本文の表の罫線を画素で見る。左のセルだけが何行にも折り返す表で、右の短いセルの線が途中で切れず、
  * 行の間の線がどの列でも同じ太さになること（→ docs/dev/features/note_typesetting.md §3 の「表」）。
+ *
+ * 画素で見るので、密度は端末から取らずに決めて渡す。行の間の線（0.5dp）は密度によって色が混ざるので、線の色ではなく、
+ * **面の色でない画素**として数える。
  */
-@RunWith(AndroidJUnit4::class)
-class MarkdownTableUiTest {
+@RunWith(Parameterized::class)
+class MarkdownTableUiTest(private val density: Float) {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val line = Color(0xFFE6E9F5)
+    private val line = LightAppColors.chatDivider
 
     @Test
     fun 列の境目の線は行の上から下まで届く() {
         val image = table()
-        val boundary = (image.width / 2f).roundToInt()
-        val gaps = (edge() until image.height - edge()).filter { y -> (boundary - 1..boundary + 3).none { x -> image[x, y] == line } }
+        val boundary = columnStart("値")
+        // 行の間の線の高さでは、縦線に横線が重なって色が変わる。そこは欠けに数えない。
+        val between = image.lineRows(px(PADDING_DP) - 1).toSet()
+        val gaps = image.clearOfCorners().filter { y ->
+            y !in between && (boundary until boundary + px(1)).any { x -> image[x, y] != line }
+        }
         assertTrue("境目の線が切れている y=${gaps.take(5)}…（${gaps.size}画素）", gaps.isEmpty())
     }
 
@@ -53,13 +62,13 @@ class MarkdownTableUiTest {
     fun 行の間の線はどの列でも同じ太さになる() {
         val image = table()
         // 文字の無いセルの左の余白の中を、1列目と2列目で縦に見る。
-        val inPadding = (6 * composeRule.density.density).roundToInt()
-        val first = image.linesAt(inPadding)
-        val second = image.linesAt(image.width / 2 + inPadding)
-        // 外枠の上下・頭の行の下・行の間の1本。外枠は角の丸みに掛かるので、太さは中の2本で比べる。
-        assertEquals("1列目の線の本数 $first", 4, first.size)
-        assertEquals("2列目の線の本数 $second", 4, second.size)
-        assertEquals("2列目の線が1列目とそろわない", first.subList(1, 3), second.subList(1, 3))
+        val firstX = px(PADDING_DP) - 1
+        val secondX = columnStart("値") + px(PADDING_DP) - 1
+        val first = image.lineRows(firstX)
+        val runs = first.count { it - 1 !in first }
+        assertEquals("1列目の、頭の行の下と行の間の線（$first）", 2, runs)
+        assertEquals("2列目の線が1列目とそろわない", first, image.lineRows(secondX))
+        first.forEach { y -> assertEquals("y=$y の線の色", image[firstX, y], image[secondX, y]) }
     }
 
     /**
@@ -71,9 +80,9 @@ class MarkdownTableUiTest {
         val columns = 12
         var widthPx by mutableStateOf(1014)
         composeRule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(2f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density)) {
                 AppTheme(darkTheme = false) {
-                    Box(modifier = Modifier.width((widthPx / 2).dp).background(Color.White).testTag("table")) {
+                    Box(modifier = Modifier.width((widthPx / density).dp).background(Color.White).testTag("table")) {
                         MarkdownTable(
                             headers = List(columns) { "h$it" },
                             // 列の足りない行と、余分な列がある行。
@@ -88,47 +97,61 @@ class MarkdownTableUiTest {
             composeRule.runOnIdle { widthPx = width }
             val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
             val image = composeRule.onNodeWithTag("table").captureToImage().toPixelMap()
-            assertEquals("表の幅", width, image.width)
-            val starts = (0 until columns).map { column ->
-                (composeRule.onNodeWithText("h$column").fetchSemanticsNode().boundsInRoot.left - table.left).roundToInt() - 24
-            }
+            assumeTrue("表が窓の幅に収まらない（要 $width、置けたのは ${image.width}）", image.width == width)
+            val starts = (0 until columns).map { columnStart("h$it") }
             listOf("h0", "s0", "e0").forEach { row ->
                 val cell = composeRule.onNodeWithText(row).fetchSemanticsNode().boundsInRoot
                 // 文字の上の余白の中。文字の画素を線と取り違えない。
-                val y = (cell.top - table.top).roundToInt() - 4
-                val lines = (4 until image.width - 4).filter { image[it, y] == line }
-                assertEquals("幅 $width の行 $row の縦線", starts.drop(1).flatMap { listOf(it, it + 1) }, lines)
+                val y = (cell.top - table.top).roundToInt() - px(2)
+                val lines = (px(2) until image.width - px(2)).filter { image[it, y] == line }
+                assertEquals("幅 $width の行 $row の縦線", starts.drop(1).flatMap { it until it + px(1) }, lines)
             }
         }
     }
 
-    /** x の列で線の色が続く範囲。 */
-    private fun PixelMap.linesAt(x: Int): List<IntRange> {
-        val found = mutableListOf<IntRange>()
-        for (y in 0 until height) {
-            if (this[x, y] != line) continue
-            if (found.lastOrNull()?.last == y - 1) found[found.lastIndex] = found.last().first..y else found += y..y
-        }
-        return found
+    /** x の列で、表の面の色（頭の行と本文の行）でない高さ。 */
+    private fun PixelMap.lineRows(x: Int): List<Int> =
+        clearOfCorners().filter { y -> this[x, y] != Color.White && this[x, y] != LightAppColors.readingChip }
+
+    /** 外枠と角の丸みにかからない高さ。 */
+    private fun PixelMap.clearOfCorners() = px(CORNER_DP) until height - px(CORNER_DP)
+
+    /** 頭の行の [header] のセルの左端（表の左端から）。 */
+    private fun columnStart(header: String): Int {
+        val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
+        return (composeRule.onNodeWithText(header).fetchSemanticsNode().boundsInRoot.left - table.left).roundToInt() - px(PADDING_DP)
     }
 
-    /** 角の丸みを避ける高さ。 */
-    private fun edge() = (2 * composeRule.density.density).roundToInt()
+    private fun px(dp: Int) = (dp * density).roundToInt()
 
     private fun table(): PixelMap {
         composeRule.setContent {
-            AppTheme(darkTheme = false) {
-                Box(modifier = Modifier.width(300.dp).background(Color.White).testTag("table")) {
-                    MarkdownTable(
-                        headers = listOf("項目", "値"),
-                        rows = listOf(
-                            listOf("何行にも折り返す長い説明をここに置いて、左のセルだけを高くする", "短い"),
-                            listOf("もう一行も左だけが長い説明で、右は一言だけにしておく", "短い")
+            CompositionLocalProvider(LocalDensity provides Density(density)) {
+                AppTheme(darkTheme = false) {
+                    Box(modifier = Modifier.width(300.dp).background(Color.White).testTag("table")) {
+                        MarkdownTable(
+                            headers = listOf("項目", "値"),
+                            rows = listOf(
+                                listOf("何行にも折り返す長い説明をここに置いて、左のセルだけを高くする", "短い"),
+                                listOf("もう一行も左だけが長い説明で、右は一言だけにしておく", "短い")
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
         return composeRule.onNodeWithTag("table").captureToImage().toPixelMap()
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "密度{0}")
+        fun densities() = listOf(1f, 2f, 2.4375f)
+
+        /** セルの左右の余白（→ `MarkdownBodyStyle.TableCellPaddingHorizontal`）。 */
+        private const val PADDING_DP = 12
+
+        /** 表の角の丸み（→ `MarkdownBodyStyle.TableCorner`）より広い高さ。 */
+        private const val CORNER_DP = 12
     }
 }

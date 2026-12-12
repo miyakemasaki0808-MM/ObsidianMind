@@ -7,40 +7,50 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.ui.screen.BodyPosition
 import com.example.newproject.ui.screen.NoteSpread
+import com.example.newproject.ui.screen.spreadPageWidthPx
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlin.math.roundToInt
 
 /**
  * 見開きの左右のページが、縦に流す本文の紙と同じ縁・上端の光・影を持つこと（→ docs/dev/features/note_typesetting.md §5.1）。
  * ダークの紙と地の比は 1.1 に届かないので、縁と光が無いとページの輪郭と溝が沈む。
+ *
+ * 画素で見るので、密度は端末から取らずに決めて渡す。**見開きの箱が窓に収まらない密度は skip する** — はみ出した箱は中央へ寄せて
+ * 置かれ、紙の内側を影や縁として読んでしまう（→ docs/dev/system/instrumentation_testing.md 判断11）。密度1は狭い窓にも収まる。
  */
-@RunWith(AndroidJUnit4::class)
-class SpreadPlateUiTest {
+@RunWith(Parameterized::class)
+class SpreadPlateUiTest(private val density: Float) {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -48,13 +58,15 @@ class SpreadPlateUiTest {
     @Test
     fun ダークの左右のページは_明るい縁と上端の光を持つ() {
         val image = spread(dark = true, paper = Color(0xFF111A2E), ground = Color(0xFF071426))
+        // 縁は1dp。線の太さの真ん中を読む（密度1では1画素しか無い）。
+        val rim = px(1) / 2
         pageStarts().forEach { (name, left) ->
             val x = left + px(CLEAR_DP)
             val top = px(MARGIN_DP)
-            assertBrighter("$name の上の縁", image[x, top + 1], image[x, top + px(8)])
+            assertBrighter("$name の上の縁", image[x, top + rim], image[x, top + px(8)])
             assertBrighter("$name の上端の光", image[x, top + px(8)], image[x, top + px(250)])
             val middle = image.height / 2
-            assertBrighter("$name の左の縁", image[left + 1, middle], image[left + px(8), middle])
+            assertBrighter("$name の左の縁", image[left + rim, middle], image[left + px(8), middle])
         }
     }
 
@@ -67,7 +79,7 @@ class SpreadPlateUiTest {
             val bottom = (image.height - 1 downTo 0).first { image[x, it].near(Color(0xFFFDFEFF)) }
             assertBrighter("$name の下の影", ground, image[x, bottom + px(2)])
             // ページャの中で影を落とすと、ページャの横の縁で切れて、外側の角の影が途切れる。
-            val outside = if (left == px(MARGIN_DP)) left - 2 else left + px(PAGE_DP) + 2
+            val outside = if (left == px(MARGIN_DP)) left - 2 else left + pageWidthPx() + 1
             assertBrighter("$name の外側の角の影", ground, image[outside, bottom - px(4)])
         }
     }
@@ -88,6 +100,10 @@ class SpreadPlateUiTest {
         val turning = composeRule.onNodeWithTag(TAG).captureToImage().toPixelMap()
         composeRule.onNodeWithTag(TAG).performTouchInput { up() }
 
+        // めくる紙は手前へ持ち上がり、上の縁がページの上へ出る。出ていなければめくりが始まっておらず、左ページの比較に意味が無い。
+        val turnColumn = pageStarts().last().second + (pageWidthPx() * 0.3f).roundToInt()
+        val lifted = (px(MARGIN_DP) - 1 downTo 0).takeWhile { turning[turnColumn, it].near(paper) }.size
+        assertTrue("めくりが始まっておらず、この検査が効いていない（上へ出た高さ ${lifted}px）", lifted >= px(2))
         assertEquals("紙の色が変わった画素", emptyList<Int>(), column.filterNot { turning[x, it].near(paper) })
     }
 
@@ -127,51 +143,66 @@ class SpreadPlateUiTest {
     private fun Color.near(other: Color) =
         maxOf(kotlin.math.abs(red - other.red), kotlin.math.abs(green - other.green), kotlin.math.abs(blue - other.blue)) < 0.008f
 
-    private fun px(dp: Int) = (dp * composeRule.density.density).roundToInt()
+    private fun px(dp: Int) = (dp * density).roundToInt()
+
+    private fun pageWidthPx() = spreadPageWidthPx(PAGE_DP.dp, GUTTER_DP.dp, px(PAGE_DP * 2 + GUTTER_DP), Density(density))
 
     /** 左右のページの左端（画素）。 */
-    private fun pageStarts() = listOf("左のページ" to px(MARGIN_DP), "右のページ" to px(MARGIN_DP + PAGE_DP + GUTTER_DP))
+    private fun pageStarts() = listOf("左のページ" to px(MARGIN_DP), "右のページ" to px(MARGIN_DP) + pageWidthPx() + px(GUTTER_DP))
 
     private fun spread(dark: Boolean, paper: Color, ground: Color): PixelMap {
         val model = buildNoteSectionModel(BODY)
         composeRule.setContent {
-            AppTheme(darkTheme = dark) {
-                Box(
-                    modifier = Modifier
-                        .testTag(TAG)
-                        .background(ground)
-                        .padding(MARGIN_DP.dp)
-                        .requiredSize(width = (PAGE_DP * 2 + GUTTER_DP).dp, height = 520.dp)
-                ) {
-                    NoteSpread(
-                        noteKey = "content://vault/spread-plate.md",
-                        sectionModel = model,
-                        position = remember { BodyPosition(LazyListState()) },
-                        paperColor = paper,
-                        imageLoader = null,
-                        imageMeasurements = null,
-                        headingAccessory = null,
-                        onLink = null,
-                        onReadingProgress = { _, _, _, _ -> },
-                        pageWidth = PAGE_DP.dp,
-                        gutter = GUTTER_DP.dp,
-                        leftPageTop = cardHeight?.let { height -> { Box(modifier = Modifier.fillMaxWidth().height(height.dp).background(Color.Blue)) } }
-                    )
+            CompositionLocalProvider(LocalDensity provides Density(density)) {
+                AppTheme(darkTheme = dark) {
+                    // 影の光源は窓の中央の上にある。箱を端へ寄せると、光源の側の影が紙の下に隠れる。
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Box(
+                            modifier = Modifier
+                                .testTag(TAG)
+                                .background(ground)
+                                .padding(MARGIN_DP.dp)
+                                .requiredSize(width = (PAGE_DP * 2 + GUTTER_DP).dp, height = PAGE_HEIGHT_DP.dp)
+                        ) {
+                            NoteSpread(
+                                noteKey = "content://vault/spread-plate.md",
+                                sectionModel = model,
+                                position = remember { BodyPosition(LazyListState()) },
+                                paperColor = paper,
+                                imageLoader = null,
+                                imageMeasurements = null,
+                                headingAccessory = null,
+                                onLink = null,
+                                onReadingProgress = { _, _, _, _ -> },
+                                pageWidth = PAGE_DP.dp,
+                                gutter = GUTTER_DP.dp,
+                                leftPageTop = cardHeight?.let { height -> { Box(modifier = Modifier.fillMaxWidth().height(height.dp).background(Color.Blue)) } }
+                            )
+                        }
+                    }
                 }
             }
         }
         composeRule.waitForIdle()
+        val needed = IntSize(px(PAGE_DP * 2 + GUTTER_DP) + px(MARGIN_DP) * 2, px(PAGE_HEIGHT_DP) + px(MARGIN_DP) * 2)
+        val placed = composeRule.onNodeWithTag(TAG).fetchSemanticsNode().size
+        assumeTrue("見開きの箱が窓に収まらない（要 $needed、置けたのは $placed）", placed == needed)
         return composeRule.onNodeWithTag(TAG).captureToImage().toPixelMap()
     }
 
-    private companion object {
-        const val TAG = "spread-plate"
-        const val MARGIN_DP = 24
-        const val PAGE_DP = 340
-        const val GUTTER_DP = 16
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "密度{0}")
+        fun densities() = listOf(1f, 2f, 2.4375f)
+
+        private const val TAG = "spread-plate"
+        private const val MARGIN_DP = 24
+        private const val PAGE_DP = 340
+        private const val PAGE_HEIGHT_DP = 520
+        private const val GUTTER_DP = 16
 
         /** 角の丸み（16dp）を越え、文字の始まる前の列。 */
-        const val CLEAR_DP = 17
-        val BODY = (0 until 40).joinToString("\n\n") { "段落%02d の本文です。読みながら思ったことを、本文の横に短く残す。".format(it) }
+        private const val CLEAR_DP = 17
+        private val BODY = (0 until 40).joinToString("\n\n") { "段落%02d の本文です。読みながら思ったことを、本文の横に短く残す。".format(it) }
     }
 }
