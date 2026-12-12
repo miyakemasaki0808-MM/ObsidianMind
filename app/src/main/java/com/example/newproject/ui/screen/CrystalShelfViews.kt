@@ -54,7 +54,10 @@ import com.example.newproject.model.NoteField
 import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
 import com.example.newproject.ui.CRYSTAL_GEM_MIDLINE
 import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
+import com.example.newproject.ui.CRYSTAL_MONTH_HEADING_MIN_DP
+import com.example.newproject.ui.CRYSTAL_SHELF_CELL_MIN_DP
 import com.example.newproject.ui.CRYSTAL_NO_FIELD_LABEL
+import com.example.newproject.ui.CrystalFormationStage
 import com.example.newproject.ui.CrystalGalleryClock
 import com.example.newproject.ui.CrystalGemCacheKey
 import com.example.newproject.ui.CrystalGemCacheMemo
@@ -520,7 +523,10 @@ internal fun CrystalFieldDot(field: NoteField?, modifier: Modifier = Modifier) {
 @Composable
 internal fun CrystalMonthHeading(text: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = CRYSTAL_MONTH_HEADING_MIN_DP.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -547,6 +553,7 @@ internal fun CrystalMonthHeading(text: String, modifier: Modifier = Modifier) {
 /**
  * 宝石の1段。[columns] 個の枠に左から置き、足りない分は空ける（月の終わりの段は欠けたまま）。
  * 宝石を押すと [onToggle] にその結晶を渡す。開いている宝石の枠には淡い面を敷く。
+ * できたばかりの宝石は、動き出すまで日だけを見せ、[formation] の形に合わせて現す（後ろの欠片と輪は `crystalFormationBackdrop`）。
  */
 @Composable
 internal fun CrystalShelfRow(
@@ -555,10 +562,14 @@ internal fun CrystalShelfRow(
     opened: String?,
     fieldsOf: (Crystal) -> List<NoteField>,
     readClock: () -> CrystalGalleryClock,
+    formation: CrystalFormationStage,
     onToggle: (Crystal) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = CrystalShelfInnerPadding), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = CrystalShelfInnerPadding),
+        horizontalArrangement = Arrangement.spacedBy(CrystalShelfCellGap)
+    ) {
         repeat(columns) { i ->
             val crystal = crystals.getOrNull(i)
             if (crystal == null) {
@@ -566,33 +577,38 @@ internal fun CrystalShelfRow(
             } else {
                 val isOpen = crystal.fileName == opened
                 val fields = fieldsOf(crystal)
+                val forming = formation.isForming(crystal.fileName)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 76.dp)
+                        .defaultMinSize(minHeight = CRYSTAL_SHELF_CELL_MIN_DP.dp)
                         .background(if (isOpen) CrystalSelectedCell else Color.Transparent, RoundedCornerShape(10.dp))
                         .semantics(mergeDescendants = true) {
                             contentDescription = crystalGemDescription(crystal.createdAt, fields)
                             stateDescription = if (isOpen) "開いています" else "閉じています"
                         }
                         .clickable(role = Role.Button) { onToggle(crystal) }
-                        .padding(top = 8.dp, bottom = 6.dp)
+                        .padding(top = CrystalShelfGemTop, bottom = 6.dp)
                 ) {
                     CrystalGem(
                         fields = fields,
                         shades = CrystalNightGemShades,
                         seam = CrystalNightGround.copy(alpha = 0.5f),
+                        width = CrystalShelfGemWidth,
                         sparkleKind = GemSparkleKind.Shelf,
                         phaseKey = crystal.fileName,
                         readClock = readClock,
-                        modifier = Modifier.drawBehind {
-                            drawGemGlow(fields, CrystalNightGemShades, center, size.width * 0.7f, size.height * 0.7f, alpha = 0.32f)
-                        }
+                        modifier = Modifier
+                            .then(if (forming) Modifier.crystalFormationGem { formation.frameOf(crystal.fileName) } else Modifier)
+                            .drawBehind {
+                                drawGemGlow(fields, CrystalNightGemShades, center, size.width * 0.7f, size.height * 0.7f, alpha = 0.32f)
+                            }
                     )
                     // 台座。宝石1つずつには輪郭線を付けず、色の淡い光を敷く（→ crystal_gallery 判断5）。
                     Canvas(modifier = Modifier.size(width = 38.dp, height = 9.dp).clearAndSetSemantics {}) {
-                        drawGemGlow(fields, CrystalNightGemShades, Offset(size.width / 2, 0.5f * size.height), size.width / 2, size.height / 2, alpha = 0.45f)
+                        val shown = if (forming) formation.frameOf(crystal.fileName)?.pedestalAlpha ?: 1f else 1f
+                        drawGemGlow(fields, CrystalNightGemShades, Offset(size.width / 2, 0.5f * size.height), size.width / 2, size.height / 2, alpha = 0.45f * shown)
                     }
                     Text(
                         text = crystalDayLabel(crystal.createdAt),

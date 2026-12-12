@@ -68,6 +68,7 @@ import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.NoteField
 import com.example.newproject.model.NoteFieldClassification
 import com.example.newproject.model.state.CrystalLogState
+import com.example.newproject.ui.CRYSTAL_CASE_BOTTOM_PADDING_DP
 import com.example.newproject.ui.CRYSTAL_DETAIL_STAGE_FULL
 import com.example.newproject.ui.CRYSTAL_EMPTY_MESSAGE
 import com.example.newproject.ui.CrystalGalleryClock
@@ -116,13 +117,18 @@ import java.time.ZoneId
  * 根拠のノート名は**今の走査結果に同じ相対パスがあるときだけ**押せる（[knownNotes]）。
  * 開き方は関連・さがすと同じで、Rediscover 経路ではないので再会カードは出ない。
  * 宝石の色は根拠のノートの分野で、走査結果の参照から分野の索引（[noteFields]）を引く。
+ *
+ * [justFormed]（できたばかりの結晶のファイル名）の宝石は、見えたところで一度だけ形になる。
+ * 動かし始めたら [onFormationShown] へ伝え、伝えた結晶はもう動かさない（→ crystal_gallery §5.8）。
  */
 @Composable
 fun CrystalListScreen(
     state: CrystalLogState,
     knownNotes: Map<String, DocumentRef>,
     noteFields: Map<DocumentRef, NoteFieldClassification>,
+    justFormed: Set<String>,
     onLoad: () -> Unit,
+    onFormationShown: (String) -> Unit,
     onOpenSource: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -130,7 +136,9 @@ fun CrystalListScreen(
         state = state,
         knownNotes = knownNotes,
         noteFields = noteFields,
+        justFormed = justFormed,
         onLoad = onLoad,
+        onFormationShown = onFormationShown,
         onOpenSource = onOpenSource,
         onBack = onBack
     )
@@ -141,7 +149,9 @@ internal fun CrystalListScreenContent(
     state: CrystalLogState,
     knownNotes: Map<String, DocumentRef>,
     noteFields: Map<DocumentRef, NoteFieldClassification>,
+    justFormed: Set<String>,
     onLoad: () -> Unit,
+    onFormationShown: (String) -> Unit,
     onOpenSource: (String) -> Unit,
     onBack: () -> Unit,
     areAnimatorsEnabled: () -> Boolean = { ValueAnimator.areAnimatorsEnabled() },
@@ -179,8 +189,10 @@ internal fun CrystalListScreenContent(
             } else {
                 CrystalShelf(
                     crystals = state.crystals,
+                    justFormed = justFormed,
                     fieldOf = fieldOf,
                     canOpen = { path -> path in knownNotes },
+                    onFormationShown = onFormationShown,
                     onOpenSource = onOpenSource,
                     areAnimatorsEnabled = areAnimatorsEnabled,
                     awaitFrameNanos = awaitFrameNanos,
@@ -337,8 +349,10 @@ private fun CrystalGalleryHeader(count: Int?, onBack: () -> Unit) {
 @Composable
 private fun CrystalShelf(
     crystals: List<Crystal>,
+    justFormed: Set<String>,
     fieldOf: (String) -> NoteField?,
     canOpen: (String) -> Boolean,
+    onFormationShown: (String) -> Unit,
     onOpenSource: (String) -> Unit,
     areAnimatorsEnabled: () -> Boolean,
     awaitFrameNanos: suspend ((Long) -> Unit) -> Unit,
@@ -362,6 +376,14 @@ private fun CrystalShelf(
         val columns = crystalShelfColumns((maxWidth - CrystalShelfInnerPadding * 2).value)
         val stageHeight = crystalDetailStageHeight(maxHeight.value).dp
         val items = crystalShelf(crystals, columns, opened, ZoneId.systemDefault())
+        val formation = rememberCrystalFormationStage(
+            justFormed = justFormed,
+            items = items,
+            listState = listState,
+            clock = clock,
+            readClock = readClock,
+            onShown = onFormationShown
+        )
         LaunchedEffect(revealing) {
             val fileName = revealing ?: return@LaunchedEffect
             // 中身を足した並びが測られるのを待つ。
@@ -407,6 +429,7 @@ private fun CrystalShelf(
                         opened = opened,
                         fieldsOf = fieldsOf,
                         readClock = readClock,
+                        formation = formation,
                         onToggle = { crystal ->
                             opened = crystalShelfToggle(opened, crystal.fileName)
                             revealing = opened
@@ -419,7 +442,13 @@ private fun CrystalShelf(
                                 readClock = readClock,
                                 foregroundSweep = true
                             )
-                            .padding(bottom = if (item.bottom) 10.dp else 0.dp)
+                            .crystalFormationBackdrop(
+                                crystals = item.crystals,
+                                columns = columns,
+                                fieldsOf = fieldsOf,
+                                stage = formation
+                            )
+                            .padding(bottom = if (item.bottom) CRYSTAL_CASE_BOTTOM_PADDING_DP.dp else 0.dp)
                     )
 
                     is CrystalShelfItem.Detail -> CrystalShelfDetail(
