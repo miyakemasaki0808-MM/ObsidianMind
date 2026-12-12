@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -238,10 +240,16 @@ class CrystalFormationUiTest {
 
     /** 宝石がまだ出ない前半に、左右の欠片が宝石の位置へ寄る。宝石が収まった後に、宝石の外を輪が広がっていく。 */
     @Test
-    fun 欠片が宝石の位置へ寄り_その外を輪が広がる() {
+    fun 欠片が宝石の位置へ寄り_その外を輪が広がる() = shardsAndRingFollowTheGem(LayoutDirection.Ltr)
+
+    /** 先頭の宝石は右端に並び、左に空き枠が残る。輪と欠片が空き枠の側へ出ないことを見る。 */
+    @Test
+    fun 右から左の並びでも_欠片と輪は宝石の位置に出る() = shardsAndRingFollowTheGem(LayoutDirection.Rtl)
+
+    private fun shardsAndRingFollowTheGem(direction: LayoutDirection) {
         val crystal = single("2026-12-05")
         crystals = listOf(crystal) + MANY
-        setList()
+        setList(direction = direction)
         composeRule.waitForIdle()
         fun shot() = composeRule.onNodeWithTag(SCREEN).captureToImage().asAndroidBitmap()
         val settled = shot()
@@ -265,10 +273,10 @@ class CrystalFormationUiTest {
             assertTrue("${side}の欠片が無い", brightness(gathered.getPixel(x, centerY)) > before + 100)
         }
 
-        // 宝石は収まり、欠片は消えた後。宝石の右の外で静止した姿と違うのは輪だけ。
+        // 宝石は収まり、欠片は消えた後。宝石の外（空き枠の側）で静止した姿と違うのは輪だけ。
         composeRule.mainClock.advanceTimeBy(700)
         val ringed = shot()
-        val outside = centerX + dp(24)..centerX + dp(60)
+        val outside = if (direction == LayoutDirection.Ltr) centerX + dp(24)..centerX + dp(60) else centerX - dp(60)..centerX - dp(24)
         val band = centerY - dp(4)..centerY + dp(4)
         assertFalse("宝石の外に輪が無い", same(settled, ringed, outside, band))
         assertTrue("宝石がまだ収まっていない", same(settled, ringed, centerX - dp(4)..centerX + dp(4), band))
@@ -332,11 +340,19 @@ class CrystalFormationUiTest {
 
     // ── 置き方 ────────────────────────────────────────────────────────────────
 
-    private fun setList(width: Int = 400, height: Int = 560, enabled: () -> Boolean = { true }, clearsMark: Boolean = true) {
+    private fun setList(
+        width: Int = 400,
+        height: Int = 560,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        enabled: () -> Boolean = { true },
+        clearsMark: Boolean = true
+    ) {
         composeRule.setContent {
             AppTheme(darkTheme = false) {
-                Box(modifier = Modifier.requiredSize(width = width.dp, height = height.dp).testTag(SCREEN)) {
-                    if (listVisible) Gallery(enabled, clearsMark)
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Box(modifier = Modifier.requiredSize(width = width.dp, height = height.dp).testTag(SCREEN)) {
+                        if (listVisible) Gallery(enabled, clearsMark)
+                    }
                 }
             }
         }

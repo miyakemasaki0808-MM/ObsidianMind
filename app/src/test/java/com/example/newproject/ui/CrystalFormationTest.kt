@@ -279,11 +279,18 @@ class CrystalFormationTest {
 
     @Test
     fun `宝石の中心は、余白と間を除いた幅を等分した枠の中央`() {
-        val centers = (0 until 4).map { crystalGemCenterX(it, columns = 4, rowWidth = 346f, innerPadding = 10f, gap = 2f) }
-
-        assertEquals(listOf(50f, 132f, 214f, 296f), centers)
-        assertEquals(173f, crystalGemCenterX(0, columns = 1, rowWidth = 346f, innerPadding = 10f, gap = 2f), 0f)
+        assertEquals(listOf(50f, 132f, 214f, 296f), (0 until 4).map { centerX(it, columns = 4, rtl = false) })
+        assertEquals(173f, centerX(0, columns = 1, rtl = false), 0f)
     }
+
+    @Test
+    fun `右から左の並びでは、先頭の宝石の中心が右端の枠になる`() {
+        assertEquals(listOf(296f, 214f, 132f, 50f), (0 until 4).map { centerX(it, columns = 4, rtl = true) })
+        assertEquals(173f, centerX(0, columns = 1, rtl = true), 0f)
+    }
+
+    private fun centerX(index: Int, columns: Int, rtl: Boolean): Float =
+        crystalGemCenterX(index, columns, rowWidth = 346f, innerPadding = 10f, gap = 2f, rtl = rtl)
 
     private fun steps() = (0..200).map { it / 200f }
 

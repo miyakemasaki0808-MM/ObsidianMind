@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -138,7 +139,14 @@ internal fun Modifier.crystalFormationBackdrop(
         val shapes = CrystalFormationShapes(k)
         val centerY = (CrystalShelfGemTop + CrystalShelfGemHeight / 2).toPx()
         val gems = forming.map { (index, crystal) ->
-            val x = crystalGemCenterX(index, columns, size.width, CrystalShelfInnerPadding.toPx(), CrystalShelfCellGap.toPx())
+            val x = crystalGemCenterX(
+                index = index,
+                columns = columns,
+                rowWidth = size.width,
+                innerPadding = CrystalShelfInnerPadding.toPx(),
+                gap = CrystalShelfCellGap.toPx(),
+                rtl = layoutDirection == LayoutDirection.Rtl
+            )
             FormingGem(crystal.fileName, Offset(x, centerY), fieldsOf(crystal))
         }
         onDrawBehind {

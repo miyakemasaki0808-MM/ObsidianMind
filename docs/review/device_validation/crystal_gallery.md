@@ -57,7 +57,7 @@
 | `GAL-20` | 2つ目の一時Vaultで結晶を1件作らせた後、別のノートへ移る。✨タブを見てから、開いた Fold でオーナーが一覧を開く | ✨タブは見出しと入口だけで、新しい結晶があることを示す印・文・色が無い（入口の件数は増える）。一覧を開くと、ノートを移った後でも `GAL-18` と同じように一度だけ形になる |
 | `GAL-21` | `GAL-20` の動きのとき、オーナーが隣の棚の宝石とケースも目に入れる | 走っている2.4秒の間、棚をよぎる光・ほかの宝石のきらめきと光の筋が止まり、終わると止まった位置から続く（一気に飛ばない） |
 | `GAL-22` | 3つ目の一時Vaultで結晶を1件作らせる。オーナーが端末の設定でアニメーションを無効にしてから一覧を開く。設定を元へ戻し、一覧を開き直す | 無効の間は欠片・輪・星が出ず、宝石ははじめから収まった姿で並ぶ。設定を戻して開き直しても、その宝石は動かない（見たことになっている） |
-| `GAL-23` | `CrystalFormationUiTest`・`CrystalShelfUiTest`・`CrystalGalleryClockUiTest`（`com.example.newproject.ui`）を `am instrument` で実行する | 10件・8件・6件すべて成功。先読みで組まれただけの段で始めない・出入りと開き直しで動き直さない・画面の切り替えが終わるまで始めない・走る間は常時の動きが止まる・欠片と輪が描かれる・輪がケースの外へ出ない・終わった後が静止した宝石と同じ画素、を含む。失敗・skip を成功に数えない |
+| `GAL-23` | `CrystalFormationUiTest`・`CrystalShelfUiTest`・`CrystalGalleryClockUiTest`（`com.example.newproject.ui`）を `am instrument` で実行する | 11件・8件・6件すべて成功。先読みで組まれただけの段で始めない・出入りと開き直しで動き直さない・画面の切り替えが終わるまで始めない・走る間は常時の動きが止まる・欠片と輪が描かれる・輪がケースの外へ出ない・終わった後が静止した宝石と同じ画素、を含む。失敗・skip を成功に数えない |
 
 **実機で起こせないので自動テストが持つ順序（射程外）:** 保存の書き込みの途中でノート・Vault を切り替える交錯（`CrystalSaveInterleavingTest`）、一覧を開いている間に保存が終わる順序と、一覧へ足されるのと表示範囲に入るのが同じフレームに重なる順序（`CrystalFormationUiTest`・`CrystalFormationTest`）、走査の途中で Vault を切り替える交錯（`NoteScanCacheTest`）、
 光の左右の境の画素の丸め（`CrystalGlowRegionTest`）、時計の止める・続ける・無効のときの時刻と動きの周期（`CrystalGalleryMotionTest`）、ケースの枠の線の位置（`CrystalCaseFrameTest`）、低い窓の舞台の高さの計算（`CrystalCaseFrameTest`）。

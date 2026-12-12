@@ -115,10 +115,14 @@ internal fun crystalFormationFrame(progress: Float): CrystalFormationFrame {
     )
 }
 
-/** 段の中の [index] 番目の宝石の中心の x。段は [innerPadding] を左右に空け、[columns] 個の枠を [gap] ずつ離して等分する。 */
-internal fun crystalGemCenterX(index: Int, columns: Int, rowWidth: Float, innerPadding: Float, gap: Float): Float {
+/**
+ * 段の中の [index] 番目の宝石の中心の x（段の左端から）。段は [innerPadding] を左右に空け、[columns] 個の枠を [gap] ずつ離して等分する。
+ * 段は先頭から並べるので、右から左の並び（[rtl]）では右端が 0 番になる。
+ */
+internal fun crystalGemCenterX(index: Int, columns: Int, rowWidth: Float, innerPadding: Float, gap: Float, rtl: Boolean): Float {
     val cell = (rowWidth - innerPadding * 2 - gap * (columns - 1)) / columns
-    return innerPadding + index * (cell + gap) + cell / 2
+    val fromStart = innerPadding + index * (cell + gap) + cell / 2
+    return if (rtl) rowWidth - fromStart else fromStart
 }
 
 /** 一覧の表示範囲にかかっている項目1つ。[offset] は一覧の座標での上端。 */
