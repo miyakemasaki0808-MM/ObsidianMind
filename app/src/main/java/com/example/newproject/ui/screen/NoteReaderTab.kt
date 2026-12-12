@@ -5,7 +5,6 @@ import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.OnSurface
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.Spacer
 import com.example.newproject.ui.theme.Panel
 import androidx.compose.foundation.shape.CircleShape
@@ -542,6 +541,7 @@ internal fun NoteReaderTab(
     val quoteChip = remember { mutableStateOf<QuoteChip>(QuoteChip.Hidden) }
     var deskMainBounds by remember { mutableStateOf<Rect?>(null) }
     var deskSupportingBounds by remember { mutableStateOf<Rect?>(null) }
+    var deskPaneBounds by remember { mutableStateOf<Rect?>(null) }
     val notePanel: @Composable (Modifier, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, headingMark, onLink, onQuote, quoteOffers ->
         NoteContentPanel(
             uiState = uiState,
@@ -1070,7 +1070,7 @@ internal fun NoteReaderTab(
                                         if (showsSideFaceSwitch(reading, sideFace, hasDraft = memoDraft.text.isNotEmpty() || memoDraft.quote != null)) {
                                             SideFaceSwitch(face = sideFace, title = sideReading.note?.title, onSelect = onShowSideFace)
                                         }
-                                        MarginPanePanel(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                        MarginPanePanel(modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { deskPaneBounds = it.boundsInRoot() }) {
                                             // 右で眺めている間は、余白の面に代えてそのノートを出す（右が書きかけのときは余白の面）。
                                             if (reading && sideFace == SideFace.Reference) {
                                                 SideReadingPane(
@@ -1156,9 +1156,11 @@ internal fun NoteReaderTab(
                                 QuoteChipLayer(
                                     chip = quoteChip.value,
                                     onEvent = { event -> quoteChip.value = quoteChipAfter(quoteChip.value, event) },
-                                    // 面の位置にはつまみの段も入っている。段には本文も余白の中身も無いので、札も落とし先も段より下に置く。
-                                    main = { deskMainBounds?.belowDeskStrip(density) },
-                                    supporting = { deskSupportingBounds?.belowDeskStrip(density) },
+                                    // 面の上の余白の段には本文が無いので、札は段より下の本文に置く。
+                                    main = { deskMainBounds?.let { bounds -> bounds.copy(top = bounds.top + with(density) { DeskStripHeight.toPx() }) } },
+                                    supporting = { deskSupportingBounds },
+                                    // 面にはつまみの段と並べ読みの切替の行も入っている。落とし先は、その下の余白の面そのものから取る。
+                                    dropArea = { deskPaneBounds },
                                     onAttach = { selection -> quoteFromBody?.invoke(selection) }
                                 )
                             }
@@ -1290,9 +1292,6 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
         }
     }
 }
-
-/** 机の面の位置から、上のつまみの段を除いた範囲（窓の座標）。本文と余白の中身はここにある。 */
-private fun Rect.belowDeskStrip(density: Density): Rect = copy(top = top + with(density) { DeskStripHeight.toPx() })
 
 /** 余白ペインの面。本文パネルと同じ地に載せ、右の列として区切る。 */
 @Composable

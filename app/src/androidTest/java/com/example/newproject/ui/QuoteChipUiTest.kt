@@ -74,6 +74,7 @@ class QuoteChipUiTest {
     private var chip by mutableStateOf<QuoteChip>(QuoteChip.Holding(selection, home))
     private var main by mutableStateOf<Rect?>(null)
     private var supporting by mutableStateOf<Rect?>(null)
+    private var dropArea by mutableStateOf<Rect?>(null)
     private val spreads = mutableListOf<DeskSpreadGesture>()
     private val attached = mutableListOf<QuoteSelection>()
     private var widthPx = 0f
@@ -101,6 +102,7 @@ class QuoteChipUiTest {
                     onEvent = { event -> chip = quoteChipAfter(chip, event) },
                     main = { main },
                     supporting = { supporting },
+                    dropArea = { dropArea ?: supporting },
                     onAttach = { attached += it }
                 )
             }
@@ -255,6 +257,25 @@ class QuoteChipUiTest {
         composeRule.waitForIdle()
         chipNode.assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(QuoteChip.Withdrawn, chip) }
+    }
+
+    /** **落とし先だけが変わっても札は消えない**（並べ読みの切替の行が出たとき）。変わった後の範囲で、付くかを決める。 */
+    @Test
+    fun 落とし先の範囲だけが変わっても持った札は残り_今の範囲で付くかが決まる() {
+        setDesk()
+        composeRule.runOnIdle { dropArea = checkNotNull(supporting).copy(top = heightPx * 0.5f) }
+        composeRule.waitForIdle()
+        chipNode.assertExists()
+
+        listOf(0.4f to 0, 0.6f to 1).forEach { (y, count) ->
+            chipNode.performTouchInput {
+                down(center)
+                moveBy(Offset(60f, 0f))
+                moveTo(local(Offset(widthPx * 0.8f, heightPx * y)))
+                up()
+            }
+            composeRule.runOnIdle { assertEquals("高さの ${y} で離したとき", count, attached.size) }
+        }
     }
 
     @Test
