@@ -43,4 +43,11 @@ class FilledButtonColorsUsageTest {
             found.isEmpty()
         )
     }
+
+    /** 輪郭は地のグラデーションの上のボタンのためのもの（→ `ButtonOutlineOnGradient`）。冊子のボタンはどれも紙の上にある。 */
+    @Test
+    fun `冊子の紙の上のボタンに地のための輪郭を付けない`() {
+        val source = File(uiDir, "screen/BookletScreen.kt").readText()
+        assertTrue("紙の上のボタンに ButtonOutlineOnGradient を付けている", "ButtonOutlineOnGradient" !in source)
+    }
 }

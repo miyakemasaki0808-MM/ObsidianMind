@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,7 +63,6 @@ import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
 import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.ErrorText
@@ -73,6 +72,7 @@ import com.example.newproject.ui.theme.noteFieldPaper
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
+import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.ReadingGradient
 import kotlinx.coroutines.launch
 
@@ -481,12 +481,19 @@ private fun BookletModeToggle(
             ) { onModeChange(BookletMode.Weave) }
         }
         if (weave is WeaveState.Blocked) {
-            Text(
-                text = weaveBlockedMessage(weave.reason),
-                color = OnSurfaceMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 6.dp)
-            )
+            // 地に直に置くと、ライトで文字が 1.6:1 まで落ちる。
+            Surface(
+                color = PanelChip,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Text(
+                    text = weaveBlockedMessage(weave.reason),
+                    color = OnSurfaceMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
@@ -630,7 +637,6 @@ private fun DrawAgainPage(
                 onClick = onDrawAgain,
                 modifier = Modifier.height(48.dp),
                 colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
-                border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("もう10枚引く") }
         }
@@ -698,7 +704,10 @@ internal fun bookletPagePosition(page: Int, total: Int): String =
 @Composable
 private fun BookletLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = AccentText)
+        // 輪の藍は地の藍と同じ色相なので、地に直に置くと見えない。ノートの読み込みの輪と同じ面に載せる。
+        Surface(color = Panel, shape = CircleShape) {
+            CircularProgressIndicator(color = AccentText, modifier = Modifier.padding(12.dp))
+        }
     }
 }
 
