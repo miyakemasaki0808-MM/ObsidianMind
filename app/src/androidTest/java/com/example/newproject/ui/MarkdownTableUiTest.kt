@@ -2,6 +2,8 @@ package com.example.newproject.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -12,19 +14,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.newproject.ui.markdown.MarkdownTable
 import com.example.newproject.ui.theme.AppTheme
 import com.example.newproject.ui.theme.LightAppColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,39 +75,58 @@ class MarkdownTableUiTest(private val density: Float) {
     }
 
     /**
-     * **列が多くても、幅が割り切れなくても、縦線はセルの境目にある。** `Row` は割り切れない余りを先頭のセルから1画素ずつ配るので、
-     * 線の位置を幅の割り算で求めると、列の途中で差が積み上がって線がセルの中へ入る。
+     * **列の数・幅・並ぶ向きによらず、縦線は内側の境目だけにある。** `Row` は割り切れない余りを先頭のセルから1画素ずつ配るので、
+     * 線の位置を幅の割り算で求めると、列の途中で差が積み上がって線がセルの中へ入る。右から左に並ぶ設定では先頭のセルが右端に来るので、
+     * 先頭を左端と決めつけると、右端の列の線が消えて外枠に重なる。
+     *
+     * 幅は窓から決める（1,014px まで）。決め打ちにすると、狭い窓では何も確かめないまま終わる。
      */
     @Test
-    fun 割り切れない幅と多い列でも_縦線はセルの境目に1本ずつ引かれる() {
-        val columns = 12
-        var widthPx by mutableStateOf(1014)
+    fun 縦線は_割り切れない幅でも多い列でも_右から左の並びでも_内側の境目に1本ずつ引かれる() {
+        var windowPx = 0
+        var columns by mutableStateOf(2)
+        var widthPx by mutableStateOf(0)
+        var direction by mutableStateOf(LayoutDirection.Ltr)
         composeRule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density)) {
+            CompositionLocalProvider(LocalDensity provides Density(density), LocalLayoutDirection provides direction) {
                 AppTheme(darkTheme = false) {
-                    Box(modifier = Modifier.width((widthPx / density).dp).background(Color.White).testTag("table")) {
-                        MarkdownTable(
-                            headers = List(columns) { "h$it" },
-                            // 列の足りない行と、余分な列がある行。
-                            rows = listOf(List(5) { "s$it" }, List(columns + 2) { "e$it" })
-                        )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        windowPx = constraints.maxWidth
+                        Box(modifier = Modifier.width((widthPx / density).dp).background(Color.White).testTag("table")) {
+                            MarkdownTable(
+                                headers = List(columns) { "h$it" },
+                                // 列の足りない行と、余分な列がある行。
+                                rows = listOf(listOf("s0"), List(columns + 2) { "e$it" })
+                            )
+                        }
                     }
                 }
             }
         }
+        composeRule.waitForIdle()
+        val limit = minOf(windowPx, 1014)
+        // 外枠（1dp）と、頭の行の高さで角の丸みが内へ寄る分。
+        val outline = px(2)
 
-        listOf(1014, 1008).forEach { width ->
-            composeRule.runOnIdle { widthPx = width }
+        for (layout in LayoutDirection.entries) for (count in listOf(2, 12)) for (remainder in listOf(count / 2, 0)) {
+            val width = (limit downTo 1).first { it % count == remainder }
+            composeRule.runOnIdle {
+                direction = layout
+                columns = count
+                widthPx = width
+            }
+            val case = "$layout・$count 列・幅 $width"
             val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
             val image = composeRule.onNodeWithTag("table").captureToImage().toPixelMap()
-            assumeTrue("表が窓の幅に収まらない（要 $width、置けたのは ${image.width}）", image.width == width)
-            val starts = (0 until columns).map { columnStart("h$it") }
+            assertEquals("$case の表の幅", width, image.width)
+            val starts = (0 until count).map { columnStart("h$it") }.sorted()
+            assertEquals("$case の左端のセル", 0, starts.first())
             listOf("h0", "s0", "e0").forEach { row ->
                 val cell = composeRule.onNodeWithText(row).fetchSemanticsNode().boundsInRoot
-                // 文字の上の余白の中。文字の画素を線と取り違えない。
+                // 文字の上の余白の中。文字の画素を線と取り違えない。外枠より内側を端まで見る。
                 val y = (cell.top - table.top).roundToInt() - px(2)
-                val lines = (px(2) until image.width - px(2)).filter { image[it, y] == line }
-                assertEquals("幅 $width の行 $row の縦線", starts.drop(1).flatMap { it until it + px(1) }, lines)
+                val lines = (outline until image.width - outline).filter { image[it, y] == line }
+                assertEquals("$case の行 $row の縦線", starts.drop(1).flatMap { it until it + px(1) }, lines)
             }
         }
     }

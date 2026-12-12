@@ -806,8 +806,9 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
  */
 private fun Modifier.columnLines(starts: List<MutableFloatState>, color: Color): Modifier = drawBehind {
     val stroke = 1.dp.roundToPx().toFloat()
-    starts.drop(1).forEach { start ->
-        drawRect(color, topLeft = Offset(start.floatValue, 0f), size = Size(stroke, size.height))
+    // 左端のセルの左は外枠なので引かない。並びの先頭が左端とは限らない（右から左に並ぶ設定では右端に来る）。
+    starts.map { it.floatValue }.sorted().drop(1).forEach { start ->
+        drawRect(color, topLeft = Offset(start, 0f), size = Size(stroke, size.height))
     }
 }
 
