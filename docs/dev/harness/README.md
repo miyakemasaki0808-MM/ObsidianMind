@@ -21,7 +21,7 @@ PR の CI だけでは、失敗を含むコミットがブランチに混ざっ�
 
 | 部品 | 役割 |
 |---|---|
-| `.claude/gate/gate.sh` | ゲート（`testDebugUnitTest lintDebug --offline`、引数で Gradle のタスクを足せる）を流す。**成功したときだけ**、文書を除く作業ツリーのハッシュを通過の記録として残す。Git の pre-commit を入れる（`core.hooksPath`） |
+| `.claude/gate/gate.sh` | ゲート（`testDebugUnitTest scriptTest lintDebug --offline`、引数で Gradle のタスクを足せる）を流す。**成功したときだけ**、文書を除く作業ツリーのハッシュを通過の記録として残す。Git の pre-commit を入れる（`core.hooksPath`） |
 | `.claude/gate/githooks/pre-commit` | Git の pre-commit。Claude Code が流したコミットについて、**コミットされるコード**を記録と照らし、合わなければ止めて理由を返す |
 | `.claude/gate/pre_commit_hook.sh` | Claude Code の PreToolUse（Bash）。Git の pre-commit が入っていること、フックを飛ばす指定が無いことだけを見て、外れれば終了コード 2 で止める |
 | `.claude/gate/lib.sh` | 「コード」の定義とハッシュの取り方。ゲートと Git の pre-commit が同じものを読む |
@@ -57,9 +57,11 @@ PR の CI だけでは、失敗を含むコミットがブランチに混ざっ�
 - **未追跡のファイルも数える。** ゲートの時点で `.gitignore` の外にあった新しいファイルは、ゲートが見た作業ツリーの一部である。
   それを入れずにコミットすると、ゲートが見たものと違うので止まる。無視されるファイルは数えない
 - **ゲートを始めた時点で前の記録を消す。** 失敗・中断・実行中のコード変更では記録が残らない
-- **スクリプトのテスト2本は、変えたときだけ流す。** `CommitGateHookTest` と `CodexReviewScriptTest` は実際の Git とシェルを動かすので、
-  JVM テストの時間の7割を占めていた。ゲートは `.claude/gate/`・`.claude/review/`・`.claude/settings.json` とこの2本の内容を控え、
-  前に通したときと同じなら飛ばす。CI は毎回流すので、控えが誤っていても PR で落ちる
+- **スクリプトのテスト2本は、読むものが変わったときだけ流れる。** `CommitGateHookTest` と `CodexReviewScriptTest` は実際の Git とシェルを動かすので、
+  JVM テストの時間の7割を占めていた。Gradle の別のタスク `scriptTest` に分け、流すかどうかは Gradle の入力の照合に任せる。
+  入力は `.claude/gate/`・`.claude/review/`（実行権限も）・`.claude/settings.json`・`CLAUDE.md` とこの2本のクラスで、製品のコードは入らない。
+  **ゲートの側で「前に通したから飛ばす」を控えない** — 控えと実際に流れたかが食い違い、壊れたスクリプトを通過済みと記録した
+- **ゲートの引数はタスクだけ受け取る。** `--dry-run`・`-x`・`--tests` などは、テストを流さずに成功で終わって通過を記録してしまうので断る（`--rerun-tasks` は通す）
 - **記録は git ディレクトリの中に置く。** 追跡されず、worktree ごとに分かれる
 - **Git の pre-commit はゲートが入れる。** `core.hooksPath` が未設定なら設定する。設定はリポジトリのローカル設定で、
   worktree の間で共有される。`core.hooksPath` は探索先の置き換えなので、入れると既定の場所（共有の `.git/hooks`）の
@@ -87,7 +89,7 @@ Claude Code の外のコミット）を固定する。別の worktree へのコ�
 `'git'`・エスケープ・実行ファイルのパス・引用符の連結・単一引用符の中のバックスラッシュと改行の各書き方を実際の Bash で流し、
 未検証なら止まり、相手でゲートを通せば同じ書き方で実際にコミットになることを確かめる。
 PreToolUse は、フックが入っていないときとフックを飛ばす指定で止まること、普段のコマンドを止めないことを固定する。
-スクリプトと登録は Gradle のテスト入力に足してある — 文書と同じく、既定ではテストの入力に数えられないため。
+スクリプトと登録は `scriptTest` の入力に足してある — 既定ではテストの入力に数えられないため。個別に流すときも `./gradlew scriptTest` を使う。
 テストは UTF-8 のロケールで流す。macOS の bash 3.2 は UTF-8 のとき `$after）` の全角文字を変数名の続きと読むので、
 全角文字に隣り合う変数は `${after}` と囲む。
 

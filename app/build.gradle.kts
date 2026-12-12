@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("com.android.application")
@@ -202,14 +203,14 @@ androidComponents {
     }
 }
 
+val scriptTestClassPatterns = listOf("**/CommitGateHookTest*", "**/CodexReviewScriptTest*")
+val scriptTestRuntime: Configuration by configurations.creating
+
 // `ReviewFindingsLedgerTest` は docs/ を読む。Gradle は既定でそれを入力と見なさないため、
 // **文書だけを直したときにテストが UP-TO-DATE で飛ぶ**（＝受付漏れの検査が発火しない）。
 // 実際、導入時に変異検証が1件も落ちずこの穴が判明した。入力として明示する。
-tasks.withType<Test>().configureEach {
-    // ゲートが、対象のスクリプトが前に通したときと同じだと確かめて渡す（→ docs/dev/harness/README.md §1）。
-    if (providers.gradleProperty("skipScriptTests").isPresent) {
-        exclude("**/CommitGateHookTest*", "**/CodexReviewScriptTest*")
-    }
+tasks.withType<Test>().matching { it.name != "scriptTest" }.configureEach {
+    exclude(scriptTestClassPatterns)
     inputs.dir(rootProject.layout.projectDirectory.dir("docs"))
         .withPropertyName("docsForLedgerTest")
         .withPathSensitivity(PathSensitivity.RELATIVE)
@@ -235,23 +236,31 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/test/java"))
         .withPropertyName("testSourcesForSourceScanTests")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    // `CommitGateHookTest` はゲートのスクリプト・フックの登録・CLAUDE.md の手順を、
     // `ProjectSkillShapeTest` は Skill を読む。docs と同じ理由。
-    inputs.dir(rootProject.layout.projectDirectory.dir(".claude/gate"))
-        .withPropertyName("commitGateScripts")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.layout.projectDirectory.dir(".claude/skills"))
         .withPropertyName("projectSkills")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootProject.layout.projectDirectory.dir(".claude/review"))
-        .withPropertyName("codexReviewScript")
+}
+
+// 本物の Git とシェルを動かすテスト2本（30秒余り）は、読むものが変わったときだけ流す（→ docs/dev/harness/README.md §1）。
+// 流すかどうかは Gradle の入力の照合に任せる。クラスパスをこの2本のクラスに絞るので、製品のコードの変更では流れない。
+val scriptTestClasses = tasks.register<Sync>("scriptTestClasses") {
+    from(provider { tasks.named<KotlinCompile>("compileDebugUnitTestKotlin") }.flatMap { it }.flatMap { it.destinationDirectory }) {
+        include(scriptTestClassPatterns)
+    }
+    into(layout.buildDirectory.dir("script-test-classes"))
+}
+
+tasks.register<Test>("scriptTest") {
+    testClassesDirs = files(scriptTestClasses)
+    classpath = files(scriptTestClasses) + scriptTestRuntime
+    val claude = rootProject.layout.projectDirectory.dir(".claude")
+    val scripts = files(claude.dir("gate"), claude.dir("review")).asFileTree
+    inputs.files(scripts, claude.file("settings.json"), rootProject.layout.projectDirectory.file("CLAUDE.md"))
+        .withPropertyName("scriptsUnderTest")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files(
-        rootProject.layout.projectDirectory.file(".claude/settings.json"),
-        rootProject.layout.projectDirectory.file("CLAUDE.md")
-    )
-        .withPropertyName("commitGateRegistration")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // Gradle は実行権限の変化を入力の違いに数えない。外れるとフックもレビューも起動しない。
+    inputs.property("executableScripts", provider { scripts.filter { it.canExecute() }.map { it.name }.sorted() })
 }
 
 dependencies {
@@ -285,6 +294,9 @@ dependencies {
     // 実装を test スコープだけに載せる。ReadingTrace のサイドカーJSONを
     // 素のJVMテストで検証するのに必要。
     testImplementation("org.json:json:20240303")
+    scriptTestRuntime("junit:junit:4.13.2")
+    scriptTestRuntime("org.json:json:20240303")
+    scriptTestRuntime(kotlin("stdlib", kotlin.coreLibrariesVersion))
 
     // instrumentation テストの土台。Runner／Context と Compose 描画のスモークテストを
     // 分け、環境とUI同期のどちらが壊れたかを個別に観測できるようにしている。

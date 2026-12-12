@@ -36,7 +36,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest scriptTest --stacktrace
 
       - name: Lint
         run: ./gradlew lintDebug --stacktrace

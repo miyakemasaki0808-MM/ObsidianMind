@@ -77,7 +77,7 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 ## 検証と完了条件
 
 `java` / `javac` はスタブでJDK未インストール。**Android Studio 同梱のJBRを使う**（`/Applications` 直下ではなく `AIセット` フォルダ配下にあるため `/usr/libexec/java_home` では見つからない）。
-ゲートのスクリプトがJBRを指定して `./gradlew testDebugUnitTest lintDebug --offline` を流す。
+ゲートのスクリプトがJBRを指定して `./gradlew testDebugUnitTest scriptTest lintDebug --offline` を流す。
 
 ```bash
 .claude/gate/gate.sh
