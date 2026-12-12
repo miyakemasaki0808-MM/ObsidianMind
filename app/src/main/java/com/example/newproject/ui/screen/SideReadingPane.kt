@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -130,7 +130,7 @@ internal fun SideReadingPane(
         )
         when (state) {
             is SideReadingState.Loading -> CircularProgressIndicator(
-                modifier = Modifier.padding(top = 16.dp).height(20.dp),
+                modifier = Modifier.padding(top = 16.dp).size(20.dp),
                 color = AccentText,
                 strokeWidth = 2.dp
             )
