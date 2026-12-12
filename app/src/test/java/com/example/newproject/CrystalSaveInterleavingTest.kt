@@ -89,6 +89,8 @@ class CrystalSaveInterleavingTest {
         onMain { }
         assertEquals(1, (uiStore.value.crystalLog as CrystalLogState.Loaded).crystals.size)
         assertEquals(store.stored(VAULT_A).map { it.fileName }, log.crystals.map { it.fileName })
+        // ノートを移っても、一覧へ足した結晶はできたばかりのまま（→ crystal_gallery.md 判断8）。
+        assertEquals(store.stored(VAULT_A).map { it.fileName }.toSet(), uiStore.value.crystalJustFormed)
     }
 
     @Test
@@ -109,6 +111,7 @@ class CrystalSaveInterleavingTest {
         onMain { }
         assertTrue(store.stored(VAULT_B).isEmpty())
         assertEquals(CrystalLogState.Loaded(emptyList()), uiStore.value.crystalLog)
+        assertEquals("旧Vaultの結晶を、新しいVaultでできたばかりにした", emptySet<String>(), uiStore.value.crystalJustFormed)
     }
 
     @Test
@@ -139,6 +142,8 @@ class CrystalSaveInterleavingTest {
         onMain { }
         assertEquals(store.stored(VAULT_A).map { it.fileName }, log.crystals.map { it.fileName })
         assertEquals(1, (uiStore.value.crystalLog as CrystalLogState.Loaded).crystals.size)
+        // 選び直した後に読み込みで届いた結晶は、静かに並ぶ。
+        assertEquals(emptySet<String>(), uiStore.value.crystalJustFormed)
     }
 
     @Test
@@ -158,6 +163,7 @@ class CrystalSaveInterleavingTest {
         onMain { switchVault(VAULT_A); controller.ensureLogLoaded() }
         awaitLog { it is CrystalLogState.Loaded }
         assertEquals(CrystalLogState.Loaded(emptyList()), uiStore.value.crystalLog)
+        assertEquals(emptySet<String>(), uiStore.value.crystalJustFormed)
     }
 
     @Test
@@ -176,10 +182,12 @@ class CrystalSaveInterleavingTest {
         awaitCondition { store.stored(VAULT_A).size == 1 }
         onMain { }
         assertEquals(CrystalLogState.Loading, uiStore.value.crystalLog)
+        assertEquals("一覧へ足す前に印を付けた", emptySet<String>(), uiStore.value.crystalJustFormed)
         listRelease.countDown()
 
         val log = awaitLog { it is CrystalLogState.Loaded } as CrystalLogState.Loaded
         assertEquals(store.stored(VAULT_A).map { it.fileName }, log.crystals.map { it.fileName })
+        assertEquals(store.stored(VAULT_A).map { it.fileName }.toSet(), uiStore.value.crystalJustFormed)
     }
 
     private fun holdWrite() {

@@ -54,6 +54,9 @@ data class NoteUiState(
     // この Vault の結晶の一覧。**Vault単位**で、ノートを切り替えても消さない
     // （→ features/reflect_crystal.md §6）。
     val crystalLog: CrystalLogState = CrystalLogState.NotLoaded,
+    // できたばかりの結晶のファイル名。このアプリの保存が一覧へ足した結晶だけが入り、一覧ができた瞬間を見せ始めたら消える。
+    // 一覧と同じ**Vault単位**（→ features/crystal_gallery.md §6）。
+    val crystalJustFormed: Set<String> = emptySet(),
     // 部分要約。ノートを開いている間、最近作った3節分を持つ。**面を閉じても消さない**（→ features/margin_pane.md §5.8）。
     val sectionChat: SectionChatState = SectionChatState(),
     // 並べ読み。ペインの右で眺めている関連ノート。**ノート単位**（→ features/margin_pane.md §5.9）。

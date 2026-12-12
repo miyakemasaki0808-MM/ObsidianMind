@@ -718,6 +718,9 @@ internal class NoteSessionCoordinator(
     /** 結晶の一覧を開いたときに呼ぶ。読込済みなら何もしない。 */
     fun loadCrystals() = crystal.ensureLogLoaded()
 
+    /** 一覧が、できたばかりの結晶 [fileName] を見せ始めたときに1回呼ぶ。 */
+    fun markCrystalFormationShown(fileName: String) = crystal.markFormationShown(fileName)
+
     /**
      * このノートの要約の終わりを待つ。**要約の生成・保存・表示は変えない**（結果を読むだけ）。
      * `beginNoteLoad()` が要約を `Idle` へ戻すので、前のノートの要約を掴まない。

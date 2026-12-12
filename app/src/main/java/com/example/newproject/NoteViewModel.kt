@@ -472,6 +472,9 @@ class NoteViewModel internal constructor(
         }
     }
 
+    /** 一覧が、できたばかりの結晶 [fileName] の形になる動きを見せ始めた。 */
+    fun markCrystalFormationShown(fileName: String) = session.markCrystalFormationShown(fileName)
+
     /**
      * 結晶の根拠のノートを開く。**今の走査結果に無ければ何もしない**（画面側も押せない表示にしている）。
      * 開き方は関連・さがすと同じで、Rediscover 経路ではないので再会カードは出ない。

@@ -340,6 +340,8 @@ class NoteSessionCoordinatorTest {
         assertTrue(reset.bookletState is BookletState.Open)
         // 結晶の一覧もVault単位。ノートを切り替えただけで一覧が消えるのは誤り。
         assertTrue(reset.crystalLog is CrystalLogState.Loaded)
+        // できたばかりの印も一覧と同じ寿命。ノートを移ってから一覧を開いた人にも、できた瞬間を見せる。
+        assertEquals(setOf("1.json"), reset.crystalJustFormed)
 
         // ノート単位はすべて消える
         assertTrue(reset.summaryState is SummaryState.Idle)
@@ -435,6 +437,7 @@ class NoteSessionCoordinatorTest {
         assertTrue(state.searchState is SearchState.Success)
         assertEquals(1, state.todayHistory.size)
         assertTrue(state.crystalLog is CrystalLogState.Loaded)
+        assertEquals(setOf("1.json"), state.crystalJustFormed)
     }
 
     /**
@@ -1049,6 +1052,7 @@ class NoteSessionCoordinatorTest {
         assertTrue("ReadingTraceCleanup(整理)", state.readingTraceCleanupState !is ReadingTraceCleanupState.Idle)
         assertTrue("ReadingTraceBackup(退避)", state.readingTraceBackupState !is ReadingTraceBackupState.Idle)
         assertTrue("Crystal(一覧)", state.crystalLog !is CrystalLogState.NotLoaded)
+        assertTrue("Crystal(できたばかり)", state.crystalJustFormed.isNotEmpty())
     }
 
     /**
@@ -1090,6 +1094,7 @@ class NoteSessionCoordinatorTest {
                 )
             )
         ),
+        crystalJustFormed = setOf("1.json"),
         sectionChat = SectionChatState(
             listOf(SectionSummary(SectionRef("導入"), requestId = 1L, sectionTitle = "導入", sectionContext = "文脈"))
         ),
