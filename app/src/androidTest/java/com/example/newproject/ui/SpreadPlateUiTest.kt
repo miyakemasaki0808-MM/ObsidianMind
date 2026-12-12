@@ -2,10 +2,15 @@ package com.example.newproject.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -86,6 +91,36 @@ class SpreadPlateUiTest {
         assertEquals("紙の色が変わった画素", emptyList<Int>(), column.filterNot { turning[x, it].near(paper) })
     }
 
+    /**
+     * **再会カードが現れた・伸びた・消えた最初のフレームから、左ページの影は紙の横だけにある。**
+     * 影を紙と別の所に置くと、前のフレームで測ったカードの高さで影が出て、カードの横に1フレーム残る。
+     */
+    @Test
+    fun 再会カードの高さが変わった最初のフレームから_影はカードの横に出ない() {
+        val ground = Color(0xFFE8E9FC)
+        spread(dark = false, paper = Color(0xFFFDFEFF), ground = ground)
+        composeRule.mainClock.autoAdvance = false
+        val outside = px(MARGIN_DP) - 2
+        fun shadowTopAfter(heightDp: Int?): Int {
+            composeRule.runOnUiThread { cardHeight = heightDp }
+            composeRule.mainClock.advanceTimeByFrame()
+            fun top() = composeRule.onNodeWithTag(TAG).captureToImage().toPixelMap().let { image ->
+                (px(MARGIN_DP) + px(30) until image.height).first { !image[outside, it].near(ground) }
+            }
+            val first = top()
+            composeRule.mainClock.advanceTimeBy(500)
+            assertEquals("カードの高さ $heightDp の最初のフレームと落ち着いた後の、影の上端", top(), first)
+            return first
+        }
+
+        val small = shadowTopAfter(120)
+        val tall = shadowTopAfter(180)
+        assertTrue("影がカードの下へ動いていない（$small → $tall）", tall - small in px(50)..px(70))
+        assertTrue("カードが消えた後の影が上へ戻っていない", shadowTopAfter(null) < small)
+    }
+
+    private var cardHeight by mutableStateOf<Int?>(null)
+
     private fun assertBrighter(name: String, bright: Color, dark: Color) =
         assertTrue("$name が見えない（$bright と $dark）", bright.luminance() > dark.luminance() + 0.0015f)
 
@@ -120,7 +155,7 @@ class SpreadPlateUiTest {
                         onReadingProgress = { _, _, _, _ -> },
                         pageWidth = PAGE_DP.dp,
                         gutter = GUTTER_DP.dp,
-                        leftPageTop = null
+                        leftPageTop = cardHeight?.let { height -> { Box(modifier = Modifier.fillMaxWidth().height(height.dp).background(Color.Blue)) } }
                     )
                 }
             }
