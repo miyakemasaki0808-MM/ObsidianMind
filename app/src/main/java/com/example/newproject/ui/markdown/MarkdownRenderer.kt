@@ -108,6 +108,7 @@ import com.example.newproject.domain.FormRole
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import kotlin.math.roundToInt
 
 @Composable
 internal fun MarkdownNoteContent(
@@ -763,37 +764,42 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
             .border(1.dp, borderColor, RoundedCornerShape(MarkdownBodyStyle.TableCorner))
     ) {
         headers.forEach { header ->
-            Row(modifier = Modifier.background(ReadingChip)) {
-                header.forEachIndexed { i, text ->
+            Row(modifier = Modifier.background(ReadingChip).columnLines(header.size, borderColor)) {
+                header.forEach { text ->
                     Text(
                         text = text,
                         color = OnSurfaceMuted,
                         style = headerStyle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (i > 0) Modifier.border(width = 1.dp, color = borderColor) else Modifier)
-                            .then(cellPadding)
+                        modifier = Modifier.weight(1f).then(cellPadding)
                     )
                 }
             }
             HorizontalDivider(color = borderColor, thickness = 1.dp)
         }
         rows.forEach { row ->
-            Row {
-                row.forEachIndexed { i, text ->
+            Row(modifier = Modifier.columnLines(row.size, borderColor)) {
+                row.forEach { text ->
                     Text(
                         text = text,
                         color = OnSurface,
                         style = cellStyle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (i > 0) Modifier.border(width = 1.dp, color = borderColor) else Modifier)
-                            .then(cellPadding)
+                        modifier = Modifier.weight(1f).then(cellPadding)
                     )
                 }
             }
             HorizontalDivider(color = borderColor, thickness = 0.5.dp)
         }
+    }
+}
+
+/**
+ * 表の列の境目の縦線。**セルではなく行に引く** — セルに枠を付けると、行の間の線と重なって太くなり、短いセルでは線が途中で切れる。
+ * 描くだけで場所を取らないので、見開きの計測（SpreadBlocks）の高さは変わらない。
+ */
+private fun Modifier.columnLines(columns: Int, color: Color): Modifier = drawBehind {
+    val stroke = 1.dp.roundToPx().toFloat()
+    for (i in 1 until columns) {
+        drawRect(color, topLeft = Offset((size.width * i / columns).roundToInt().toFloat(), 0f), size = Size(stroke, size.height))
     }
 }
 
