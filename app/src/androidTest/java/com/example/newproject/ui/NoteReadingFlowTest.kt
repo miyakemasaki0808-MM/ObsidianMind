@@ -1,6 +1,9 @@
 package com.example.newproject.ui
 
 import android.graphics.Bitmap
+import com.example.newproject.ui.screen.QUOTE_DROP_DESTINATION
+import com.example.newproject.ui.screen.QUOTE_CHIP_DESCRIPTION
+import androidx.compose.ui.test.longClick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1684,6 +1687,36 @@ class NoteReadingFlowTest {
             composeRule.onNodeWithText(TITLE).assertIsDisplayed()
             composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
         }
+    }
+
+    /**
+     * **引用の札を右の面へ運んでいる間、落とし先の枠と案内はつまみの段にかからない**（→ features/margin_quote.md §5.1）。
+     * 右の面の位置にはつまみの段も入っているので、段ごと渡すと、枠が面の上へはみ出し、案内がつまみと重なる。
+     */
+    @Test
+    fun 引用の札を運んでいる間_落とし先の枠と案内はつまみの段にかからない() {
+        assumeDeskWindow()
+        setDesk()
+        composeRule.onAllNodesWithText("短い段落。").onFirst().performTouchInput { longClick() }
+        val chip = composeRule.onNodeWithContentDescription(QUOTE_CHIP_DESCRIPTION)
+        composeRule.waitUntil(5_000) { chip.isDisplayed() }
+        val strip = composeRule.onNodeWithContentDescription("操作を出す").fetchSemanticsNode().boundsInRoot
+        val chipCenter = chip.fetchSemanticsNode().boundsInRoot.center
+
+        chip.performTouchInput {
+            down(center)
+            repeat(10) { moveBy((strip.center + Offset(0f, 200.dp.toPx()) - chipCenter) / 10f) }
+        }
+        composeRule.waitForIdle()
+        val label = composeRule.onNodeWithText(QUOTE_DROP_DESTINATION).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        chip.performTouchInput { cancel() }
+
+        assertTrue("案内がつまみの段にかかる（案内の上端 ${label.top}、段の下端 ${strip.bottom}）", label.top >= strip.bottom)
+        // 枠の縦の線は右の面の左端にある。段の高さの中ほどに線があれば、枠が段まで囲んでいる。
+        val lineX = strip.left.roundToInt() + 1
+        val frame = image[lineX, (strip.bottom + (label.bottom - strip.bottom) * 2).roundToInt()]
+        assertFalse("枠がつまみの段まで囲んでいる", image[lineX, strip.center.y.roundToInt()].near(frame))
     }
 
     /**

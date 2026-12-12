@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -263,10 +264,14 @@ internal fun QuoteChipLayer(
                 modifier = Modifier
                     .offset { (supportingNow.topLeft - origin).round() }
                     .size(with(density) { supportingNow.width.toDp() }, with(density) { supportingNow.height.toDp() })
-                    .border(2.dp, AccentText, RoundedCornerShape(12.dp)),
+                    // 角は余白の面と同じ丸み。
+                    .border(2.dp, AccentText, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Text(QUOTE_DROP_DESTINATION, color = AccentText, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                // 背後に余白の中身が続くので、不透明な面に載せる。
+                Surface(color = PanelChip, shape = CircleShape, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(QUOTE_DROP_DESTINATION, color = AccentText, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
             }
         }
         if (home != null) {

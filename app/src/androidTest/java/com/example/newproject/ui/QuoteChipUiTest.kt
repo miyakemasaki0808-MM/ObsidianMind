@@ -1,6 +1,12 @@
 package com.example.newproject.ui
 
 import androidx.compose.foundation.layout.Box
+import com.example.newproject.ui.screen.QUOTE_DROP_DESTINATION
+import com.example.newproject.ui.theme.LightAppColors
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -87,6 +93,7 @@ class QuoteChipUiTest {
                         supporting = Rect(widthPx / 2 + 20f, 0f, widthPx, heightPx)
                     }
                 }
+                Box(modifier = Modifier.fillMaxSize().background(Color.Red))
                 // 面の中で横の払いを見る（机の画面と同じく、面の根の修飾子に付ける）。
                 Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectDeskSpread { spreads += it } })
                 QuoteChipLayer(
@@ -117,6 +124,24 @@ class QuoteChipUiTest {
             assertTrue("札から始まった指が横の払いに届いた: $spreads", spreads.isEmpty())
             assertEquals(QuoteChip.Hidden, chip)
         }
+    }
+
+    /** 案内は背後の本文や地に直に描かない。**不透明な面の上に載せる** — 落とし先の中身も地の色も、案内の読みやすさを決められない。 */
+    @Test
+    fun 落とし先の案内は_背後の色によらず面の上に載る() {
+        setDesk()
+
+        chipNode.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(widthPx * 0.06f, heightPx * 0.04f)) }
+        }
+        composeRule.waitForIdle()
+        val label = composeRule.onNodeWithText(QUOTE_DROP_DESTINATION).fetchSemanticsNode().boundsInRoot
+        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        chipNode.performTouchInput { cancel() }
+
+        // 文字の左上の角のすぐ外。面があれば面の色、無ければ背後の赤が出る。
+        assertEquals(LightAppColors.panelChip, image[label.left.toInt() - 2, label.center.y.toInt()])
     }
 
     /** **余白の外で離したら、持ったまま元の位置へ戻る**（→ 判断12）。もう一度押せば付く。 */

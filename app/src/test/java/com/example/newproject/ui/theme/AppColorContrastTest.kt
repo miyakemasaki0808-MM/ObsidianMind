@@ -359,6 +359,12 @@ class AppColorContrastTest {
         }
     }
 
+    /** 引用の札を運ぶ間の案内「今のノートの余白へ」は、札と同じ面の上に強調色で出す（→ features/margin_quote.md §5.1）。 */
+    @Test
+    fun `引用の落とし先の案内は面の上で読める`() {
+        schemes.forEach { (schemeName, c) -> assertAtLeast(4.5, contrast(c.accentText, c.panelChip), "$schemeName 落とし先の案内") }
+    }
+
     /**
      * 半透明の面は、下地が透けるぶん実効的な背景が変わる。
      * `DistillCandidateRow` は `Panel` を72%で `PanelBlue` の上に重ねている。

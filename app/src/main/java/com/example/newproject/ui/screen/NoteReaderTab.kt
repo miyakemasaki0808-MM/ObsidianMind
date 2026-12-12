@@ -5,6 +5,7 @@ import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.OnSurface
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.Spacer
 import com.example.newproject.ui.theme.Panel
 import androidx.compose.foundation.shape.CircleShape
@@ -1155,9 +1156,9 @@ internal fun NoteReaderTab(
                                 QuoteChipLayer(
                                     chip = quoteChip.value,
                                     onEvent = { event -> quoteChip.value = quoteChipAfter(quoteChip.value, event) },
-                                    // 面の上の余白の段には本文が無いので、札は段より下の本文に置く。
-                                    main = { deskMainBounds?.let { bounds -> bounds.copy(top = bounds.top + with(density) { DeskStripHeight.toPx() }) } },
-                                    supporting = { deskSupportingBounds },
+                                    // 面の位置にはつまみの段も入っている。段には本文も余白の中身も無いので、札も落とし先も段より下に置く。
+                                    main = { deskMainBounds?.belowDeskStrip(density) },
+                                    supporting = { deskSupportingBounds?.belowDeskStrip(density) },
                                     onAttach = { selection -> quoteFromBody?.invoke(selection) }
                                 )
                             }
@@ -1289,6 +1290,9 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
         }
     }
 }
+
+/** 机の面の位置から、上のつまみの段を除いた範囲（窓の座標）。本文と余白の中身はここにある。 */
+private fun Rect.belowDeskStrip(density: Density): Rect = copy(top = top + with(density) { DeskStripHeight.toPx() })
 
 /** 余白ペインの面。本文パネルと同じ地に載せ、右の列として区切る。 */
 @Composable
