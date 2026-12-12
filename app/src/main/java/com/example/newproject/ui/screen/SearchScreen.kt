@@ -50,6 +50,7 @@ import com.example.newproject.ui.TitleBody
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.ui.component.bleedScreenPadding
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.screenHorizontalPadding
 import com.example.newproject.ui.titleBodyFor
@@ -198,10 +199,10 @@ fun SearchTab(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                             .height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ButtonPrimary, contentColor = OnButtonPrimary),
+                        colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                         border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                         shape = RoundedCornerShape(24.dp)
-                    ) { Text("🔎 ことばでさがす", color = OnButtonPrimary) }
+                    ) { Text("🔎 ことばでさがす") }
                 }
                 item(key = "result") {
                     SearchResultPanel(

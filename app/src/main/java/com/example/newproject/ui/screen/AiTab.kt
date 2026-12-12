@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.component.AiStatusNoticeRow
 import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
@@ -232,8 +232,8 @@ private fun DistillPanel(
                         Button(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ButtonAi, contentColor = OnButtonAi)
-                        ) { Text("重要な箇所を見つける", color = OnButtonAi) }
+                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                        ) { Text("重要な箇所を見つける") }
                     }
                 }
                 is DistillState.Analyzing -> ProgressRow("AIを待っています／分析中…")
@@ -286,8 +286,8 @@ private fun DistillPanel(
                             onClick = { showConfirmation = true },
                             enabled = state.canSaveSelection,
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = ButtonAi, contentColor = OnButtonAi)
-                        ) { Text("プレビュー", color = OnButtonAi) }
+                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                        ) { Text("プレビュー") }
                     }
                 }
                 is DistillState.Saving -> ProgressRow("保存して内容を検証中…")

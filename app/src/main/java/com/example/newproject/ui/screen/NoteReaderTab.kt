@@ -1,7 +1,7 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.theme.PanelChip
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurface
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
@@ -80,7 +80,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -1332,33 +1331,20 @@ private fun NoteActionButtons(
             Button(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ButtonPrimary, contentColor = OnButtonPrimary),
+                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                 border = outline,
                 shape = RoundedCornerShape(24.dp)
-            ) { Text(SELECT_VAULT_LABEL, color = OnButtonPrimary) }
+            ) { Text(SELECT_VAULT_LABEL) }
         }
         Button(
             onClick = onRandomNote,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            colors = if (vaultSelected) {
-                ButtonDefaults.buttonColors(containerColor = ButtonPrimary, contentColor = OnButtonPrimary)
-            } else {
-                ButtonDefaults.buttonColors(
-                    containerColor = ButtonSecondary,
-                    contentColor = OnButtonSecondary,
-                    // 無効時の既定はテーマ由来のαなので、明示して不透明に保つ。
-                    disabledContainerColor = PanelChip,
-                    disabledContentColor = OnSurfaceFaint
-                )
-            },
+            colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
             border = outline,
             shape = RoundedCornerShape(24.dp)
         ) {
-            Text(
-                DRAW_NOTE_LABEL,
-                color = if (vaultSelected) OnButtonPrimary else OnSurfaceFaint
-            )
+            Text(DRAW_NOTE_LABEL)
         }
         // 副。**幅を weight で分けない** — 3つ並ぶ初回セットアップ時に主が痩せる。
         // 同格（どちらもピンク）に並べないのは、「同色ボタンが並ぶと区別できない」という
@@ -1371,12 +1357,7 @@ private fun NoteActionButtons(
                 .height(48.dp)
                 .semantics { contentDescription = "冊子をひらく" },
             contentPadding = PaddingValues(0.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonSecondary,
-                contentColor = OnButtonSecondary,
-                disabledContainerColor = PanelChip,
-                disabledContentColor = OnSurfaceFaint
-            ),
+            colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
             border = outline,
             shape = RoundedCornerShape(24.dp)
         ) {

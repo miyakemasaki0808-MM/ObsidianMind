@@ -398,6 +398,14 @@ class AppColorContrastTest {
         }
     }
 
+    /** 無効な塗りボタンの組（→ `filledButtonColors`）。押せなくても、何のボタンかは読める。 */
+    @Test
+    fun `無効な塗りボタンの文字は面の上で読める`() {
+        schemes.forEach { (name, c) ->
+            assertAtLeast(4.5, contrast(c.onSurfaceFaint, c.panelChip), "$name の無効な塗りボタンの文字")
+        }
+    }
+
     /**
      * **バッジの塗りは下部ナビ帯の上では基準を満たしていない**（既知・未修正）。
      *

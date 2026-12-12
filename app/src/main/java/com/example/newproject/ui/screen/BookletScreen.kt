@@ -23,7 +23,6 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import com.example.newproject.model.state.showsModeToggle
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.model.state.visibleBundle
 import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.theme.AccentText
@@ -576,10 +576,7 @@ private fun BookletPage(
                     // ページャは隣のページも同時に持つので、**同名のボタンが複数存在する**
                     // （テストが表示中の1件を選べなかったのもこれ）。
                     .semantics { contentDescription = "「${entry.title}」を読む" },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonPrimary,
-                    contentColor = OnButtonPrimary
-                ),
+                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("これを読む") }
         }
@@ -632,10 +629,7 @@ private fun DrawAgainPage(
             Button(
                 onClick = onDrawAgain,
                 modifier = Modifier.height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonSecondary,
-                    contentColor = OnButtonSecondary
-                ),
+                colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
                 border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("もう10枚引く") }

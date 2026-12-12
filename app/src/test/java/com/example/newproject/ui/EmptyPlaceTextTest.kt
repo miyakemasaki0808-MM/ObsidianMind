@@ -31,8 +31,8 @@ class EmptyPlaceTextTest {
     fun `案内が指すボタンの名前は、ボタンが描く文字の定数である`() {
         val source = listOf("src/main/java", "app/src/main/java").map { File(it, "com/example/newproject/ui/screen/NoteReaderTab.kt") }
             .first { it.isFile }.readText()
-        assertTrue("「Vaultを選択」のボタンが定数を描いていない", "Text(SELECT_VAULT_LABEL, color = OnButtonPrimary)" in source)
-        assertTrue("「別のノートをひらく」のボタンが定数を描いていない", Regex("""Text\(\s*DRAW_NOTE_LABEL,""").containsMatchIn(source))
+        assertTrue("「Vaultを選択」のボタンが定数を描いていない", "Text(SELECT_VAULT_LABEL)" in source)
+        assertTrue("「別のノートをひらく」のボタンが定数を描いていない", "Text(DRAW_NOTE_LABEL)" in source)
         assertTrue("古い名前「ランダム表示」が残っている", "ランダム表示」" !in source)
     }
 }
