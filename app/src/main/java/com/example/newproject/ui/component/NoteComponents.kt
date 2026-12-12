@@ -403,17 +403,20 @@ internal fun EmptyPlaceSentence(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun EmptyPlacePanel(text: String?, modifier: Modifier = Modifier) {
     ReadingPlate(color = notePaperColor(NotePaperTone.Fresh), modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = PLATE_PADDING_HORIZONTAL,
-                    end = PLATE_PADDING_HORIZONTAL,
-                    top = PLATE_PADDING_TOP,
-                    bottom = PLATE_PADDING_BOTTOM
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // 本文の紙と同じ列の左端にそろえる。広い紙で左端に置くと、1枚目を引いた瞬間に文が横へ跳ぶ。
+            val inset = MarkdownBodyStyle.columnInset(maxWidth - PLATE_PADDING_HORIZONTAL * 2)
+            if (text != null) {
+                EmptyPlaceSentence(
+                    text,
+                    Modifier.padding(
+                        start = PLATE_PADDING_HORIZONTAL + inset,
+                        end = PLATE_PADDING_HORIZONTAL + inset,
+                        top = PLATE_PADDING_TOP,
+                        bottom = PLATE_PADDING_BOTTOM
+                    )
                 )
-        ) {
-            if (text != null) EmptyPlaceSentence(text)
+            }
         }
     }
 }
