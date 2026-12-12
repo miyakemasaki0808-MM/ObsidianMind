@@ -80,7 +80,6 @@ class PromptTokenBudgetTest {
      * 止められている**と分かった（`getTokenLimit()` はメタデータ照会なので通っていた）。
      * 10003 は同じ原因をトークナイザ側が別の文言で返しているものと見る。
      *
-     * `ComposeRenderingSetupTest` が緑なのは Activity を立てているからで、
      * **端末AIを呼ぶテストでは Activity の有無が前提条件そのものになる。**
      */
     @get:Rule
