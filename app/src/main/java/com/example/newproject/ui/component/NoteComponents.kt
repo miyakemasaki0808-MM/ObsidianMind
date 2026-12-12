@@ -218,7 +218,7 @@ private val PLATE_PADDING_BOTTOM = 30.dp
 private val PLATE_LIGHT_DEPTH = 240.dp
 
 /** プレートを場から浮かせる影。ダークでは影が見えないので、縁（`ReadingPlateRim`）で浮かせる。 */
-private val PLATE_ELEVATION = 4.dp
+internal val READING_PLATE_ELEVATION = 4.dp
 
 /** 本文の紙の見た目の要素。[readingPlateLook] が浮かせるかどうかから決める。 */
 internal data class ReadingPlateLook(val rounded: Boolean, val shadow: Boolean, val rim: Boolean, val topLight: Boolean)
@@ -229,6 +229,43 @@ internal data class ReadingPlateLook(val rounded: Boolean, val shadow: Boolean, 
  */
 internal fun readingPlateLook(floating: Boolean): ReadingPlateLook =
     ReadingPlateLook(rounded = floating, shadow = floating, rim = floating, topLight = floating)
+
+/**
+ * 本文の紙の面（→ features/note_typesetting.md §5.1）。**形・影・縁・上端の光は、本文・引く前の場・見開きのページのどれもここから引く** —
+ * 1つずつ持つと、片方だけが紙に見えなくなる（ダークの紙と地の比は 1.1 に届かず、縁と光が無いと輪郭が沈む）。
+ * 縁と光は描くだけで場所を取らない。
+ */
+@Composable
+internal fun ReadingPlate(
+    /** 紙の地色。年代で決まる（→ `notePaperColor`）。 */
+    color: Color,
+    modifier: Modifier = Modifier,
+    look: ReadingPlateLook = readingPlateLook(floating = true),
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        color = color,
+        // **形は「読む面」の役割から引く。** 値を直に書くと、冊子との区別が
+        // 「揃えたほうが綺麗」の一言で消える（→ system/bearing_channels.md §6）。
+        shape = if (look.rounded) ReadingSurfaceShape else RectangleShape,
+        shadowElevation = if (look.shadow) READING_PLATE_ELEVATION else 0.dp,
+        border = if (look.rim) BorderStroke(1.dp, ReadingPlateRim) else null
+    ) {
+        // 紙の上端からごく淡い光を重ねる（ダークだけ。ライトは透明で何も描かない）。光はどのノートでも同じで何も表さない。
+        val plateLight = ReadingPlateLight
+        Box(
+            modifier = if (look.topLight) {
+                Modifier.drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(plateLight, Color.Transparent), endY = PLATE_LIGHT_DEPTH.toPx()))
+                }
+            } else {
+                Modifier
+            },
+            propagateMinConstraints = true
+        ) { content() }
+    }
+}
 
 /** ノート本文パネル（通常表示・全画面で共用）。 */
 @Composable
@@ -260,28 +297,9 @@ internal fun NoteContentPanel(
     /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
     formParts: List<FormPart> = emptyList()
 ) {
-    val look = readingPlateLook(floating)
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        // 紙の地色は放置期間で決まる。演出が無効なら現行の `Panel` と同値が返る。
-        color = notePaperColor(uiState.notePaperTone),
-        // **形は「読む面」の役割から引く。** 値を直に書くと、冊子との区別が
-        // 「揃えたほうが綺麗」の一言で消える（→ system/bearing_channels.md §6）。
-        shape = if (look.rounded) ReadingSurfaceShape else RectangleShape,
-        shadowElevation = if (look.shadow) PLATE_ELEVATION else 0.dp,
-        border = if (look.rim) BorderStroke(1.dp, ReadingPlateRim) else null
-    ) {
-        // 紙の上端からごく淡い光を重ねる（ダークだけ。ライトは透明で何も描かない）。光はどのノートでも同じで何も表さない。
-        val plateLight = ReadingPlateLight
-        BoxWithConstraints(
-            modifier = if (look.topLight) {
-                Modifier.drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(plateLight, Color.Transparent), endY = PLATE_LIGHT_DEPTH.toPx()))
-                }
-            } else {
-                Modifier
-            }
-        ) {
+    // 紙の地色は放置期間で決まる。演出が無効なら現行の `Panel` と同値が返る。
+    ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating)) {
+        BoxWithConstraints {
             // 本文の列を最大幅で中央に置く。題も同じ余白で本文の頭にそろえる。
             val inset = MarkdownBodyStyle.columnInset(maxWidth - PLATE_PADDING_HORIZONTAL * 2)
             Column(
@@ -384,18 +402,10 @@ internal fun EmptyPlaceSentence(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun EmptyPlacePanel(text: String?, modifier: Modifier = Modifier) {
-    val plateLight = ReadingPlateLight
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = notePaperColor(NotePaperTone.Fresh),
-        shape = ReadingSurfaceShape,
-        shadowElevation = PLATE_ELEVATION,
-        border = BorderStroke(1.dp, ReadingPlateRim)
-    ) {
+    ReadingPlate(color = notePaperColor(NotePaperTone.Fresh), modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Brush.verticalGradient(listOf(plateLight, Color.Transparent), endY = PLATE_LIGHT_DEPTH.toPx())) }
                 .padding(
                     start = PLATE_PADDING_HORIZONTAL,
                     end = PLATE_PADDING_HORIZONTAL,

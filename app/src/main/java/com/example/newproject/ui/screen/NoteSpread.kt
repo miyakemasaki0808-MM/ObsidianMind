@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
@@ -70,6 +70,9 @@ import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.ui.READING_FRACTION_STEPS
+import com.example.newproject.ui.component.READING_PLATE_ELEVATION
+import com.example.newproject.ui.component.ReadingPlate
+import com.example.newproject.ui.component.readingPlateLook
 import com.example.newproject.ui.markdown.HeadingAccessoryWidth
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.InfoRowColors
@@ -325,6 +328,11 @@ internal fun NoteSpread(
         val smoothSettle = PagerDefaults.flingBehavior(state = pagerState)
         val instantSettle = PagerDefaults.flingBehavior(state = pagerState, snapAnimationSpec = SpreadInstantSettleSpec)
         val settle = remember(smoothSettle, instantSettle) { SpreadSettleFling(smoothSettle, instantSettle) }
+        SpreadRestShadows(
+            pagePaperWidth,
+            gutter,
+            leftTop = if (leftPageTop != null) with(density) { cardHeightPx.toDp() } + CardGap else 0.dp
+        )
         HorizontalPager(
             state = pagerState,
             flingBehavior = settle,
@@ -422,6 +430,20 @@ private fun Modifier.spreadTurnFace(rightPage: Boolean, offset: () -> Float, gut
     }
 
 /**
+ * 寝ている2ページを場から浮かせる影。縦に流す本文の紙と同じ深さ。**ページャの中ではなく下に敷く** — ページャは横を自分の縁で切るので、
+ * 中に置くと外側の角で影が途切れる。寝ているページはめくっている間も同じ場所にあるので、影も動かさない。回っている紙の影は [spreadTurnFace] が持つ。
+ * [leftTop] は左ページの上に載る再会カードと間の高さ。
+ */
+@Composable
+private fun SpreadRestShadows(pageWidth: Dp, gutter: Dp, leftTop: Dp) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.width(pageWidth).fillMaxHeight().padding(top = leftTop).shadow(READING_PLATE_ELEVATION, ReadingSurfaceShape))
+        Spacer(modifier = Modifier.width(gutter))
+        Box(modifier = Modifier.width(pageWidth).fillMaxHeight().shadow(READING_PLATE_ELEVATION, ReadingSurfaceShape))
+    }
+}
+
+/**
  * 1ページ。読む面（紙の色は年代、形は読む面）に、切れ端を本文の順で並べる。[page] が null なら空のページ（最後の見開きの右）。
  * [tags] を渡したページだけ、切れ端の後にタグの札の行を置く（→ placeSpreadTrailer が測った高さと同じ並び）。
  */
@@ -448,7 +470,8 @@ private fun SpreadPageView(
         val at = quoteSourceAt(rect.top, pageTop[0], sliceBoxes.filterNotNull().sortedBy { it.top }, contentAbove = false)
         QuoteSelection(text, at.source, at.hint)
     }
-    Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = modifier) {
+    // 影は持たない。寝ている紙は [SpreadRestShadows]、回っている紙は [spreadTurnFace] が落とす。
+    ReadingPlate(color = paperColor, modifier = modifier, look = readingPlateLook(floating = true).copy(shadow = false)) {
         // 見開きは今のノートの本文だけを組むので、いつも置ける本文として組む。
         QuoteSelectionContainer(quotable = true, onQuote = onQuote, selectionAt = selectionAt) {
             CompositionLocalProvider(LocalNoteLinkTaps provides linkTaps) {
@@ -485,7 +508,7 @@ private fun SpreadPageView(
 @Composable
 private fun SpreadComposing(paperColor: Color, pageWidth: Dp, gutter: Dp) {
     Row(modifier = Modifier.fillMaxSize()) {
-        Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = Modifier.width(pageWidth).fillMaxHeight()) {
+        ReadingPlate(color = paperColor, modifier = Modifier.width(pageWidth).fillMaxHeight()) {
             Box(contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = AccentText, strokeWidth = 2.dp)
@@ -495,7 +518,7 @@ private fun SpreadComposing(paperColor: Color, pageWidth: Dp, gutter: Dp) {
             }
         }
         Spacer(modifier = Modifier.width(gutter))
-        Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = Modifier.width(pageWidth).fillMaxHeight()) {}
+        ReadingPlate(color = paperColor, modifier = Modifier.width(pageWidth).fillMaxHeight()) {}
     }
 }
 
