@@ -25,7 +25,7 @@
 |---|---|---|
 | **何をいつ変えたか** | [change_history.md](change_history.md)（**1文100字以内の索引**） | 累積（消さない） |
 | **なぜそうしたか（現在有効な判断）** | [features/](features/)（機能）・[system/](system/)（基盤） | 判断ごとに1本。**現在形で書く** |
-| **なぜその重大判断をしたか** | [decisions/](decisions/)（ADR。**30行以内＝`AdrShapeTest` が固定**） | 覆りにくいものだけ |
+| **なぜその重大判断をしたか** | [decisions/](decisions/)（ADR。**30行以内**） | 覆りにくいものだけ |
 | **どうやってそこへ至ったか** | [owner/journal/](../owner/journal/) | 当時の記録。古くなってよい |
 | **いまコードがどうなっているか** | [owner/01_source_code_analysis.md](../owner/01_source_code_analysis.md) | 測定日つきスナップショット |
 | **同じ失敗を繰り返さないために** | [lessons.md](lessons.md)（索引）＋ [lessons/](lessons/)（カード） | 累積（**IDは永久の住所**。振り直さない） |
@@ -83,10 +83,9 @@
 **内訳は機能仕様と、参照シート1本。**
 
 - **機能仕様**は [`_template.md`](features/_template.md) の12節に揃っている。
-  **節の存在と、空でないことの両方を `AdrShapeTest` が固定する** —
   埋まっていない節は空欄ではなく `> **未確認:**` か `> **該当なし:**` で理由を書く
 - **参照シート1本**（[character_vigilith](features/character_vigilith.md)）は12節に従わない。
-  造形・世界観・作画基準であってフローも状態も持たないため、**検査の例外として明示的に列挙**してある。
+  造形・世界観・作画基準であってフローも状態も持たないため。
   同種の資料（ブランドガイド・文体規定など）が2〜3本に増えたら `reference/` へ独立させる合図
 
 

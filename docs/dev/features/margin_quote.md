@@ -310,7 +310,7 @@ data class QuoteContext(val before: String, val after: String)
   **159,923 バイト**になり（2026-10-24、実シリアライザで測った）、128KB に収まらないので **上限を 192KB にした**（余りは 36,685 バイト）。
   `ReadingTraceLimitsTest` の最悪の痕跡は passage まで詰めてある（→ [reflect_margin_memo](reflect_margin_memo.md) 判断11）
 - **上限を上げるときに同じ変更で直すもの:** `ReadingTraceLimits.MAX_FILE_BYTES` とその KDoc、`ReadingTraceLimitsTest`・`ReadingTraceStoreTest` の KDoc、
-  [reflect_margin_memo](reflect_margin_memo.md) の上限の表と判断11、[reflect_reading_trace](reflect_reading_trace.md) の上限の表（2026-10-24 に「128KB」を名指ししている箇所を数えた）。
+  [reflect_margin_memo](reflect_margin_memo.md) の判断11、[reflect_reading_trace](reflect_reading_trace.md) の上限の表（2026-10-24 に「128KB」を名指ししている箇所を数えた）。
   上げても退避ファイル全体の上限（5,000件かつ8MB → [reading_trace_backup](reading_trace_backup.md)）は変えない。配布前なので、上げた後のファイルを古い版のアプリが読む場面は考えない
 - **合流:** 鍵 `(日時, 本文)` は変えない。メモは編集できないので、同じ鍵のメモは同じ passage を持つ。退避ファイルは痕跡と同じ版で欄ごと運ぶ
 - **退避と読み戻し:** 退避ファイルの痕跡は v8 で書き出し、v1〜v8 を読み戻せる。退避ファイルの版（`ReadingTraceBackupLimits.FORMAT_VERSION`）は、痕跡のスキーマ版と別に要否を実装時に確かめる（→ [reading_trace_backup](reading_trace_backup.md)）
