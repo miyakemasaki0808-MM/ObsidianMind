@@ -3,14 +3,21 @@ package com.example.newproject.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.ui.markdown.MarkdownTable
@@ -53,6 +60,46 @@ class MarkdownTableUiTest {
         assertEquals("1列目の線の本数 $first", 4, first.size)
         assertEquals("2列目の線の本数 $second", 4, second.size)
         assertEquals("2列目の線が1列目とそろわない", first.subList(1, 3), second.subList(1, 3))
+    }
+
+    /**
+     * **列が多くても、幅が割り切れなくても、縦線はセルの境目にある。** `Row` は割り切れない余りを先頭のセルから1画素ずつ配るので、
+     * 線の位置を幅の割り算で求めると、列の途中で差が積み上がって線がセルの中へ入る。
+     */
+    @Test
+    fun 割り切れない幅と多い列でも_縦線はセルの境目に1本ずつ引かれる() {
+        val columns = 12
+        var widthPx by mutableStateOf(1014)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                AppTheme(darkTheme = false) {
+                    Box(modifier = Modifier.width((widthPx / 2).dp).background(Color.White).testTag("table")) {
+                        MarkdownTable(
+                            headers = List(columns) { "h$it" },
+                            // 列の足りない行と、余分な列がある行。
+                            rows = listOf(List(5) { "s$it" }, List(columns + 2) { "e$it" })
+                        )
+                    }
+                }
+            }
+        }
+
+        listOf(1014, 1008).forEach { width ->
+            composeRule.runOnIdle { widthPx = width }
+            val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
+            val image = composeRule.onNodeWithTag("table").captureToImage().toPixelMap()
+            assertEquals("表の幅", width, image.width)
+            val starts = (0 until columns).map { column ->
+                (composeRule.onNodeWithText("h$column").fetchSemanticsNode().boundsInRoot.left - table.left).roundToInt() - 24
+            }
+            listOf("h0", "s0", "e0").forEach { row ->
+                val cell = composeRule.onNodeWithText(row).fetchSemanticsNode().boundsInRoot
+                // 文字の上の余白の中。文字の画素を線と取り違えない。
+                val y = (cell.top - table.top).roundToInt() - 4
+                val lines = (4 until image.width - 4).filter { image[it, y] == line }
+                assertEquals("幅 $width の行 $row の縦線", starts.drop(1).flatMap { listOf(it, it + 1) }, lines)
+            }
+        }
     }
 
     /** x の列で線の色が続く範囲。 */

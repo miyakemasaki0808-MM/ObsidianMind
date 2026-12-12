@@ -29,7 +29,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +46,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
@@ -108,7 +112,6 @@ import com.example.newproject.domain.FormRole
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
-import kotlin.math.roundToInt
 
 @Composable
 internal fun MarkdownNoteContent(
@@ -764,26 +767,28 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
             .border(1.dp, borderColor, RoundedCornerShape(MarkdownBodyStyle.TableCorner))
     ) {
         headers.forEach { header ->
-            Row(modifier = Modifier.background(ReadingChip).columnLines(header.size, borderColor)) {
-                header.forEach { text ->
+            val columnStarts = rememberColumnStarts(header.size)
+            Row(modifier = Modifier.background(ReadingChip).columnLines(columnStarts, borderColor)) {
+                header.forEachIndexed { column, text ->
                     Text(
                         text = text,
                         color = OnSurfaceMuted,
                         style = headerStyle,
-                        modifier = Modifier.weight(1f).then(cellPadding)
+                        modifier = Modifier.weight(1f).columnStart(columnStarts[column]).then(cellPadding)
                     )
                 }
             }
             HorizontalDivider(color = borderColor, thickness = 1.dp)
         }
         rows.forEach { row ->
-            Row(modifier = Modifier.columnLines(row.size, borderColor)) {
-                row.forEach { text ->
+            val columnStarts = rememberColumnStarts(row.size)
+            Row(modifier = Modifier.columnLines(columnStarts, borderColor)) {
+                row.forEachIndexed { column, text ->
                     Text(
                         text = text,
                         color = OnSurface,
                         style = cellStyle,
-                        modifier = Modifier.weight(1f).then(cellPadding)
+                        modifier = Modifier.weight(1f).columnStart(columnStarts[column]).then(cellPadding)
                     )
                 }
             }
@@ -795,13 +800,24 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
 /**
  * 表の列の境目の縦線。**セルではなく行に引く** — セルに枠を付けると、行の間の線と重なって太くなり、短いセルでは線が途中で切れる。
  * 描くだけで場所を取らないので、見開きの計測（SpreadBlocks）の高さは変わらない。
+ *
+ * **位置は置かれたセルから受け取る**（[columnStart]）。`Row` は割り切れない余りを端のセルから1画素ずつ配るので、
+ * 幅の割り算で求めると、列が多いほど線がセルの中へ入る。
  */
-private fun Modifier.columnLines(columns: Int, color: Color): Modifier = drawBehind {
+private fun Modifier.columnLines(starts: List<MutableFloatState>, color: Color): Modifier = drawBehind {
     val stroke = 1.dp.roundToPx().toFloat()
-    for (i in 1 until columns) {
-        drawRect(color, topLeft = Offset((size.width * i / columns).roundToInt().toFloat(), 0f), size = Size(stroke, size.height))
+    starts.drop(1).forEach { start ->
+        drawRect(color, topLeft = Offset(start.floatValue, 0f), size = Size(stroke, size.height))
     }
 }
+
+/** 表の1行の、セルの左端。置いたときに [columnStart] が書き、同じフレームで [columnLines] が読む。 */
+@Composable
+private fun rememberColumnStarts(columns: Int): List<MutableFloatState> =
+    remember(columns) { List(columns) { mutableFloatStateOf(0f) } }
+
+private fun Modifier.columnStart(start: MutableFloatState): Modifier =
+    onPlaced { start.floatValue = it.positionInParent().x }
 
 /** [lead] ならリード文の書式で組む（→ [isLeadParagraph]）。 */
 @Composable
