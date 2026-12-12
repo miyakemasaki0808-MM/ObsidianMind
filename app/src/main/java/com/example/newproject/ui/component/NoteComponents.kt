@@ -409,12 +409,15 @@ internal fun EmptyPlacePanel(text: String?, modifier: Modifier = Modifier) {
             if (text != null) {
                 EmptyPlaceSentence(
                     text,
-                    Modifier.padding(
-                        start = PLATE_PADDING_HORIZONTAL + inset,
-                        end = PLATE_PADDING_HORIZONTAL + inset,
-                        top = PLATE_PADDING_TOP,
-                        bottom = PLATE_PADDING_BOTTOM
-                    )
+                    // 本文の紙と同じく、プレートの余白と列の寄せを別々に当てる。足してから渡すと、端数の密度で1画素ずれる。
+                    Modifier
+                        .padding(
+                            start = PLATE_PADDING_HORIZONTAL,
+                            end = PLATE_PADDING_HORIZONTAL,
+                            top = PLATE_PADDING_TOP,
+                            bottom = PLATE_PADDING_BOTTOM
+                        )
+                        .padding(horizontal = inset)
                 )
             }
         }
