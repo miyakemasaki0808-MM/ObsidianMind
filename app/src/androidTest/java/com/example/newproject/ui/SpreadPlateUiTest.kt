@@ -164,8 +164,10 @@ class SpreadPlateUiTest(private val density: Float) {
                 AppTheme(darkTheme = dark) {
                     // 影の光源は窓の中央の上にある。箱を端へ寄せると、光源の側の影が紙の下に隠れる。
                     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        pageDp = minOf(340, ((maxWidth.value - MARGIN_DP * 2 - GUTTER_DP) / 2).toInt())
-                        heightDp = minOf(520, (maxHeight.value - MARGIN_DP * 2).toInt())
+                        // 配置と同じく、余白は片側ずつ画素へ丸めてから引く。dp のまま足すと、端数の密度で箱が窓を1画素超える。
+                        val room = px(MARGIN_DP) * 2
+                        pageDp = (340 downTo 0).first { px(it * 2 + GUTTER_DP) <= constraints.maxWidth - room || it == 0 }
+                        heightDp = (520 downTo 0).first { px(it) <= constraints.maxHeight - room || it == 0 }
                         Box(
                             modifier = Modifier
                                 .testTag(TAG)
@@ -206,8 +208,8 @@ class SpreadPlateUiTest(private val density: Float) {
 
         private const val TAG = "spread-plate"
         private const val MARGIN_DP = 24
-        private const val MIN_PAGE_DP = 280
-        private const val MIN_HEIGHT_DP = 400
+        private const val MIN_PAGE_DP = 260
+        private const val MIN_HEIGHT_DP = 360
         private const val GUTTER_DP = 16
 
         /** 角の丸み（16dp）を越え、文字の始まる前の列。 */

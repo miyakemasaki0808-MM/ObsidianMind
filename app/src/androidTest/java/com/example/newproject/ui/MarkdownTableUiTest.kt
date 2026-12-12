@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -116,15 +117,15 @@ class MarkdownTableUiTest(private val density: Float) {
                 widthPx = width
             }
             val case = "$layout・$count 列・幅 $width"
-            val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
+            val tableTop = composeRule.onNodeWithTag("table").fetchSemanticsNode().positionInRoot.y
             val image = composeRule.onNodeWithTag("table").captureToImage().toPixelMap()
             assertEquals("$case の表の幅", width, image.width)
             val starts = (0 until count).map { columnStart("h$it") }.sorted()
             assertEquals("$case の左端のセル", 0, starts.first())
             listOf("h0", "s0", "e0").forEach { row ->
-                val cell = composeRule.onNodeWithText(row).fetchSemanticsNode().boundsInRoot
+                val textTop = composeRule.onNodeWithText(row).fetchSemanticsNode().positionInRoot.y
                 // 文字の上の余白の中。文字の画素を線と取り違えない。外枠より内側を端まで見る。
-                val y = (cell.top - table.top).roundToInt() - px(2)
+                val y = (textTop - tableTop).roundToInt() - px(2)
                 val lines = (outline until image.width - outline).filter { image[it, y] == line }
                 assertEquals("$case の行 $row の縦線", starts.drop(1).flatMap { it until it + px(1) }, lines)
             }
@@ -138,10 +139,13 @@ class MarkdownTableUiTest(private val density: Float) {
     /** 外枠と角の丸みにかからない高さ。 */
     private fun PixelMap.clearOfCorners() = px(CORNER_DP) until height - px(CORNER_DP)
 
-    /** 頭の行の [header] のセルの左端（表の左端から）。 */
+    /**
+     * 頭の行の [header] のセルの左端（表の左端から）。**文字ではなく、余白を含むいちばん外側の置き場所から読む** — セルが余白より狭いと
+     * 文字の幅が0になり、文字の位置から余白を引いてもセルの左端にならない。
+     */
     private fun columnStart(header: String): Int {
-        val table = composeRule.onNodeWithTag("table").fetchSemanticsNode().boundsInRoot
-        return (composeRule.onNodeWithText(header).fetchSemanticsNode().boundsInRoot.left - table.left).roundToInt() - px(PADDING_DP)
+        val cell = composeRule.onNodeWithText(header).fetchSemanticsNode().layoutInfo.getModifierInfo().first().coordinates
+        return (cell.positionInRoot().x - composeRule.onNodeWithTag("table").fetchSemanticsNode().positionInRoot.x).roundToInt()
     }
 
     private fun px(dp: Int) = (dp * density).roundToInt()
