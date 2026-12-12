@@ -78,6 +78,18 @@ class FilledButtonColorsUsageTest {
         check(listOf(true), "Button({}, Modifier, on, CircleShape, $colors) {}")
         check(listOf(true), "Button(onClick = { log(\"閉じ)\") }, enabled = on, colors = $colors) {}")
         check(listOf(false), "Button(onClick = { show(colors = $colors) }, enabled = on) {}")
+        // 名前付きの後に、位置で渡す引数が続く書き方。
+        check(listOf(false), "Button(onClick = {}, Modifier, on) {}")
+        check(listOf(true), "Button(onClick = {}, Modifier, on, CircleShape, $colors) {}")
+        // 型引数の中の区切りは、引数の区切りではない。大小の比較は型引数ではない。
+        check(emptyList(), "Button({}, pick<Modifier, String>(Modifier)) {}")
+        check(listOf(true), "Button({}, pick<Modifier, List<String>>(Modifier), on, CircleShape, $colors) {}")
+        check(listOf(false), "Button({}, Modifier, a < b, shape) {}")
+        check(listOf(true), "Button(onClick = {}, enabled = on, colors = @Suppress(\"unused\") $colors) {}")
+        check(listOf(true), "Button(onClick = { _, _ -> }, enabled = on, colors = $colors,) {}")
+        // 文字列の中でも、テンプレートの中は実行されるコード。
+        check(listOf(false), "val a = \"\${Button(onClick = {}, enabled = on) {}}\"")
+        check(listOf(true), "Button(onClick = { log(\"\${f(1, 2)}, )\") }, enabled = on, colors = $colors) {}")
         // 中のボタンの引数を、外のボタンの引数と取り違えない。
         check(emptyList(), "Button(onClick = { state = state.copy(enabled = true) }) {}")
         check(emptyList(), "// Button(enabled = on\nval a = \"Button(\"\n")
@@ -89,11 +101,13 @@ class FilledButtonColorsUsageTest {
         val code = KotlinCommentScanner.codeOnly(source)
         return Regex("""(?<!\w)(?<!\bfun )Button\s*\(""").findAll(code).mapNotNull { call ->
             val arguments = topLevelArguments(code, call.range.last + 1)
-            val named = arguments.mapNotNull { NAMED_ARGUMENT.matchEntire(it)?.destructured?.let { (name, value) -> name to value } }.toMap()
-            val positional = arguments.takeWhile { !NAMED_ARGUMENT.matches(it) }
-            // 位置で渡すときの順は onClick・modifier・enabled・shape・colors。
-            if ("enabled" !in named && positional.size < 3) return@mapNotNull null
-            val colors = named["colors"] ?: positional.getOrNull(4)
+            // 名前の無い引数は、置いた位置の名前で読む（名前付きの後に続くこともある）。
+            val named = arguments.mapIndexed { i, argument ->
+                NAMED_ARGUMENT.matchEntire(argument)?.destructured?.let { (name, value) -> name to value }
+                    ?: (BUTTON_PARAMETERS.getOrNull(i) to argument)
+            }.toMap()
+            if ("enabled" !in named) return@mapNotNull null
+            val colors = named["colors"]?.replace(LEADING_ANNOTATIONS, "")
             KotlinCommentScanner.lineOf(code, call.range.first) to (colors?.startsWith("filledButtonColors(") == true)
         }.toList()
     }
@@ -103,8 +117,10 @@ class FilledButtonColorsUsageTest {
         val arguments = mutableListOf<String>()
         var depth = 0
         var start = from
-        for (i in from until code.length) {
+        var i = from
+        while (i < code.length) {
             when (code[i]) {
+                '<' -> TYPE_ARGUMENTS.matchAt(code, i)?.let { i = it.range.last }
                 '(', '[', '{' -> depth++
                 ')', ']', '}' -> if (depth-- == 0) {
                     arguments += code.substring(start, i)
@@ -115,6 +131,7 @@ class FilledButtonColorsUsageTest {
                     start = i + 1
                 }
             }
+            i++
         }
         error("閉じない丸括弧（${KotlinCommentScanner.lineOf(code, from)} 行目）")
     }
@@ -137,5 +154,13 @@ class FilledButtonColorsUsageTest {
 
     private companion object {
         val NAMED_ARGUMENT = Regex("""(\w+)\s*=(?!=)\s*(.*)""", RegexOption.DOT_MATCHES_ALL)
+
+        /** M3 の `Button` の引数の順。位置で渡した引数を名前で読むのに使う。 */
+        val BUTTON_PARAMETERS = listOf("onClick", "modifier", "enabled", "shape", "colors")
+
+        /** 呼び出しの型引数。**閉じた直後に `(` か `{` が続くものだけ**で、大小の比較と区別する（Kotlin も同じ所で見分ける）。 */
+        val TYPE_ARGUMENTS = Regex("""<[\w\s.,?*<>]*>(?=\s*[({])""")
+
+        val LEADING_ANNOTATIONS = Regex("""^(@[\w.:]+(\([^)]*\))?\s*)+""")
     }
 }

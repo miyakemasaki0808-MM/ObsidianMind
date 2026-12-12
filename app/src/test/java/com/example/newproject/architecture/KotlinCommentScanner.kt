@@ -27,7 +27,7 @@ internal object KotlinCommentScanner {
 
     /**
      * コメントと、文字列・文字リテラルの中身を空白に替えたソース。**長さと改行は変えない**ので、位置と行番号はそのまま使える。
-     * 文字列は引用符ごと替える（テンプレートの中のコードも消える）。
+     * 文字列は引用符ごと替え、**テンプレート `${...}` の中は波括弧ごと残す** — そこは実行されるコードである。
      */
     fun codeOnly(source: String): String {
         val comments = mutableListOf<Comment>()
@@ -99,8 +99,8 @@ internal object KotlinCommentScanner {
                         i = end
                     }
                     s.startsWith("/*", i) -> i = blockComment(i)
-                    s.startsWith("\"\"\"", i) -> i = rawString(i).also { literals += i until it }
-                    s[i] == '"' -> i = string(i).also { literals += i until it }
+                    s.startsWith("\"\"\"", i) -> i = rawString(i)
+                    s[i] == '"' -> i = string(i)
                     s[i] == '\'' -> i = charLiteral(i).also { literals += i until it }
                     s[i] == '{' -> { depth++; i++ }
                     s[i] == '}' -> {
@@ -130,33 +130,43 @@ internal object KotlinCommentScanner {
 
         private fun string(start: Int): Int {
             var i = start + 1
+            var text = start
             while (i < s.length) {
                 when {
                     s[i] == '\\' -> i += 2
-                    s[i] == '"' -> return i + 1
-                    s.startsWith("\${", i) -> i = code(i + 2, untilClosingBrace = true)
+                    s[i] == '"' -> { i++; break }
+                    s.startsWith("\${", i) -> { i = template(text, i); text = i }
                     // 閉じない文字列で残りを丸ごと飲み込まない。
-                    s[i] == '\n' -> return i
+                    s[i] == '\n' -> break
                     else -> i++
                 }
             }
+            literals += text until i
             return i
         }
 
         /** 閉じの `"""` の前に余分な `"` が続いたら、それは中身（`""""` は中身が `"`）。 */
         private fun rawString(start: Int): Int {
             var i = start + 3
+            var text = start
             while (i < s.length) {
                 when {
                     s.startsWith("\"\"\"", i) -> {
                         while (i < s.length && s[i] == '"') i++
-                        return i
+                        break
                     }
-                    s.startsWith("\${", i) -> i = code(i + 2, untilClosingBrace = true)
+                    s.startsWith("\${", i) -> { i = template(text, i); text = i }
                     else -> i++
                 }
             }
+            literals += text until i
             return i
+        }
+
+        /** 文字列の中の `${...}`。[text] から `$` までを文字として記録し、波括弧の中はコードとして読む。閉じた直後の位置を返す。 */
+        private fun template(text: Int, start: Int): Int {
+            literals += text..start
+            return code(start + 2, untilClosingBrace = true)
         }
 
         private fun charLiteral(start: Int): Int {

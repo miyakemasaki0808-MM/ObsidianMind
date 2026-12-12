@@ -139,6 +139,6 @@ class KotlinCommentScannerTest {
         val code = KotlinCommentScanner.codeOnly(source)
         assertEquals(source.length, code.length)
         assertEquals(source.indices.filter { source[it] == '\n' }, code.indices.filter { code[it] == '\n' })
-        assertEquals(listOf("a(", ")", "b(", ",", ")"), code.split(Regex("""\s+""")).filter { it.isNotEmpty() })
+        assertEquals(listOf("a(", "{f(1)}", ")", "b(", ",", ")"), code.split(Regex("""\s+""")).filter { it.isNotEmpty() })
     }
 }
