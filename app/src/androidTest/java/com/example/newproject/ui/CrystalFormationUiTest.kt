@@ -103,19 +103,29 @@ class CrystalFormationUiTest {
         assertFalse(clock!!.isPaused)
     }
 
+    /** 形になる途中で離れる。戻った一覧では、はじめから収まった姿で並び、常時の動きも止まっていない。 */
     @Test
-    fun 一覧を離れて戻っても動き直さない() {
-        justFormed = setOf(MANY.first().fileName)
+    fun 途中で一覧を離れて戻っても_動き直さず収まった姿で出る() {
+        val crystal = MANY.first()
         setList()
         composeRule.waitForIdle()
-        assertEquals(listOf(MANY.first().fileName), shown)
+        val settled = capture(crystal)
+        composeRule.mainClock.autoAdvance = false
 
-        listVisible = false
-        composeRule.waitForIdle()
-        listVisible = true
-        composeRule.waitForIdle()
+        composeRule.runOnUiThread { justFormed = setOf(crystal.fileName) }
+        repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        assertTrue("離れる前に終わっている", clock!!.isPaused)
 
-        assertEquals(listOf(MANY.first().fileName), shown)
+        composeRule.runOnUiThread { listVisible = false }
+        repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.onNodeWithContentDescription(description(crystal)).assertDoesNotExist()
+        composeRule.runOnUiThread { listVisible = true }
+        repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
+
+        assertEquals(listOf(crystal.fileName), shown)
+        assertFalse(clock!!.isPaused)
+        assertTrue("戻った後の宝石が、静止した宝石と違う", settled.sameAs(capture(crystal)))
     }
 
     /** 一覧を開いている間に保存が終わると、並びと印が同時に届く。その場で1回動く。 */
