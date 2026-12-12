@@ -206,6 +206,10 @@ androidComponents {
 // **文書だけを直したときにテストが UP-TO-DATE で飛ぶ**（＝受付漏れの検査が発火しない）。
 // 実際、導入時に変異検証が1件も落ちずこの穴が判明した。入力として明示する。
 tasks.withType<Test>().configureEach {
+    // ゲートが、対象のスクリプトが前に通したときと同じだと確かめて渡す（→ docs/dev/harness/README.md §1）。
+    if (providers.gradleProperty("skipScriptTests").isPresent) {
+        exclude("**/CommitGateHookTest*", "**/CodexReviewScriptTest*")
+    }
     inputs.dir(rootProject.layout.projectDirectory.dir("docs"))
         .withPropertyName("docsForLedgerTest")
         .withPathSensitivity(PathSensitivity.RELATIVE)

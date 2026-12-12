@@ -45,6 +45,15 @@ rm -f "$record"
 
 before="$(gate_code_tree worktree)" || { echo "gate: 作業ツリーのハッシュを取れなかった" >&2; exit 1; }
 
+# スクリプトのテスト（30秒余り）は、対象のスクリプトとテストが前に通したときと同じなら飛ばす。CI は毎回流す。
+scripts_record="$(git rev-parse --path-format=absolute --git-path vigilith-gate-scripts)" || exit 1
+scripts_state="$(git ls-tree -r "$before" -- .claude/gate .claude/review .claude/settings.json \
+  app/src/test/java/com/example/newproject/architecture/CommitGateHookTest.kt \
+  app/src/test/java/com/example/newproject/architecture/CodexReviewScriptTest.kt)"
+if [ -n "$scripts_state" ] && [ "$(cat "$scripts_record" 2>/dev/null)" = "$scripts_state" ]; then
+  set -- "$@" -PskipScriptTests
+fi
+
 if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/java" ]; then
   export JAVA_HOME="/Applications/AIセット/Android Studio.app/Contents/jbr/Contents/Home"
 fi
@@ -62,4 +71,5 @@ if [ "$before" != "$after" ]; then
 fi
 
 printf '%s\n' "$after" > "$record"
+printf '%s\n' "$scripts_state" > "$scripts_record"
 echo "gate: 通過を記録した（コードのツリー ${after}）"
