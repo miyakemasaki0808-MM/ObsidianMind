@@ -1,5 +1,7 @@
 package com.example.newproject.ui.theme
 
+import com.example.newproject.architecture.KotlinCommentScanner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,7 +20,7 @@ class FilledButtonColorsUsageTest {
         uiDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" && it.name !in allowed }
             .flatMap { file ->
-                file.readLines().withIndex()
+                KotlinCommentScanner.codeOnly(file.readText()).lines().withIndex()
                     .filter { (_, line) -> pattern.containsMatchIn(line) }
                     .map { (i, line) -> "${file.name}:${i + 1} ${line.trim()}" }
             }
@@ -50,35 +52,77 @@ class FilledButtonColorsUsageTest {
      */
     @Test
     fun `無効になる塗りボタンは共通の配色を渡す`() {
-        val disableable = uiDir.walkTopDown()
+        val buttons = uiDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .flatMap { file -> buttonCalls(file.readText()).map { (line, arguments) -> "${file.name}:$line" to arguments } }
-            .filter { (_, arguments) -> Regex("""\benabled\s*=""").containsMatchIn(arguments) }
+            .flatMap { file -> disableableButtons(file.readText()).map { (line, styled) -> "${file.name}:$line" to styled } }
             .toList()
-        assertTrue("無効になる塗りボタンが見つからず、この検査が効いていない（$disableable）", disableable.size >= 4)
+        assertTrue("無効になる塗りボタンが見つからず、この検査が効いていない（$buttons）", buttons.size >= 4)
 
-        val found = disableable.filter { (_, arguments) -> !Regex("""\bcolors\s*=\s*filledButtonColors\(""").containsMatchIn(arguments) }
-        assertTrue("無効になるのに filledButtonColors を渡していない: ${found.map { it.first }}", found.isEmpty())
+        val found = buttons.filterNot { (_, styled) -> styled }.map { (place, _) -> place }
+        assertTrue("無効になるのに filledButtonColors を渡していない: $found", found.isEmpty())
     }
 
-    /** 塗りボタンの呼び出しの、行番号と丸括弧の中。`TextButton` など名前の続くものは含めない。 */
-    private fun buttonCalls(source: String): List<Pair<Int, String>> =
-        Regex("""(?<![\w.])Button\(""").findAll(source).map { call ->
-            var depth = 1
-            var end = call.range.last + 1
-            while (depth > 0) {
-                when (source[end++]) {
-                    '(' -> depth++
-                    ')' -> depth--
+    /** 走査の見分け方そのもの。どれも、指定が無いのに有ると読むか、無関係の文字で落ちるかの分かれ目。 */
+    @Test
+    fun `無効になる塗りボタンの走査は書き方とコメントと文字列に惑わされない`() {
+        val colors = "filledButtonColors(ButtonPrimary, OnButtonPrimary)"
+        fun check(expected: List<Boolean>, source: String) =
+            assertEquals(source, expected, disableableButtons(source).map { (_, styled) -> styled })
+
+        check(listOf(true), "Button(onClick = {}, enabled = on, colors = $colors) { Text(\"置く\") }")
+        check(listOf(false), "Button(onClick = {}, enabled = on) { Text(\"置く\") }")
+        check(listOf(false), "Button(\n onClick = {},\n enabled = on, // colors = $colors\n) {}")
+        check(listOf(false), "Button(onClick = { log(\"colors = $colors\") }, enabled = on) {}")
+        check(listOf(false), "androidx.compose.material3.Button(onClick = {}, enabled = on) {}")
+        check(listOf(false), "Button({}, Modifier, on) {}")
+        check(listOf(true), "Button({}, Modifier, on, CircleShape, $colors) {}")
+        check(listOf(true), "Button(onClick = { log(\"閉じ)\") }, enabled = on, colors = $colors) {}")
+        check(listOf(false), "Button(onClick = { show(colors = $colors) }, enabled = on) {}")
+        // 中のボタンの引数を、外のボタンの引数と取り違えない。
+        check(emptyList(), "Button(onClick = { state = state.copy(enabled = true) }) {}")
+        check(emptyList(), "// Button(enabled = on\nval a = \"Button(\"\n")
+        check(emptyList(), "Button(onClick = {}) {}\nTextButton(onClick = {}, enabled = on) {}\nfun Button(a: Int, b: Int, c: Int) {}")
+    }
+
+    /** `enabled` を渡す塗りボタンの呼び出しの、行番号と、共通の配色を渡しているか。`TextButton` など名前の続くものは含めない。 */
+    private fun disableableButtons(source: String): List<Pair<Int, Boolean>> {
+        val code = KotlinCommentScanner.codeOnly(source)
+        return Regex("""(?<!\w)(?<!\bfun )Button\s*\(""").findAll(code).mapNotNull { call ->
+            val arguments = topLevelArguments(code, call.range.last + 1)
+            val named = arguments.mapNotNull { NAMED_ARGUMENT.matchEntire(it)?.destructured?.let { (name, value) -> name to value } }.toMap()
+            val positional = arguments.takeWhile { !NAMED_ARGUMENT.matches(it) }
+            // 位置で渡すときの順は onClick・modifier・enabled・shape・colors。
+            if ("enabled" !in named && positional.size < 3) return@mapNotNull null
+            val colors = named["colors"] ?: positional.getOrNull(4)
+            KotlinCommentScanner.lineOf(code, call.range.first) to (colors?.startsWith("filledButtonColors(") == true)
+        }.toList()
+    }
+
+    /** 開いた丸括弧の直後 [from] から、対応する閉じ括弧までの引数。入れ子の中の区切りでは分けない。 */
+    private fun topLevelArguments(code: String, from: Int): List<String> {
+        val arguments = mutableListOf<String>()
+        var depth = 0
+        var start = from
+        for (i in from until code.length) {
+            when (code[i]) {
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> if (depth-- == 0) {
+                    arguments += code.substring(start, i)
+                    return arguments.map { it.trim() }.filter { it.isNotEmpty() }
+                }
+                ',' -> if (depth == 0) {
+                    arguments += code.substring(start, i)
+                    start = i + 1
                 }
             }
-            source.take(call.range.first).count { it == '\n' } + 1 to source.substring(call.range.last + 1, end - 1)
-        }.toList()
+        }
+        error("閉じない丸括弧（${KotlinCommentScanner.lineOf(code, from)} 行目）")
+    }
 
     /** どちらかを省くと M3 の既定（半透明）に戻り、渡す側の走査はすべて通ってしまう。 */
     @Test
     fun `共通の配色は無効なときの塗りと文字を不透明な組で返す`() {
-        val source = File(uiDir, "component/FilledButtonColors.kt").readText()
+        val source = KotlinCommentScanner.codeOnly(File(uiDir, "component/FilledButtonColors.kt").readText())
         listOf("disabledContainerColor = PanelChip", "disabledContentColor = OnSurfaceFaint").forEach {
             assertTrue("filledButtonColors に `$it` が無い", it in source)
         }
@@ -89,5 +133,9 @@ class FilledButtonColorsUsageTest {
     fun `冊子の紙の上のボタンに地のための輪郭を付けない`() {
         val source = File(uiDir, "screen/BookletScreen.kt").readText()
         assertTrue("紙の上のボタンに ButtonOutlineOnGradient を付けている", "ButtonOutlineOnGradient" !in source)
+    }
+
+    private companion object {
+        val NAMED_ARGUMENT = Regex("""(\w+)\s*=(?!=)\s*(.*)""", RegexOption.DOT_MATCHES_ALL)
     }
 }

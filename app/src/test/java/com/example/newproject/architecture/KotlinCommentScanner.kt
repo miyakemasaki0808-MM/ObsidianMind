@@ -25,6 +25,21 @@ internal object KotlinCommentScanner {
         return found
     }
 
+    /**
+     * コメントと、文字列・文字リテラルの中身を空白に替えたソース。**長さと改行は変えない**ので、位置と行番号はそのまま使える。
+     * 文字列は引用符ごと替える（テンプレートの中のコードも消える）。
+     */
+    fun codeOnly(source: String): String {
+        val comments = mutableListOf<Comment>()
+        val literals = mutableListOf<IntRange>()
+        Lexer(source, comments, literals).code(0, untilClosingBrace = false)
+        val code = StringBuilder(source)
+        (comments.map { it.start until it.end } + literals).forEach { range ->
+            for (i in range) if (i < code.length && code[i] != '\n') code[i] = ' '
+        }
+        return code.toString()
+    }
+
     /** 直後にもう1つ KDoc が続いている（＝どの宣言にも付かない）KDoc の開始位置。 */
     fun detachedKDocOffsets(source: String): List<Int> =
         comments(source)
@@ -66,7 +81,11 @@ internal object KotlinCommentScanner {
 
     private val QUOTED = Regex("""「[^」]*」|"[^"]*"""")
 
-    private class Lexer(private val s: String, private val out: MutableList<Comment>) {
+    private class Lexer(
+        private val s: String,
+        private val out: MutableList<Comment>,
+        private val literals: MutableList<IntRange> = mutableListOf()
+    ) {
 
         /** コードを読む。[untilClosingBrace] なら対応する `}` の直後の位置を返す（テンプレートの終わり）。 */
         fun code(from: Int, untilClosingBrace: Boolean): Int {
@@ -80,9 +99,9 @@ internal object KotlinCommentScanner {
                         i = end
                     }
                     s.startsWith("/*", i) -> i = blockComment(i)
-                    s.startsWith("\"\"\"", i) -> i = rawString(i)
-                    s[i] == '"' -> i = string(i)
-                    s[i] == '\'' -> i = charLiteral(i)
+                    s.startsWith("\"\"\"", i) -> i = rawString(i).also { literals += i until it }
+                    s[i] == '"' -> i = string(i).also { literals += i until it }
+                    s[i] == '\'' -> i = charLiteral(i).also { literals += i until it }
                     s[i] == '{' -> { depth++; i++ }
                     s[i] == '}' -> {
                         if (untilClosingBrace && depth == 0) return i + 1
