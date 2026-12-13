@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -102,7 +104,8 @@ private fun CompactTitleBar(title: String, shown: State<Boolean>, modifier: Modi
                     drawRect(hairline, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
                 }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .height(44.dp)
+                .heightIn(min = 44.dp)
+                .padding(horizontal = SCREEN_HORIZONTAL_PADDING, vertical = 6.dp)
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {
