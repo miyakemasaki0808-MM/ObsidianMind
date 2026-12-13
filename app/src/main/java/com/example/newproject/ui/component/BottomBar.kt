@@ -117,9 +117,11 @@ internal class BottomBarTab(val label: String, val icon: ImageVector, val select
 /**
  * 下に浮かぶタブバー。左右と下に隙間を空けた半透明の帯で、選んでいるタブはアクセントの字と塗りの絵だけで示す。
  * 帯の外（左右と下の隙間）は指を受けず、後ろの画面へ通す。
+ * **退かせると決めたら [enabled] を偽にする。** 退く動きの間もタブは画面にあり、退いた後も物理キーボードのフォーカスが残る。
+ * 押せなくすると、指もフォーカスも外れる。
  */
 @Composable
-internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Modifier) {
+internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -141,21 +143,21 @@ internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Mo
                     .padding(horizontal = 6.dp, vertical = 4.dp)
                     .selectableGroup()
             ) {
-                tabs.forEach { tab -> BottomBarItem(tab, Modifier.weight(1f)) }
+                tabs.forEach { tab -> BottomBarItem(tab, enabled, Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun BottomBarItem(tab: BottomBarTab, modifier: Modifier) {
+private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, modifier: Modifier) {
     val tint = if (tab.selected) AccentText else OnSurfaceMuted
     // 5つを1行に並べるので、字はある大きさで止める。名前は読み上げと絵でも伝わる。
     val labelSize = with(LocalDensity.current) { minOf(11.sp.toPx(), 14.dp.toPx()).toSp() }
     Column(
         modifier = modifier
             .clip(CircleShape)
-            .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
+            .selectable(selected = tab.selected, enabled = enabled, role = Role.Tab, onClick = tab.onClick)
             .heightIn(min = 50.dp)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

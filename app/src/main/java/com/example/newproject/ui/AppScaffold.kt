@@ -238,7 +238,8 @@ internal fun AppScaffold(
                             tabs = AppDestination.entries.map { dest ->
                                 val selected = currentRoute == dest.route
                                 BottomBarTab(dest.label, tabIcon(RailItem.Tab(dest), selected), selected) { navController.navigateToTab(dest) }
-                            }
+                            },
+                            enabled = bottomBarShown
                         )
                     }
                 }
