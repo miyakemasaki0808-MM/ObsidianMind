@@ -244,7 +244,7 @@ private val PLATE_PADDING_BOTTOM = 30.dp
 /** 紙の下の余白。窓の下端まで続く紙は、浮かぶタブバーとシステムバーの分も空ける。 */
 @Composable
 private fun Modifier.platePaddingBottom(openEnd: Boolean): Modifier =
-    if (openEnd) windowInsetsPadding(contentInsets().only(WindowInsetsSides.Bottom)).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
+    if (openEnd) windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
 
 /** 本文がまだ続くとき、一覧の下端で字を紙の色へ溶かす。**末尾まで送ったら溶かさない**（最後の行が薄くならない）。 */
 private fun Modifier.fadeListEnd(listState: LazyListState, paper: Color): Modifier = drawWithContent {

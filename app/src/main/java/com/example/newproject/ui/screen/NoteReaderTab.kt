@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.union
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
 import com.example.newproject.ui.component.accentButtonColors
-import com.example.newproject.ui.component.contentInsets
+import com.example.newproject.ui.component.readerEndInsets
 import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.theme.PanelChip
@@ -596,7 +596,7 @@ internal fun NoteReaderTab(
         val regionHeight = maxHeight - coveredBottom - SCREEN_BOTTOM_PADDING
         // 窓の下端まで続けない中身が、下に空ける余白。
         val clearBottom = Modifier
-            .then(if (openEnd) Modifier.windowInsetsPadding(contentInsets().only(WindowInsetsSides.Bottom)) else Modifier)
+            .then(if (openEnd) Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)) else Modifier)
             .padding(bottom = SCREEN_BOTTOM_PADDING)
         val paperBottom = if (openEnd) Modifier else clearBottom
         val sharedWindow = readerWindow?.takeIf { it.known }

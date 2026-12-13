@@ -94,6 +94,14 @@ internal val LocalBottomBarCover = compositionLocalOf<BottomBarCover?> { null }
 @Composable
 internal fun contentInsets(): WindowInsets = LocalBottomBarCover.current?.let { WindowInsets.safeDrawing.union(it) } ?: WindowInsets.safeDrawing
 
+/**
+ * ノートの画面が下端で避ける範囲。[contentInsets] と違い、**タブバーが退いている間もバーの分を持つ** — 0へ落とすと、
+ * 余白メモのシートが上がり切る前に本文の一覧が広がり、見ていない末尾が読了と記録される。
+ * シートが覆った分は、シートの器がこの範囲から消費する（→ `MarginMemoSheetHost`）。
+ */
+@Composable
+internal fun readerEndInsets(): WindowInsets = LocalBottomBarCover.current?.let { WindowInsets.safeDrawing.union(it.reserved) } ?: WindowInsets.safeDrawing
+
 /** 浮かぶタブバーの1つのタブ。 */
 internal class BottomBarTab(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
 

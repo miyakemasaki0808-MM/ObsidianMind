@@ -2849,6 +2849,60 @@ class NoteReadingFlowTest {
     }
 
     /**
+     * **余白メモのシートを出し入れしても、その途中で本文の一覧が広がらない**（→ system/theme_and_ui_refactor.md 判断8）。
+     * 広がると、スクロールしていないのに末尾が見えた扱いになって読了と記録され、末尾近くの読む位置も手前へ縮んで戻らない。
+     */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    @Test
+    fun シートを出し入れする途中で_本文の一覧が広がらず_末尾近くの読む位置も戻る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        var state by mutableStateOf(loadedNote(SPREAD_BODY))
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                    val nav = rememberNavController()
+                    AppScaffold(
+                        windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+                        navController = nav,
+                        snackbarHostState = remember { SnackbarHostState() },
+                        notePaneVisible = false,
+                        memoSheetShown = state.isMarginMemoSheetVisible
+                    ) { modifier ->
+                        NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                            composable(AppDestination.Note.route) { ReaderTab(state, model, listState) }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.waitForIdle()
+        fun shown() = composeRule.runOnUiThread {
+            val layout = listState.layoutInfo
+            Triple(layout.viewportEndOffset - layout.viewportStartOffset, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
+        val before = shown()
+
+        composeRule.mainClock.autoAdvance = false
+        listOf(true, false).forEach { open ->
+            composeRule.runOnUiThread { state = state.copy(isMarginMemoSheetVisible = open) }
+            var lowest = before.first
+            repeat(60) {
+                composeRule.mainClock.advanceTimeByFrame()
+                val height = shown().first
+                assertTrue("シートを${if (open) "出す" else "しまう"}途中で一覧が広がった（${before.first}px → ${height}px）", height <= before.first)
+                lowest = minOf(lowest, height)
+            }
+            if (open) assertTrue("シートが本文を覆っていない（$lowest px）", lowest < before.first)
+        }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals("シートを閉じても読む位置が戻らない", before, shown())
+    }
+
+    /**
      * 帯を出し、重ねて出したレールの右端と、帯の左端（下端のつまみの段）を比べる。
      * [widened] なら、先にレールが最小幅より広いことを確かめる — 広がっていなければ、確かめたいことが起きていない。
      */

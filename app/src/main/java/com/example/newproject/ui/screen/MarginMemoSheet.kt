@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -35,6 +36,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.newproject.model.state.DraftQuote
 import com.example.newproject.model.QuoteContext
 import com.example.newproject.domain.markdown.NoteSectionModel
@@ -210,6 +213,7 @@ internal fun MarginMemoSheetHost(
         }
     }
 
+    val sheetCover = remember { SheetCover() }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // **閉じたシートは描かない。** 閉じたシートは本文の領域のすぐ下に置かれ、面とハンドルは中身と別に常に組まれる
         // （Material3 1.3.0）。描くと上端が下の余白へはみ出し、開いていないのに白い面とハンドルが下端に見える。
@@ -233,19 +237,34 @@ internal fun MarginMemoSheetHost(
             // **本文はシートが覆う分だけ低くして組む**（→ features/margin_pane.md §5.5）。この器は本文を全高で組むので、
             // そのままだと本文の末尾がシートの背後でスクロールの限界に達し、背後のブロックまで「読めた」と報告される。
             // 覆う高さはシートの位置から組むたびに求める — 払う途中も、画面いっぱいも、キーボードが出たときも同じ式で済む。
+            // 覆った分は下の Insets から消費する。本文が下端で避けるタブバーとシステムバーは、シートが覆えばシートの後ろにある。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .layout { measurable, constraints ->
                         val covered = sheetCoveredHeight(constraints.maxHeight, sheetOffsetOrNull(sheetState))
+                        // 本文を測る前に書く — 本文の中の余白は測るときにこの高さを読む。
+                        sheetCover.height = covered
                         val placeable = measurable.measure(
                             constraints.copy(minHeight = 0, maxHeight = constraints.maxHeight - covered)
                         )
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
                     }
+                    .consumeWindowInsets(sheetCover)
             ) { body() }
         }
     }
+}
+
+/** シートが本文の下端を覆う高さ（px）。 */
+@Stable
+private class SheetCover : WindowInsets {
+    var height by mutableIntStateOf(0)
+
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getTop(density: Density) = 0
+    override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getBottom(density: Density) = height
 }
 
 /**
