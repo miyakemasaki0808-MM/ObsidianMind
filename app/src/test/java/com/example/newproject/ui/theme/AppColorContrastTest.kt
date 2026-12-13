@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.example.newproject.model.AppAccent
+import com.example.newproject.model.NotePaperTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -90,6 +91,17 @@ class AppColorContrastTest {
         schemes.forEach { (name, c) ->
             assertAtLeast(4.5, contrast(c.onAccentSurface, c.accentSurface), "$name 塗りのボタンの字")
             assertAtLeast(4.5, contrast(c.accentText, c.accentTint), "$name 淡いボタンの字")
+        }
+    }
+
+    /** 本文を長押しで選ぶと、リンクの字の下に選択の色が重なる。濃すぎるとリンクだけが読めなくなる。 */
+    @Test
+    fun `選んだ範囲の中でも本文のリンクが読める`() {
+        schemes.forEach { (name, c) ->
+            NotePaperTone.entries.forEach { tone ->
+                val selected = c.readingSelection.compositeOver(c.notePaper.color(tone))
+                assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（紙 $tone）")
+            }
         }
     }
 

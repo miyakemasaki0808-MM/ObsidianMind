@@ -268,6 +268,8 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFEAF7FF),
     readingAccent = Color(0xFF6054DE),
+    // 本文のリンクの字が、いちばん色の付いた紙の上でも 4.5:1 を保つ濃さ。これより濃くすると割る。
+    readingSelection = Aqua.copy(alpha = 0.14f),
     readingPlateRim = Color.Transparent,
     readingPlateLight = Color.Transparent,
     readingCard = LightPanel,
@@ -354,6 +356,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFC6D3E6),
     readingAccent = Color(0xFFA79EFF),
+    readingSelection = Aqua.copy(alpha = 0.2f),
     readingPlateRim = Color(0x0FFFFFFF),
     readingPlateLight = Color(0x0D96AFFF),
     readingCard = Color(0xFF18233A),
@@ -453,6 +456,9 @@ internal val OnSurfaceMetaBlue: Color @Composable @ReadOnlyComposable get() = cu
 internal val OnVibrant: Color @Composable @ReadOnlyComposable get() = current.onVibrant
 internal val OnVibrantMuted: Color @Composable @ReadOnlyComposable get() = current.onVibrantMuted
 internal val ReadingAccent: Color @Composable @ReadOnlyComposable get() = current.readingAccent
+
+/** 本文で選んだ範囲の色。**選んだアクセントに付いて動かさない** — リンクの字が読める濃さが、色ごとに変わってしまう。 */
+internal val ReadingSelection: Color @Composable @ReadOnlyComposable get() = current.readingSelection
 internal val ReadingPlateRim: Color @Composable @ReadOnlyComposable get() = current.readingPlateRim
 internal val ReadingPlateLight: Color @Composable @ReadOnlyComposable get() = current.readingPlateLight
 internal val ReadingCard: Color @Composable @ReadOnlyComposable get() = current.readingCard

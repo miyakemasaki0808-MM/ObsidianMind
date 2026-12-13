@@ -178,6 +178,8 @@ internal class AppColorScheme(
     // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。関連ノートの見出しと同じ値だが別の役割で、
     // 片方を動かしたときにもう片方が付いて動かないよう別に持つ（→ docs/dev/features/note_typesetting.md §5.2）。
     val readingAccent: Color,
+    /** 紙の上で選んだ範囲に重ねる色。半透明で、紙・色の付いた枠・コードの窓のどこにも重なる。 */
+    val readingSelection: Color,
     // 読む面のプレートの縁。ライトは影で浮くので縁を持たず（透明）、ダークは影が見えないのでごく細い明るい縁で浮かせる。
     val readingPlateRim: Color,
     // プレートの上端に重ねるごく淡い光（何も表さない）。ライトは光を当てない（透明）。

@@ -5,7 +5,9 @@ import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -24,6 +26,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.AnnotatedString
+import com.example.newproject.ui.theme.ReadingAccent
+import com.example.newproject.ui.theme.ReadingSelection
 
 // ---------------------------------------------------------------------------
 // 今のノートの本文の選択メニューに「引用して書く」を足す（→ features/margin_quote.md §5.1・§7・§11）。
@@ -246,6 +250,8 @@ internal class QuoteOffers {
  *
  * **[quotable] は呼ぶ場所ごとに固定する。** 途中で替えると容器の組み立てが変わり、本文の一覧が作り直される。
  * 出す・出さないの切り替えは [onQuote] の有無で行う。
+ *
+ * 選んだ範囲と取っ手の色は、どちらの形でも紙の側の色を使う（→ [ReadingSelection]）。
  */
 @Composable
 internal fun QuoteSelectionContainer(
@@ -256,8 +262,11 @@ internal fun QuoteSelectionContainer(
     offers: QuoteOffers? = null,
     content: @Composable () -> Unit
 ) {
+    val colors = TextSelectionColors(handleColor = ReadingAccent, backgroundColor = ReadingSelection)
     if (!quotable) {
-        SelectionContainer(modifier = modifier, content = content)
+        CompositionLocalProvider(LocalTextSelectionColors provides colors) {
+            SelectionContainer(modifier = modifier, content = content)
+        }
         return
     }
     val view = LocalView.current
@@ -281,7 +290,11 @@ internal fun QuoteSelectionContainer(
         ).also { captured[0] = it }
     }
     LocalQuoteMenuProbe.current?.let { probe -> SideEffect { probe(toolbar) } }
-    CompositionLocalProvider(LocalTextToolbar provides toolbar, LocalClipboardManager provides clipboard) {
+    CompositionLocalProvider(
+        LocalTextToolbar provides toolbar,
+        LocalClipboardManager provides clipboard,
+        LocalTextSelectionColors provides colors
+    ) {
         SelectionContainer(modifier = modifier, content = content)
     }
 }
