@@ -1,6 +1,5 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,7 @@ import com.example.newproject.ui.TitleBody
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.ui.component.bleedScreenPadding
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.screenHorizontalPadding
 import com.example.newproject.ui.titleBodyFor
@@ -65,14 +64,12 @@ import com.example.newproject.model.state.TitleSearchState
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.PanelDividerStrong
-import com.example.newproject.ui.theme.OnButtonPrimary
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.AccentTint
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelDivider
@@ -197,8 +194,7 @@ fun SearchTab(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                             .height(48.dp),
-                        colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-                        border = BorderStroke(1.dp, ButtonOutlineOnGradient),
+                        colors = accentButtonColors(),
                         shape = RoundedCornerShape(24.dp)
                     ) { Text("ことばでさがす") }
                 }
@@ -417,13 +413,12 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
         // 言い方はモードのチップ（ModeToggleChip）と揃える。
         modifier = Modifier.semantics { stateDescription = if (selected) "選択中" else "未選択" },
         shape = RoundedCornerShape(999.dp),
-        // 未選択も不透明にする。透過22%ではグラデーションが透けて、
-        // 白文字が 1.82〜4.10 と下地しだいで変わっていた。
-        color = if (selected) Panel else PanelChip
+        // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
+        color = if (selected) AccentTint else PanelChip
     ) {
         Text(
             text = label,
-            color = OnSurface,
+            color = if (selected) AccentText else OnSurfaceMuted,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)

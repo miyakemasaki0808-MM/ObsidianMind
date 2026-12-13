@@ -1,6 +1,5 @@
 package com.example.newproject.ui.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -9,18 +8,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonSecondary
-import com.example.newproject.ui.theme.OnButtonSecondary
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.AccentTint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelChip
 
 /**
- * グラデーションの上で2つのモードを切り替える片方。選んでいる方だけ塗る。
- * **塗りに `ButtonPrimary` を使わない** — 同じ画面の主役のボタンと並ぶので、同じ色を取ると主役が2つになる。
+ * 地の上で2つのモードを切り替える片方。選んでいる方だけ淡いアクセントの面にする。
+ * **アクセントで塗らない** — 同じ画面の主役のボタンと並ぶので、同じ色を取ると主役が2つになる。
  */
 @Composable
 internal fun ModeToggleChip(
@@ -39,15 +38,15 @@ internal fun ModeToggleChip(
             // 見えない利用者にはどちらを見ているのか分からない。
             .semantics { stateDescription = if (selected) "選択中" else "未選択" },
         colors = filledButtonColors(
-            container = if (selected) ButtonSecondary else PanelChip,
-            content = if (selected) OnButtonSecondary else OnSurfaceMuted
+            container = if (selected) AccentTint else PanelChip,
+            content = if (selected) AccentText else OnSurfaceMuted
         ),
-        border = BorderStroke(1.dp, ButtonOutlineOnGradient),
         shape = RoundedCornerShape(20.dp)
     ) {
         Text(
             text = label,
             fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             // 長いノート名でもトグルの高さを変えない。名前の頭は残る。
             overflow = TextOverflow.Ellipsis

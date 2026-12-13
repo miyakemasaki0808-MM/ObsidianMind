@@ -101,11 +101,9 @@ import com.example.newproject.model.state.MarginMemoState
 import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.RebuttalSentence
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.DangerAction
-import com.example.newproject.ui.theme.OnButtonPrimary
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
@@ -548,7 +546,7 @@ internal fun MarginMemoSheetContent(
                     enabled = ready != null &&
                         ready.status != MemoSaveStatus.Saving &&
                         action != MemoSendAction.None,
-                    colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
+                    colors = accentButtonColors(),
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(if (action == MemoSendAction.Verify) "保存を確かめる" else "置く")

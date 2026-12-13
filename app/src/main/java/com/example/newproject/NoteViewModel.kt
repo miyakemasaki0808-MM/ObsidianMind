@@ -3,6 +3,7 @@ package com.example.newproject
 import com.example.newproject.domain.FailureScene
 import com.example.newproject.domain.failureText
 import com.example.newproject.domain.resolveBesideNote
+import com.example.newproject.model.AppAccent
 import com.example.newproject.model.BesideNote
 import com.example.newproject.controller.NoteSessionCoordinator
 import com.example.newproject.controller.ReadingPauseReason
@@ -165,6 +166,8 @@ class NoteViewModel internal constructor(
 
     private val mutableNotePaperAging = MutableStateFlow(preferences.notePaperAging)
     val notePaperAging: StateFlow<Boolean> = mutableNotePaperAging.asStateFlow()
+    private val mutableAccent = MutableStateFlow(preferences.accent)
+    val accent: StateFlow<AppAccent> = mutableAccent.asStateFlow()
 
     private val mutableMarginPaneOpen = MutableStateFlow(false)
     val marginPaneOpen: StateFlow<Boolean> = mutableMarginPaneOpen.asStateFlow()
@@ -231,6 +234,13 @@ class NoteViewModel internal constructor(
         if (mutableNotePaperAging.value == enabled) return
         preferences.notePaperAging = enabled
         mutableNotePaperAging.value = enabled
+    }
+
+    /** アクセントの色を替える。テーマの切り替えと同じく、端末に残すのはこの値だけ。 */
+    fun setAccent(accent: AppAccent) {
+        if (mutableAccent.value == accent) return
+        preferences.accent = accent
+        mutableAccent.value = accent
     }
 
     /**

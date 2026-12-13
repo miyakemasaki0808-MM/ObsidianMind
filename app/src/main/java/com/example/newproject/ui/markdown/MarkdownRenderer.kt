@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +77,6 @@ import com.example.newproject.ui.theme.ContentDivider
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
-import com.example.newproject.ui.theme.CodePanel
 import com.example.newproject.ui.theme.ChatDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.drawText
@@ -969,6 +969,12 @@ internal fun MarkdownListRows(
                     Checkbox(
                         checked = checked,
                         onCheckedChange = null,
+                        // 紙の上の色は、選んだアクセントに付いて動かさない。
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = ReadingAccent,
+                            uncheckedColor = OnSurfaceMuted,
+                            checkmarkColor = OnPointBadge
+                        ),
                         modifier = markerAlpha
                             .width(MarkdownBodyStyle.CheckboxSize)
                             .height(MarkdownBodyStyle.CheckboxSize)

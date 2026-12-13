@@ -36,7 +36,7 @@ internal data class InlineMarkdownColors(
         val Light = InlineMarkdownColors(
             strikethrough = LightAppColors.onSurfaceFaint,
             codeBackground = LightAppColors.readingChip,
-            link = LightAppColors.linkText
+            link = LightAppColors.readingAccent
         )
     }
 }

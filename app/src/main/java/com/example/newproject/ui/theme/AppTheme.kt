@@ -1,15 +1,18 @@
 package com.example.newproject.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.example.newproject.model.AppAccent
 import com.example.newproject.model.NoteField
 import com.example.newproject.model.NotePaperTone
 
@@ -160,6 +163,8 @@ internal class AppColorScheme(
     val chatDivider: Color,
     val contentDivider: Color,
     val checkboxOutline: Color,
+    // 選んでいない操作部品（スイッチのオフの溝・入力欄の枠）。面の上で 3:1。
+    val controlOff: Color,
     // 文字。弱さは3段階だけ持つ（本文に次ぐ／弱い／最も弱い）。
     // ライトは白面に対し4.5:1が要るため、最も弱い側は #757575 より暗くできない。
     // この床があるので4段階以上は「意味の違う名前で同じ濃さ」になる。
@@ -170,7 +175,6 @@ internal class AppColorScheme(
     val onSurfaceMetaBlue: Color,
     val onVibrant: Color,
     val onVibrantMuted: Color,
-    val linkText: Color,
     // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。関連ノートの見出しと同じ値だが別の役割で、
     // 片方を動かしたときにもう片方が付いて動かないよう別に持つ（→ docs/dev/features/note_typesetting.md §5.2）。
     val readingAccent: Color,
@@ -203,33 +207,24 @@ internal class AppColorScheme(
     val dangerAction: Color,
     val relatedHeading: Color,
     val aiHeading: Color,
-    // アクセント（AI・強調）。ライトはブランドのIndigoそのもの、ダークは明度を上げた版。
-    // 文字は4.5:1が要るため、塗り(accentSurface)より明るい値を使う。
+    // アクセント1色（→ [accentTones]）。文字・記号と塗りは同じ値だが役が違うので別に引く。
     val accentText: Color,
     val accentSurface: Color,
     val onAccentSurface: Color,
-    // 半透明のガラス面（全画面FAB・Vigilithのラベル）。ダークは透過だと沈むので不透明。
+    // 補助のボタンと選択中の面。上の字は accentText。
+    val accentTint: Color,
+    // 白い字を載せる面（全画面の浮かぶボタンと名前の札）。下地で字の読みやすさが動かないよう不透明にする。
     val accentGlass: Color,
     // 下部ナビ／レール
     val navBar: Color,
     val navIndicator: Color,
     // 選んでいるタブの印（navIndicator）の上の記号。白は印の水色の上で 2.07 しか無い。
     val onNavIndicator: Color,
-    // ボタン（塗りとラベルは必ず対で持つ）
-    val buttonPrimary: Color,
-    val buttonSecondary: Color,
-    val buttonAi: Color,
-    val onButtonPrimary: Color,
-    val onButtonSecondary: Color,
-    val onButtonAi: Color,
     // グラデーション見出し。ライトは白のヘイズ＋濃色の文字、ダークは何も敷かず白文字。
     // 明暗で**反転する**ので、面と文字を必ず3つ揃いで持つ。
     val gradientHeaderScrim: Color,
     val onGradientHeaderTitle: Color,
     val onGradientHeaderSubtitle: Color,
-    // グラデーション直上に置くボタンの輪郭線。塗り自身では境界を出せないため使う
-    // （理由は LightAppColors のコメント）。ダークは塗りが足りているので透明。
-    val buttonOutlineOnGradient: Color,
     // 背景
     // 背景グラデーションは**停止色のリストだけ**を受け取り、`Brush` はここで組み立てる。
     // 以前は `Brush` を直接渡していたため、色を検証したいテストは同じ値を自前で
@@ -289,40 +284,68 @@ internal fun notePaperColor(tone: NotePaperTone): Color {
 }
 
 /**
+ * M3 の部品が自分で選ぶ色。**色を渡していない部品（TextButton・Checkbox・進行の輪・シート・確認の窓）は、ここから引く。**
+ * 渡し忘れた役には M3 の既定の紫が出るので、部品が使う役はすべて書く → `AppColorContrastTest`。
+ * お知らせ（Snackbar）は明暗を反転した面なので、押せる言葉も反対側のアクセントにする。
+ */
+internal fun materialColors(colors: AppColorScheme, darkTheme: Boolean, accent: AppAccent): ColorScheme {
+    val base = if (darkTheme) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = colors.accentSurface,
+        onPrimary = colors.onAccentSurface,
+        primaryContainer = colors.accentTint,
+        onPrimaryContainer = colors.accentText,
+        inversePrimary = accentTones(accent, !darkTheme).accent,
+        secondary = colors.accentSurface,
+        onSecondary = colors.onAccentSurface,
+        secondaryContainer = colors.accentTint,
+        onSecondaryContainer = colors.accentText,
+        tertiary = colors.accentSurface,
+        onTertiary = colors.onAccentSurface,
+        tertiaryContainer = colors.accentTint,
+        onTertiaryContainer = colors.accentText,
+        background = colors.panel,
+        onBackground = colors.onSurface,
+        surface = colors.panel,
+        onSurface = colors.onSurface,
+        surfaceVariant = colors.panelChip,
+        onSurfaceVariant = colors.onSurfaceMuted,
+        surfaceTint = colors.panel,
+        inverseSurface = colors.onSurface,
+        inverseOnSurface = colors.panel,
+        error = colors.errorText,
+        onError = if (darkTheme) Color.Black else Color.White,
+        outline = colors.controlOff,
+        outlineVariant = colors.panelDivider,
+        surfaceBright = colors.panel,
+        surfaceDim = colors.panelChip,
+        surfaceContainerLowest = colors.panel,
+        surfaceContainerLow = colors.panel,
+        surfaceContainer = colors.panel,
+        // ライトは面が白いので確認の窓も白、ダークは重なる順に明るくする。
+        surfaceContainerHigh = if (darkTheme) colors.panelChip else colors.panel,
+        surfaceContainerHighest = colors.panelChip
+    )
+}
+
+/**
  * アプリ全体のテーマ。`setContent{}` の直下に1枚だけ置く。
  *
  * OSのダークモードには追従しない（[isSystemInDarkTheme] を使わない）。
  * このアプリの配色はMaterialの動的配色ではなくブランド由来の独自配色で、
  * OS設定に自動で引きずられると、ユーザーの意図しないタイミングで画面が別物になる。
- * 切り替えの主導権はオプション画面に置く。
- *
- * `MaterialTheme` の `colorScheme` は、独自の3役ボタンを primary/secondary/tertiary へ
- * 写像しない。意味が対応しないうえ、`onPrimary` などが Button・Surface の既定へ波及して
- * 画面ごとの見た目を壊すため。ここで渡すのは **M3コンポーネントが自前で描く面**
- * （Snackbar・BottomSheet・AlertDialog・Badge）が暗所で浮かないようにするための最小限。
+ * 切り替えの主導権はオプション画面に置く。アクセントの色も同じ。
  */
 @Composable
 internal fun AppTheme(
     darkTheme: Boolean,
     notePaperAging: Boolean = false,
+    accent: AppAccent = AppAccent.Indigo,
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) DarkAppColors else LightAppColors
-    val material = if (darkTheme) {
-        darkColorScheme(
-            surface = colors.panel,
-            onSurface = colors.onSurface,
-            surfaceContainer = colors.panel,
-            surfaceContainerHigh = colors.panelChip,
-            background = colors.panel,
-            onBackground = colors.onSurface,
-            outline = colors.contentDivider,
-            error = colors.errorText,
-            onError = Color.Black
-        )
-    } else {
-        lightColorScheme()
-    }
+    // 配色は staticCompositionLocalOf で配るので、作り直すと画面全体が描き直しになる。選び直すまで同じ物を渡す。
+    val colors = remember(darkTheme, accent) { appColors(darkTheme, accent) }
+    val material = remember(darkTheme, accent) { materialColors(colors, darkTheme, accent) }
     // ダークでは常に無効。暗所配色は「明るい画面を暗くしたもの」ではなく別配色として
     // 設計されており、そこへ黄ばみ（光の当たった紙の比喩）を持ち込むと前提と衝突する。
     // → docs/dev/features/note_age_paper.md 判断5

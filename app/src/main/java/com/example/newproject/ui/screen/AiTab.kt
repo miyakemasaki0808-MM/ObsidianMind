@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.component.AiStatusNoticeRow
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
@@ -51,12 +51,10 @@ import com.example.newproject.model.state.DistillState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.SummaryState
-import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
@@ -228,7 +226,7 @@ private fun DistillPanel(
                         Button(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                            colors = accentButtonColors()
                         ) { Text("重要な箇所を見つける") }
                     }
                 }
@@ -282,7 +280,7 @@ private fun DistillPanel(
                             onClick = { showConfirmation = true },
                             enabled = state.canSaveSelection,
                             modifier = Modifier.weight(1f),
-                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                            colors = accentButtonColors()
                         ) { Text("プレビュー") }
                     }
                 }

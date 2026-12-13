@@ -2,6 +2,7 @@ package com.example.newproject.data
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.example.newproject.model.AppAccent
 
 /**
  * 端末に残す設定値。**Vaultにも痕跡にも書かない小さな値だけ**を扱う。
@@ -21,6 +22,9 @@ interface AppPreferences {
      */
     var notePaperAging: Boolean
 
+    /** アクセントの色。既定は藍。 */
+    var accent: AppAccent
+
     /** 選択中Vaultの永続化URI（文字列）。未選択なら null。 */
     var vaultUri: String?
 }
@@ -39,6 +43,12 @@ class SharedAppPreferences(private val prefs: SharedPreferences) : AppPreference
             prefs.edit { putBoolean(KEY_NOTE_PAPER_AGING, value) }
         }
 
+    override var accent: AppAccent
+        get() = AppAccent.fromKey(prefs.getString(KEY_ACCENT, null))
+        set(value) {
+            prefs.edit { putString(KEY_ACCENT, value.key) }
+        }
+
     override var vaultUri: String?
         get() = prefs.getString(KEY_VAULT_URI, null)
         set(value) {
@@ -50,5 +60,6 @@ class SharedAppPreferences(private val prefs: SharedPreferences) : AppPreference
         private const val KEY_VAULT_URI = "vault_uri"
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_NOTE_PAPER_AGING = "note_paper_aging"
+        private const val KEY_ACCENT = "accent"
     }
 }

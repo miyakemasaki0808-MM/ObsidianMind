@@ -9,7 +9,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import com.example.newproject.model.BesideNote
-import com.example.newproject.ui.theme.LinkText
+import com.example.newproject.ui.theme.ReadingAccent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -204,7 +204,7 @@ private fun ReunionBesideLine(line: ReunionBesideLineText, onOpen: (() -> Unit)?
     val text = buildAnnotatedString {
         append(line.before)
         if (onOpen != null) {
-            withStyle(SpanStyle(color = LinkText, textDecoration = TextDecoration.Underline)) { append(line.title) }
+            withStyle(SpanStyle(color = ReadingAccent, textDecoration = TextDecoration.Underline)) { append(line.title) }
         } else {
             append(line.title)
         }

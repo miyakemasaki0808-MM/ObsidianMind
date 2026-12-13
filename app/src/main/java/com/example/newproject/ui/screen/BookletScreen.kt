@@ -59,15 +59,12 @@ import com.example.newproject.model.state.showsModeToggle
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.model.state.visibleBundle
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.ErrorText
-import com.example.newproject.ui.theme.OnButtonPrimary
-import com.example.newproject.ui.theme.OnButtonSecondary
 import com.example.newproject.ui.theme.noteFieldPaper
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
@@ -446,9 +443,7 @@ private fun ColumnScope.BookletPager(
  * 種はあるが編めないときは**出すが押せない**うえで、理由を1行添える —
  * 出さないと「なぜ押せないのか」がどこにも無い。
  *
- * **グラデーション直上なので輪郭線を必ず描く**（→ NoteActionButtons と同じ理由）。
- * **塗りに `ButtonPrimary` を使わない** — 紙の上の「これを読む」が主なので、
- * ここが同じ色を取ると主役が2つになる。
+ * **アクセントで塗らない** — 紙の上の「これを読む」が主なので、ここが同じ色を取ると主役が2つになる。
  */
 @Composable
 private fun BookletModeToggle(
@@ -582,7 +577,7 @@ private fun BookletPage(
                     // ページャは隣のページも同時に持つので、**同名のボタンが複数存在する**
                     // （テストが表示中の1件を選べなかったのもこれ）。
                     .semantics { contentDescription = "「${entry.title}」を読む" },
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
+                colors = accentButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("これを読む") }
         }
@@ -635,7 +630,7 @@ private fun DrawAgainPage(
             Button(
                 onClick = onDrawAgain,
                 modifier = Modifier.height(48.dp),
-                colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
+                colors = tintButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("もう10枚引く") }
         }

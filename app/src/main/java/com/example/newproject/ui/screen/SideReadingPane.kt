@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.model.RelatedNote
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.model.state.SideFace
 import com.example.newproject.model.state.SideReadingState
@@ -43,8 +43,6 @@ import com.example.newproject.ui.markdown.EndSpace
 import com.example.newproject.ui.markdown.placeBlockAtTop
 import com.example.newproject.ui.markdown.NoteImageLoader
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.OnButtonPrimary
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 
@@ -115,7 +113,7 @@ internal fun SideReadingPane(
             Button(
                 // 読めていなければ先頭から開く。
                 onClick = { onMove(note, if (state is SideReadingState.Ready) listState.firstVisibleItemIndex else 0) },
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
+                colors = accentButtonColors(),
                 shape = RoundedCornerShape(20.dp)
             ) { Text("このノートへ移る", fontSize = 13.sp) }
         }

@@ -2,6 +2,7 @@ package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,10 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -21,20 +27,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.model.AppAccent
+import com.example.newproject.ui.accentLabel
 import com.example.newproject.ui.notePaperOptionSubtitle
 import com.example.newproject.ui.vaultOptionSubtitle
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.OptionRow
+import com.example.newproject.ui.theme.AccentSurface
+import com.example.newproject.ui.theme.AccentTones
+import com.example.newproject.ui.theme.ControlOff
+import com.example.newproject.ui.theme.OnAccentSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.accentTones
 import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonAi
-import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.Panel
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,9 +61,11 @@ fun OptionsScreen(
     vaultSelected: Boolean,
     darkTheme: Boolean,
     notePaperAging: Boolean,
+    accent: AppAccent,
     onSelectVault: () -> Unit,
     onManageData: () -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
+    onSelectAccent: (AppAccent) -> Unit,
     onToggleNotePaperAging: (Boolean) -> Unit
 ) {
     Column(
@@ -89,6 +106,9 @@ fun OptionsScreen(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
+        AccentRow(darkTheme = darkTheme, selected = accent, onSelect = onSelectAccent)
+        Spacer(modifier = Modifier.height(10.dp))
+
         // ダークでは効かないので、その旨を説明文で言い切る（トグル自体は隠さない。
         // 隠すと「設定が消えた」に見えるうえ、ライトへ戻したときに気づけない）。
         OptionSwitchRow(
@@ -98,6 +118,53 @@ fun OptionsScreen(
             checked = notePaperAging,
             onCheckedChange = onToggleNotePaperAging
         )
+    }
+}
+
+/** アクセントの色を見本の丸から選ぶ行。丸の色は、今の明暗でそれを選んだときの色。 */
+@Composable
+private fun AccentRow(darkTheme: Boolean, selected: AppAccent, onSelect: (AppAccent) -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(12.dp)) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OptionIcon(AppIcons.Accent)
+            Text(
+                text = "アクセントの色",
+                color = OnSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 14.dp).weight(1f)
+            )
+            Row(modifier = Modifier.selectableGroup()) {
+                AppAccent.entries.forEach { accent ->
+                    AccentSwatch(
+                        tones = accentTones(accent, darkTheme),
+                        label = accentLabel(accent),
+                        selected = accent == selected,
+                        onClick = { onSelect(accent) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 見本の丸。選んでいる方は印を載せる（色の違いだけで示さない）。 */
+@Composable
+private fun AccentSwatch(tones: AccentTones, label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.size(28.dp).background(tones.accent, CircleShape), contentAlignment = Alignment.Center) {
+            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = tones.onAccent, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
@@ -140,10 +207,11 @@ private fun OptionSwitchRow(
                 onCheckedChange = null,
                 modifier = Modifier.clearAndSetSemantics {},
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = OnButtonAi,
-                    checkedTrackColor = ButtonAi,
-                    uncheckedThumbColor = Panel,
-                    uncheckedTrackColor = OnSurface.copy(alpha = 0.35f)
+                    checkedThumbColor = OnAccentSurface,
+                    checkedTrackColor = AccentSurface,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = ControlOff,
+                    uncheckedBorderColor = ControlOff
                 )
             )
         }

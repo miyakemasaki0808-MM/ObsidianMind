@@ -1,5 +1,7 @@
 package com.example.newproject.ui
 
+import com.example.newproject.model.AppAccent
+
 /*
  * オプションの行の副題（→ docs/dev/system/ui_copy.md §2 の1）。**スイッチと選択が見せている状態を言い直さない。**
  * 副題は、何が変わるかか、今は効かないことだけを言う。言うことが無ければ null（副題を出さない）。
@@ -14,5 +16,11 @@ internal fun vaultOptionSubtitle(vaultSelected: Boolean): String? = if (vaultSel
  */
 internal fun notePaperOptionSubtitle(darkTheme: Boolean): String =
     if (darkTheme) DARK_THEME_NOT_APPLIED else "更新が古いノートほど生成りに"
+
+/** アクセントの色の名前。見本の丸は色だけなので、読み上げがこれを言う。 */
+internal fun accentLabel(accent: AppAccent): String = when (accent) {
+    AppAccent.Indigo -> "藍"
+    AppAccent.Rose -> "ローズ"
+}
 
 internal const val DARK_THEME_NOT_APPLIED = "ダークモードの間は効きません"

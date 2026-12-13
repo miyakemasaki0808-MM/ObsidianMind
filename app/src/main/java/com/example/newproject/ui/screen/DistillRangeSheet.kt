@@ -56,11 +56,9 @@ import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
 import com.example.newproject.model.state.DistillRangePreset
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.PanelChip
@@ -169,7 +167,7 @@ internal fun DistillRangeSheetContent(
                     Button(
                         onClick = { onSelectPreset(preset) },
                         modifier = Modifier.heightIn(min = 48.dp),
-                        colors = filledButtonColors(ButtonAi, OnButtonAi)
+                        colors = accentButtonColors()
                     ) { Text("✓ ${preset.label()}") }
                 } else {
                     OutlinedButton(

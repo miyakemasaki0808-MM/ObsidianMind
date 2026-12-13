@@ -1,6 +1,8 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.OnSurface
 import androidx.compose.ui.layout.boundsInRoot
@@ -44,7 +46,6 @@ import com.example.newproject.domain.summaryOf
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -130,11 +131,6 @@ import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.reunionSlot
 import kotlinx.coroutines.launch
-import com.example.newproject.ui.theme.OnButtonPrimary
-import com.example.newproject.ui.theme.OnButtonSecondary
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.ReadingGround
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1311,10 +1307,7 @@ private fun MarginPanePanel(modifier: Modifier, content: @Composable () -> Unit)
  *
  * **Vault未選択のときは「Vaultを選択」が主役になる。** その状態で唯一意味のある操作が
  * これで、「別のノートをひらく」は押しても開くノートが無い（無効にする）。
- * 以前は逆で、目立つピンクが機能しないほうに付いていた。
- *
- * このボタンは常にグラデーション直上に置かれるので、輪郭線を必ず描く。
- * 塗りの色をどう選んでも停止色との3:1は満たせない（→ ButtonOutlineOnGradient）。
+ * アクセントで塗るのは「Vaultを選択」だけにする。読んでいる間ずっと見えるボタンは淡い面に留める。
  */
 @Composable
 private fun NoteActionButtons(
@@ -1325,7 +1318,6 @@ private fun NoteActionButtons(
     onOpenBooklet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val outline = BorderStroke(1.dp, ButtonOutlineOnGradient)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1335,8 +1327,7 @@ private fun NoteActionButtons(
             Button(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-                border = outline,
+                colors = accentButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text(SELECT_VAULT_LABEL) }
         }
@@ -1344,15 +1335,13 @@ private fun NoteActionButtons(
             onClick = onRandomNote,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-            border = outline,
+            colors = tintButtonColors(),
             shape = RoundedCornerShape(24.dp)
         ) {
             Text(DRAW_NOTE_LABEL)
         }
         // 副。**幅を weight で分けない** — 3つ並ぶ初回セットアップ時に主が痩せる。
-        // 同格（どちらもピンク）に並べないのは、「同色ボタンが並ぶと区別できない」という
-        // 実機フィードバックの形そのものになるため（→ features/booklet_mode.md §8 の落とし穴）。
+        // 面の色を隣と変える。同じ色で並ぶと区別できない（→ features/booklet_mode.md §8 の落とし穴）。
         Button(
             onClick = onOpenBooklet,
             enabled = !isLoading && vaultSelected,
@@ -1361,8 +1350,7 @@ private fun NoteActionButtons(
                 .height(48.dp)
                 .semantics { contentDescription = "冊子をひらく" },
             contentPadding = PaddingValues(0.dp),
-            colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
-            border = outline,
+            colors = filledButtonColors(Panel, AccentText),
             shape = RoundedCornerShape(24.dp)
         ) {
             Icon(AppIcons.Booklet, contentDescription = null, modifier = Modifier.size(22.dp))

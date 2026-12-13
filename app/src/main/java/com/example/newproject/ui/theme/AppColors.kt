@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.example.newproject.model.AppAccent
 import com.example.newproject.model.NoteField
 
 // ---------------------------------------------------------------------------
@@ -232,7 +233,14 @@ internal val CrystalDetailDiamond = Color(0xFFD7E1F7)
 //    値を書くのはここだけ。§3のトークンは、現在のテーマからこれを引くだけの窓口。
 // ---------------------------------------------------------------------------
 
-internal val LightAppColors = AppColorScheme(
+internal val LightAppColors = lightColors(accentTones(AppAccent.Indigo, darkTheme = false))
+internal val DarkAppColors = darkColors(accentTones(AppAccent.Indigo, darkTheme = true))
+
+/** 明暗とアクセントの組から配色を作る。作り直すたびに別の物になるので、[AppTheme] が覚えておく。 */
+internal fun appColors(darkTheme: Boolean, accent: AppAccent): AppColorScheme =
+    if (darkTheme) darkColors(accentTones(accent, darkTheme = true)) else lightColors(accentTones(accent, darkTheme = false))
+
+private fun lightColors(accent: AccentTones) = AppColorScheme(
     panel = LightPanel,
     notePaper = LightNotePaperTones,
     noteField = LightNoteFieldTones,
@@ -247,6 +255,7 @@ internal val LightAppColors = AppColorScheme(
     chatDivider = Color(0xFFE6E9F5),
     contentDivider = Color(0xFFCCCCCC),
     checkboxOutline = Color(0xFFAAAAAA),
+    controlOff = Color(0xFF767680),
     onSurface = Color(0xFF202124),
     // 弱い文字の基準面は `panel` ではなく **`panelChip`**（文字を載せる面のうち
     // 最も暗い）。`panel` で測ると、同じトークンが別の面へ載った瞬間に基準を割る。
@@ -258,7 +267,6 @@ internal val LightAppColors = AppColorScheme(
     onSurfaceMetaBlue = Color(0xFF656C85), // 4.54
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFEAF7FF),
-    linkText = Color(0xFF2563EB),
     readingAccent = Color(0xFF6054DE),
     readingPlateRim = Color.Transparent,
     readingPlateLight = Color.Transparent,
@@ -292,32 +300,14 @@ internal val LightAppColors = AppColorScheme(
     // どちらも色相を1度も動かさずに済ませた（見分けの根拠が色相の差だけのため）。
     relatedHeading = Color(0xFF6054DE), // 色相245を保ち彩度100→68・明度72→60。4.80
     aiHeading = Color(0xFF0C796C),      // 色相173を保ち明度40→26。彩度は据え置き。4.62
-    accentText = Indigo,
-    accentSurface = Indigo,
-    onAccentSurface = Color.White,
-    // 透過のままだとグラデーションが透けて、白文字のコントラストが下地しだいで
-    // 3.98〜6.13 に動く（Aqua停止色の上で基準割れ）。ダークは既に不透明なので揃える。
-    accentGlass = Indigo,
+    accentText = accent.accent,
+    accentSurface = accent.accent,
+    onAccentSurface = accent.onAccent,
+    accentTint = accent.tint,
+    accentGlass = accent.glass,
     navBar = Indigo,
     navIndicator = Aqua,
     onNavIndicator = LogoNavy,
-    buttonPrimary = Color(0xFFFF3D71),
-    // 旧 #16B8A6 は白面で 2.46 しかなく、輪郭が見つからなかった（非文字基準は3:1）。
-    // 色相173を保ったまま明度を下げて 3.76 へ。塗りは暗くするほど白面で見つけやすくなるが、
-    // 黒ラベルは逆に読みにくくなるため、両方を満たす帯（相対輝度 0.175〜0.297）の中央を採る。
-    buttonSecondary = Color(0xFF109384),
-    buttonAi = Indigo,
-    // ラベルは塗りごとに変える。省略するとMaterial3の既定 onPrimary（純白）が効き、
-    // ピンク3.41／緑2.49までコントラストが落ちる（AAは4.5:1）。Indigoだけ白が正しい。
-    onButtonPrimary = Color(0xFF000000),   // #FF3D71 上で 6.16
-    onButtonSecondary = Color(0xFF000000), // #109384 上で 5.53
-    onButtonAi = Color.White,              // #4D3DFF 上で 6.13
-    // グラデーション直上のボタンは、**塗りの色をどう選んでも境界を出せない**。
-    // AppGradient の停止色は相対輝度 0.121〜0.458 に散っており、全停止色に対し
-    // 3:1 を満たすには L<=0.007（ほぼ黒）か L>=1.47（存在しない）しかない。
-    // 実測でも3役すべてが 1.00〜1.40 で、ButtonAi は Indigo 停止色の上で 1.00（同色）。
-    // したがって輪郭線で境界を作る（WCAG 1.4.11 は隣接する輪郭でも可）。
-    // LogoNavy は最も不利な Indigo 停止色に対して 3.15、Reading側で 4.19。
     // 見出しの背後は**暗くせず、白で霞ませる**。暗幕は帯として重く出てしまうため。
     // 白を薄く重ねると停止色が持ち上がり、そこへ濃い文字を置ける
     // （白文字と違い、濃い側は Indigo 停止色でも余裕がある）。
@@ -326,7 +316,6 @@ internal val LightAppColors = AppColorScheme(
     // ヘイズの上に置く文字。ロゴの濃紺で見出しの性格を残す。
     onGradientHeaderTitle = LogoNavy,
     onGradientHeaderSubtitle = Color(0xFF202124),
-    buttonOutlineOnGradient = LogoNavy,
     appGradientStops = PaleGround,
     readingGroundStops = PaleGround,
     readingGradientStops = listOf(MutedIndigo, MutedAqua, MutedCoral)
@@ -338,7 +327,7 @@ internal val LightAppColors = AppColorScheme(
  * 文字・アイコンは面に対して4.5:1、塗りボタンは3:1（輪郭）＋ラベル4.5:1を満たす。
  * 数値は `AppColorContrastTest` で固定している。
  */
-internal val DarkAppColors = AppColorScheme(
+private fun darkColors(accent: AccentTones) = AppColorScheme(
     panel = Color(0xFF161B2E),
     // 読む画面の紙は夜の紺（→ note_typesetting §5.6）。ダークでは段階を作らない（判断5）。
     notePaper = NotePaperTones.uniform(Color(0xFF111A2E)),
@@ -354,6 +343,7 @@ internal val DarkAppColors = AppColorScheme(
     chatDivider = Color(0xFF343A56),
     contentDivider = Color(0xFF444A66),
     checkboxOutline = Color(0xFF6E7699),
+    controlOff = Color(0xFF6E748A),
     onSurface = Color(0xFFE6EAF2),
     onSurfaceMuted = Color(0xFFC3C9DA),
     onSurfaceSubtle = Color(0xFFB4BACD),
@@ -363,7 +353,6 @@ internal val DarkAppColors = AppColorScheme(
     onSurfaceMetaBlue = Color(0xFF9AA2BC),
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFC6D3E6),
-    linkText = Color(0xFF7BA6FF),
     readingAccent = Color(0xFFA79EFF),
     readingPlateRim = Color(0x0FFFFFFF),
     readingPlateLight = Color(0x0D96AFFF),
@@ -396,35 +385,20 @@ internal val DarkAppColors = AppColorScheme(
     dangerAction = Color(0xFFFF7A7A),
     relatedHeading = Color(0xFFA79EFF),
     aiHeading = Color(0xFF3FD9C6),
-    // 文字は塗りより明るくする必要がある（#8A80FF は暗面で 4.24 で、塗りの3:1は満たすが
-    // 文字の4.5:1には届かない）。テキスト用は #A79EFF（5.76）。
-    accentText = Color(0xFFA79EFF),
-    accentSurface = Color(0xFF8A80FF),
-    onAccentSurface = Color(0xFF000000),
-    // 透過のままだと暗い面に沈んで輪郭が出ないため、不透明の濃紫にする（白文字で 8.64）。
-    accentGlass = Color(0xFF4A4480),
+    accentText = accent.accent,
+    accentSurface = accent.accent,
+    onAccentSurface = accent.onAccent,
+    accentTint = accent.tint,
+    accentGlass = accent.glass,
     navBar = Color(0xFF232640),
     navIndicator = Aqua,
     onNavIndicator = LogoNavy,
-    // ピンクと緑は暗面でも基準を満たすため据え置き。IndigoだけAAを割る（2.83）ので
-    // 色相245・彩度100を保ったまま明度を62%→75%へ上げた明るい版を使う。
-    buttonPrimary = Color(0xFFFF3D71),
-    buttonSecondary = Color(0xFF16B8A6),
-    buttonAi = Color(0xFF8A80FF),
-    // 暗面では塗りが明るくなるため、3役ともラベルは黒で統一できる。
-    onButtonPrimary = Color(0xFF000000),
-    onButtonSecondary = Color(0xFF000000),
-    onButtonAi = Color(0xFF000000),
-    // ダークのグラデーションは明度で沈めてあるため、3役の塗り自体が停止色に対し
-    // 4.45〜6.10 を確保できている。輪郭線を足すと明るい環を描くことになるので置かない。
-    // 「置かなくて足りている」ことは AppColorContrastTest が確かめる。
     // ダークのグラデーションは明度で沈めてあり、白文字も副題も元から基準を満たす。
     // 霞ませる必要が無いので何も敷かず、文字も白のまま据え置く。
     // 「足りているから置かない」ことは AppColorContrastTest が確かめる。
     gradientHeaderScrim = Color.Transparent,
     onGradientHeaderTitle = Color.White,
     onGradientHeaderSubtitle = Color(0xFFC6D3E6),
-    buttonOutlineOnGradient = Color.Transparent,
     appGradientStops = listOf(NightGround, NightGround),
     readingGroundStops = NightReadingGround,
     // 冊子と起動の画面の地。3色の色相を残したまま明度で沈める。
@@ -466,6 +440,9 @@ internal val ChatDivider: Color @Composable @ReadOnlyComposable get() = current.
 internal val ContentDivider: Color @Composable @ReadOnlyComposable get() = current.contentDivider
 internal val CheckboxOutline: Color @Composable @ReadOnlyComposable get() = current.checkboxOutline
 
+/** 選んでいない操作部品の色（スイッチのオフの溝・入力欄の枠）。パネルとその上の面の上で 3:1。 */
+internal val ControlOff: Color @Composable @ReadOnlyComposable get() = current.controlOff
+
 // -- 文字 --
 internal val OnSurface: Color @Composable @ReadOnlyComposable get() = current.onSurface
 internal val OnSurfaceMuted: Color @Composable @ReadOnlyComposable get() = current.onSurfaceMuted
@@ -474,7 +451,6 @@ internal val OnSurfaceFaint: Color @Composable @ReadOnlyComposable get() = curre
 internal val OnSurfaceMetaBlue: Color @Composable @ReadOnlyComposable get() = current.onSurfaceMetaBlue
 internal val OnVibrant: Color @Composable @ReadOnlyComposable get() = current.onVibrant
 internal val OnVibrantMuted: Color @Composable @ReadOnlyComposable get() = current.onVibrantMuted
-internal val LinkText: Color @Composable @ReadOnlyComposable get() = current.linkText
 internal val ReadingAccent: Color @Composable @ReadOnlyComposable get() = current.readingAccent
 internal val ReadingPlateRim: Color @Composable @ReadOnlyComposable get() = current.readingPlateRim
 internal val ReadingPlateLight: Color @Composable @ReadOnlyComposable get() = current.readingPlateLight
@@ -500,6 +476,8 @@ internal val AiHeading: Color @Composable @ReadOnlyComposable get() = current.ai
 internal val AccentText: Color @Composable @ReadOnlyComposable get() = current.accentText
 internal val AccentSurface: Color @Composable @ReadOnlyComposable get() = current.accentSurface
 internal val OnAccentSurface: Color @Composable @ReadOnlyComposable get() = current.onAccentSurface
+/** 補助のボタンと選択中の面。上の字は [AccentText]。 */
+internal val AccentTint: Color @Composable @ReadOnlyComposable get() = current.accentTint
 internal val AccentGlass: Color @Composable @ReadOnlyComposable get() = current.accentGlass
 
 // -- ナビゲーション --
@@ -507,28 +485,6 @@ internal val NavBar: Color @Composable @ReadOnlyComposable get() = current.navBa
 internal val NavIndicator: Color @Composable @ReadOnlyComposable get() = current.navIndicator
 internal val OnNavIndicator: Color @Composable @ReadOnlyComposable get() = current.onNavIndicator
 
-// -- ボタン --
-// ボタン配色の3役ルール（これ以外の色をボタンに使わない）:
-//   ButtonPrimary（ピンク）＝画面の主アクション
-//   ButtonSecondary（緑）＝補助・代替アクション
-//   ButtonAi（Indigo系）＝AI生成系アクション
-//   ※ナビ（戻る等）はOutlinedButtonで控えめに
-//   ※同一画面にAI系ボタンが複数並ぶ場合は、主たる方をButtonPrimaryにして識別性を優先する
-//   ※ラベル色（OnButton*）は必ず明示して渡すこと（理由は LightAppColors のコメント）
-internal val ButtonPrimary: Color @Composable @ReadOnlyComposable get() = current.buttonPrimary
-internal val ButtonSecondary: Color @Composable @ReadOnlyComposable get() = current.buttonSecondary
-internal val ButtonAi: Color @Composable @ReadOnlyComposable get() = current.buttonAi
-internal val OnButtonPrimary: Color @Composable @ReadOnlyComposable get() = current.onButtonPrimary
-internal val OnButtonSecondary: Color @Composable @ReadOnlyComposable get() = current.onButtonSecondary
-internal val OnButtonAi: Color @Composable @ReadOnlyComposable get() = current.onButtonAi
-
-/**
- * グラデーション直上に置く塗りボタンに付ける輪郭線。
- *
- * **パネルの上に載るボタンには付けない。** そちらは塗り自身が3:1を満たしており、
- * 足すと理由のない線が増える。付ける対象は現在5箇所（さがす2・ノート2・AI 1）で、
- * どれも `AppGradient` / `ReadingGradient` を直接の背景にしている。
- */
 // -- グラデーション見出し（`GradientHeader` だけが使う） --
 /** 見出しの背後へ薄く敷く面。ライトは白のヘイズ、ダークは透明。 */
 internal val GradientHeaderScrim: Color
@@ -537,9 +493,6 @@ internal val OnGradientHeaderTitle: Color
     @Composable @ReadOnlyComposable get() = current.onGradientHeaderTitle
 internal val OnGradientHeaderSubtitle: Color
     @Composable @ReadOnlyComposable get() = current.onGradientHeaderSubtitle
-
-internal val ButtonOutlineOnGradient: Color
-    @Composable @ReadOnlyComposable get() = current.buttonOutlineOnGradient
 
 // -- 背景 --
 /** 触る画面（さがす・関連・AI・オプション・データ管理）の地。ライトは淡い3色、ダークは夜の紺1色。 */
