@@ -1,8 +1,15 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import com.example.newproject.ui.component.HeaderActions
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
@@ -137,6 +144,7 @@ import com.example.newproject.domain.NoteLinkResolution
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.reunionSlot
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.example.newproject.ui.theme.ReadingGround
 import androidx.compose.material3.Icon
@@ -769,13 +777,18 @@ internal fun NoteReaderTab(
             currentOnBesideShownChange(besideShown)
             onDispose { currentOnBesideShownChange(null) }
         }
+        @OptIn(ExperimentalMaterial3Api::class)
+        val memoSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
         val memoToggle = marginToggleFor(canShowPane, marginPaneOpen, uiState.isMarginMemoSheetVisible)
         // 書いている間は、本文の列の上の操作を隠して本文に高さを回す（→ features/margin_pane.md §5.5）。
         // キーボードが出ると、残る高さを操作と再会カードが使い切って本文が消える。キーボードを閉じるか置けば戻る。
+        @OptIn(ExperimentalMaterial3Api::class)
         val hideControls = hidesReaderControls(
             layout = layout,
             sheetVisible = uiState.isMarginMemoSheetVisible,
-            writingWithKeyboard = memoFocusIntent && WindowInsets.ime.getBottom(density) > 0
+            writingWithKeyboard = memoFocusIntent && keyboardSettledForWriting(
+                sheetState = memoSheetState.takeIf { uiState.isMarginMemoSheetVisible && !paneVisible }
+            )
         )
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、
@@ -917,6 +930,7 @@ internal fun NoteReaderTab(
                 // **器を画面の端まで広げ、中身は同じ幅だけ戻す。** 器（Material3 のシート）は中身を自分の枠で切るので、
                 // 余白の内側に置いたままだと見出しの霞が本文の列の幅で止まり、題名が霞の左端に付く。シートも幅の上限（640dp）までは端まで広がる。
                 modifier = Modifier.bleedScreenPadding(),
+                sheetState = memoSheetState,
                 // **ペインが出ている間はシートを出さない**（ペインとシートを同時に出さない → §5.4）。
                 // Fold を開いた直後は窓の切り替わりの判定より先にペインが組まれるので、その間もシートを重ねない。
                 visible = uiState.isMarginMemoSheetVisible && !paneVisible,
@@ -1413,4 +1427,35 @@ private fun SpreadRefusalLine(refusal: SpreadRefusal) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
+}
+
+/**
+ * 書くためのキーボードが出ていて、本文の上の操作を隠してよいか。**キーボードとシート [sheetState]（出していなければ null）が
+ * 出終わるまでは隠さない** — どちらもまだ低いうちに操作を隠すと、その高さだけ本文の一覧が広がり、
+ * 見ていない末尾が読了と記録され、末尾近くの読む位置も手前へ縮む。
+ * 一度隠したら、シートを払って動かしても出し直さない。キーボードは、しまい始めた時点で無いものと数える。
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun keyboardSettledForWriting(sheetState: SheetState?): Boolean {
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    val target = WindowInsets.imeAnimationTarget
+    val shown by remember(keyboard, target, density) {
+        derivedStateOf { keyboard.getBottom(density) > 0 && target.getBottom(density) > 0 }
+    }
+    var settled by remember { mutableStateOf(false) }
+    // 書いたまま面がシートとペインの間で替わっても、出し直さない。鍵にすると、替わるたびに操作が1度出る。
+    val currentSheet by rememberUpdatedState(sheetState)
+    LaunchedEffect(shown, keyboard, target, density) {
+        settled = false
+        if (!shown) return@LaunchedEffect
+        snapshotFlow {
+            val sheet = currentSheet
+            keyboard.getBottom(density) >= target.getBottom(density) &&
+                (sheet == null || (sheet.currentValue != SheetValue.Hidden && sheet.currentValue == sheet.targetValue))
+        }.first { it }
+        settled = true
+    }
+    return shown && settled
 }

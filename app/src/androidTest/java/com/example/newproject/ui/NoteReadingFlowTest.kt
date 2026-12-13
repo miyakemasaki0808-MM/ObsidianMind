@@ -1,6 +1,14 @@
 package com.example.newproject.ui
 
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.View
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.example.newproject.ui.theme.LightAppColors
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PixelMap
@@ -133,6 +141,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlin.math.roundToInt
 import kotlin.math.abs
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -141,6 +150,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -2896,6 +2906,79 @@ class NoteReadingFlowTest {
                 lowest = minOf(lowest, height)
             }
             if (open) assertTrue("シートが本文を覆っていない（$lowest px）", lowest < before.first)
+        }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals("シートを閉じても読む位置が戻らない", before, shown())
+    }
+
+    /**
+     * 「引用して書く」では、シートとキーボードが一緒に上がる。**どちらもまだ低いうちに上の操作を隠すと、その高さだけ一覧が広がり**、
+     * スクロールしていないのに末尾まで読了と記録される。
+     */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalComposeUiApi::class)
+    @Test
+    fun シートとキーボードが一緒に動く途中でも_本文の一覧が広がらず_末尾近くの読む位置も戻る() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        var state by mutableStateOf(loadedNote(SPREAD_BODY))
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            // 本物のキーボードは出さない。出ると、配った高さを上書きする。
+            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+                AppTheme(darkTheme = false) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                        val nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false,
+                            memoSheetShown = state.isMarginMemoSheetVisible
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(state, model, listState, initialMemoFocusIntent = true) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun keyboard(heightDp: Int) = composeRule.runOnUiThread {
+            val density = view.resources.displayMetrics.density
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (24 * density).roundToInt()))
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (heightDp * density).roundToInt()))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+        keyboard(0)
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.waitForIdle()
+        fun shown() = composeRule.runOnUiThread {
+            val layout = listState.layoutInfo
+            Triple(layout.viewportEndOffset - layout.viewportStartOffset, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
+        val before = shown()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { state = state.copy(isMarginMemoSheetVisible = true) }
+        repeat(60) { frame ->
+            keyboard(minOf(20 * frame, 260))
+            composeRule.mainClock.advanceTimeByFrame()
+            val height = shown().first
+            assertTrue("出す途中の${frame}枚目で一覧が広がった（${before.first}px → ${height}px）", height <= before.first)
+        }
+        composeRule.onNodeWithText("Rediscover").assertDoesNotExist()
+        composeRule.runOnUiThread { state = state.copy(isMarginMemoSheetVisible = false) }
+        repeat(60) { frame ->
+            keyboard(maxOf(260 - 20 * frame, 0))
+            composeRule.mainClock.advanceTimeByFrame()
+            val height = shown().first
+            assertTrue("しまう途中の${frame}枚目で一覧が広がった（${before.first}px → ${height}px）", height <= before.first)
         }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()

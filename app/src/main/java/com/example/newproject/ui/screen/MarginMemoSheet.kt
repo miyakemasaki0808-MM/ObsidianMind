@@ -213,7 +213,8 @@ internal fun MarginMemoSheetHost(
         }
     }
 
-    val sheetCover = remember { SheetCover() }
+    val keyboard = WindowInsets.ime
+    val sheetCover = remember(keyboard) { SheetCover(keyboard) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // **閉じたシートは描かない。** 閉じたシートは本文の領域のすぐ下に置かれ、面とハンドルは中身と別に常に組まれる
         // （Material3 1.3.0）。描くと上端が下の余白へはみ出し、開いていないのに白い面とハンドルが下端に見える。
@@ -237,7 +238,8 @@ internal fun MarginMemoSheetHost(
             // **本文はシートが覆う分だけ低くして組む**（→ features/margin_pane.md §5.5）。この器は本文を全高で組むので、
             // そのままだと本文の末尾がシートの背後でスクロールの限界に達し、背後のブロックまで「読めた」と報告される。
             // 覆う高さはシートの位置から組むたびに求める — 払う途中も、画面いっぱいも、キーボードが出たときも同じ式で済む。
-            // 覆った分は下の Insets から消費する。本文が下端で避けるタブバーとシステムバーは、シートが覆えばシートの後ろにある。
+            // 覆った分は、器が避けたキーボードの分と合わせて下の Insets から消費する。本文が下端で避けるタブバーとシステムバーは、
+            // シートとキーボードが覆えばその後ろにある。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -256,15 +258,18 @@ internal fun MarginMemoSheetHost(
     }
 }
 
-/** シートが本文の下端を覆う高さ（px）。 */
+/**
+ * シートが本文の下端を覆う高さ（px）。**窓の下端から測る範囲としては、シートの下にあるキーボード [keyboard] の分を足す** —
+ * Insets の消費は足し算ではなく大きい方を取るので、シートの高さだけを渡すと、キーボードと同時に動く間は避けた分を少なく数える。
+ */
 @Stable
-private class SheetCover : WindowInsets {
+private class SheetCover(private val keyboard: WindowInsets) : WindowInsets {
     var height by mutableIntStateOf(0)
 
     override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
     override fun getTop(density: Density) = 0
     override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
-    override fun getBottom(density: Density) = height
+    override fun getBottom(density: Density) = height + keyboard.getBottom(density)
 }
 
 /**

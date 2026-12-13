@@ -1,11 +1,19 @@
 package com.example.newproject.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
@@ -104,6 +112,7 @@ import com.example.newproject.ui.screen.MarginMemoSheetContent
 import com.example.newproject.ui.screen.MemoReveal
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1040,6 +1049,68 @@ class MarginMemoSheetUiTest {
         composeRule.onNodeWithText("シートの中身").assertIsDisplayed()
         composeRule.onNodeWithText("本文のボタン").performClick()
         composeRule.runOnIdle { assertEquals(1, bodyClicks) }
+    }
+
+    /**
+     * キーボードとシートが一緒に動く間、本文の下に空く高さは「タブバーの分」と「キーボードとシートが覆う合計」の大きい方になる。
+     * 足りないと見ていない末尾が読了と記録され、余ると低い窓で読める本文が無くなる。
+     */
+    @Test
+    fun シートとキーボードが一緒に動く途中も_本文の下は覆われた分だけ空く() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        var visible by mutableStateOf(false)
+        lateinit var sheetState: SheetState
+        lateinit var view: View
+        var hostHeight = 0
+        var bodyHeight = 0
+        // 本物のバーより高くして、キーボードとシートがどちらもこれより低いフレームを必ず通す。
+        val reservedPx = 400
+        composeRule.setContent {
+            view = LocalView.current
+            sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxWidth().height(700.dp).imePadding()) {
+                    MarginMemoSheetHost(
+                        modifier = Modifier.onSizeChanged { hostHeight = it.height },
+                        visible = visible,
+                        expandRequested = false,
+                        onDismiss = {},
+                        sheet = { Text("シートの中身", modifier = Modifier.height(400.dp)) },
+                        sheetState = sheetState
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets(bottom = reservedPx))) {
+                            Box(modifier = Modifier.fillMaxSize().onSizeChanged { bodyHeight = it.height })
+                        }
+                    }
+                }
+            }
+        }
+        fun keyboard(px: Int) = composeRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(
+                view,
+                WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, px)).build()
+            )
+        }
+        keyboard(0)
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        var crossed = false
+        listOf(true, false).forEach { open ->
+            composeRule.runOnUiThread { visible = open }
+            repeat(60) { frame ->
+                val keyboardPx = if (open) minOf(40 + 4 * frame, 200) else maxOf(200 - 4 * frame, 0)
+                keyboard(keyboardPx)
+                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.runOnUiThread {
+                    val sheetPx = (hostHeight - sheetState.requireOffset()).coerceAtLeast(0f)
+                    val covered = keyboardPx + sheetPx
+                    if (keyboardPx > 0 && sheetPx > 0f && sheetPx < reservedPx) crossed = true
+                    val cleared = (hostHeight + keyboardPx) - bodyHeight
+                    assertEquals("${if (open) "出す" else "しまう"}途中の${frame}枚目（キーボード ${keyboardPx}px）", maxOf(reservedPx.toFloat(), covered), cleared.toFloat(), 1.5f)
+                }
+            }
+        }
+        assertTrue("キーボードとシートの両方が低い途中を通っていない", crossed)
     }
 
     /**
