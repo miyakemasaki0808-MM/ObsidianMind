@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +69,7 @@ import com.example.newproject.domain.markdown.QuoteContent
 import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.domain.markdown.sourceText
+import com.example.newproject.ui.theme.CodeWindowSelection
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.PointCard
 import com.example.newproject.ui.theme.OnPointBadge
@@ -1135,7 +1138,10 @@ internal fun MarkdownCodeBlock(text: AnnotatedString, language: String?) {
                 HorizontalDivider(thickness = MarkdownBodyStyle.CodeHeaderRule, color = CodeWindowRule)
                 Spacer(modifier = Modifier.height(MarkdownBodyStyle.CodeHeaderGap))
             }
-            Text(text = text, color = OnCodeWindow, style = LocalTextStyle.current.merge(MarkdownBodyStyle.Code))
+            val selection = TextSelectionColors(handleColor = LocalTextSelectionColors.current.handleColor, backgroundColor = CodeWindowSelection)
+            CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+                Text(text = text, color = OnCodeWindow, style = LocalTextStyle.current.merge(MarkdownBodyStyle.Code))
+            }
         }
     }
 }

@@ -96,14 +96,22 @@ class AppColorContrastTest {
         }
     }
 
-    /** 本文を長押しで選ぶと、リンクの字の下に選択の色が重なる。濃すぎるとリンクだけが読めなくなる。 */
+    /** 本文を長押しで選ぶと、字の下に選択の色が重なる。濃すぎると、リンクや済んだタスクのような弱い字から読めなくなる。 */
     @Test
-    fun `選んだ範囲の中でも本文のリンクが読める`() {
+    fun `選んだ範囲の中でも本文の字が読める`() {
         schemes.forEach { (name, c) ->
-            NotePaperTone.entries.forEach { tone ->
-                val selected = c.readingSelection.compositeOver(c.notePaper.color(tone))
-                assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（紙 $tone）")
+            val faces = NotePaperTone.entries.map { "紙 $it" to c.notePaper.color(it) } +
+                c.calloutFaces.all.mapIndexed { i, tone -> "コールアウト$i" to tone.surface } +
+                c.formBoxes.all.mapIndexed { i, tone -> "型の部品の箱$i" to tone.surface } +
+                listOf("要点カード" to c.pointCard, "インラインのコード" to c.codePanel)
+            faces.forEach { (face, surface) ->
+                val selected = c.readingSelection.compositeOver(surface)
+                assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（$face）")
+                assertAtLeast(4.5, contrast(c.onSurfaceFaint, selected), "$name 選んだ済みのタスク（$face）")
             }
+            val window = CodeWindowSelection.compositeOver(c.codeWindow)
+            listOf(c.onCodeWindow, CodeKeyword, CodeString, CodeComment, CodeNumber)
+                .forEach { assertAtLeast(4.5, contrast(it, window), "$name 選んだコード（$it）") }
         }
     }
 

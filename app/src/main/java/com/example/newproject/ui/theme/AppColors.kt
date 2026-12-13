@@ -44,6 +44,9 @@ internal val CodeString = Color(0xFFA6E3A1)
 internal val CodeComment = Color(0xFF7A86A0)
 internal val CodeNumber = Color(0xFFF5A97F)
 
+/** コードの窓の中で選んだ範囲に重ねる色。窓は明暗どちらでも暗いので1色で、コメントの字が 4.5:1 を保つ濃さ。 */
+internal val CodeWindowSelection = Color(0xFF0000FF).copy(alpha = 0.25f)
+
 /** ライトのパネル色。見出しのヘイズがこの値から外れないよう、両方でここを引く。 */
 private val LightPanel = Color(0xFFFDFEFF)
 
@@ -267,8 +270,8 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFEAF7FF),
     readingAccent = Color(0xFF6054DE),
-    // 本文のリンクの字が、いちばん色の付いた紙の上でも 4.5:1 を保つ濃さ。これより濃くすると割る。
-    readingSelection = Aqua.copy(alpha = 0.14f),
+    // リンクと済んだタスクの字が、紙とその上の枠のどこでも 4.5:1 を保つ色。暗い水色や濃い重ねにすると割る。
+    readingSelection = Color(0xFF99FFFF).copy(alpha = 0.34f),
     readingPlateRim = Color.Transparent,
     readingPlateLight = Color.Transparent,
     readingCard = LightPanel,
@@ -354,7 +357,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFC6D3E6),
     readingAccent = Color(0xFFA79EFF),
-    readingSelection = Aqua.copy(alpha = 0.2f),
+    readingSelection = Indigo.copy(alpha = 0.3f),
     readingPlateRim = Color(0x0FFFFFFF),
     readingPlateLight = Color(0x0D96AFFF),
     readingCard = Color(0xFF18233A),
