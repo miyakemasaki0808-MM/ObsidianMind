@@ -366,14 +366,18 @@ private fun Modifier.sheetViewport(frame: SheetFrame, scrollState: ScrollState, 
 
 /**
  * 書いている間に、シートの中身を送る位置（px）。引用が届く・行が増えるなどで並びが変わるたびに求め直す。
- * 入力欄から「置く」までが入る高さなら両方を、入らなければ入力欄の下の端（打っている行）を見せる。いまの位置で見えていれば動かさない。
+ * 入力欄から「置く」までが入る高さなら両方を、入力欄だけなら欄を、欄も入らなければカーソルの行 [caret] を見せる。いまの位置で見えていれば動かさない。
  */
-internal fun typingScroll(current: Int, field: IntRange, actionsBottom: Int, viewport: Int): Int {
-    val bottom = if (actionsBottom - field.first <= viewport) actionsBottom else field.last
-    // 入力欄だけでも入らない高さでは、下の端を優先する。
-    val lowest = bottom - viewport
-    return current.coerceAtMost(field.first).coerceAtLeast(lowest).coerceAtLeast(0)
+internal fun typingScroll(current: Int, field: IntRange, caret: IntRange, actionsBottom: Int, viewport: Int): Int {
+    val shown = when {
+        actionsBottom - field.first <= viewport -> field.first..actionsBottom
+        field.last - field.first <= viewport -> field
+        else -> caret
+    }
+    return current.coerceAtMost(shown.first).coerceAtLeast(shown.last - viewport).coerceAtLeast(0)
 }
+
+private data class TypingPlacement(val field: IntRange, val caret: IntRange, val actionsBottom: Int, val viewport: Int)
 
 /**
  * 広げていないシートの高さ。ふだんは領域の半分。書いている間は、入力欄と置くボタンが入る [typing] まで上げる。
@@ -615,10 +619,17 @@ internal fun MarginMemoSheetContent(
     var inputTop by remember { mutableIntStateOf(0) }
     var inputBottom by remember { mutableIntStateOf(0) }
     var actionsBottom by remember { mutableIntStateOf(0) }
+    // カーソルの行（入力欄の中の位置）。
+    var caretLine by remember { mutableStateOf(0..0) }
     LaunchedEffect(compact && sheetFrame != null, scrollState) {
         if (!compact || sheetFrame == null) return@LaunchedEffect
-        snapshotFlow { listOf(inputTop, inputBottom, actionsBottom, scrollState.viewportSize) }.collect { (top, bottom, actions, viewport) ->
-            val target = typingScroll(scrollState.value, top..bottom, actions, viewport)
+        snapshotFlow {
+            val viewport = scrollState.viewportSize
+            // 欄が入る高さでは、カーソルが動いただけで送り直さない。
+            val caret = if (inputBottom - inputTop > viewport) inputTop + caretLine.first..inputTop + caretLine.last else inputTop..inputBottom
+            TypingPlacement(inputTop..inputBottom, caret, actionsBottom, viewport)
+        }.collect { (field, caret, actions, viewport) ->
+            val target = typingScroll(scrollState.value, field, caret, actions, viewport)
             // 利用者が送っている最中でも取り消されない口で動かす（`scrollTo` は取り消されると、この見張りごと止まる）。
             scrollState.dispatchRawDelta((target - scrollState.value).toFloat())
         }
@@ -697,6 +708,7 @@ internal fun MarginMemoSheetContent(
                 field = memoField ?: remember { MemoField(draft.text) },
                 draftText = draft.text,
                 onEdit = onEdit,
+                onCaretLine = { caretLine = it },
                 // 引用だけでは置けない（→ features/margin_quote.md 判断2）。引用があって言葉が空なら、添えることを促す。
                 placeholder = memoInputPlaceholder(draft),
                 modifier = Modifier

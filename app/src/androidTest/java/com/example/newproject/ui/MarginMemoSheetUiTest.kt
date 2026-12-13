@@ -1,5 +1,9 @@
 package com.example.newproject.ui
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -1199,6 +1203,7 @@ class MarginMemoSheetUiTest {
      * **書いている途中に中身が伸びても、入力欄と「置く」が両方見えている。** 長い引用が遅れて届く・行が増える・引用を外すのどれでも。
      * 見えなくなると、打った文字の確認と保存のたびにシートを送ることになる。
      */
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun 書いている途中に引用や行が増えても_入力欄と置くが見える() {
         var draft by mutableStateOf(MarginMemoDraft(text = "考えたこと", quoting = 1L))
@@ -1218,6 +1223,24 @@ class MarginMemoSheetUiTest {
         assertBothShown("6行")
         composeRule.runOnIdle { draft = draft.copy(quote = null) }
         assertBothShown("引用を外した後")
+
+        // 入力欄だけでも入らない低い窓では、打っている行が見える。先頭の行でも、末尾の行でも。
+        listOf(0, draft.text.length).forEach { caret ->
+            keyboard.show(800.dp - 519.dp)
+            composeRule.waitForIdle()
+            input.performTextInputSelection(TextRange(caret))
+            keyboard.show(800.dp - 90.dp)
+            composeRule.waitForIdle()
+            val node = input.fetchSemanticsNode()
+            val limit = composeRule.onNodeWithTag(REGION_TAG).fetchSemanticsNode().boundsInRoot.bottom
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts) }
+            val line = layouts.single().getCursorRect(caret)
+            // 欄の上の余白は、既定の形のまま。
+            val top = node.positionInRoot.y + with(keyboard.density) { OutlinedTextFieldDefaults.contentPadding().calculateTopPadding().toPx() }
+            assertTrue("${caret}文字目の行の上が切れている", top + line.top >= node.boundsInRoot.top - 1f)
+            assertTrue("${caret}文字目の行の下が切れている", top + line.bottom <= minOf(node.boundsInRoot.bottom, limit) + 1f)
+        }
     }
 
     private fun quote(text: String) = DraftQuote(MemoPassage.Quoted(text, context = null, truncated = false))
