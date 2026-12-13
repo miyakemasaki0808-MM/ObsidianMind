@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.LayoutDirection
@@ -126,6 +127,30 @@ class CrystalFormationUiTest {
         assertEquals(listOf(crystal.fileName), shown)
         assertFalse(clock!!.isPaused)
         assertTrue("戻った後の宝石が、静止した宝石と違う", settled.sameAs(capture(crystal)))
+    }
+
+    @Test
+    fun 結晶ができても額は自動では開かず_宝石を押すと1文が出る() {
+        val crystal = MANY.first()
+        crystals = listOf(crystal)
+        setList()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { justFormed = setOf(crystal.fileName) }
+        repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.advanceTimeBy(1_200)
+        assertEquals(listOf(crystal.fileName), shown)
+        assertTrue("演出が走っていない", clock!!.isPaused)
+        val sentence = composeRule.onNodeWithText(crystal.sentence)
+        sentence.assertDoesNotExist()
+
+        composeRule.mainClock.advanceTimeBy(1_400)
+        assertFalse("演出が終わっていない", clock!!.isPaused)
+        sentence.assertDoesNotExist()
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithContentDescription(description(crystal)).performClick()
+        sentence.assertExists()
     }
 
     /** 一覧を開いている間に保存が終わると、並びと印が同時に届く。その場で1回動く。 */
@@ -330,22 +355,41 @@ class CrystalFormationUiTest {
         assertTrue("ケースの中で何も動いていない", movedInside)
     }
 
-    /** アニメーション無効でも宝石は隠れず、見せたことにはなる。 */
+    /** 無効中に見せた宝石は、アニメーションを有効にして開き直しても動かない。 */
     @Test
-    fun アニメーション無効なら動かさず_収まった姿で見せたことにする() {
+    fun アニメーション無効なら収まった姿で見せ_有効に戻して開き直しても動かない() {
         val crystal = MANY.first()
-        setList(enabled = { false })
-        composeRule.waitForIdle()
-        val settled = capture(crystal)
+        var animatorsEnabled = true
+        setList(enabled = { animatorsEnabled })
+        // 有効時と無効時では、演出がなくても常時のきらめきが違う。
+        val enabledSettled = capture(crystal)
         composeRule.mainClock.autoAdvance = false
 
+        fun reopen(enabled: Boolean) {
+            composeRule.runOnUiThread { listVisible = false }
+            repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
+            composeRule.onNodeWithContentDescription(description(crystal)).assertDoesNotExist()
+            composeRule.runOnUiThread {
+                animatorsEnabled = enabled
+                listVisible = true
+            }
+            repeat(5) { composeRule.mainClock.advanceTimeByFrame() }
+        }
+
+        reopen(enabled = false)
+        val disabledSettled = capture(crystal)
         composeRule.runOnUiThread { justFormed = setOf(crystal.fileName) }
         repeat(5) {
             composeRule.mainClock.advanceTimeByFrame()
-            assertTrue("宝石が変わった（$it）", settled.sameAs(capture(crystal)))
+            assertTrue("宝石が変わった（$it）", disabledSettled.sameAs(capture(crystal)))
         }
         assertEquals(listOf(crystal.fileName), shown)
         assertFalse(clock!!.isPaused)
+
+        reopen(enabled = true)
+        assertTrue("一覧を開き直した後に常時の動きが動作していない", frameDriver.hasPendingWaiter)
+        assertTrue("一覧を開き直した直後の宝石が、収まった姿と違う", enabledSettled.sameAs(capture(crystal)))
+        assertEquals(listOf(crystal.fileName), shown)
     }
 
     // ── 置き方 ────────────────────────────────────────────────────────────────
