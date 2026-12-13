@@ -607,9 +607,7 @@ internal fun NoteReaderTab(
             (constraints.maxHeight - covered - SCREEN_BOTTOM_PADDING.roundToPx()).toDp()
         }
         // 窓の下端まで続けない中身が、下に空ける余白。
-        val clearBottom = Modifier
-            .then(if (openEnd) Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)) else Modifier)
-            .padding(bottom = SCREEN_BOTTOM_PADDING)
+        val clearBottom = Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom))
         val paperBottom = if (openEnd) Modifier else clearBottom
         val sharedWindow = readerWindow?.takeIf { it.known }
         val canShowPane = sharedWindow?.canShowPane ?: canShowMarginPane(

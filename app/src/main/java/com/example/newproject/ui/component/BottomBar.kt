@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -116,9 +117,15 @@ internal fun steadyInsets(): WindowInsets = WindowInsets.systemBars.union(Window
  * ノートの画面が下端で避ける範囲。[contentInsets] と違い、**タブバーが退いている間もバーの分を持つ** — 0へ落とすと、
  * 余白メモのシートが上がり切る前に本文の一覧が広がり、見ていない末尾が読了と記録される。
  * シートが覆った分は、シートの器がこの範囲から消費する（→ `MarginMemoSheetHost`）。
+ * **下の余白もここに含め、キーボードは含めない。** 外側がキーボードを避けるとその分だけ消費されるので、
+ * 余白を別に足すと、書いている面とキーボードの間に何も無い帯が残る。
  */
 @Composable
-internal fun readerEndInsets(): WindowInsets = LocalBottomBarCover.current?.let { WindowInsets.safeDrawing.union(it.reserved) } ?: WindowInsets.safeDrawing
+internal fun readerEndInsets(): WindowInsets {
+    val steady = steadyInsets()
+    val covered = LocalBottomBarCover.current?.let { steady.union(it.reserved) } ?: steady
+    return covered.add(WindowInsets(bottom = SCREEN_BOTTOM_PADDING))
+}
 
 /** 浮かぶタブバーの1つのタブ。 */
 internal class BottomBarTab(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
