@@ -1,5 +1,7 @@
 package com.example.newproject.ui
 
+import android.os.Build
+import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,19 +12,28 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.ui.component.BottomBarCover
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.theme.AppTheme
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +92,62 @@ class TabScreenUiTest {
         pressed.clear()
         tapAt(10 * unit)
         assertEquals("題名の帯に隠れた項目が押せた", emptyList<Int>(), pressed)
+
+        // 帯の上からも送れる。先頭まで戻すと帯が消えるが、消えていく途中はまだ隠れているので押せない。
+        repeat(6) {
+            composeRule.mainClock.autoAdvance = false
+            screen.performTouchInput {
+                down(Offset(width / 2f, 10 * unit))
+                repeat(10) { moveBy(Offset(0f, height / 12f)) }
+                up()
+            }
+            repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+            screen.performTouchInput { click(Offset(width / 2f, 10 * unit)) }
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            assertEquals("消えていく帯に隠れた項目が押せた", emptyList<Int>(), pressed)
+        }
+        composeRule.onNodeWithText("題名").assertIsDisplayed()
+    }
+
+    /** キーボードで残りが低くなった窓でも帯が出ると、打っている欄が帯の下に隠れ、何を打っているか見えない。 */
+    @Test
+    fun キーボードで残りが低い窓では_題名の帯を出さず後ろを隠さない() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        val pressed = mutableListOf<Int>()
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 640.dp, height = 360.dp).testTag(SCREEN)) {
+                    ScrollingTabScreen(title = "題名") {
+                        repeat(40) { Text("項目$it", modifier = Modifier.fillMaxWidth().height(40.dp).clickable { pressed += it }) }
+                    }
+                }
+            }
+        }
+        val screen = composeRule.onNodeWithTag(SCREEN)
+        val unit = composeRule.density.density
+        fun pressedAtTopWith(keyboardDp: Int): Boolean {
+            composeRule.runOnUiThread {
+                val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (keyboardDp * unit).roundToInt())).build()
+                ViewCompat.dispatchApplyWindowInsets(view, insets)
+            }
+            composeRule.waitForIdle()
+            pressed.clear()
+            screen.performTouchInput { click(Offset(width / 2f, 20 * unit)) }
+            composeRule.waitForIdle()
+            return pressed.isNotEmpty()
+        }
+        screen.performTouchInput {
+            down(Offset(width / 2f, height * 0.9f))
+            repeat(10) { moveBy(Offset(0f, -height / 13f)) }
+            up()
+        }
+        composeRule.waitForIdle()
+        assertFalse("キーボードの無い窓で帯が出ていない", pressedAtTopWith(0))
+        assertTrue("残りが低い窓で帯が出て、後ろを隠した", pressedAtTopWith(220))
+        assertFalse("キーボードをしまっても帯が戻らない", pressedAtTopWith(0))
     }
 
     private companion object {

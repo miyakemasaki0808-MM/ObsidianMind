@@ -109,7 +109,7 @@ fun SearchTab(
     val isLoading = uiState.searchState is SearchState.Loading
 
     val listState = rememberLazyListState()
-    TabScreen(title = "Explore", titlePassed = listState::titlePassed) {
+    TabScreen(title = "Explore", scroll = listState, titlePassed = listState::titlePassed) {
         LazyColumn(
             state = listState,
             // 一覧は画面の端まで広げ、左右の余白は各行で取る（一覧は自分の枠で中身を切る）。

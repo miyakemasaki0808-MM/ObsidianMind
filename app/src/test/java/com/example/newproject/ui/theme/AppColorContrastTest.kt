@@ -211,9 +211,9 @@ class AppColorContrastTest {
             "onSurface" -> listOf(panelS, chip, row, code, "readingChip" to readingChip) + paper // インラインのコードの字
             // Markdown の h5以深＋RelatedTab／AiTab／SearchScreen の状態表示
             "onSurfaceMuted" -> listOf(panelS, chip, "readingChip" to readingChip) + paper // 題の欄のタグの札も
-            // Markdown の引用＋蒸留の候補の行（panelChip）
+            // Markdown の引用・打ち消し線・完了タスク＋蒸留の候補の行（panelChip）
             "onSurfaceSubtle" -> listOf(panelS, chip) + paper
-            // 打ち消し線・完了タスク（本文）／空状態・注記／「この部分」のシート
+            // 空状態・注記／「この部分」のシート
             "onSurfaceFaint" -> listOf(panelS, chip) + paper
             "onSurfaceMetaBlue" -> listOf(panelS)        // RelatedTab の更新日時のみ
             "relatedHeading" -> listOf(panelS)           // RelatedTab の見出しのみ

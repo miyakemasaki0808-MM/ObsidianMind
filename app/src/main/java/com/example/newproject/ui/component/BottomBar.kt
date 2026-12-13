@@ -64,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -225,14 +224,15 @@ private fun Modifier.clipOutCapsule(): Modifier = drawWithContent {
 }
 
 /**
- * 上や下の帯に隠れて見えない所 [hidden] で始まった押下を、後ろの部品へ渡さない。**そこから送り始めることはできる** —
- * 指を置いたことだけを先に受け取り、動きはそのまま渡す。帯のほうで指を受けると、帯の上から送れなくなる。
- * [hidden] は [key] が替わるまで同じものを呼び続けるので、読む値は Compose の状態に置く。
+ * 浮かぶタブバーの後ろで溶けきって見えない所の押下を、後ろの部品へ渡さない。**そこから送り始めることはできる** —
+ * 指を置いたことだけを先に受け取り、動きはそのまま渡す。
  */
-internal fun Modifier.ignoreHiddenPresses(key: Any, hidden: (position: Offset, size: IntSize) -> Boolean): Modifier = pointerInput(key) {
+private fun Modifier.ignorePressesBehind(cover: BottomBarCover): Modifier = pointerInput(cover) {
     awaitPointerEventScope {
         while (true) {
-            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown() && hidden(it.position, size)) it.consume() }
+            awaitPointerEvent(PointerEventPass.Initial).changes.forEach {
+                if (it.changedToDown() && cover.height > 0 && it.position.y >= size.height - cover.height / 2f) it.consume()
+            }
         }
     }
 }
@@ -242,7 +242,7 @@ internal fun Modifier.ignoreHiddenPresses(key: Any, hidden: (position: Offset, s
  * 中身の透明度を落とすので、どの地の上でも地の色へ溶ける。**画面の端まで広げた器に付ける** — 狭い器だと、面の影が器の縁で切れる。
  */
 internal fun Modifier.fadeBehindBottomBar(cover: BottomBarCover): Modifier = this
-    .ignoreHiddenPresses(cover) { position, size -> cover.height > 0 && position.y >= size.height - cover.height / 2f }
+    .ignorePressesBehind(cover)
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()

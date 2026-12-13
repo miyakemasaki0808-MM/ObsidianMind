@@ -5,6 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -51,19 +55,22 @@ import com.example.newproject.ui.theme.OnSurface
  * （→ docs/dev/system/theme_and_ui_refactor.md 判断5・判断8）。中身の余白は、流れる側が [contentInsets] から取る。
  */
 @Composable
-internal fun TabScreen(title: String, titlePassed: (thresholdPx: Int) -> Boolean, content: @Composable () -> Unit) {
+internal fun TabScreen(title: String, scroll: ScrollableState, titlePassed: (thresholdPx: Int) -> Boolean, content: @Composable () -> Unit) {
     val cover = LocalBottomBarCover.current
-    val thresholdPx = with(LocalDensity.current) { COMPACT_TITLE_THRESHOLD.roundToPx() }
-    val compactShown = remember(titlePassed, thresholdPx) { derivedStateOf { titlePassed(thresholdPx) } }
-    var compactHeight by remember { mutableIntStateOf(0) }
-    Box(modifier = Modifier.fillMaxSize().background(AppGradient)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .ignoreHiddenPresses(compactShown) { position, _ -> compactShown.value && position.y < compactHeight }
-                .then(if (cover != null) Modifier.fadeBehindBottomBar(cover) else Modifier)
-        ) { content() }
-        CompactTitleBar(title, compactShown, Modifier.align(Alignment.TopCenter).onSizeChanged { compactHeight = it.height })
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    var height by remember { mutableIntStateOf(0) }
+    val compactShown = remember(titlePassed, density, keyboard) {
+        derivedStateOf {
+            // キーボードで残りが低くなった窓では帯を出さない。打っている欄は残った高さの中へ送られるので、重なる帯があると欄が隠れる。
+            val keyboardPx = keyboard.getBottom(density)
+            val roomForBar = keyboardPx == 0 || height - keyboardPx >= with(density) { COMPACT_TITLE_MIN_ROOM.roundToPx() }
+            roomForBar && titlePassed(with(density) { COMPACT_TITLE_THRESHOLD.roundToPx() })
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize().background(AppGradient).onSizeChanged { height = it.height }) {
+        Box(modifier = Modifier.fillMaxSize().then(if (cover != null) Modifier.fadeBehindBottomBar(cover) else Modifier)) { content() }
+        CompactTitleBar(title, compactShown, scroll, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -71,7 +78,7 @@ internal fun TabScreen(title: String, titlePassed: (thresholdPx: Int) -> Boolean
 @Composable
 internal fun ScrollingTabScreen(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
-    TabScreen(title, titlePassed = { scrollState.value > it }) {
+    TabScreen(title, scrollState, titlePassed = { scrollState.value > it }) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -88,14 +95,19 @@ internal fun ScrollingTabScreen(title: String, subtitle: String? = null, content
 /** 見出しを先頭の項目に持つ一覧で、題名が流れ去ったか。 */
 internal fun LazyListState.titlePassed(thresholdPx: Int): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > thresholdPx
 
-/** 縮んだ題名の帯。大きい題名と同じ言葉なので、読み上げには出さない。**指は受けない** — 後ろの押下は [TabScreen] が止める。 */
+/**
+ * 縮んだ題名の帯。大きい題名と同じ言葉なので、読み上げには出さない。**指は帯が受けて、後ろの一覧 [scroll] を送る** —
+ * 後ろへ通すと、隠れて見えない項目が押せる。受けるだけだと、帯の上から送り始められない。消えていく間も同じ。
+ */
 @Composable
-private fun CompactTitleBar(title: String, shown: State<Boolean>, modifier: Modifier) {
+private fun CompactTitleBar(title: String, shown: State<Boolean>, scroll: ScrollableState, modifier: Modifier) {
     val hairline = BarHairline
     AnimatedVisibility(visible = shown.value, modifier = modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .clearAndSetSemantics {}
+                .scrollable(scroll, Orientation.Vertical, reverseDirection = true)
                 // 大きい題名がすぐ後ろを通るので、下のタブバーより濃くする。透けると、同じ言葉が二重に見える。
                 .background(BarGlass.copy(alpha = 0.97f))
                 .drawWithContent {
@@ -105,8 +117,7 @@ private fun CompactTitleBar(title: String, shown: State<Boolean>, modifier: Modi
                 }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .heightIn(min = 44.dp)
-                .padding(horizontal = SCREEN_HORIZONTAL_PADDING, vertical = 6.dp)
-                .clearAndSetSemantics {},
+                .padding(horizontal = SCREEN_HORIZONTAL_PADDING, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(title, color = OnSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -116,3 +127,6 @@ private fun CompactTitleBar(title: String, shown: State<Boolean>, modifier: Modi
 
 /** 大きい題名が縮んだ帯の後ろへ隠れるまでの送り。 */
 private val COMPACT_TITLE_THRESHOLD = 44.dp
+
+/** キーボードの上に残る高さがこれより低ければ、縮んだ題名の帯を出さない。文字2倍の帯と入力欄が並んで収まる高さ。 */
+private val COMPACT_TITLE_MIN_ROOM = 200.dp
