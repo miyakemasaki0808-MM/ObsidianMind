@@ -1,9 +1,13 @@
 package com.example.newproject
 
+import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.newproject.controller.ReadingPauseReason
 import com.example.newproject.domain.isDuplicateLauncherLaunch
 import com.example.newproject.model.state.BookletState
 import com.example.newproject.model.state.NoteState
+import com.example.newproject.ui.darkNavigationBarIcons
 import com.example.newproject.ui.screen.DraftQuoteActions
 import com.example.newproject.ui.markdown.rememberEndSpace
 import com.example.newproject.ui.screen.BookletScreen
@@ -14,7 +18,6 @@ import com.example.newproject.ui.screen.PendingNoteStart
 import com.example.newproject.ui.screen.openNoteAt
 import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
-import com.example.newproject.ui.theme.Indigo
 import android.content.Intent
 import android.widget.Toast
 import android.os.Bundle
@@ -139,6 +142,7 @@ class MainActivity : ComponentActivity() {
                 // savedInstanceStateが非nullになるため、OPを再生し直さない。
                 var showOpening by remember { mutableStateOf(savedInstanceState == null) }
                 if (showOpening) {
+                    NavigationBarIcons(darkNavigationBarIcons(darkTheme, route = null, opening = true))
                     OpeningScreen(onFinished = { showOpening = false })
                     return@AppTheme
                 }
@@ -158,6 +162,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.setSpreadSelected(next.spreadSelected)
                 }
                 val navController = rememberNavController()
+                val currentEntry by navController.currentBackStackEntryAsState()
+                NavigationBarIcons(darkNavigationBarIcons(darkTheme, currentEntry?.destination?.route))
                 val snackbarHostState = remember { SnackbarHostState() }
                 // 通常表示と全画面表示でスクロール位置を継承するため、listStateを共通スコープで持つ。
                 val noteListState = rememberLazyListState()
@@ -542,17 +548,21 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            // 引数なしの enableEdgeToEdge() は、システムバーのアイコン明暗を **OSの uiMode**
-            // から決める。アプリのテーマはOS設定と独立しているため、「OSライト＋アプリダーク」
-            // では暗い背景に暗いナビゲーションアイコンが描かれて見えなくなる。
-            //
-            // ここで明示的に「常に明るいアイコン（＝暗い背景を前提）」へ固定する。
-            // ライトでもダークでもナビゲーションバーの下地は暗い側だからで
-            // （ライト＝Indigo `#4D3DFF`、ダーク＝`#232640`、いずれも白アイコンで十分な差がある）、
-            // テーマ切替のたびに切り替える必要はない。下地の明度を変えるときは
-            // この前提も見直すこと。
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+        }
+    }
+
+    /**
+     * 下のシステムバーの帯を透明にし、記号の明暗をアプリの地に合わせる（→ [darkNavigationBarIcons]）。
+     * 帯の色まで渡すのは、Android 8〜9 では既定の帯の色も OS の明暗から決まるため。
+     */
+    @Composable
+    private fun NavigationBarIcons(dark: Boolean) {
+        LaunchedEffect(dark) {
+            val transparent = android.graphics.Color.TRANSPARENT
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(transparent),
+                navigationBarStyle = if (dark) SystemBarStyle.light(transparent, transparent) else SystemBarStyle.dark(transparent)
+            )
         }
     }
 }
