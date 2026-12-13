@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,7 +26,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -171,8 +171,7 @@ private fun NoteImageFailurePanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 記号は色に頼らない識別手段。読み上げでは理由の文が読まれるので装飾扱いにする。
-            // U+FE0E で文字の形を指定する。無いと端末によっては色の付いた絵文字で出る。
-            Text(text = "⚠\uFE0E", color = OnSurfaceSubtle, fontSize = 16.sp, modifier = Modifier.clearAndSetSemantics {})
+            Box(modifier = Modifier.size(16.dp)) { CalloutIcon(CalloutFace.Caution, OnSurfaceSubtle) }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = noteImageFailureText(reason, noteImageDisplayName(block)),
