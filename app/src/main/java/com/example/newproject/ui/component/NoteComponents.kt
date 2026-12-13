@@ -1,10 +1,7 @@
 package com.example.newproject.ui.component
 
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.layout.layout
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -116,6 +113,8 @@ internal fun ReadingProgressReporter(
     // 寸法未確定の画像がある間は、その後ろを報告しない（→ shouldReportReadingProgress）。
     // null なら抑止しない（画像を持たない文脈で使い回すため）。
     imageMeasurements: NoteImageMeasurements?,
+    // 書く面やキーボードが重なっている間は、利用者が送った分だけを報告する。null なら重なりを見ない。
+    hold: ReadingHold? = null,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit
 ) {
     // 長寿命ブロックから外部のラムダを呼ぶので rememberUpdatedState を通す
@@ -123,10 +122,11 @@ internal fun ReadingProgressReporter(
     val report by rememberUpdatedState(onReadingProgress)
     // 画像の位置はモデルが変わらない限り動かない。**毎フレーム本文を走査しない。**
     val imageBlocks = remember(sectionModel) { imageBlockRefs(sectionModel?.blocks.orEmpty()) }
-    LaunchedEffect(sectionModel, imageBlocks) {
+    LaunchedEffect(sectionModel, imageBlocks, hold) {
         val model = sectionModel ?: return@LaunchedEffect
         // 本文の無いノートは報告しない。共有の一覧に前のノートの配置が残っていても、架空のブロックを報告しない。
         if (model.blocks.isEmpty()) return@LaunchedEffect
+        var wasScrolling = false
         snapshotFlow {
             val layout = listState.layoutInfo
             val last = layout.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
@@ -149,9 +149,16 @@ internal fun ReadingProgressReporter(
             )
             // 割合はスクロール中ずっと変わり続けるので、粗い段階へ落としてから
             // distinctUntilChanged に掛け、報告を必要な回数だけに絞る。
-            last.index to quantizeReadingFraction(fraction)
+            SeenBlock(last.index, quantizeReadingFraction(fraction), hold?.held == true, listState.isScrollInProgress)
         }
             .filterNotNull()
+            .filter { seen ->
+                // 送り終わりは、最後の1画素と同じときに届くことがある。
+                val byReader = seen.scrolling || wasScrolling
+                wasScrolling = seen.scrolling
+                !seen.held || byReader
+            }
+            .map { it.index to it.step }
             .distinctUntilChanged()
             .collect { (index, step) ->
                 report(
@@ -163,6 +170,8 @@ internal fun ReadingProgressReporter(
             }
     }
 }
+
+private data class SeenBlock(val index: Int, val step: Int, val held: Boolean, val scrolling: Boolean)
 
 /** 丸いアイコンボタンの色。どちらも不透明な面を自分で持ち、記号が下地の明るさで読めなくならないようにする。 */
 internal enum class IconPillLook {
@@ -321,46 +330,6 @@ internal fun ReadingPlate(
     }
 }
 
-/**
- * 書く面かキーボードが出ている間、本文の一覧を出す前より高くしないための上限。
- * 書いている間は上の操作と再会カードを隠して本文へ高さを回すので、低い窓や低いキーボードでは、一覧が出す前より高くなりうる。
- * **一瞬でも高くなると、見ていない末尾が読了と記録され、末尾近くの読む位置も手前へ縮んで戻らない**（→ features/margin_pane.md §5.5）。
- */
-@Stable
-internal class ListHeightCap {
-    private var place: Any? = null
-    private var covered by mutableStateOf(false)
-    private var coveredNow: (Density) -> Boolean = { false }
-
-    /** 何も出ていないときの一覧の高さ（px）。まだ測っていなければ null。 */
-    private var free: Int? = null
-
-    /** 組むたびに今の様子を渡す。[coveredNow] は測るときに読む（動きの途中で替わる分）。[place] が替わったら覚えた高さを捨てる。 */
-    fun follow(place: Any, covered: Boolean, coveredNow: (Density) -> Boolean) {
-        if (this.place != place) {
-            this.place = place
-            free = null
-        }
-        this.covered = covered
-        this.coveredNow = coveredNow
-    }
-
-    fun limit(available: Int, density: Density): Int {
-        if (!coveredNow(density) && !covered) {
-            free = available
-            return available
-        }
-        return minOf(available, free ?: available)
-    }
-}
-
-/** 割り当てられた高さのまま、中身だけを [cap] までに抑えて上へ寄せる。余った下は紙の面が見える。 */
-private fun Modifier.capHeight(cap: ListHeightCap): Modifier = layout { measurable, constraints ->
-    val height = cap.limit(constraints.maxHeight, this)
-    val placeable = measurable.measure(constraints.copy(minHeight = minOf(constraints.minHeight, height), maxHeight = height))
-    layout(placeable.width, maxOf(placeable.height, constraints.minHeight)) { placeable.place(0, 0) }
-}
-
 /** ノート本文パネル（通常表示・全画面で共用）。 */
 @Composable
 internal fun NoteContentPanel(
@@ -381,8 +350,6 @@ internal fun NoteContentPanel(
     quoteOffers: QuoteOffers? = null,
     /** 見出しを上端に置くための末尾の余白。[listState] の持ち主が同じ寿命で持つ（→ [EndSpace]）。 */
     endSpace: EndSpace? = null,
-    /** 本文の一覧の高さの上限（→ [ListHeightCap]）。null なら抑えない。 */
-    heightCap: ListHeightCap? = null,
     /**
      * 場の上に浮かせるか（→ features/note_typesetting.md §5.1）。通常表示は浮かせ、全画面は画面全体が紙なので浮かせない
      * （影と縁を付けると、紙と同じ色の地の上に紙の輪郭だけが見える）。
@@ -420,10 +387,7 @@ internal fun NoteContentPanel(
                         if (listState != null) {
                             MarkdownNoteContent(
                                 content = state.content,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .then(if (heightCap != null) Modifier.capHeight(heightCap) else Modifier)
-                                    .then(if (openEnd) Modifier.fadeListEnd(listState, notePaperColor(uiState.notePaperTone)) else Modifier),
+                                modifier = if (openEnd) Modifier.weight(1f).fadeListEnd(listState, notePaperColor(uiState.notePaperTone)) else Modifier.weight(1f),
                                 listState = listState,
                                 precomputedBlocks = precomputedBlocks,
                                 imageLoader = imageLoader,

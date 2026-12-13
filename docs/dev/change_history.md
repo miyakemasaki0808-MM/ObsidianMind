@@ -19,6 +19,7 @@
 |---|---|---|
 | 2026-12-14 | 余白メモを書いている間、キーボードを閉じる操作を読み上げで選べるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-14 | 入力欄も入らない低い窓で、余白メモの打っている行が上へ隠れないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 余白メモを書いている間に窓の大きさが変わっても、自分で送った分だけを読んだと記録し、閉じたら元の位置へ戻すようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-14 | 低い窓で余白メモを書き始めただけで、見ていない末尾が読了と記録されないようにした | [margin_pane](features/margin_pane.md) §11 |
 | 2026-12-14 | 冊子の地・見出し・閉じるボタンを、ほかの画面と同じ新しい見た目にそろえた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
 | 2026-12-14 | 余白メモを書いている間、引用や行が増えても「置く」が隠れず、つまみを引くとキーボードだけが閉じるようにした | [margin_pane](features/margin_pane.md) §5.5 |

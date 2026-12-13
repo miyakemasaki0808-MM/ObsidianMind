@@ -1,6 +1,6 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.ListHeightCap
+import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -552,8 +552,6 @@ internal fun NoteReaderTab(
     var deskMainBounds by remember { mutableStateOf<Rect?>(null) }
     var deskSupportingBounds by remember { mutableStateOf<Rect?>(null) }
     var deskPaneBounds by remember { mutableStateOf<Rect?>(null) }
-    // 書く面やキーボードが出ている間、本文の一覧を出す前より高くしない。
-    val listHeightCap = remember { ListHeightCap() }
     val notePanel: @Composable (Modifier, openEnd: Boolean, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, openEnd, headingMark, onLink, onQuote, quoteOffers ->
         NoteContentPanel(
             uiState = uiState,
@@ -573,7 +571,6 @@ internal fun NoteReaderTab(
             onQuote = onQuote,
             quoteOffers = quoteOffers,
             endSpace = bodyPosition.endSpace,
-            heightCap = listHeightCap,
             openEnd = openEnd,
             // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
             tags = sectionModel?.tags.orEmpty(),
@@ -654,9 +651,6 @@ internal fun NoteReaderTab(
         SideEffect { spreadShown = spreadVisible }
         // 見開きの間は本文の一覧が組まれない。縦の流しで走っていた送りは取り消す（遅れて終わって新しい位置を上書きしない）。
         LaunchedEffect(spreadVisible) { if (spreadVisible) bodyPosition.cancelAnimation() }
-        // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
-        // 見開きは自分で記録を送る（→ NoteSpread）。
-        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, onReadingProgress)
         // 本文領域の幅。つまみと帯を折り目の右の面いっぱいに置くのに使う。
         val regionWidth = maxWidth
         // 机の画面の操作の帯と広げ方（→ DeskSpread）。**しまった状態と2面から始める** — ペインを出し直したときも、ノートを替えたときも。
@@ -802,14 +796,20 @@ internal fun NoteReaderTab(
                 sheetState = memoSheetState.takeIf { uiState.isMarginMemoSheetVisible && !paneVisible }
             )
         )
-        // 窓か並べ方が替わったら、前の高さは比べる相手にならない。
         val keyboardInsets = WindowInsets.ime
         @OptIn(ExperimentalMaterial3Api::class)
-        listHeightCap.follow(
-            place = Triple(layout::class, constraints.maxWidth, constraints.maxHeight),
+        val readingHold = rememberReadingHold(
+            listState = listState,
             covered = hideControls || uiState.isMarginMemoSheetVisible,
-            coveredNow = { density -> memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
+            coveredNow = remember(memoSheetState, keyboardInsets, density) {
+                { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
+            },
+            request = { bodyPosition.lastRequest.request },
+            onReturn = bodyPosition::returnTo
         )
+        // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
+        // 見開きは自分で記録を送る（→ NoteSpread）。
+        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、
         // シートではキーボードでメモが畳まれて、行き先のメモが見えない。
@@ -1060,6 +1060,7 @@ internal fun NoteReaderTab(
                                         headingAccessory = headingMark,
                                         onLink = openLink,
                                         onReadingProgress = onReadingProgress,
+                                        hold = readingHold,
                                         pageWidth = layout.pageWidthDp.dp,
                                         gutter = layout.gutterDp.dp,
                                         leftPageTop = if (visibleTraceCard != null && !hideControls) {

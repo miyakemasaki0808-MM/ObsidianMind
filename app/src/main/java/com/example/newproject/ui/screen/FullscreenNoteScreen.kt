@@ -73,6 +73,7 @@ import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.notePaperColor
 import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
+import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.newproject.ui.icon.AppIcons
 
@@ -162,9 +163,6 @@ internal fun FullscreenNoteScreen(
     // システムバックでもスクロール位置を書き戻してから閉じる。シートが出ている間はシートの側が先に受ける。
     BackHandler { leaveWith(onExit) }
 
-    // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
-    // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
-    ReadingProgressReporter(sectionModel, listState, imageMeasurements, onReadingProgress)
     // 通常表示で依頼された「飛び越した画像」の測定を、全画面でも引き継いで測る（→ NoteImageMeasurements）。
     SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
 
@@ -199,9 +197,21 @@ internal fun FullscreenNoteScreen(
         }
     }
     val sheetShown = uiState.isMarginMemoSheetVisible && !leaving
+    val density = LocalDensity.current
+    val keyboardInsets = WindowInsets.ime
+    val readingHold = rememberReadingHold(
+        listState = listState,
+        covered = sheetShown,
+        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
+        request = { position.lastRequest.request },
+        onReturn = position::returnTo
+    )
+    // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
+    // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
+    ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
     // ✎ を指で動かした位置。キーボードの間は隠すだけなので、外で持って忘れない。
     var memoButtonOffset by remember { mutableStateOf(Offset.Zero) }
-    val keyboardShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboardShown = keyboardInsets.getBottom(density) > 0
     val dismissSheet: () -> Unit = {
         onMemoFocusIntentChange(false)
         onDismissMarginMemo()

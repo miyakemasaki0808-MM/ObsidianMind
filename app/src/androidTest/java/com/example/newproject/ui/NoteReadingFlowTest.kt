@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.test.TouchInjectionScope
@@ -3048,18 +3049,24 @@ class NoteReadingFlowTest {
     @Test
     fun 再会カードのあるノートで書いたままシートを閉じても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = true)
 
-    /** 分割画面のような低い窓では、隠して空く高さが、シートとキーボードが覆う高さを上回る。書き始めただけで末尾まで見えた扱いになる。 */
+    /** 分割画面のような低い窓では、隠して空く高さが、シートとキーボードが覆う高さを上回る。 */
     @Test
     fun 低い窓で書き始めても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = true, windowDp = 480, keyboardTopDp = 100)
 
+    /** 書いている間に分割画面の境い目を動かす・回転するなどで、窓の高さが変わる。 */
+    @Test
+    fun 書いている間に窓の高さが変わっても_見ていない末尾は読了にならない() =
+        assertClosingKeepsProgress(card = true, windowDp = 480, keyboardTopDp = 100, grownWindowDp = 481)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
-    private fun assertClosingKeepsProgress(card: Boolean, windowDp: Int = 800, keyboardTopDp: Int = 280) {
+    private fun assertClosingKeepsProgress(card: Boolean, windowDp: Int = 800, keyboardTopDp: Int = 280, grownWindowDp: Int = windowDp) {
         assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         val listState = LazyListState()
         val model = buildNoteSectionModel(SPREAD_BODY)
         val note = loadedNote(SPREAD_BODY).withMemos()
         var state by mutableStateOf(if (card) note.copy(readingTraceCard = MEMO_CARD) else note)
         var deepest = 0f
+        var heightDp by mutableIntStateOf(windowDp)
         lateinit var view: View
         composeRule.setContent {
             view = LocalView.current
@@ -3067,10 +3074,10 @@ class NoteReadingFlowTest {
                 AppTheme(darkTheme = false) {
                     // 端まで送ったときの伸びは、指を置いている間ずっと描き直すので、時計を止めたテストの待ちが終わらない。
                     CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = windowDp.dp)) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
                         val nav = rememberNavController()
                         AppScaffold(
-                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, windowDp.dp)),
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, heightDp.dp)),
                             navController = nav,
                             snackbarHostState = remember { SnackbarHostState() },
                             notePaneVisible = false,
@@ -3128,10 +3135,9 @@ class NoteReadingFlowTest {
                         composeRule.mainClock.advanceTimeByFrame()
                     }
                     root.performTouchInput { up() }
-                    repeat(60) { frame ->
+                    repeat(60) {
                         if (pull > 0) keyboard(maxOf(keyboardDp - 20, 0))
                         composeRule.mainClock.advanceTimeByFrame()
-                        assertTrue("${pull}回目に引いた後の${frame}枚目で一覧が広がった", shown().first <= before.first)
                     }
                 }
             },
@@ -3150,6 +3156,11 @@ class NoteReadingFlowTest {
             }
         ).forEach { (how, close) ->
             composeRule.runOnIdle {
+                heightDp = windowDp
+            }
+            composeRule.waitForIdle()
+            assertEquals("窓を戻した後の位置", before, shown())
+            composeRule.runOnIdle {
                 deepest = 0f
                 state = state.copy(isMarginMemoSheetVisible = true)
             }
@@ -3162,6 +3173,8 @@ class NoteReadingFlowTest {
             }
             repeat(60) { composeRule.mainClock.advanceTimeByFrame() }
             composeRule.onNodeWithText("Rediscover").assertDoesNotExist()
+            composeRule.runOnUiThread { heightDp = grownWindowDp }
+            repeat(10) { composeRule.mainClock.advanceTimeByFrame() }
 
             close()
 
@@ -3169,12 +3182,56 @@ class NoteReadingFlowTest {
             composeRule.waitForIdle()
             composeRule.runOnIdle { assertFalse("${how}シートが閉じていない", state.isMarginMemoSheetVisible) }
             assertTrue("${how}閉じる途中で、見ていない末尾まで読了になった（$deepest）", deepest <= model.blocks.lastIndex)
-            assertEquals("${how}閉じても読む位置が戻らない", before, shown())
+            assertEquals("${how}閉じても読む位置が戻らない", before.second to before.third, shown().second to shown().third)
         }
         // 実際に末尾まで送れば、読了になる。
         composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex, 10_000) } }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals("末尾まで送ったのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
+    }
+
+    /** シートを出したまま本文を自分で送って読んだ分は、記録に残り、閉じても元の位置へ引き戻されない。 */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    @Test
+    fun シートを出したまま本文を末尾まで送れば_読了になり位置も残る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        var state by mutableStateOf(loadedNote(SPREAD_BODY).withMemos())
+        var deepest = 0f
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                    ReaderTab(
+                        state, model, listState,
+                        onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) },
+                        onDismissMarginMemo = { state = state.copy(isMarginMemoSheetVisible = false) }
+                    )
+                }
+            }
+        }
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex - 12) } }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { state = state.copy(isMarginMemoSheetVisible = true) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            deepest = 0f
+            assertTrue("最初から末尾が見えている", listState.canScrollForward)
+        }
+        repeat(20) {
+            if (composeRule.runOnIdle { listState.canScrollForward }) {
+                composeRule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+                composeRule.waitForIdle()
+            }
+        }
+        composeRule.runOnIdle { assertEquals("自分で送って読んだのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
+        val read = composeRule.runOnIdle { listState.firstVisibleItemIndex }
+
+        composeRule.onNodeWithText("閉じる").performClick()
+        composeRule.waitForIdle()
+        // 閉じると一覧が高くなり、末尾がそのまま見えている分だけ手前から始まる。前に読んでいた所までは戻らない。
+        composeRule.runOnIdle {
+            assertFalse("末尾から引き戻された（$read → ${listState.firstVisibleItemIndex}）", listState.canScrollForward)
+        }
     }
 
     /**
