@@ -615,7 +615,7 @@ class MarginMemoSheetUiTest {
         composeRule.runOnIdle { harness.reveal = MemoReveal.Section(sections.first()) }
 
         composeRule.onNodeWithText("場所を一つに絞れないメモ").assertExists()
-        composeRule.onNodeWithText("▾ ほかの節のメモ 20件").assertExists()
+        composeRule.onNode(unfolded("ほかの節のメモ 20件")).assertExists()
         assertEquals(20, composeRule.onAllNodesWithText("前後を控えていない引用", substring = true).fetchSemanticsNodes().size)
     }
 
@@ -629,7 +629,7 @@ class MarginMemoSheetUiTest {
         setContent(harness)
 
         composeRule.onNodeWithText("節Cのメモ").assertDoesNotExist()
-        composeRule.onNodeWithText("▸ ほかの節のメモ 1件").performClick()
+        composeRule.onNode(folded("ほかの節のメモ 1件")).performClick()
         composeRule.onNodeWithText("節Cのメモ").assertExists()
 
         composeRule.onNodeWithText("節C").performClick()
@@ -648,7 +648,7 @@ class MarginMemoSheetUiTest {
         harness.arranged = arrangeMemos(memos, HeadingIndex(listOf("まとめ", "本論", "まとめ")), current = SectionRef("まとめ", 0))
         setContent(harness)
 
-        composeRule.onNodeWithText("▸ ほかの節のメモ 1件").performClick()
+        composeRule.onNode(folded("ほかの節のメモ 1件")).performClick()
         composeRule.onNodeWithText("まとめ（2つ目）").performClick()
 
         composeRule.runOnIdle { assertEquals(SectionRef("まとめ", 1), harness.section) }

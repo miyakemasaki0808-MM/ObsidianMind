@@ -2072,7 +2072,7 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         val first = if (shortHead > 0) shortWrappingParagraph(SIDE_WRAP, 0) else wrappingParagraph(SIDE_WRAP, 0)
         composeRule.onNodeWithText(first).assertIsDisplayed()
@@ -2187,7 +2187,7 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
 
@@ -2384,17 +2384,17 @@ class NoteReadingFlowTest {
         val memos = (1..BESIDE_MEMOS).map { MarginMemo("並べる前のメモ$it\n${"続きの行。".repeat(4)}", it * 1_000L, "節A") }
         setBesideCardDesk(draft = BESIDE_DRAFT, memos = memos, related = true)
         composeRule.onNodeWithText("並べる前のメモ$BESIDE_KEPT_MEMO", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("▸ このノートの関連 2件").assertIsNotDisplayed()
+        composeRule.onNode(folded("このノートの関連 2件")).assertIsNotDisplayed()
 
         composeRule.onNodeWithText(BESIDE_LINE, substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(sideParagraph(0)).assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("余白へ戻る").performClick()
+        composeRule.onNodeWithText("余白へ戻る").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("並べる前のメモ$BESIDE_KEPT_MEMO", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("▸ このノートの関連 2件").assertIsNotDisplayed()
+        composeRule.onNode(folded("このノートの関連 2件")).assertIsNotDisplayed()
         composeRule.onNode(hasSetTextAction() and hasText(BESIDE_DRAFT.text)).assertExists()
         composeRule.onNodeWithText(BESIDE_QUOTE, substring = true).assertExists()
         composeRule.onNodeWithText("「節B」へ書き込み中").assertExists()
@@ -2408,21 +2408,21 @@ class NoteReadingFlowTest {
     fun ほかの節のメモを開いて送ったまま名前で開き_余白へ戻ると開いたまま同じメモへ戻る() {
         val memos = (1..BESIDE_MEMOS).map { MarginMemo("ほかの節のメモ$it\n${"続きの行。".repeat(4)}", it * 1_000L, "節B") }
         setBesideCardDesk(draft = BESIDE_DRAFT, memos = memos, related = true)
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").performScrollTo().performClick()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("ほかの節のメモ$BESIDE_KEPT_MEMO", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("▸ このノートの関連 2件").assertIsNotDisplayed()
+        composeRule.onNode(folded("このノートの関連 2件")).assertIsNotDisplayed()
 
         composeRule.onNodeWithText(BESIDE_LINE, substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(sideParagraph(0)).assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("余白へ戻る").performClick()
+        composeRule.onNodeWithText("余白へ戻る").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("▾ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(unfolded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
         composeRule.onNodeWithText("ほかの節のメモ$BESIDE_KEPT_MEMO", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("▸ このノートの関連 2件").assertIsNotDisplayed()
+        composeRule.onNode(folded("このノートの関連 2件")).assertIsNotDisplayed()
         composeRule.onNode(hasSetTextAction() and hasText(BESIDE_DRAFT.text)).assertExists()
     }
 
@@ -2447,10 +2447,10 @@ class NoteReadingFlowTest {
             composeRule.waitForIdle()
         }
         returnTo(NOTE_B)
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
 
         returnTo(NOTE_A)
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
     }
 
     /** 対照: **同じノートのまま画面を離れて戻ると、ほかの節のメモは開いたまま**（復元そのものは効いている）。 */
@@ -2465,7 +2465,7 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { shown = true }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("▾ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(unfolded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
     }
 
     /** 画面が組まれている間も、今のノートが替わったとき・ペインを閉じて開き直したときは、ほかの節のメモを畳む。 */
@@ -2478,14 +2478,14 @@ class NoteReadingFlowTest {
 
         composeRule.runOnIdle { note = otherSectionMemosNote(NOTE_B) }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
 
         expandOtherSectionMemos()
         composeRule.runOnIdle { paneOpen = false }
         composeRule.waitForIdle()
         composeRule.runOnIdle { paneOpen = true }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
     }
 
     private fun otherSectionMemosNote(uri: String) = loadedNote(SHORT_TWO_SECTIONS, targetUri = uri)
@@ -2521,9 +2521,9 @@ class NoteReadingFlowTest {
     }
 
     private fun expandOtherSectionMemos() {
-        composeRule.onNodeWithText("▸ ほかの節のメモ ${BESIDE_MEMOS}件").performScrollTo().performClick()
+        composeRule.onNode(folded("ほかの節のメモ ${BESIDE_MEMOS}件")).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("▾ ほかの節のメモ ${BESIDE_MEMOS}件").assertExists()
+        composeRule.onNode(unfolded("ほかの節のメモ ${BESIDE_MEMOS}件")).assertExists()
     }
 
     /**
@@ -2742,7 +2742,7 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         composeRule.waitForIdle()
     }
@@ -3509,18 +3509,18 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
 
-        composeRule.onNodeWithContentDescription("余白へ戻る").performClick()
+        composeRule.onNodeWithText("余白へ戻る").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNode(hasSetTextAction()).assertExists()
-        composeRule.onNodeWithText("▾ このノートの関連 2件").assertIsDisplayed()
+        composeRule.onNode(unfolded("このノートの関連 2件")).assertIsDisplayed()
     }
 
     /**
@@ -3559,7 +3559,7 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_LINK_TEXT).performClick()
         composeRule.waitForIdle()
@@ -3570,11 +3570,11 @@ class NoteReadingFlowTest {
             assertEquals("右で辿って今のノートを替えた", emptyList<RelatedNote>(), opened)
         }
 
-        composeRule.onNodeWithContentDescription("余白へ戻る").performClick()
+        composeRule.onNodeWithText("余白へ戻る").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNode(hasSetTextAction()).assertExists()
-        composeRule.onNodeWithText("▾ このノートの関連 2件").assertIsDisplayed()
+        composeRule.onNode(unfolded("このノートの関連 2件")).assertIsDisplayed()
     }
 
     /**
@@ -3599,7 +3599,7 @@ class NoteReadingFlowTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("▾ このノートの関連 3件").assertIsDisplayed()
+        composeRule.onNode(unfolded("このノートの関連 3件")).assertIsDisplayed()
         // 送ると位置が動くので、送らずに並びの上下だけを比べる。
         val tops = listOf(SIDE_NOTE, OTHER_NOTE, THIRD_NOTE).map {
             composeRule.onNodeWithText(it.title).getUnclippedBoundsInRoot().top
@@ -3627,8 +3627,8 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
-        composeRule.onNodeWithText("▾ このノートの関連 2件").assertExists()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
+        composeRule.onNode(unfolded("このノートの関連 2件")).assertExists()
 
         current = loadedNote(SHORT_TWO_SECTIONS, targetUri = NOTE_B).withMemos()
             .copy(relatedNotesState = RelatedNotesState.Loading)
@@ -3667,7 +3667,7 @@ class NoteReadingFlowTest {
                 }
             }
         }
-        composeRule.onNodeWithText("▸ このノートの関連 2件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートの関連 2件")).performScrollTo().performClick()
         composeRule.onNodeWithText(SIDE_NOTE.title).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
@@ -3677,10 +3677,10 @@ class NoteReadingFlowTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("余白へ戻る").performClick()
+        composeRule.onNodeWithText("余白へ戻る").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("▾ このノートの関連 2件").assertIsDisplayed()
+        composeRule.onNode(unfolded("このノートの関連 2件")).assertIsDisplayed()
         composeRule.onNodeWithText(OTHER_NOTE.title).assertExists()
     }
 

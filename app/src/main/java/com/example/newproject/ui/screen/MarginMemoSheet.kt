@@ -101,6 +101,7 @@ import com.example.newproject.model.state.MarginMemoState
 import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.RebuttalSentence
+import com.example.newproject.ui.component.FoldRow
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.DangerAction
@@ -696,17 +697,7 @@ private fun PaneRelatedNotes(inputs: PaneRelatedInputs, onPlaced: (Int) -> Unit)
     if (!candidates.isNullOrEmpty()) {
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider()
-        TextButton(
-            onClick = inputs.onToggle,
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-            modifier = placed
-        ) {
-            Text(
-                text = "${if (inputs.expanded) "▾" else "▸"} このノートの関連 ${candidates.size}件",
-                color = OnSurfaceMuted,
-                fontSize = 13.sp
-            )
-        }
+        FoldRow("このノートの関連 ${candidates.size}件", expanded = inputs.expanded, onToggle = inputs.onToggle, modifier = placed)
         if (inputs.expanded) {
             candidates.forEach { note -> RelatedNoteItem(note = note, onClick = { inputs.onOpen(note) }) }
         }
@@ -732,17 +723,12 @@ private fun PaneBacklinks(inputs: PaneBacklinksInputs, modifier: Modifier) {
         )
         BacklinksSection.Unavailable, is BacklinksSection.Rows -> {
             val count = (section as? BacklinksSection.Rows)?.rows?.size
-            TextButton(
-                onClick = inputs.onToggle,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            FoldRow(
+                label = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
+                expanded = inputs.expanded,
+                onToggle = inputs.onToggle,
                 modifier = modifier
-            ) {
-                Text(
-                    text = "${if (inputs.expanded) "▾" else "▸"} $BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
-                    color = OnSurfaceMuted,
-                    fontSize = 13.sp
-                )
-            }
+            )
             if (inputs.expanded) {
                 if (section is BacklinksSection.Rows) {
                     BacklinkRowList(rows = section.rows, more = inputs.more, divided = false, onOpen = inputs.onOpen)
@@ -910,16 +896,7 @@ private fun OtherSectionMemos(
 ) {
     // **出すかは、ほかの組があるかで決める。** 件数で決めると、今の節と共通のメモだけを持つ同名の候補が選べなくなる。
     if (arranged.others.isEmpty()) return
-    TextButton(
-        onClick = onToggle,
-        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = "${if (expanded) "▾" else "▸"} ほかの節のメモ ${arranged.otherCount}件",
-            color = OnSurfaceMuted,
-            fontSize = 13.sp
-        )
-    }
+    FoldRow("ほかの節のメモ ${arranged.otherCount}件", expanded = expanded, onToggle = onToggle)
     if (!expanded) return
     arranged.others.forEach { group ->
         val section = group.section

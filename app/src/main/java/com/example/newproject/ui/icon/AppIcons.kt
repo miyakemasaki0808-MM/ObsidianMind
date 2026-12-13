@@ -85,6 +85,7 @@ internal object AppIcons {
     val Close: ImageVector by lazy { line("Close", "M6.2 6.2l11.6 11.6", "M17.8 6.2L6.2 17.8") }
     val Back: ImageVector by lazy { line("Back", "M14.8 5.2L8 12l6.8 6.8") }
     val ChevronDown: ImageVector by lazy { line("ChevronDown", "M5.2 9L12 15.8 18.8 9") }
+    val ChevronRight: ImageVector by lazy { line("ChevronRight", "M9.2 5.2L16 12l-6.8 6.8") }
 
     // -- 全節の要約のボタンの状態 --
     val Summary: ImageVector by lazy {
