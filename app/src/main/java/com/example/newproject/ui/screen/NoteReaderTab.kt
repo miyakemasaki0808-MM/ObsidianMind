@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.imeAnimationTarget
@@ -607,7 +608,16 @@ internal fun NoteReaderTab(
             (constraints.maxHeight - covered - SCREEN_BOTTOM_PADDING.roundToPx()).toDp()
         }
         // 窓の下端まで続けない中身が、下に空ける余白。
-        val clearBottom = Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom))
+        val clearBottom = Modifier
+            .then(if (openEnd) Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)) else Modifier)
+            .padding(bottom = SCREEN_BOTTOM_PADDING)
+        // 机のペインはシートに覆われず、キーボードのすぐ上で書く。下の余白をキーボードの高さに足さず、重ねて数える —
+        // 足すと、ペインとキーボードの間に何も無い帯が残る。**ほかの並べ方には使わない**（本文の一覧がその分だけ伸び縮みする）。
+        val clearDeskBottom = Modifier.windowInsetsPadding(
+            (bottomCover?.reserved?.union(outerInsets) ?: outerInsets)
+                .add(WindowInsets(bottom = SCREEN_BOTTOM_PADDING))
+                .only(WindowInsetsSides.Bottom)
+        )
         val paperBottom = if (openEnd) Modifier else clearBottom
         val sharedWindow = readerWindow?.takeIf { it.known }
         val canShowPane = sharedWindow?.canShowPane ?: canShowMarginPane(
@@ -1064,7 +1074,7 @@ internal fun NoteReaderTab(
                         // 上に同じ高さの余白を両方へ置き（右の余白の上につまみを重ねる）、操作はつまみで呼ぶ帯に入れる。帯の出し入れで大きさは変えない。
                         // **溝に折り目が入る**ので、文字と操作が折り目に重ならない。横に払うと片側を1画面にする（→ DeskFaces）。
                         // 札の層は面の上に重ねる兄弟 — 札から始まった指は、面の中の横の払いと本文のスクロールに届かない（→ QuoteChipLayer）。
-                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize().then(clearBottom)) {
+                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize().then(clearDeskBottom)) {
                             DeskFaces(
                                 spread = deskSpread,
                                 mainWidth = layout.bodyWidthDp.dp,
