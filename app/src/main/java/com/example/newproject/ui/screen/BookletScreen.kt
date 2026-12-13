@@ -56,6 +56,7 @@ import com.example.newproject.model.state.WeaveBlockedReason
 import com.example.newproject.model.state.WeaveState
 import com.example.newproject.model.state.canWeave
 import com.example.newproject.model.state.showsModeToggle
+import com.example.newproject.ui.component.IconPillLook
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.model.state.visibleBundle
 import com.example.newproject.ui.component.GradientHeader
@@ -232,7 +233,8 @@ internal fun BookletScreen(
         GradientHeader(
             title = "冊子",
             subtitle = "めくって、読みたい1枚",
-            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる") { onExit() } }
+            haze = true,
+            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる", look = IconPillLook.Solid) { onExit() } }
         )
 
         when (state) {

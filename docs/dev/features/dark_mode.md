@@ -160,7 +160,7 @@ OptionsScreen（トグル）
 
 **実装前**の `themes.xml` は statusBar/navBar に `@color/indigo` を直指定していた。システム追従しない以上 `values-night/` は使えない（OS設定とアプリ設定が食い違う）。
 
-→ **statusBar/navBar を透明にし、`enableEdgeToEdge()` に任せる**。テーマ切替時にXMLリソースを差し替える必要がなくなり、切替がプロセス再起動なしで完結する。`Theme.Material.Light` 固定も外す。
+→ **statusBar/navBar を透明にし、記号の明暗はアプリのテーマから決めて `enableEdgeToEdge()` へ渡す**（→ [theme_and_ui_refactor](../system/theme_and_ui_refactor.md) 判断8）。テーマ切替時にXMLリソースを差し替える必要がなくなり、切替がプロセス再起動なしで完結する。`Theme.Material.Light` 固定も外す。
 
 ---
 
@@ -217,7 +217,7 @@ OptionsScreen（トグル）
   関連ノート・補記結果・再会カード）。暗面では文字として基準に届かないため、役割トークン
   `accentText` を新設して置き換えた。
 - **下部ナビ／レールもトークン化した。** `Indigo` 固定のままではダークで明るい帯が残るため、
-  `NavBar` を新設。
+  専用のトークンを新設（今は半透明の `BarGlass` → [theme_and_ui_refactor](../system/theme_and_ui_refactor.md) 判断8）。
 
 #### レビューで見つかった3件（修正済み）
 

@@ -228,7 +228,8 @@ class MainActivity : ComponentActivity() {
                         viewModel.setMarginPaneOpen(tap.choice.paneOpen)
                         viewModel.setSpreadSelected(tap.choice.spreadSelected)
                     },
-                    onReaderRegion = { readerRegion = it }
+                    onReaderRegion = { readerRegion = it },
+                    memoSheetShown = uiState.isMarginMemoSheetVisible
                 ) { modifier ->
                     NavHost(
                         navController = navController,

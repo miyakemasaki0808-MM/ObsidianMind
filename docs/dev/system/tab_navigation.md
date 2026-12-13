@@ -64,7 +64,7 @@ Pixel Fold で操作ボタンが画面外に切れ、同時にダブルタップ
 
 ## 4. 判断3: 依存を増やさない
 
-- `NavigationBar` / `NavigationRail` は material3 コアに含まれるため新規依存なし
+- 下のタブバーは自前で組み（`FloatingBottomBar`）、レールは material3 コアの `NavigationRail` を使う。どちらも新規依存なし
 - **タブの記号は自前の線画**（`ui/icon/AppIcons.kt`）。選んでいるタブは塗りの絵に替える。端末の絵文字は端末ごとに絵が変わり色も選べないので使わず、`material-icons` の依存も足さない（→ [ui_design_principles](ui_design_principles.md) §0.5）
 - `NoteViewModel` / `NoteUiState` は無変更。状態が集約済みだったため、各タブは同一 `uiState` の別スライスを表示するだけで成立した
 

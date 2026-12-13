@@ -7,7 +7,7 @@ import java.io.File
 /**
  * グラデーション直上の文字を、**背景を持たない場所へ書けなくする**。
  *
- * `onVibrant` / `onVibrantMuted` は「鮮やかな背景の上の文字」という意味だが、
+ * `onVibrant` は「鮮やかな背景の上の文字」という意味だが、
  * ライトのグラデーションは停止色によって明るさが 0.121〜0.458 まで動くので、
  * **背景を知らずにこの色を選ぶと必ずどこかで基準を割る**（実測 1.89〜6.13）。
  *
@@ -26,7 +26,7 @@ class VibrantTextUsageTest {
     /**
      * 背景を所有していて、`onVibrant` を使ってよい部品。
      *
-     * - `GradientHeader` / `NoteComponents`(IconPill) / `AppScaffold`(NavBar) は自前の面を描く
+     * - `NoteComponents`(IconPill) は自前の面を描く
      * - `FullscreenNoteScreen` の全画面FABとラベルは `accentGlass` を直接背景に敷いている
      * - `OpeningScreen` は起動アニメの専用面（`VigilithSlate`）の上にだけ文字を置く
      *
@@ -34,8 +34,7 @@ class VibrantTextUsageTest {
      * 面を持たない画面をここへ入れると、この検証は意味を失う。
      */
     private val backgroundOwners = setOf(
-        "GradientHeader.kt", "NoteComponents.kt", "AppScaffold.kt",
-        "FullscreenNoteScreen.kt", "OpeningScreen.kt"
+        "NoteComponents.kt", "FullscreenNoteScreen.kt", "OpeningScreen.kt"
     )
 
     @Test
@@ -47,13 +46,13 @@ class VibrantTextUsageTest {
                     .filter { (_, line) ->
                         !line.trimStart().startsWith("import") &&
                             !line.trimStart().startsWith("//") &&
-                            Regex("""\bOnVibrant(Muted)?\b""").containsMatchIn(line)
+                            Regex("""\bOnVibrant\b""").containsMatchIn(line)
                     }
                     .map { (i, line) -> "${file.name}:${i + 1} ${line.trim()}" }
             }
             .toList()
         assertTrue(
-            "画面から onVibrant を直接使っている。背景を持つ共通部品（GradientHeader 等）へ\n" +
+            "画面から onVibrant を直接使っている。背景を持つ共通部品（IconPill 等）へ\n" +
                 "寄せるか、その部品を新設すること:\n" + offenders.joinToString("\n"),
             offenders.isEmpty()
         )
@@ -64,7 +63,7 @@ class VibrantTextUsageTest {
         // 塗り・枠線・トラックは非文字（3:1）で基準が違うため対象外にする。
         // ただし「文字トークンを塗りへ流用する」こと自体は別の既知課題として扱う。
         val fillProperty = Regex("""(?i)(track|border|container|indicator|scrim|background)Color\s*=""")
-        val textTokens = Regex("""\b(OnSurface|OnVibrant|OnVibrantMuted|OnSurfaceMuted|OnSurfaceSubtle|OnSurfaceFaint|AccentText|ErrorText)\.copy\(alpha""")
+        val textTokens = Regex("""\b(OnSurface|OnVibrant|OnSurfaceMuted|OnSurfaceSubtle|OnSurfaceFaint|AccentText|ErrorText)\.copy\(alpha""")
         val offenders = File("src/main/java/com/example/newproject/ui").walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file ->

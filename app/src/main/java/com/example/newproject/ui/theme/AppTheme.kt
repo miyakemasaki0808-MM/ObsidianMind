@@ -175,7 +175,6 @@ internal class AppColorScheme(
     val onSurfaceFaint: Color,
     val onSurfaceMetaBlue: Color,
     val onVibrant: Color,
-    val onVibrantMuted: Color,
     // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。関連ノートの見出しと同じ値だが別の役割で、
     // 片方を動かしたときにもう片方が付いて動かないよう別に持つ（→ docs/dev/features/note_typesetting.md §5.2）。
     val readingAccent: Color,
@@ -220,11 +219,11 @@ internal class AppColorScheme(
     val accentTint: Color,
     // 白い字を載せる面（全画面の浮かぶボタンと名前の札）。下地で字の読みやすさが動かないよう不透明にする。
     val accentGlass: Color,
-    // 下部ナビ／レール
-    val navBar: Color,
-    val navIndicator: Color,
-    // 選んでいるタブの印（navIndicator）の上の記号。白は印の水色の上で 2.07 しか無い。
-    val onNavIndicator: Color,
+    // 浮かぶタブバー・レール・縮んだ題名の帯の半透明の面と、その縁・境の細い線。
+    // **不透明度は 0.9 を割らない** — 後ろに暗いコードの窓が来ても、上の字が 4.5:1 を保つ。
+    val barGlass: Color,
+    val barGlassRim: Color,
+    val barHairline: Color,
     // グラデーション見出し。ライトは白のヘイズ＋濃色の文字、ダークは何も敷かず白文字。
     // 明暗で**反転する**ので、面と文字を必ず3つ揃いで持つ。
     val gradientHeaderScrim: Color,

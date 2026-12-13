@@ -425,12 +425,6 @@ class AppColorContrastTest {
 
     /**
      * グラデーション直上の文字は、**全ての停止色**の上で読めなければならない。
-     *
-     * 以前のこのテストは「最も明るい停止色との比で見る（ライトはAqua）」とコメントしながら、
-     * 実際には `Indigo` を渡していた。Indigo はライトで**最も暗い**停止色なので、
-     * 白文字にとって最も有利な条件だけを測っていたことになる。
-     * `onVibrantMuted` に至っては、停止色ですらない `LogoNavy` と比べていた。
-     *
      * どの停止色が最悪かは色を変えれば入れ替わるので、代表を選ばずに総当たりする。
      */
     @Test
@@ -439,7 +433,6 @@ class AppColorContrastTest {
         c.gradients().forEach { (gradient, stops) ->
             stops.forEach { stop ->
                 assertAtLeast(4.5, contrast(c.onVibrant, stop), "ダーク onVibrant（$gradient $stop 上）")
-                assertAtLeast(4.5, contrast(c.onVibrantMuted, stop), "ダーク onVibrantMuted（$gradient $stop 上）")
             }
         }
     }
@@ -524,29 +517,19 @@ class AppColorContrastTest {
     }
 
     /**
-     * 見出しは、面を敷いた**実効的な背景**で基準を満たす。
+     * 冊子の見出しは、面を敷いた**実効的な背景**で基準を満たす（ほかの画面の見出しは地に直に置く）。
      *
      * ライトは白のヘイズで停止色を持ち上げ、そこへ濃い文字を置く。
      * ダークは何も敷かないので実効背景＝停止色そのもの（白文字が元から通る）。
      * **明暗で面と文字が反転するため、どちらも同じ式で測れる形にしてある。**
      */
     @Test
-    fun `見出しは実効的な背景で基準を満たす`() {
+    fun `冊子の見出しは実効的な背景で基準を満たす`() {
         schemes.forEach { (name, c) ->
-            c.gradients().forEach { (gradient, stops) ->
-                stops.forEach { stop ->
-                    val effective = blend(c.gradientHeaderScrim, stop, c.gradientHeaderScrim.alpha)
-                    assertAtLeast(
-                        4.5,
-                        contrast(c.onGradientHeaderTitle, effective),
-                        "$name 見出しタイトル（$gradient $stop ＋面）"
-                    )
-                    assertAtLeast(
-                        4.5,
-                        contrast(c.onGradientHeaderSubtitle, effective),
-                        "$name 見出し副題（$gradient $stop ＋面）"
-                    )
-                }
+            c.readingGradientStops.forEach { stop ->
+                val effective = blend(c.gradientHeaderScrim, stop, c.gradientHeaderScrim.alpha)
+                assertAtLeast(4.5, contrast(c.onGradientHeaderTitle, effective), "$name 見出しタイトル（$stop ＋面）")
+                assertAtLeast(4.5, contrast(c.onGradientHeaderSubtitle, effective), "$name 見出し副題（$stop ＋面）")
             }
         }
     }
@@ -569,7 +552,7 @@ class AppColorContrastTest {
         )
         // ダーク: 何も敷かず、白い文字
         assertEquals("ダークの見出しは面を敷かないこと", 0f, DarkAppColors.gradientHeaderScrim.alpha, 0.001f)
-        DarkAppColors.gradients().values.flatten().forEach { stop ->
+        DarkAppColors.readingGradientStops.forEach { stop ->
             assertTrue(
                 "ダークの見出し文字は停止色より明るいこと",
                 relativeLuminance(DarkAppColors.onGradientHeaderTitle) > relativeLuminance(stop)
@@ -588,12 +571,23 @@ class AppColorContrastTest {
         schemes.forEach { (name, c) ->
             // 全画面FAB・Vigilithのラベル（accentGlass を直接背景に敷く）
             assertAtLeast(4.5, contrast(c.onVibrant, c.accentGlass), "$name onVibrant（accentGlass 上）")
-            // 下部ナビ／レール
-            assertAtLeast(4.5, contrast(c.onVibrant, c.navBar), "$name onVibrant（navBar 上）")
-            assertAtLeast(4.5, contrast(c.onVibrantMuted, c.navBar), "$name onVibrantMuted（navBar 上・未選択）")
         }
         // 起動アニメの専用面。テーマに追従しない固定値。
         assertAtLeast(4.5, contrast(LightAppColors.onVibrant, VigilithSlate), "onVibrant（VigilithSlate 上）")
+    }
+
+    /** 半透明の帯は、後ろを何が通ってもタブの字が読める。後ろに来うるいちばん暗い面（コードの窓）といちばん明るい面まで見る。 */
+    @Test
+    fun `浮かぶタブバーとレールの字は後ろに何が来ても読める`() {
+        schemes.forEach { (name, c) ->
+            val behind = c.gradients().values.flatten() + c.panel + c.codeWindow + NotePaperTone.entries.map { c.notePaper.color(it) }
+            behind.forEach { under ->
+                val bar = blend(c.barGlass, under, c.barGlass.alpha)
+                assertAtLeast(4.5, contrast(c.accentText, bar), "$name 選んだタブ（$under の上）")
+                assertAtLeast(4.5, contrast(c.onSurfaceMuted, bar), "$name ほかのタブ（$under の上）")
+            }
+            assertAtLeast(3.0, contrast(c.accentText, c.accentTint), "$name レールの選んだ記号")
+        }
     }
 
     // -- 面どうしの分離 -------------------------------------------------------

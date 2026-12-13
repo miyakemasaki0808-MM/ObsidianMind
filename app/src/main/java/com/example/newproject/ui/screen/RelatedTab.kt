@@ -1,22 +1,17 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -30,9 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.NoteLoadId
+import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.relatedReasonLabel
-import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.RelatedNotesState
 import com.example.newproject.model.RelatedNote
@@ -46,7 +40,6 @@ import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.PanelDividerStrong
 import com.example.newproject.ui.theme.RelatedHeading
-import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.PanelDivider
@@ -65,43 +58,31 @@ fun RelatedTab(
     /** バックナンバーの行を、今のノートとしてリンクのある節の見出しから開く（→ features/backlinks.md §3）。 */
     onOpenBacklink: (BacklinkRow) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppGradient)
-            .safeDrawingPadding()
-            .screenContentPadding()
-    ) {
-        GradientHeader(
-            title = "Connect",
-            subtitle = "いま読んでいるノートと、つながる思考。"
-        )
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            if (uiState.relatedNotesState is RelatedNotesState.Idle) {
-                Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        text = "ノートを開くと、リンクとAIの関連がここに集まります。",
-                        color = OnSurfaceFaint,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            } else {
-                RelatedNotesPanel(
-                    state = uiState.relatedNotesState,
-                    onNoteClick = onOpenNote
+    ScrollingTabScreen(title = "Connect", subtitle = "いま読んでいるノートと、つながる思考。") {
+        if (uiState.relatedNotesState is RelatedNotesState.Idle) {
+            Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
+                Text(
+                    text = "ノートを開くと、リンクとAIの関連がここに集まります。",
+                    color = OnSurfaceFaint,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
-            // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
-            uiState.rebuttalSentence?.let { sentence ->
-                Spacer(modifier = Modifier.height(12.dp))
-                RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote)
-            }
-            val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
-            if (backlinks != BacklinksSection.Hidden) {
-                Spacer(modifier = Modifier.height(12.dp))
-                BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
-            }
+        } else {
+            RelatedNotesPanel(
+                state = uiState.relatedNotesState,
+                onNoteClick = onOpenNote
+            )
+        }
+        // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
+        uiState.rebuttalSentence?.let { sentence ->
+            Spacer(modifier = Modifier.height(12.dp))
+            RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote)
+        }
+        val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
+        if (backlinks != BacklinksSection.Hidden) {
+            Spacer(modifier = Modifier.height(12.dp))
+            BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
         }
     }
 }

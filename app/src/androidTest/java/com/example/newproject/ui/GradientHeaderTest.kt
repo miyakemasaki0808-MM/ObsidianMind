@@ -1,6 +1,5 @@
 package com.example.newproject.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -10,15 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -29,7 +23,6 @@ import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.theme.AppTheme
-import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,33 +30,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.example.newproject.ui.icon.AppIcons
 
-/**
- * 見出しの霞が、画面の余白のどちらへ広がるか。
- *
- * 黒の上へ置き、左右の余白の中の色で霞の有無を見る（ライトの霞は白を薄く重ねるので、霞の下だけ黒が持ち上がる）。
- * 左右2列の左の列では右が画面の端ではなく列の間の溝なので、霞を右へ広げない（→ features/rediscover.md 判断6）。
- */
+/** 見出しの題名の行の組み方。 */
 @RunWith(AndroidJUnit4::class)
 class GradientHeaderTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    fun 既定では霞は左右の余白まで広がる() {
-        val (start, end) = paddingColors(bleedEnd = true)
-
-        assertTrue("左の余白に霞が無い: $start", start.red > DARK)
-        assertTrue("右の余白に霞が無い: $end", end.red > DARK)
-    }
-
-    @Test
-    fun 右へ広げないと霞は右の余白へ出ない() {
-        val (start, end) = paddingColors(bleedEnd = false)
-
-        assertTrue("左の余白に霞が無い: $start", start.red > DARK)
-        assertTrue("右の余白へ霞がはみ出している: $end", end.red <= DARK)
-    }
 
     /**
      * **題名とボタンが1行に収まらないときだけ、ボタンを題名の下の行の右へ回す。** 題名は文字を縮めず、1行で置く
@@ -81,7 +53,6 @@ class GradientHeaderTest {
                     Box(modifier = Modifier.requiredSize(width = columnWidth, height = 400.dp).screenContentPadding()) {
                         GradientHeader(
                             title = REDISCOVER,
-                            bleedEnd = false,
                             trailing = {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     IconPill(icon = AppIcons.Summary, contentDescription = FIRST_PILL) {}
@@ -114,7 +85,7 @@ class GradientHeaderTest {
             assertEquals("広い枠で題名が1行に収まらない（倍率 $scale）", 1, layout.lineCount)
             val titleDp = (layout.getLineRight(0) - layout.getLineLeft(0)) / density
             val pillsDp = (bounds(LAST_PILL).right - bounds(FIRST_PILL).left) / density
-            // 題名の行の幅は、枠から左右の余白（20dp ずつ）を引いた幅（左へ広げた霞の分は内側の余白で戻す）。
+            // 題名の行の幅は、枠から左右の余白（20dp ずつ）を引いた幅。ボタンは押せる範囲の縁で測るので、外へ寄せた分だけ広めに要る。
             val fitting = (titleDp + TITLE_GAP + pillsDp + 2 * SCREEN_PADDING + 1f).dp
 
             show(fitting)
@@ -127,32 +98,7 @@ class GradientHeaderTest {
         }
     }
 
-    /** 題名の高さで、左右の余白の中ほどの色。 */
-    private fun paddingColors(bleedEnd: Boolean): Pair<Color, Color> {
-        composeRule.setContent {
-            AppTheme(darkTheme = false) {
-                Box(
-                    modifier = Modifier
-                        .requiredSize(width = 360.dp, height = 200.dp)
-                        .background(Color.Black)
-                        .testTag(FRAME)
-                        .screenContentPadding()
-                ) {
-                    GradientHeader(title = TITLE, bleedEnd = bleedEnd)
-                }
-            }
-        }
-        val frame = composeRule.onNodeWithTag(FRAME).fetchSemanticsNode().boundsInRoot
-        val title = composeRule.onNodeWithText(TITLE).fetchSemanticsNode().boundsInRoot
-        val image = composeRule.onNodeWithTag(FRAME).captureToImage().toPixelMap()
-        val inset = with(composeRule.density) { 10.dp.toPx() }.roundToInt()
-        val y = (title.center.y - frame.top).roundToInt()
-        return image[inset, y] to image[image.width - 1 - inset, y]
-    }
-
     private companion object {
-        const val FRAME = "見出しの枠"
-        const val TITLE = "題名"
         const val REDISCOVER = "Rediscover"
         const val FIRST_PILL = "要約"
         const val LAST_PILL = "全画面表示"
@@ -160,7 +106,5 @@ class GradientHeaderTest {
         /** 題名とボタンの間（[GradientHeader] の題名の行の間隔）と、画面の左右の余白。 */
         const val TITLE_GAP = 12f
         const val SCREEN_PADDING = 20f
-        /** 黒とみなす上限。ライトの霞（白の α=0.35）を重ねた黒はこれより十分明るい。 */
-        const val DARK = 0.1f
     }
 }

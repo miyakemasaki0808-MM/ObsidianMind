@@ -1,5 +1,6 @@
 package com.example.newproject.ui.theme
 
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,10 @@ import androidx.compose.ui.unit.dp
  * 現在の利用者はノート本文パネル（通常表示・全画面で共用）。
  */
 internal val ReadingSurfaceShape: Shape = RoundedCornerShape(16.dp)
+
+/** 窓の下端まで続く読む面。上の角は [ReadingSurfaceShape] と同じで、下は窓の縁で切れるので角を付けない。 */
+internal val ReadingSurfaceOpenEndShape: Shape =
+    (ReadingSurfaceShape as RoundedCornerShape).copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
 
 /**
  * **眺める面。** 1枚で完結し、めくって次へ渡る面。

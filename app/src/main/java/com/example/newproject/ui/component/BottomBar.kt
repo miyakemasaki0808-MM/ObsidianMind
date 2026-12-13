@@ -1,0 +1,188 @@
+package com.example.newproject.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.BarGlass
+import com.example.newproject.ui.theme.BarGlassRim
+import com.example.newproject.ui.theme.OnSurfaceMuted
+
+/**
+ * 浮かぶタブバーが窓の下端を覆う高さ（px、システムバーの分を含む）。外殻が測るたびに書き、退かせている間は0。
+ * 画面は窓の下端まで組み、末尾の余白をこの高さから取る（→ docs/dev/system/theme_and_ui_refactor.md 判断8）。
+ */
+@Stable
+internal class BottomBarCover : WindowInsets {
+    /** バーの高さ。**退かせている間も持つ** — 並べ方を決める高さがバーの出入りで変わると、シートを出しただけで画面が組み替わる。 */
+    var barHeight by mutableIntStateOf(0)
+    var shown by mutableStateOf(false)
+    val height: Int get() = if (shown) barHeight else 0
+
+    /** 退かせている間もバーの分を除く範囲。並べ方を決める領域を測るのに使う。 */
+    val reserved: WindowInsets = object : WindowInsets {
+        override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+        override fun getTop(density: Density) = 0
+        override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+        override fun getBottom(density: Density) = barHeight
+    }
+
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getTop(density: Density) = 0
+    override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getBottom(density: Density) = height
+}
+
+/** 下のタブバーを使う窓の [BottomBarCover]。レールを使う窓と外殻の外では null。 */
+internal val LocalBottomBarCover = compositionLocalOf<BottomBarCover?> { null }
+
+/** 画面の中身が避ける範囲。システムバー・切り欠き・キーボードに、浮かぶタブバーを足したもの。 */
+@Composable
+internal fun contentInsets(): WindowInsets = LocalBottomBarCover.current?.let { WindowInsets.safeDrawing.union(it) } ?: WindowInsets.safeDrawing
+
+/** 浮かぶタブバーの1つのタブ。 */
+internal class BottomBarTab(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
+
+/**
+ * 下に浮かぶタブバー。左右と下に隙間を空けた半透明の帯で、選んでいるタブはアクセントの字と塗りの絵だけで示す。
+ * 帯の外（左右と下の隙間）は指を受けず、後ろの画面へ通す。
+ */
+@Composable
+internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            // 下のシステムバーの上に置く。システムバーの無い窓でも、窓の縁から離す。
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).union(WindowInsets.navigationBars).union(WindowInsets(bottom = 10.dp)))
+            .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.widthIn(max = 480.dp)) {
+            // 影は帯の外にだけ描く。半透明の帯の下にも影が描かれると、帯の内側が黒ずむ。
+            Box(modifier = Modifier.matchParentSize().clipOutCapsule().shadow(elevation = 12.dp, shape = CircleShape, ambientColor = BarShadow, spotColor = BarShadow))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(BarGlass, CircleShape)
+                    .border(1.dp, BarGlassRim, CircleShape)
+                    // タブとタブの間に落ちた指を、後ろの画面へ渡さない。
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .selectableGroup()
+            ) {
+                tabs.forEach { tab -> BottomBarItem(tab, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBarItem(tab: BottomBarTab, modifier: Modifier) {
+    val tint = if (tab.selected) AccentText else OnSurfaceMuted
+    // 5つを1行に並べるので、字はある大きさで止める。名前は読み上げと絵でも伝わる。
+    val labelSize = with(LocalDensity.current) { minOf(11.sp.toPx(), 14.dp.toPx()).toSp() }
+    Column(
+        modifier = modifier
+            .clip(CircleShape)
+            .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
+            .heightIn(min = 50.dp)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(
+            text = tab.label,
+            color = tint,
+            fontSize = labelSize,
+            lineHeight = labelSize * 1.2f,
+            fontWeight = if (tab.selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+private val BarShadow = Color.Black.copy(alpha = 0.35f)
+
+private fun Modifier.clipOutCapsule(): Modifier = drawWithContent {
+    val capsule = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.height / 2))) }
+    clipPath(capsule, ClipOp.Difference) { this@drawWithContent.drawContent() }
+}
+
+/**
+ * 浮かぶタブバーの後ろで中身を溶かす。溶かさないと、帯の下と左右の隙間から字の切れ端が覗く。
+ * 中身の透明度を落とすので、どの地の上でも地の色へ溶ける。**画面の端まで広げた器に付ける** — 狭い器だと、面の影が器の縁で切れる。
+ */
+internal fun Modifier.fadeBehindBottomBar(cover: BottomBarCover): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (cover.height > 0) {
+            val top = size.height - cover.height - BAR_FADE_LEAD.toPx()
+            drawRect(
+                brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = top, endY = size.height - cover.height / 2f),
+                topLeft = Offset(0f, top),
+                size = Size(size.width, size.height - top),
+                blendMode = BlendMode.DstIn
+            )
+        }
+    }
+
+/** 帯の上で溶け始める位置。 */
+private val BAR_FADE_LEAD = 12.dp

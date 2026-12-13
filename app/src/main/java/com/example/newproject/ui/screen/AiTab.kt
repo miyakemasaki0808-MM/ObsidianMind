@@ -1,17 +1,14 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -40,9 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.component.AiStatusNoticeRow
-import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.component.accentButtonColors
-import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
@@ -54,7 +50,6 @@ import com.example.newproject.model.state.SummaryState
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
-import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
@@ -89,19 +84,7 @@ fun AiTab(
     // 結晶の一覧は Vault 単位。読込済みなら何もしない。
     LaunchedEffect(Unit) { onLoadCrystals() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppGradient)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .screenContentPadding()
-    ) {
-        GradientHeader(
-            title = "Reflect",
-            subtitle = "AIと一緒に、ノートを深く読み直す。"
-        )
-
+    ScrollingTabScreen(title = "Reflect", subtitle = "AIと一緒に、ノートを深く読み直す。") {
         val recoveryVisible = uiState.distillState is DistillState.RecoveryRequired
         if (recoveryVisible) {
             DistillPanel(
@@ -141,7 +124,7 @@ fun AiTab(
                     modifier = Modifier.padding(16.dp)
                 )
             }
-            return@Column
+            return@ScrollingTabScreen
         }
 
         SummaryPanel(summaryState = uiState.summaryState)

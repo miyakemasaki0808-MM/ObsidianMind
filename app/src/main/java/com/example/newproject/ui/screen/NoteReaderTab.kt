@@ -1,6 +1,12 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import com.example.newproject.ui.component.LocalBottomBarCover
+import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
 import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.contentInsets
 import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.theme.PanelChip
@@ -407,18 +413,13 @@ internal fun NoteReaderTab(
 
     // 並べ方ごとに置き場所だけを変える。**中身は1か所で組み立てる**（2列と縦積みと机の画面の帯で食い違わせない）。
     // afterAction はどのボタンを押した後にも呼ぶ。机の画面の帯は、押したら帯をしまう。
-    // place は置き場所。机の画面の帯の中では見出しの霞の下のフェードを描かない（→ DeskBar）。
-    // 左右2列の左の列では、霞を右の溝へ広げない（右は画面の端ではなく列の間）。
     val controls: @Composable ColumnScope.(
         memoToggle: MarginToggle,
         onSummaryEntry: () -> Unit,
-        place: ControlsPlace,
         afterAction: () -> Unit
-    ) -> Unit = { memoToggle, onSummaryEntry, place, afterAction ->
+    ) -> Unit = { memoToggle, onSummaryEntry, afterAction ->
         // 未選択時はVault案内、通常時はコンセプト文を出す。
         GradientHeader(
-            fade = place != ControlsPlace.DeskBar,
-            bleedEnd = place != ControlsPlace.SideColumn,
             title = "Rediscover",
             subtitle = if (!uiState.vaultSelected) "Vaultフォルダが未選択です"
             else "過去のノートから、思考をひとつ。",
@@ -427,7 +428,7 @@ internal fun NoteReaderTab(
             // （→ features/reflect_margin_memo.md 判断7）。ペインを出せる窓では、✎ がペインの開閉を兼ねる。
             trailing = if (hasNote) {
                 {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row {
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。
                         IconPill(
@@ -489,10 +490,11 @@ internal fun NoteReaderTab(
     }
     // 最初の1枚を引く前の場（→ features/note_typesetting.md §5.7）。**本文の紙と同じ位置・大きさのプレートを伸ばして置く** —
     // 1枚目を引いたとき、紙面が動かずに中身だけが入れ替わる。案内の文は [emptyPlaceText] の1か所から読む。
-    val emptyNote: @Composable (Modifier) -> Unit = { modifier ->
+    val emptyNote: @Composable (Modifier, openEnd: Boolean) -> Unit = { modifier, openEnd ->
         EmptyPlacePanel(
             text = emptyPlaceText(uiState.noteState, uiState.vaultSelected),
-            modifier = modifier.padding(top = 20.dp)
+            modifier = modifier.padding(top = 20.dp),
+            openEnd = openEnd
         )
     }
     // 「前回のあなた」カード。NoteContentPanel の外側に置くので全画面には出ない
@@ -539,7 +541,7 @@ internal fun NoteReaderTab(
     var deskMainBounds by remember { mutableStateOf<Rect?>(null) }
     var deskSupportingBounds by remember { mutableStateOf<Rect?>(null) }
     var deskPaneBounds by remember { mutableStateOf<Rect?>(null) }
-    val notePanel: @Composable (Modifier, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, headingMark, onLink, onQuote, quoteOffers ->
+    val notePanel: @Composable (Modifier, openEnd: Boolean, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, openEnd, headingMark, onLink, onQuote, quoteOffers ->
         NoteContentPanel(
             uiState = uiState,
             modifier = modifier
@@ -558,6 +560,7 @@ internal fun NoteReaderTab(
             onQuote = onQuote,
             quoteOffers = quoteOffers,
             endSpace = bodyPosition.endSpace,
+            openEnd = openEnd,
             // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
             tags = sectionModel?.tags.orEmpty(),
             formParts = sectionModel?.formParts.orEmpty()
@@ -567,6 +570,11 @@ internal fun NoteReaderTab(
     // 見開きに入れるかの、本文の側の入力（巨大なブロックが無いか → spreadAllowed）。解析結果から1回だけ数える。
     val spreadBlockChars = remember(sectionModel) { sectionModel?.let { maxBlockChars(it.blocks) } }
 
+    // 下に浮かぶタブバーのある窓では、画面を窓の下端まで組み、本文の紙をバーの後ろまで続ける（→ system/theme_and_ui_refactor.md 判断8）。
+    // レールの窓は今までどおり下の余白で終える。
+    val bottomCover = LocalBottomBarCover.current
+    val openEnd = bottomCover != null
+    val outerInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -574,18 +582,27 @@ internal fun NoteReaderTab(
             .reportDeskBackdrop(deskBackdrop)
             .background(ReadingGround)
             // **並べ方はキーボードを含めない大きさで決める**（→ readerLayoutFor）。キーボードの分は内側で避ける。
-            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
-            .screenContentPadding()
+            .windowInsetsPadding(if (openEnd) outerInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top) else outerInsets)
+            // 下の余白は並べ方ごとに内側で取る（→ clearBottom）。シートの器は中身を自分の枠で切るので、外で取ると紙の影が切れる。
+            .screenContentPadding(bottom = 0.dp)
             .onGloballyPositioned { coordinates ->
                 regionStartDp = with(density) { coordinates.positionInWindow().x.toDp().value }
                 regionTopDp = with(density) { coordinates.positionInWindow().y.toDp().value }
             }
     ) {
         val sideColumnWidth = sideColumnWidthDp(maxWidth.value).dp
+        // 並べ方を決める高さ。外殻が測る本文領域（→ ReaderRegion）と同じく、タブバーとシステムバーと下の余白を除く。
+        val coveredBottom = if (bottomCover == null) 0.dp else with(density) { bottomCover.reserved.union(outerInsets).getBottom(this).toDp() }
+        val regionHeight = maxHeight - coveredBottom - SCREEN_BOTTOM_PADDING
+        // 窓の下端まで続けない中身が、下に空ける余白。
+        val clearBottom = Modifier
+            .then(if (openEnd) Modifier.windowInsetsPadding(contentInsets().only(WindowInsetsSides.Bottom)) else Modifier)
+            .padding(bottom = SCREEN_BOTTOM_PADDING)
+        val paperBottom = if (openEnd) Modifier else clearBottom
         val sharedWindow = readerWindow?.takeIf { it.known }
         val canShowPane = sharedWindow?.canShowPane ?: canShowMarginPane(
             widthDp = maxWidth.value,
-            heightDp = maxHeight.value,
+            heightDp = regionHeight.value,
             expandedWidth = expandedWidth,
             fold = foldInfo.fold,
             regionStartDp = regionStartDp ?: 0f
@@ -593,7 +610,7 @@ internal fun NoteReaderTab(
         val spreadFit = spreadFitFor(spreadSelected, hasNote, spreadBlockChars, density.fontScale)
         val layout = readerLayoutFor(
             widthDp = maxWidth.value,
-            heightDp = maxHeight.value,
+            heightDp = regionHeight.value,
             // ノートが無いときはペインに置くものが無い。読み込み中は枠を保ち、ノートを引くたびに並びを揺らさない。
             paneOpen = marginPaneOpen && (hasNote || isLoading),
             expandedWidth = expandedWidth,
@@ -603,7 +620,7 @@ internal fun NoteReaderTab(
         )
         // 見開きを選んでいるのに、本文の側の条件を欠いて縦の流しにしたとき、その理由（→ features/note_spread.md §5「見開きにできないノート」）。
         val spreadRefusal = if (layout == ReaderLayout.Stacked) {
-            spreadRefusalFor(maxWidth.value, maxHeight.value, foldInfo.fold, regionStartDp ?: 0f, spreadFit)
+            spreadRefusalFor(maxWidth.value, regionHeight.value, foldInfo.fold, regionStartDp ?: 0f, spreadFit)
         } else {
             null
         }
@@ -934,11 +951,11 @@ internal fun NoteReaderTab(
             ) {
                 Box(modifier = Modifier.fillMaxSize().screenHorizontalPadding()) {
                     when (layout) {
-                        ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize()) {
-                            if (!hideControls) controls(memoToggle, openSummary, ControlsPlace.Top) {}
+                        ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
+                            if (!hideControls) controls(memoToggle, openSummary) {}
                             if (spreadRefusal != null) SpreadRefusalLine(spreadRefusal)
                             if (!hasNote) {
-                                emptyNote(Modifier.weight(1f))
+                                emptyNote(Modifier.weight(1f), openEnd)
                             } else {
                                 if (!hideControls) traceCard(Modifier.padding(top = 20.dp), openMemosFromCard, openBesideFromCard)
                                 notePanel(
@@ -951,6 +968,7 @@ internal fun NoteReaderTab(
                                                 else -> 20.dp
                                             }
                                         ),
+                                    openEnd,
                                     headingMark,
                                     openLink,
                                     quoteFromBody,
@@ -965,22 +983,23 @@ internal fun NoteReaderTab(
                                     .width(sideColumnWidth)
                                     .fillMaxHeight()
                                     .verticalScroll(rememberScrollState())
+                                    .then(clearBottom)
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.SideColumn) {}
+                                controls(memoToggle, openSummary) {}
                                 traceCard(Modifier.padding(top = 16.dp), openMemosFromCard, openBesideFromCard)
                             }
                             Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight().then(paperBottom)) {
                                 if (!hasNote) {
-                                    emptyNote(Modifier.weight(1f))
+                                    emptyNote(Modifier.weight(1f), openEnd)
                                 } else {
-                                    notePanel(Modifier.weight(1f), headingMark, openLink, quoteFromBody, null)
+                                    notePanel(Modifier.weight(1f), openEnd, headingMark, openLink, quoteFromBody, null)
                                 }
                             }
                         }
                         // 本文の見開き（→ features/note_spread.md）。本文を左右2ページに組み、横に払ってめくる。
                         // 操作は机と同じく、右ページの上のつまみで呼ぶ帯に入れる（→ 同 §8 判断3）。
-                        is ReaderLayout.Spread -> Box(modifier = Modifier.fillMaxSize()) {
+                        is ReaderLayout.Spread -> Box(modifier = Modifier.fillMaxSize().then(clearBottom)) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 DeskGripStrip(
                                     loading = isLoading,
@@ -1019,14 +1038,14 @@ internal fun NoteReaderTab(
                                 start = layout.gripStartDp.dp,
                                 width = layout.pageWidthDp.dp
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.DeskBar) { deskBarShown = false }
+                                controls(memoToggle, openSummary) { deskBarShown = false }
                             }
                         }
                         // 机の画面（→ features/margin_pane.md §5.1）。本文とペインを**同じ大きさ**で並べ、見出しと操作の行は出さない。
                         // 上に同じ高さの余白を両方へ置き（右の余白の上につまみを重ねる）、操作はつまみで呼ぶ帯に入れる。帯の出し入れで大きさは変えない。
                         // **溝に折り目が入る**ので、文字と操作が折り目に重ならない。横に払うと片側を1画面にする（→ DeskFaces）。
                         // 札の層は面の上に重ねる兄弟 — 札から始まった指は、面の中の横の払いと本文のスクロールに届かない（→ QuoteChipLayer）。
-                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize()) {
+                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize().then(clearBottom)) {
                             DeskFaces(
                                 spread = deskSpread,
                                 mainWidth = layout.bodyWidthDp.dp,
@@ -1044,12 +1063,12 @@ internal fun NoteReaderTab(
                                         Column(modifier = Modifier.fillMaxSize()) {
                                             Spacer(modifier = Modifier.height(DeskStripHeight))
                                             if (!hasNote) {
-                                                emptyNote(Modifier.weight(1f))
+                                                emptyNote(Modifier.weight(1f), false)
                                             } else {
                                                 // 再会カードは引いた直後だけ出る。閉じるまで左右の大きさが少しずれるのは受け入れる（一時的なため）。
                                                 val cardShown = !hideControls && visibleTraceCard != null
                                                 if (cardShown) traceCard(Modifier, openMemosFromCard, openBesideFromCard)
-                                                notePanel(Modifier.weight(1f).padding(top = if (cardShown) 8.dp else 0.dp), headingMark, openLink, quoteFromBody, quoteOffers)
+                                                notePanel(Modifier.weight(1f).padding(top = if (cardShown) 8.dp else 0.dp), false, headingMark, openLink, quoteFromBody, quoteOffers)
                                             }
                                         }
                                     }
@@ -1168,7 +1187,7 @@ internal fun NoteReaderTab(
                                 start = gripStart,
                                 width = gripWidth
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.DeskBar) { deskBarShown = false }
+                                controls(memoToggle, openSummary) { deskBarShown = false }
                             }
                         }
                     }
@@ -1302,6 +1321,9 @@ private fun MarginPanePanel(modifier: Modifier, content: @Composable () -> Unit)
     }
 }
 
+/** 見出しの下の操作のボタンの形。 */
+private val ActionButtonShape = RoundedCornerShape(14.dp)
+
 /**
  * ノート画面の操作ボタン。
  *
@@ -1320,7 +1342,7 @@ private fun NoteActionButtons(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Vault切替はオプションへ移動。初回セットアップ時だけここにも出す。
         if (!vaultSelected) {
@@ -1328,7 +1350,7 @@ private fun NoteActionButtons(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = accentButtonColors(),
-                shape = RoundedCornerShape(24.dp)
+                shape = ActionButtonShape
             ) { Text(SELECT_VAULT_LABEL) }
         }
         Button(
@@ -1336,7 +1358,7 @@ private fun NoteActionButtons(
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = tintButtonColors(),
-            shape = RoundedCornerShape(24.dp)
+            shape = ActionButtonShape
         ) {
             Text(DRAW_NOTE_LABEL)
         }
@@ -1346,12 +1368,12 @@ private fun NoteActionButtons(
             onClick = onOpenBooklet,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier
-                .width(64.dp)
+                .width(52.dp)
                 .height(48.dp)
                 .semantics { contentDescription = "冊子をひらく" },
             contentPadding = PaddingValues(0.dp),
             colors = filledButtonColors(Panel, AccentText),
-            shape = RoundedCornerShape(24.dp)
+            shape = ActionButtonShape
         ) {
             Icon(AppIcons.Booklet, contentDescription = null, modifier = Modifier.size(22.dp))
         }
@@ -1386,6 +1408,3 @@ private fun SpreadRefusalLine(refusal: SpreadRefusal) {
         )
     }
 }
-
-/** ノート画面の見出しと操作の置き場所。縦積みの上・左右2列の左の列・机の画面の帯。 */
-private enum class ControlsPlace { Top, SideColumn, DeskBar }

@@ -2,6 +2,7 @@ package com.example.newproject.ui.screen
 
 import com.example.newproject.ui.AppScaffold
 import com.example.newproject.ui.component.IconPill
+import com.example.newproject.ui.component.IconPillLook
 import com.example.newproject.ui.component.NoteContentPanel
 import com.example.newproject.ui.markdown.QuoteSelection
 import com.example.newproject.ui.markdown.EndSpace
@@ -271,9 +272,9 @@ internal fun FullscreenNoteScreen(
                 IconPill(
                     icon = AppIcons.Close,
                     contentDescription = "全画面表示を閉じる",
-                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
-                    // 既定の不透明な下地をそのまま使う。半透明にすると、下のノートパネルが
-                    // 透けて記号のコントラストが下地の明るさで変わる（白の「✕」で 2.5 前後）。
+                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(4.dp),
+                    // 紙の上に浮くので、紙と同じ明るさの面にしない。
+                    look = IconPillLook.Solid
                 ) { leaveWith(onExit) }
             }
         }

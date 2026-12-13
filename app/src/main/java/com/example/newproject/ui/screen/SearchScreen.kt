@@ -1,22 +1,28 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -49,10 +55,11 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.TitleBody
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.ModeToggleChip
-import com.example.newproject.ui.component.bleedScreenPadding
+import com.example.newproject.ui.component.SCREEN_HORIZONTAL_PADDING
+import com.example.newproject.ui.component.TabScreen
 import com.example.newproject.ui.component.accentButtonColors
-import com.example.newproject.ui.component.screenContentPadding
-import com.example.newproject.ui.component.screenHorizontalPadding
+import com.example.newproject.ui.component.contentInsets
+import com.example.newproject.ui.component.titlePassed
 import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.titleBodyFor
 import com.example.newproject.ui.titleMatchLocation
@@ -68,7 +75,6 @@ import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.PanelDividerStrong
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.AccentTint
@@ -99,125 +105,125 @@ fun SearchTab(
     val focusManager = LocalFocusManager.current
     val isLoading = uiState.searchState is SearchState.Loading
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppGradient)
-            .safeDrawingPadding()
-            .screenContentPadding()
-            // リストは自分の枠で中身を切るので、見出しの霞が画面の端へ届くよう枠を広げ、各行で余白へ戻す。
-            .bleedScreenPadding()
-    ) {
-        item(key = "header") {
-            GradientHeader(
-                title = "Explore",
-                subtitle = "タイトルで探すか、ことばで手繰る。",
-                modifier = Modifier.exploreRowPadding()
-            )
-        }
-        item(key = "mode") {
-            Row(
-                modifier = Modifier
-                    .exploreRowPadding()
-                    .fillMaxWidth()
-                    .padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ModeToggleChip(
-                    label = "タイトル",
-                    selected = mode == ExploreMode.Title,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // AI のモードで打った言葉はまだ照らしていないので、戻ったときに照らす。
-                    if (mode != ExploreMode.Title) onSearchTitle(query.text)
-                    mode = ExploreMode.Title
-                }
-                ModeToggleChip(
-                    label = "AI",
-                    selected = mode == ExploreMode.Ai,
-                    modifier = Modifier.weight(1f)
-                ) { mode = ExploreMode.Ai }
-            }
-        }
-        // モードを替えても入力欄の位置とフォーカスを保つ。範囲のチップは入力欄の下に置く。
-        item(key = "query") {
-            OutlinedTextField(
-                value = query.text,
-                onValueChange = {
-                    query.set(it)
-                    // タイトルは打つたびに Vault 全体を照らす。AI のモードでは結果を出さないので照らさない。
-                    if (mode == ExploreMode.Title) onSearchTitle(it)
-                },
-                modifier = Modifier
-                    .exploreRowPadding()
-                    .fillMaxWidth()
-                    .padding(top = 14.dp),
-                placeholder = {
-                    Text(if (mode == ExploreMode.Title) "タイトルの一部" else "例: 習慣化について書いたやつ")
-                },
-                // 言葉を入れて入力を終えると、カーソルも案内の文字も消える。枠は薄いので、虫眼鏡が欄の目印になる。
-                leadingIcon = {
-                    Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
-                },
-                singleLine = true,
-                // AI の検索は数十秒かかるので、確定キーでは走らせない。ボタンを押したときだけ。
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                shape = RoundedCornerShape(16.dp),
-                // 入力欄も不透明な面を持たせる。透けたままだと入力文字のコントラストが
-                // 背後の停止色で変わり、Aqua帯では白文字が 2.07 まで落ちる。
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Panel,
-                    unfocusedContainerColor = Panel,
-                    focusedTextColor = OnSurface,
-                    unfocusedTextColor = OnSurface,
-                    cursorColor = AccentText,
-                    focusedBorderColor = AccentText,
-                    unfocusedBorderColor = PanelDividerStrong,
-                    focusedPlaceholderColor = OnSurfaceFaint,
-                    unfocusedPlaceholderColor = OnSurfaceFaint
+    val listState = rememberLazyListState()
+    TabScreen(title = "Explore", titlePassed = listState::titlePassed) {
+        LazyColumn(
+            state = listState,
+            // 一覧は画面の端まで広げ、左右の余白は各行で取る（一覧は自分の枠で中身を切る）。
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            contentPadding = contentInsets().only(WindowInsetsSides.Vertical).add(WindowInsets(top = 8.dp, bottom = 12.dp)).asPaddingValues()
+        ) {
+            item(key = "header") {
+                GradientHeader(
+                    title = "Explore",
+                    subtitle = "タイトルで探すか、ことばで手繰る。",
+                    modifier = Modifier.exploreRowPadding()
                 )
-            )
-        }
-        when (mode) {
-            ExploreMode.Title -> titleResults(
-                query = query.text,
-                uiState = uiState,
-                onOpenNote = onOpenNote,
-                onSearchWithAi = {
-                    mode = ExploreMode.Ai
-                    onSearchWholeVault(query.text)
+            }
+            item(key = "mode") {
+                Row(
+                    modifier = Modifier
+                        .exploreRowPadding()
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ModeToggleChip(
+                        label = "タイトル",
+                        selected = mode == ExploreMode.Title,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        // AI のモードで打った言葉はまだ照らしていないので、戻ったときに照らす。
+                        if (mode != ExploreMode.Title) onSearchTitle(query.text)
+                        mode = ExploreMode.Title
+                    }
+                    ModeToggleChip(
+                        label = "AI",
+                        selected = mode == ExploreMode.Ai,
+                        modifier = Modifier.weight(1f)
+                    ) { mode = ExploreMode.Ai }
                 }
-            )
-            ExploreMode.Ai -> {
-                item(key = "scope") { ScopeChips(uiState = uiState, onSelectFolder = onSelectFolder) }
-                item(key = "search") {
-                    Button(
-                        onClick = { onSearch(query.text) },
-                        enabled = query.text.isNotBlank() && !isLoading,
-                        modifier = Modifier
-                            .exploreRowPadding()
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .height(48.dp),
-                        colors = accentButtonColors(),
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text("ことばでさがす") }
-                }
-                item(key = "result") {
-                    SearchResultPanel(
-                        state = uiState.searchState,
-                        onNoteClick = onOpenNote,
-                        modifier = Modifier.exploreRowPadding().padding(top = 16.dp)
+            }
+            // モードを替えても入力欄の位置とフォーカスを保つ。範囲のチップは入力欄の下に置く。
+            item(key = "query") {
+                OutlinedTextField(
+                    value = query.text,
+                    onValueChange = {
+                        query.set(it)
+                        // タイトルは打つたびに Vault 全体を照らす。AI のモードでは結果を出さないので照らさない。
+                        if (mode == ExploreMode.Title) onSearchTitle(it)
+                    },
+                    modifier = Modifier
+                        .exploreRowPadding()
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    placeholder = {
+                        Text(if (mode == ExploreMode.Title) "タイトルの一部" else "例: 習慣化について書いたやつ")
+                    },
+                    // 言葉を入れて入力を終えると、カーソルも案内の文字も消える。枠は薄いので、虫眼鏡が欄の目印になる。
+                    leadingIcon = {
+                        Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
+                    },
+                    singleLine = true,
+                    // AI の検索は数十秒かかるので、確定キーでは走らせない。ボタンを押したときだけ。
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    shape = RoundedCornerShape(16.dp),
+                    // 入力欄も不透明な面を持たせる。透けたままだと入力文字のコントラストが
+                    // 背後の停止色で変わり、Aqua帯では白文字が 2.07 まで落ちる。
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Panel,
+                        unfocusedContainerColor = Panel,
+                        focusedTextColor = OnSurface,
+                        unfocusedTextColor = OnSurface,
+                        cursorColor = AccentText,
+                        focusedBorderColor = AccentText,
+                        unfocusedBorderColor = PanelDividerStrong,
+                        focusedPlaceholderColor = OnSurfaceFaint,
+                        unfocusedPlaceholderColor = OnSurfaceFaint
                     )
+                )
+            }
+            when (mode) {
+                ExploreMode.Title -> titleResults(
+                    query = query.text,
+                    uiState = uiState,
+                    onOpenNote = onOpenNote,
+                    onSearchWithAi = {
+                        mode = ExploreMode.Ai
+                        onSearchWholeVault(query.text)
+                    }
+                )
+                ExploreMode.Ai -> {
+                    item(key = "scope") { ScopeChips(uiState = uiState, onSelectFolder = onSelectFolder) }
+                    item(key = "search") {
+                        Button(
+                            onClick = { onSearch(query.text) },
+                            enabled = query.text.isNotBlank() && !isLoading,
+                            modifier = Modifier
+                                .exploreRowPadding()
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                                .height(48.dp),
+                            colors = accentButtonColors(),
+                            shape = RoundedCornerShape(24.dp)
+                        ) { Text("ことばでさがす") }
+                    }
+                    item(key = "result") {
+                        SearchResultPanel(
+                            state = uiState.searchState,
+                            onNoteClick = onOpenNote,
+                            modifier = Modifier.exploreRowPadding().padding(top = 16.dp)
+                        )
+                    }
+                    historyPanel(uiState.todayHistory, onOpenNote)
                 }
-                historyPanel(uiState.todayHistory, onOpenNote)
             }
         }
     }
 }
 
-private fun Modifier.exploreRowPadding(): Modifier = this.screenHorizontalPadding()
+private fun Modifier.exploreRowPadding(): Modifier = padding(horizontal = SCREEN_HORIZONTAL_PADDING)
 
 /** タイトルのモードの、入力欄より下。 */
 private fun LazyListScope.titleResults(

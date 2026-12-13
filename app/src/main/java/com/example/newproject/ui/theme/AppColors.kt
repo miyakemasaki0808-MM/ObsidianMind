@@ -268,7 +268,6 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     // 一覧の更新日時。青みは残したいので色相228を保ったまま明度だけ下げた。
     onSurfaceMetaBlue = Color(0xFF656C85), // 4.54
     onVibrant = Color.White,
-    onVibrantMuted = Color(0xFFEAF7FF),
     readingAccent = Color(0xFF6054DE),
     // リンクと済んだタスクの字が、紙とその上の枠のどこでも 4.5:1 を保つ色。暗い水色や濃い重ねにすると割る。
     readingSelection = Color(0xFF99FFFF).copy(alpha = 0.34f),
@@ -310,9 +309,10 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
     accentGlass = accent.glass,
-    navBar = Indigo,
-    navIndicator = Aqua,
-    onNavIndicator = LogoNavy,
+    barGlass = Color.White.copy(alpha = 0.92f),
+    // 白い紙の上に重なるので、白い縁では輪郭が消える。
+    barGlassRim = Color(0xFF3C3C43).copy(alpha = 0.10f),
+    barHairline = Color(0xFF3C3C43).copy(alpha = 0.18f),
     // 見出しの背後は**暗くせず、白で霞ませる**。暗幕は帯として重く出てしまうため。
     // 白を薄く重ねると停止色が持ち上がり、そこへ濃い文字を置ける
     // （白文字と違い、濃い側は Indigo 停止色でも余裕がある）。
@@ -356,7 +356,6 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onSurfaceFaint = Color(0xFFA6ADC2),
     onSurfaceMetaBlue = Color(0xFF9AA2BC),
     onVibrant = Color.White,
-    onVibrantMuted = Color(0xFFC6D3E6),
     readingAccent = Color(0xFFA79EFF),
     readingSelection = Indigo.copy(alpha = 0.3f),
     readingPlateRim = Color(0x0FFFFFFF),
@@ -396,9 +395,9 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
     accentGlass = accent.glass,
-    navBar = Color(0xFF232640),
-    navIndicator = Aqua,
-    onNavIndicator = LogoNavy,
+    barGlass = Color(0xFF1A2138).copy(alpha = 0.92f),
+    barGlassRim = Color.White.copy(alpha = 0.16f),
+    barHairline = Color.White.copy(alpha = 0.12f),
     // ダークのグラデーションは明度で沈めてあり、白文字も副題も元から基準を満たす。
     // 霞ませる必要が無いので何も敷かず、文字も白のまま据え置く。
     // 「足りているから置かない」ことは AppColorContrastTest が確かめる。
@@ -457,7 +456,6 @@ internal val OnSurfaceSubtle: Color @Composable @ReadOnlyComposable get() = curr
 internal val OnSurfaceFaint: Color @Composable @ReadOnlyComposable get() = current.onSurfaceFaint
 internal val OnSurfaceMetaBlue: Color @Composable @ReadOnlyComposable get() = current.onSurfaceMetaBlue
 internal val OnVibrant: Color @Composable @ReadOnlyComposable get() = current.onVibrant
-internal val OnVibrantMuted: Color @Composable @ReadOnlyComposable get() = current.onVibrantMuted
 internal val ReadingAccent: Color @Composable @ReadOnlyComposable get() = current.readingAccent
 
 /** 本文で選んだ範囲の色。**選んだアクセントに付いて動かさない** — リンクの字が読める濃さが、色ごとに変わってしまう。 */
@@ -492,9 +490,9 @@ internal val AccentTint: Color @Composable @ReadOnlyComposable get() = current.a
 internal val AccentGlass: Color @Composable @ReadOnlyComposable get() = current.accentGlass
 
 // -- ナビゲーション --
-internal val NavBar: Color @Composable @ReadOnlyComposable get() = current.navBar
-internal val NavIndicator: Color @Composable @ReadOnlyComposable get() = current.navIndicator
-internal val OnNavIndicator: Color @Composable @ReadOnlyComposable get() = current.onNavIndicator
+internal val BarGlass: Color @Composable @ReadOnlyComposable get() = current.barGlass
+internal val BarGlassRim: Color @Composable @ReadOnlyComposable get() = current.barGlassRim
+internal val BarHairline: Color @Composable @ReadOnlyComposable get() = current.barHairline
 
 // -- グラデーション見出し（`GradientHeader` だけが使う） --
 /** 見出しの背後へ薄く敷く面。ライトは白のヘイズ、ダークは透明。 */
