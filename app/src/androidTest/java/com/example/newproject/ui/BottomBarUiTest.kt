@@ -17,7 +17,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -109,10 +108,11 @@ class BottomBarUiTest {
     fun 幅が狭く文字が大きくても_どのタブ名も欠けない() {
         var width by mutableStateOf(360.dp)
         var fontScale by mutableStateOf(1f)
+        var density by mutableStateOf(3f)
         val labels = AppDestination.entries.map { it.label }
         composeRule.setContent {
             AppTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                     Box(modifier = Modifier.requiredSize(width = width, height = 120.dp)) {
                         FloatingBottomBar(labels.map { BottomBarTab(it, AppIcons.Search, selected = true) {} })
                     }
@@ -120,9 +120,10 @@ class BottomBarUiTest {
             }
         }
         // 280dp は、320dp の窓の左右に切り欠きが合わせて 40dp ある場合の残り。
-        for (w in listOf(280.dp, 320.dp, 360.dp)) for (scale in listOf(1f, 1.5f, 2f)) {
+        for (w in listOf(280.dp, 320.dp, 360.dp)) for (scale in listOf(1f, 1.5f, 2f)) for (d in listOf(2.625f, 2.75f, 3f)) {
             composeRule.runOnIdle {
                 width = w
+                density = d
                 fontScale = scale
             }
             labels.forEach { label ->
@@ -132,7 +133,8 @@ class BottomBarUiTest {
                 val text = layouts.single()
                 assertEquals("幅 $w・文字 $scale 倍で「$label」の終わりが次の行へ落ちて消えた", label.length, text.getLineEnd(0))
                 assertTrue("幅 $w・文字 $scale 倍で「$label」の端が欠ける", text.getLineRight(0) - text.getLineLeft(0) <= node.fetchSemanticsNode().size.width)
-                node.assertWidthIsAtLeast(48.dp)
+                // px への丸めで割らないことまで見る（許す差のある dp の比較では見えない）。
+                assertTrue("幅 $w・密度 $d で「$label」が48dpより狭い", node.fetchSemanticsNode().size.width >= 48 * d)
             }
         }
     }

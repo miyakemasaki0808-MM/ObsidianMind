@@ -139,8 +139,8 @@ internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Mo
             .padding(bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        // 左右の隙間は、タブが押せる幅を割る狭い窓では詰める。
-        val sideGap = ((maxWidth - MIN_TAB_WIDTH * tabs.size - BAR_PADDING_HORIZONTAL * 2) / 2).coerceIn(0.dp, 16.dp)
+        // 左右の隙間は、タブが押せる幅を割る狭い窓では詰める。余白と幅は別々に px へ丸められるので、その分の余裕を残す。
+        val sideGap = ((maxWidth - MIN_TAB_WIDTH * tabs.size - BAR_PADDING_HORIZONTAL * 2 - 2.dp) / 2).coerceIn(0.dp, 16.dp)
         BoxWithConstraints(modifier = Modifier.padding(horizontal = sideGap).widthIn(max = 480.dp)) {
             val labelSize = tabLabelSize(tabs.map { it.label }, (maxWidth - BAR_PADDING_HORIZONTAL * 2) / tabs.size)
             // 影は帯の外にだけ描く。半透明の帯の下にも影が描かれると、帯の内側が黒ずむ。
