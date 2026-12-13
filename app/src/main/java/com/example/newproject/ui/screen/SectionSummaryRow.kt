@@ -96,7 +96,7 @@ internal fun SectionSummaryRow(inputs: SummaryRowInputs, modifier: Modifier = Mo
             }
 
             summary.summary != null -> {
-                Text("この節の要約", color = AccentText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("この節の要約", color = OnSurfaceMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 Text(
                     text = summary.summary,
                     color = OnSurface,

@@ -32,7 +32,6 @@ import com.example.newproject.model.ReunionKind
 import com.example.newproject.model.isReadToEnd
 import com.example.newproject.model.state.ReadingTraceCard
 import com.example.newproject.ui.theme.OnSurfaceFaint
-import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.ReadingCard
 import com.example.newproject.ui.theme.ReadingPlateRim
@@ -71,10 +70,10 @@ internal fun ReadingTraceCardPanel(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "✦ 前回のあなた",
+                text = "前回のあなた",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(

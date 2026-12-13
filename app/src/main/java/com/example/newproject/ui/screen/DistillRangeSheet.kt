@@ -145,8 +145,8 @@ internal fun DistillRangeSheetContent(
     ) {
         Surface(color = PanelChip, shape = RoundedCornerShape(999.dp)) {
             Text(
-                text = "✦ 太字にする範囲",
-                color = AccentText,
+                text = "太字にする範囲",
+                color = OnSurface,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

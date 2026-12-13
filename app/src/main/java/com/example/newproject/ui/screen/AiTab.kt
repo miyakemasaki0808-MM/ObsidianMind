@@ -208,7 +208,7 @@ private fun DistillPanel(
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text("✦ ノートを蒸留", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentText)
+            Text("ノートを蒸留", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OnSurface)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 DISTILL_PANEL_LEAD,
@@ -286,7 +286,7 @@ private fun DistillPanel(
                 }
                 is DistillState.Saving -> ProgressRow("保存して内容を検証中…")
                 is DistillState.Saved -> {
-                    Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = AccentText)
+                    Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = OnSurface)
                     TextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Conflict -> {
@@ -317,7 +317,7 @@ private fun DistillPanel(
                     }
                 }
                 is DistillState.RecoveryResolved -> {
-                    Text(state.message, fontSize = 13.sp, color = AccentText)
+                    Text(state.message, fontSize = 13.sp, color = OnSurface)
                     TextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Error -> {
@@ -507,7 +507,7 @@ internal fun SummaryPanel(summaryState: SummaryState, modifier: Modifier = Modif
                 text = "AI 要約",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             when (summaryState) {

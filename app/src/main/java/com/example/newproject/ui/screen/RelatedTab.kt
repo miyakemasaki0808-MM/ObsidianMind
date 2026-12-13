@@ -38,12 +38,12 @@ import com.example.newproject.model.state.RelatedNotesState
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.model.state.RebuttalSentence
 import com.example.newproject.model.state.BacklinkRow
-import com.example.newproject.ui.theme.OnAccentSurface
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.AiHeading
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMetaBlue
 import com.example.newproject.ui.theme.OnSurfaceMuted
+import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.PanelDividerStrong
 import com.example.newproject.ui.theme.RelatedHeading
 import com.example.newproject.ui.theme.AppGradient
@@ -129,7 +129,7 @@ internal fun BacklinksPanel(
                 text = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText,
+                color = OnSurface,
                 modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -163,7 +163,7 @@ internal fun RebuttalPanel(
                 text = REBUTTAL_HEADING,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText,
+                color = OnSurface,
                 modifier = Modifier.semantics { heading() }
             )
             RebuttalSentenceBody(sentence = sentence, onOpenSource = onOpenSource)
@@ -215,7 +215,7 @@ internal fun RelatedNotesPanel(
                 text = "関連ノート",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             when (state) {
@@ -323,12 +323,12 @@ internal fun RelatedNoteItem(note: RelatedNote, onClick: () -> Unit, detail: Str
         }
         if (note.isWikilinked) {
             Surface(
-                color = AccentText,
+                color = PanelChip,
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
                     text = "linked",
-                    color = OnAccentSurface,
+                    color = OnSurfaceMuted,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )

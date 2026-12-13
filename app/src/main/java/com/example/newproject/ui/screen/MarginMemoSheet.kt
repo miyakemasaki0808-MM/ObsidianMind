@@ -806,7 +806,7 @@ internal fun WriteTargetLine(
         } else {
             Text(
                 text = "「${sectionLabel(notice, hasHeadings)}」へ書き込み中",
-                color = AccentText,
+                color = OnSurface,
                 style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

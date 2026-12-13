@@ -70,8 +70,8 @@ internal val NightCrystalCardColors = CrystalCardColors(
  *
  * **見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行は見出しと同じ
- * `AccentText` に `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
+ * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行だけを
+ * `AccentText` にして `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
  */
 @Composable
 internal fun CrystalPanel(
@@ -86,8 +86,8 @@ internal fun CrystalPanel(
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CrystalTitleMark(color = AccentText)
-                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
+                CrystalTitleMark(color = OnSurface)
+                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnSurface)
             }
             Text(
                 text = crystalListEntryLabel(crystals.size) + " ›",
