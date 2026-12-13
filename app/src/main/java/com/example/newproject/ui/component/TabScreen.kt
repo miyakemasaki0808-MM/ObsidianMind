@@ -21,14 +21,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,9 +51,17 @@ import com.example.newproject.ui.theme.OnSurface
 @Composable
 internal fun TabScreen(title: String, titlePassed: (thresholdPx: Int) -> Boolean, content: @Composable () -> Unit) {
     val cover = LocalBottomBarCover.current
+    val thresholdPx = with(LocalDensity.current) { COMPACT_TITLE_THRESHOLD.roundToPx() }
+    val compactShown = remember(titlePassed, thresholdPx) { derivedStateOf { titlePassed(thresholdPx) } }
+    var compactHeight by remember { mutableIntStateOf(0) }
     Box(modifier = Modifier.fillMaxSize().background(AppGradient)) {
-        Box(modifier = if (cover != null) Modifier.fillMaxSize().fadeBehindBottomBar(cover) else Modifier.fillMaxSize()) { content() }
-        CompactTitleBar(title, titlePassed, Modifier.align(Alignment.TopCenter))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .ignoreHiddenPresses(compactShown) { position, _ -> compactShown.value && position.y < compactHeight }
+                .then(if (cover != null) Modifier.fadeBehindBottomBar(cover) else Modifier)
+        ) { content() }
+        CompactTitleBar(title, compactShown, Modifier.align(Alignment.TopCenter).onSizeChanged { compactHeight = it.height })
     }
 }
 
@@ -74,13 +86,11 @@ internal fun ScrollingTabScreen(title: String, subtitle: String? = null, content
 /** 見出しを先頭の項目に持つ一覧で、題名が流れ去ったか。 */
 internal fun LazyListState.titlePassed(thresholdPx: Int): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > thresholdPx
 
-/** 縮んだ題名の帯。大きい題名と同じ言葉なので、読み上げには出さない。 */
+/** 縮んだ題名の帯。大きい題名と同じ言葉なので、読み上げには出さない。**指は受けない** — 後ろの押下は [TabScreen] が止める。 */
 @Composable
-private fun CompactTitleBar(title: String, titlePassed: (Int) -> Boolean, modifier: Modifier) {
-    val thresholdPx = with(LocalDensity.current) { COMPACT_TITLE_THRESHOLD.roundToPx() }
-    val shown by remember(titlePassed, thresholdPx) { derivedStateOf { titlePassed(thresholdPx) } }
+private fun CompactTitleBar(title: String, shown: State<Boolean>, modifier: Modifier) {
     val hairline = BarHairline
-    AnimatedVisibility(visible = shown, modifier = modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+    AnimatedVisibility(visible = shown.value, modifier = modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

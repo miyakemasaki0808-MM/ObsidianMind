@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -222,10 +225,24 @@ private fun Modifier.clipOutCapsule(): Modifier = drawWithContent {
 }
 
 /**
- * 浮かぶタブバーの後ろで中身を溶かす。溶かさないと、帯の下と左右の隙間から字の切れ端が覗く。
+ * 上や下の帯に隠れて見えない所 [hidden] で始まった押下を、後ろの部品へ渡さない。**そこから送り始めることはできる** —
+ * 指を置いたことだけを先に受け取り、動きはそのまま渡す。帯のほうで指を受けると、帯の上から送れなくなる。
+ * [hidden] は [key] が替わるまで同じものを呼び続けるので、読む値は Compose の状態に置く。
+ */
+internal fun Modifier.ignoreHiddenPresses(key: Any, hidden: (position: Offset, size: IntSize) -> Boolean): Modifier = pointerInput(key) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown() && hidden(it.position, size)) it.consume() }
+        }
+    }
+}
+
+/**
+ * 浮かぶタブバーの後ろで中身を溶かし、溶けきって見えない所の部品は押せなくする。溶かさないと、帯の下と左右の隙間から字の切れ端が覗く。
  * 中身の透明度を落とすので、どの地の上でも地の色へ溶ける。**画面の端まで広げた器に付ける** — 狭い器だと、面の影が器の縁で切れる。
  */
 internal fun Modifier.fadeBehindBottomBar(cover: BottomBarCover): Modifier = this
+    .ignoreHiddenPresses(cover) { position, size -> cover.height > 0 && position.y >= size.height - cover.height / 2f }
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
