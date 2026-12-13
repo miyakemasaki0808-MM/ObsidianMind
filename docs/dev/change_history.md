@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-14 | 低い窓で余白メモを書き始めただけで、見ていない末尾が読了と記録されないようにした | [margin_pane](features/margin_pane.md) §11 |
 | 2026-12-14 | 冊子の地・見出し・閉じるボタンを、ほかの画面と同じ新しい見た目にそろえた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
 | 2026-12-14 | 余白メモを書いている間、引用や行が増えても「置く」が隠れず、つまみを引くとキーボードだけが閉じるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-13 | アクセントの2色目を、警告に見えたローズからプラムに替えた | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断3 |

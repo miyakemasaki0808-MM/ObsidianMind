@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.ListHeightCap
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -551,6 +552,8 @@ internal fun NoteReaderTab(
     var deskMainBounds by remember { mutableStateOf<Rect?>(null) }
     var deskSupportingBounds by remember { mutableStateOf<Rect?>(null) }
     var deskPaneBounds by remember { mutableStateOf<Rect?>(null) }
+    // 書く面やキーボードが出ている間、本文の一覧を出す前より高くしない。
+    val listHeightCap = remember { ListHeightCap() }
     val notePanel: @Composable (Modifier, openEnd: Boolean, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, openEnd, headingMark, onLink, onQuote, quoteOffers ->
         NoteContentPanel(
             uiState = uiState,
@@ -570,6 +573,7 @@ internal fun NoteReaderTab(
             onQuote = onQuote,
             quoteOffers = quoteOffers,
             endSpace = bodyPosition.endSpace,
+            heightCap = listHeightCap,
             openEnd = openEnd,
             // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
             tags = sectionModel?.tags.orEmpty(),
@@ -797,6 +801,14 @@ internal fun NoteReaderTab(
             writingWithKeyboard = memoFocusIntent && keyboardSettledForWriting(
                 sheetState = memoSheetState.takeIf { uiState.isMarginMemoSheetVisible && !paneVisible }
             )
+        )
+        // 窓か並べ方が替わったら、前の高さは比べる相手にならない。
+        val keyboardInsets = WindowInsets.ime
+        @OptIn(ExperimentalMaterial3Api::class)
+        listHeightCap.follow(
+            place = Triple(layout::class, constraints.maxWidth, constraints.maxHeight),
+            covered = hideControls || uiState.isMarginMemoSheetVisible,
+            coveredNow = { density -> memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
         )
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、

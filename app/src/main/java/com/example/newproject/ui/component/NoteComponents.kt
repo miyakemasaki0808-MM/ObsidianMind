@@ -1,5 +1,10 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -316,6 +321,46 @@ internal fun ReadingPlate(
     }
 }
 
+/**
+ * 書く面かキーボードが出ている間、本文の一覧を出す前より高くしないための上限。
+ * 書いている間は上の操作と再会カードを隠して本文へ高さを回すので、低い窓や低いキーボードでは、一覧が出す前より高くなりうる。
+ * **一瞬でも高くなると、見ていない末尾が読了と記録され、末尾近くの読む位置も手前へ縮んで戻らない**（→ features/margin_pane.md §5.5）。
+ */
+@Stable
+internal class ListHeightCap {
+    private var place: Any? = null
+    private var covered by mutableStateOf(false)
+    private var coveredNow: (Density) -> Boolean = { false }
+
+    /** 何も出ていないときの一覧の高さ（px）。まだ測っていなければ null。 */
+    private var free: Int? = null
+
+    /** 組むたびに今の様子を渡す。[coveredNow] は測るときに読む（動きの途中で替わる分）。[place] が替わったら覚えた高さを捨てる。 */
+    fun follow(place: Any, covered: Boolean, coveredNow: (Density) -> Boolean) {
+        if (this.place != place) {
+            this.place = place
+            free = null
+        }
+        this.covered = covered
+        this.coveredNow = coveredNow
+    }
+
+    fun limit(available: Int, density: Density): Int {
+        if (!coveredNow(density) && !covered) {
+            free = available
+            return available
+        }
+        return minOf(available, free ?: available)
+    }
+}
+
+/** 割り当てられた高さのまま、中身だけを [cap] までに抑えて上へ寄せる。余った下は紙の面が見える。 */
+private fun Modifier.capHeight(cap: ListHeightCap): Modifier = layout { measurable, constraints ->
+    val height = cap.limit(constraints.maxHeight, this)
+    val placeable = measurable.measure(constraints.copy(minHeight = minOf(constraints.minHeight, height), maxHeight = height))
+    layout(placeable.width, maxOf(placeable.height, constraints.minHeight)) { placeable.place(0, 0) }
+}
+
 /** ノート本文パネル（通常表示・全画面で共用）。 */
 @Composable
 internal fun NoteContentPanel(
@@ -336,6 +381,8 @@ internal fun NoteContentPanel(
     quoteOffers: QuoteOffers? = null,
     /** 見出しを上端に置くための末尾の余白。[listState] の持ち主が同じ寿命で持つ（→ [EndSpace]）。 */
     endSpace: EndSpace? = null,
+    /** 本文の一覧の高さの上限（→ [ListHeightCap]）。null なら抑えない。 */
+    heightCap: ListHeightCap? = null,
     /**
      * 場の上に浮かせるか（→ features/note_typesetting.md §5.1）。通常表示は浮かせ、全画面は画面全体が紙なので浮かせない
      * （影と縁を付けると、紙と同じ色の地の上に紙の輪郭だけが見える）。
@@ -373,7 +420,10 @@ internal fun NoteContentPanel(
                         if (listState != null) {
                             MarkdownNoteContent(
                                 content = state.content,
-                                modifier = if (openEnd) Modifier.weight(1f).fadeListEnd(listState, notePaperColor(uiState.notePaperTone)) else Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(if (heightCap != null) Modifier.capHeight(heightCap) else Modifier)
+                                    .then(if (openEnd) Modifier.fadeListEnd(listState, notePaperColor(uiState.notePaperTone)) else Modifier),
                                 listState = listState,
                                 precomputedBlocks = precomputedBlocks,
                                 imageLoader = imageLoader,

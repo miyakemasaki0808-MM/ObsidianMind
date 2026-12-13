@@ -3048,8 +3048,12 @@ class NoteReadingFlowTest {
     @Test
     fun 再会カードのあるノートで書いたままシートを閉じても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = true)
 
+    /** 分割画面のような低い窓では、隠して空く高さが、シートとキーボードが覆う高さを上回る。書き始めただけで末尾まで見えた扱いになる。 */
+    @Test
+    fun 低い窓で書き始めても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = true, windowDp = 480, keyboardTopDp = 100)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
-    private fun assertClosingKeepsProgress(card: Boolean) {
+    private fun assertClosingKeepsProgress(card: Boolean, windowDp: Int = 800, keyboardTopDp: Int = 280) {
         assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         val listState = LazyListState()
         val model = buildNoteSectionModel(SPREAD_BODY)
@@ -3063,10 +3067,10 @@ class NoteReadingFlowTest {
                 AppTheme(darkTheme = false) {
                     // 端まで送ったときの伸びは、指を置いている間ずっと描き直すので、時計を止めたテストの待ちが終わらない。
                     CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = windowDp.dp)) {
                         val nav = rememberNavController()
                         AppScaffold(
-                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, windowDp.dp)),
                             navController = nav,
                             snackbarHostState = remember { SnackbarHostState() },
                             notePaneVisible = false,
@@ -3132,6 +3136,10 @@ class NoteReadingFlowTest {
                 }
             },
             "閉じるボタンで" to {
+                // 低い窓では、書いている間は入力欄まで送られていて、題名の行が上に隠れている。
+                composeRule.mainClock.autoAdvance = true
+                composeRule.onNodeWithText("閉じる").performScrollTo()
+                composeRule.mainClock.autoAdvance = false
                 composeRule.onNodeWithText("閉じる").performClick()
                 // シートが隠れ切るまで、キーボードは出たままにする。
                 repeat(60) { composeRule.mainClock.advanceTimeByFrame() }
@@ -3148,7 +3156,7 @@ class NoteReadingFlowTest {
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).performClick()
             composeRule.mainClock.autoAdvance = false
-            while (keyboardDp < 280) {
+            while (keyboardDp < keyboardTopDp) {
                 keyboard(keyboardDp + 20)
                 composeRule.mainClock.advanceTimeByFrame()
             }
@@ -3164,7 +3172,7 @@ class NoteReadingFlowTest {
             assertEquals("${how}閉じても読む位置が戻らない", before, shown())
         }
         // 実際に末尾まで送れば、読了になる。
-        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex, 10_000) } }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals("末尾まで送ったのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
     }
