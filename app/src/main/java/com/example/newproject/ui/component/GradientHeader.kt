@@ -1,7 +1,10 @@
 package com.example.newproject.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -136,6 +139,16 @@ private fun HeaderTitleRow(
             below?.placeRelative(width - below.width + edge, firstRow + rowGap)
         }
     }
+}
+
+/**
+ * 見出しの右に置くボタンの並び。**1行に収まらなければ折り返す** — 左右2列の狭い左列で要約の件数が付くと、
+ * 折り返さない並びでは最後のボタンの幅が無くなり、全画面へ入れなくなる。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HeaderActions(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.End) { content() }
 }
 
 /**

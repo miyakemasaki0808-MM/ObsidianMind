@@ -20,10 +20,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.HeaderActions
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +97,42 @@ class GradientHeaderTest {
             show(fitting - 2.dp)
             assertTrue("収まらない枠でボタンが題名の下の行へ回らない（倍率 $scale）", bounds(LAST_PILL).top >= title().boundsInRoot.bottom)
             assertEquals("収まらない枠で題名が割れた（倍率 $scale）", 1, titleLayout().lineCount)
+        }
+    }
+
+    /** 狭い左列で要約の件数が付くと、最後の全画面のボタンの幅が無くなり、全画面へ入れなくなる。 */
+    @Test
+    fun 狭い列で件数が付いても_3つのボタンは押せる大きさのまま重ならない() {
+        var count by mutableStateOf<String?>(null)
+        var fontScale by mutableStateOf(1f)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                AppTheme(darkTheme = false) {
+                    Box(modifier = Modifier.requiredSize(width = 144.dp, height = 400.dp)) {
+                        GradientHeader(
+                            title = REDISCOVER,
+                            trailing = {
+                                HeaderActions {
+                                    IconPill(icon = AppIcons.Summary, label = count, contentDescription = FIRST_PILL) {}
+                                    IconPill(icon = AppIcons.Memo, contentDescription = "余白") {}
+                                    IconPill(icon = AppIcons.Fullscreen, contentDescription = LAST_PILL) {}
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        for (label in listOf(null, "10/15")) for (scale in listOf(1f, 2f)) {
+            composeRule.runOnIdle {
+                count = label
+                fontScale = scale
+            }
+            composeRule.waitForIdle()
+            val pills = listOf(FIRST_PILL, "余白", LAST_PILL).map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            val least = 48f * composeRule.density.density - 1f
+            pills.forEach { assertTrue("件数 $label・文字 $scale 倍でボタンが小さい: $it", it.width >= least && it.height >= least) }
+            for (a in pills) for (b in pills) if (a !== b) assertFalse("件数 $label・文字 $scale 倍でボタンが重なる: $a / $b", a.overlaps(b))
         }
     }
 

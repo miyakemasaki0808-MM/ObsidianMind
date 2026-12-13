@@ -3,6 +3,7 @@ package com.example.newproject.ui.screen
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
+import com.example.newproject.ui.component.HeaderActions
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
 import com.example.newproject.ui.component.accentButtonColors
@@ -427,7 +428,7 @@ internal fun NoteReaderTab(
             // （→ features/reflect_margin_memo.md 判断7）。ペインを出せる窓では、✎ がペインの開閉を兼ねる。
             trailing = if (hasNote) {
                 {
-                    Row {
+                    HeaderActions {
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。
                         IconPill(
