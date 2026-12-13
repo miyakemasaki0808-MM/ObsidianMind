@@ -8,6 +8,7 @@ import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.readerEndInsets
 import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.steadyInsets
 import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.OnSurface
@@ -79,10 +80,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -574,7 +573,7 @@ internal fun NoteReaderTab(
     // レールの窓は今までどおり下の余白で終える。
     val bottomCover = LocalBottomBarCover.current
     val openEnd = bottomCover != null
-    val outerInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+    val outerInsets = steadyInsets()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -592,8 +591,11 @@ internal fun NoteReaderTab(
     ) {
         val sideColumnWidth = sideColumnWidthDp(maxWidth.value).dp
         // 並べ方を決める高さ。外殻が測る本文領域（→ ReaderRegion）と同じく、タブバーとシステムバーと下の余白を除く。
-        val coveredBottom = if (bottomCover == null) 0.dp else with(density) { bottomCover.reserved.union(outerInsets).getBottom(this).toDp() }
-        val regionHeight = maxHeight - coveredBottom - SCREEN_BOTTOM_PADDING
+        // **px で引いてから dp に直す** — 外殻は組んだ箱の px を測るので、dp のまま引くと丸めの差で境い目の判定が食い違う。
+        val regionHeight = with(density) {
+            val covered = bottomCover?.reserved?.union(outerInsets)?.getBottom(this) ?: 0
+            (constraints.maxHeight - covered - SCREEN_BOTTOM_PADDING.roundToPx()).toDp()
+        }
         // 窓の下端まで続けない中身が、下に空ける余白。
         val clearBottom = Modifier
             .then(if (openEnd) Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)) else Modifier)

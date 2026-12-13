@@ -18,6 +18,7 @@ import com.example.newproject.ui.component.BottomBarTab
 import com.example.newproject.ui.component.FloatingBottomBar
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.steadyInsets
 import com.example.newproject.ui.screen.DESK_BAR_HIDE_MILLIS
 import com.example.newproject.ui.screen.DESK_MOTION_MILLIS
 import com.example.newproject.ui.screen.ReaderChoice
@@ -25,10 +26,7 @@ import com.example.newproject.ui.screen.ReaderRegion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -259,7 +257,7 @@ internal fun AppScaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .consumeWindowInsets(probeCover)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.union(bottomCover.reserved).exclude(WindowInsets.ime))
+                        .windowInsetsPadding(steadyInsets().union(bottomCover.reserved))
                         .screenContentPadding()
                         .onGloballyPositioned { coordinates ->
                             with(density) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -93,6 +95,13 @@ internal val LocalBottomBarCover = compositionLocalOf<BottomBarCover?> { null }
 /** 画面の中身が避ける範囲。システムバー・切り欠き・キーボードに、浮かぶタブバーを足したもの。 */
 @Composable
 internal fun contentInsets(): WindowInsets = LocalBottomBarCover.current?.let { WindowInsets.safeDrawing.union(it) } ?: WindowInsets.safeDrawing
+
+/**
+ * キーボードを含めない、窓の縁の避ける範囲。**外殻が測る本文領域とノートの画面は、どちらもこれで測る**（→ features/margin_pane.md §5.4）。
+ * `safeDrawing` からキーボードを除いて作ると、キーボードが出ている間は下のシステムバーの分まで消える。
+ */
+@Composable
+internal fun steadyInsets(): WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /**
  * ノートの画面が下端で避ける範囲。[contentInsets] と違い、**タブバーが退いている間もバーの分を持つ** — 0へ落とすと、
