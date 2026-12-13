@@ -1,6 +1,11 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.markdown.QuoteOffers
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.snapshotFlow
@@ -328,8 +333,14 @@ internal fun QuoteChipLayer(
                         }
                     }
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("❝ 引用", color = OnSurface, fontSize = 14.sp)
+                // 名前は面が持つので、中の記号と文字は読み上げに出さない。
+                Row(
+                    modifier = Modifier.clearAndSetSemantics {},
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    Icon(AppIcons.Quote, contentDescription = null, tint = OnSurface, modifier = Modifier.size(16.dp))
+                    Text("引用", color = OnSurface, fontSize = 14.sp)
                 }
             }
         }
