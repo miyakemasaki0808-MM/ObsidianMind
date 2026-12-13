@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -52,6 +53,7 @@ import com.example.newproject.ui.component.bleedScreenPadding
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.screenHorizontalPadding
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.titleBodyFor
 import com.example.newproject.ui.titleMatchLocation
 import com.example.newproject.model.ExploreQueryStore
@@ -152,6 +154,10 @@ fun SearchTab(
                     .padding(top = 14.dp),
                 placeholder = {
                     Text(if (mode == ExploreMode.Title) "タイトルの一部" else "例: 習慣化について書いたやつ")
+                },
+                // 言葉を入れて入力を終えると、カーソルも案内の文字も消える。枠は薄いので、虫眼鏡が欄の目印になる。
+                leadingIcon = {
+                    Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
                 },
                 singleLine = true,
                 // AI の検索は数十秒かかるので、確定キーでは走らせない。ボタンを押したときだけ。
