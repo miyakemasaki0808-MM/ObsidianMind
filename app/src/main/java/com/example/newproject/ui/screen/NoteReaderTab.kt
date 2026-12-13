@@ -7,6 +7,7 @@ import com.example.newproject.ui.component.HeaderActions
 import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
 import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.fadeBehindBottomBar
 import com.example.newproject.ui.component.readerEndInsets
 import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.steadyInsets
@@ -985,6 +986,8 @@ internal fun NoteReaderTab(
                                 modifier = Modifier
                                     .width(sideColumnWidth)
                                     .fillMaxHeight()
+                                    // 紙は窓の下端まで続くが、こちらは地に直に載るので、ほかのタブと同じくタブバーの後ろで溶かす。
+                                    .then(if (bottomCover != null) Modifier.fadeBehindBottomBar(bottomCover) else Modifier)
                                     .verticalScroll(rememberScrollState())
                                     .then(clearBottom)
                             ) {
