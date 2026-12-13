@@ -170,7 +170,8 @@ private fun NoteImageFailurePanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 記号は色に頼らない識別手段。読み上げでは理由の文が読まれるので装飾扱いにする。
-            Text(text = "⚠", color = OnSurfaceSubtle, fontSize = 16.sp)
+            // U+FE0E で文字の形を指定する。無いと端末によっては色の付いた絵文字で出る。
+            Text(text = "⚠\uFE0E", color = OnSurfaceSubtle, fontSize = 16.sp)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = noteImageFailureText(reason, noteImageDisplayName(block)),

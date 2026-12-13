@@ -640,7 +640,8 @@ internal fun MarginMemoSheetContent(
                 }) { Text("削除", color = DangerAction) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("キャンセル") }
+                // 消す側が赤いので、やめる側にアクセントを使わない。ローズだと2つが同じ色に見える。
+                TextButton(onClick = { pendingDelete = null }) { Text("キャンセル", color = OnSurface) }
             }
         )
     }

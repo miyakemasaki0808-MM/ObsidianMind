@@ -1278,14 +1278,14 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Surface(color = PanelChip, shape = RoundedCornerShape(10.dp)) {
-            Text(
-                text = "✎$count",
-                color = AccentText,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .clearAndSetSemantics {}
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp).clearAndSetSemantics {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(AppIcons.Memo, contentDescription = null, tint = AccentText, modifier = Modifier.size(13.dp))
+                Text(text = "$count", color = AccentText, fontSize = 12.sp)
+            }
         }
     }
 }

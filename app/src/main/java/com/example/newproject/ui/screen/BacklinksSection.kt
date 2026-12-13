@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,9 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +26,7 @@ import com.example.newproject.model.NoteLoadId
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.BacklinksState
 import com.example.newproject.model.state.KnowledgeIndexProgress
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMetaBlue
 import com.example.newproject.ui.theme.OnSurfaceMuted
@@ -142,12 +145,11 @@ internal fun BacklinkItem(row: BacklinkRow, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (row.hasMemo) {
-                Text(
-                    text = " ✎",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = OnSurfaceMetaBlue,
-                    modifier = Modifier.semantics { contentDescription = BACKLINK_MEMO_DESCRIPTION }
+                Icon(
+                    AppIcons.Memo,
+                    contentDescription = BACKLINK_MEMO_DESCRIPTION,
+                    tint = OnSurfaceMetaBlue,
+                    modifier = Modifier.padding(start = 4.dp).size(14.dp).align(Alignment.CenterVertically)
                 )
             }
         }
