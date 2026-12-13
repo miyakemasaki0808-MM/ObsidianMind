@@ -35,7 +35,7 @@ internal data class InlineMarkdownColors(
         /** テーマを持たない文脈（テスト等）用のフォールバック。 */
         val Light = InlineMarkdownColors(
             strikethrough = LightAppColors.onSurfaceFaint,
-            codeBackground = LightAppColors.readingChip,
+            codeBackground = LightAppColors.inlineCodeWash,
             link = LightAppColors.readingAccent
         )
     }

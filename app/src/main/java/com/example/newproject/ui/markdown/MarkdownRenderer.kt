@@ -70,6 +70,7 @@ import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.domain.markdown.sourceText
 import com.example.newproject.ui.theme.CodeWindowSelection
+import com.example.newproject.ui.theme.InlineCodeWash
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.PointCard
 import com.example.newproject.ui.theme.OnPointBadge
@@ -329,7 +330,7 @@ private fun rememberInline(text: String): AnnotatedString {
     // 色はテーマ由来なので、非Composableな remember ブロックの外で読んでキーに含める。
     val colors = InlineMarkdownColors(
         strikethrough = OnSurfaceFaint,
-        codeBackground = ReadingChip,
+        codeBackground = InlineCodeWash,
         link = ReadingAccent
     )
     val linkTaps = LocalNoteLinkTaps.current

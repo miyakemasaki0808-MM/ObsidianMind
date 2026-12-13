@@ -53,10 +53,11 @@ internal class FormBoxTone(val surface: Color, val title: Color)
 /**
  * 箱の色。目的は藍、注意点は黄土、読書ノートの情報カードは淡い灰青（頭の言葉と項目名は控えめな色）。
  * [status] は情報カードのステータスの値の札で、[FormBoxTone.surface] が札の面、[FormBoxTone.title] が字。
+ * 札の面は字の背景として [info] の上に描くので、インラインのコードの地と同じく半透明にする（→ [AppColorScheme.inlineCodeWash]）。
  */
 internal class FormBoxTones(val purpose: FormBoxTone, val caution: FormBoxTone, val info: FormBoxTone, val status: FormBoxTone) {
-    /** 検査が全種類を見るための一覧。 */
-    val all: List<FormBoxTone> get() = listOf(purpose, caution, info, status)
+    /** 検査が箱の全種類を見るための一覧。[status] は箱ではないので入れない。 */
+    val all: List<FormBoxTone> get() = listOf(purpose, caution, info)
 }
 
 /** コールアウトの面の1種類。[surface] は紙に敷く薄い面、[title] は頭の線画と言葉の色。 */
@@ -188,6 +189,8 @@ internal class AppColorScheme(
     val readingCard: Color,
     // 読む面の小さな札（題の欄のタグ）の面。
     val readingChip: Color,
+    /** インラインのコードの字の地。**半透明にする** — 字の背景は選んだ範囲の色より上に描かれるので、不透明だとコードの所だけ選んでいないように見える。 */
+    val inlineCodeWash: Color,
     // 番号付きの箇条の番号の札の面。字は読む面のアクセント（藍）。
     val readingBadge: Color,
     // コードの枠（暗い窓）と、その上の字・言語の札・頭の罫。窓はテーマに関わらず暗い。

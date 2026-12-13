@@ -276,6 +276,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     readingPlateLight = Color.Transparent,
     readingCard = LightPanel,
     readingChip = Color(0xFFF1F3F6),
+    inlineCodeWash = Color(0xFFE1E6EE).copy(alpha = 0.35f),
     readingBadge = Color(0xFFEBE9FC),
     codeWindow = Color(0xFF0F1626),
     onCodeWindow = Color(0xFFD7DEEA),
@@ -291,7 +292,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
         purpose = FormBoxTone(surface = Color(0xFFF3F1FF), title = Color(0xFF6054DE)),
         caution = FormBoxTone(surface = Color(0xFFFBF3E2), title = Color(0xFF8A6414)),
         info = FormBoxTone(surface = Color(0xFFF6F7FA), title = Color(0xFF555555)),
-        status = FormBoxTone(surface = Color(0xFFEAF5F2), title = Color(0xFF0C796C))
+        status = FormBoxTone(surface = Color(0xFFD8F2E6).copy(alpha = 0.4f), title = Color(0xFF0C796C))
     ),
     pointCard = Color(0xFFF4F3FD),
     onPointBadge = Color(0xFFFFFFFF),
@@ -362,6 +363,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     readingPlateLight = Color(0x0D96AFFF),
     readingCard = Color(0xFF18233A),
     readingChip = Color(0xFF1B2640),
+    inlineCodeWash = Color(0xFF2E3C61).copy(alpha = 0.35f),
     readingBadge = Color(0xFF2B2D5C),
     // ダークでは紙より暗い窓にする（紙の上の部品を紙より明るくする順の例外 → note_typesetting 判断14）。
     codeWindow = Color(0xFF070C18),
@@ -378,7 +380,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
         purpose = FormBoxTone(surface = Color(0xFF1C2244), title = Color(0xFFA79EFF)),
         caution = FormBoxTone(surface = Color(0xFF2E2614), title = Color(0xFFE3B85A)),
         info = FormBoxTone(surface = Color(0xFF16203A), title = Color(0xFFC3C9DA)),
-        status = FormBoxTone(surface = Color(0xFF12302C), title = Color(0xFF5FD0C0))
+        status = FormBoxTone(surface = Color(0xFF0C4817).copy(alpha = 0.4f), title = Color(0xFF5FD0C0))
     ),
     pointCard = Color(0xFF1C233D),
     // 藍が明るいので、白ではなく夜の紙の色で字を置く。
@@ -464,6 +466,7 @@ internal val ReadingPlateRim: Color @Composable @ReadOnlyComposable get() = curr
 internal val ReadingPlateLight: Color @Composable @ReadOnlyComposable get() = current.readingPlateLight
 internal val ReadingCard: Color @Composable @ReadOnlyComposable get() = current.readingCard
 internal val ReadingChip: Color @Composable @ReadOnlyComposable get() = current.readingChip
+internal val InlineCodeWash: Color @Composable @ReadOnlyComposable get() = current.inlineCodeWash
 internal val ReadingBadge: Color @Composable @ReadOnlyComposable get() = current.readingBadge
 internal val CodeWindow: Color @Composable @ReadOnlyComposable get() = current.codeWindow
 internal val OnCodeWindow: Color @Composable @ReadOnlyComposable get() = current.onCodeWindow

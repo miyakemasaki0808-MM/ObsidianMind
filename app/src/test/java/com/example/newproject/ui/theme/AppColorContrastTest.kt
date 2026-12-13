@@ -103,11 +103,25 @@ class AppColorContrastTest {
             val faces = NotePaperTone.entries.map { "紙 $it" to c.notePaper.color(it) } +
                 c.calloutFaces.all.mapIndexed { i, tone -> "コールアウト$i" to tone.surface } +
                 c.formBoxes.all.mapIndexed { i, tone -> "型の部品の箱$i" to tone.surface } +
-                listOf("要点カード" to c.pointCard, "インラインのコード" to c.codePanel)
+                listOf("要点カード" to c.pointCard, "表の見出し・関連の札" to c.readingChip)
             faces.forEach { (face, surface) ->
                 val selected = c.readingSelection.compositeOver(surface)
                 assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（$face）")
                 assertAtLeast(4.5, contrast(c.onSurfaceFaint, selected), "$name 選んだ済みのタスク（$face）")
+                // インラインのコードは字の背景を持ち、選んだ範囲の色の上に重なる。
+                val code = c.inlineCodeWash.compositeOver(selected)
+                listOf(c.onSurface, c.readingAccent).forEach { assertAtLeast(4.5, contrast(it, code), "$name 選んだコードの字（$face・$it）") }
+                assertTrue("$name 選んでもコードの地が変わらない（$face）", code != c.inlineCodeWash.compositeOver(surface))
+            }
+            assertAtLeast(4.5, contrast(c.readingAccent, c.readingSelection.compositeOver(c.readingBadge)), "$name 選んだ番号の札")
+            val status = c.formBoxes.status
+            listOf(c.formBoxes.info.surface, c.readingSelection.compositeOver(c.formBoxes.info.surface))
+                .forEach { assertAtLeast(4.5, contrast(status.title, status.surface.compositeOver(it)), "$name ステータスの札") }
+            val band = c.readingSelection.compositeOver(c.introBand)
+            assertAtLeast(4.5, contrast(c.onIntroBand, band), "$name 選んだ紹介文の帯")
+            assertAtLeast(4.5, contrast(c.onIntroBand, c.inlineCodeWash.compositeOver(c.introBand)), "$name 紹介文の帯の中のコード")
+            NotePaperTone.entries.forEach {
+                assertAtLeast(4.5, contrast(c.onSurfaceFaint, c.inlineCodeWash.compositeOver(c.notePaper.color(it))), "$name 済みのタスクの中のコード（$it）")
             }
             val window = CodeWindowSelection.compositeOver(c.codeWindow)
             listOf(c.onCodeWindow, CodeKeyword, CodeString, CodeComment, CodeNumber)
