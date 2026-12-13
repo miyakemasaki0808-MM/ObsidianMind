@@ -20,7 +20,7 @@ internal fun notePaperOptionSubtitle(darkTheme: Boolean): String =
 /** アクセントの色の名前。見本の丸は色だけなので、読み上げがこれを言う。 */
 internal fun accentLabel(accent: AppAccent): String = when (accent) {
     AppAccent.Indigo -> "藍"
-    AppAccent.Rose -> "ローズ"
+    AppAccent.Plum -> "プラム"
 }
 
 internal const val DARK_THEME_NOT_APPLIED = "ダークモードの間は効きません"

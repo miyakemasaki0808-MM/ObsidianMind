@@ -17,7 +17,7 @@ internal class AccentTones(val accent: Color, val onAccent: Color, val tint: Col
 
 internal fun accentTones(accent: AppAccent, darkTheme: Boolean): AccentTones = when (accent) {
     AppAccent.Indigo -> if (darkTheme) DarkIndigo else LightIndigo
-    AppAccent.Rose -> if (darkTheme) DarkRose else LightRose
+    AppAccent.Plum -> if (darkTheme) DarkPlum else LightPlum
 }
 
 private val OnDarkAccent = Color(0xFF090E1C)
@@ -34,15 +34,16 @@ private val DarkIndigo = AccentTones(
     tint = Color(0xFF292C4B),
     glass = Color(0xFF4A4480)
 )
-private val LightRose = AccentTones(
-    accent = Color(0xFFC81940),
+// 赤へ寄せない。赤は失敗と削除にだけ使うので、寄せるとどの操作も警告に見える（→ docs/dev/system/theme_and_ui_refactor.md 判断3）。
+private val LightPlum = AccentTones(
+    accent = Color(0xFF8E2F7F),
     onAccent = Color.White,
-    tint = Color(0xFFFDDDE5),
-    glass = Color(0xFFC81940)
+    tint = Color(0xFFF5DDF1),
+    glass = Color(0xFF8E2F7F)
 )
-private val DarkRose = AccentTones(
-    accent = Color(0xFFFB7185),
+private val DarkPlum = AccentTones(
+    accent = Color(0xFFE08FD3),
     onAccent = OnDarkAccent,
-    tint = Color(0xFF36273A),
-    glass = Color(0xFF8C2F48)
+    tint = Color(0xFF34263F),
+    glass = Color(0xFF7A3A6F)
 )

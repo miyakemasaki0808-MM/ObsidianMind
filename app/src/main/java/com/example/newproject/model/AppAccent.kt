@@ -8,7 +8,7 @@ package com.example.newproject.model
  */
 enum class AppAccent(val key: String) {
     Indigo("indigo"),
-    Rose("rose");
+    Plum("plum");
 
     companion object {
         /** 未保存と、読めない値は藍。 */
