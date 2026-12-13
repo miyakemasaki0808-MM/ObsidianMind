@@ -1,12 +1,14 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Surface
@@ -37,7 +40,7 @@ import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.icon.AppIcons
-import com.example.newproject.ui.theme.PanelChip
+import com.example.newproject.ui.theme.AccentTint
 import com.example.newproject.model.state.SideFace
 import com.example.newproject.model.state.SideReadingState
 import com.example.newproject.model.state.note
@@ -191,27 +194,32 @@ internal fun sideReferenceLabel(title: String?): String = if (title.isNullOrBlan
  */
 @Composable
 internal fun SideFaceSwitch(face: SideFace, title: String?, onSelect: (SideFace) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SideFaceTab(label = "書きかけ", selected = face == SideFace.Draft, onClick = { onSelect(SideFace.Draft) }, modifier = Modifier)
         SideFaceTab(label = sideReferenceLabel(title), selected = face == SideFace.Reference, onClick = { onSelect(SideFace.Reference) }, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
+/** 見える面は小さく、押せる範囲だけを 48dp に取る。 */
 @Composable
 private fun SideFaceTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        color = if (selected) PanelChip else Color.Transparent,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = if (selected) AccentText else OnSurfaceMuted,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Surface(color = if (selected) AccentTint else Color.Transparent, shape = RoundedCornerShape(16.dp)) {
+            Text(
+                text = label,
+                color = if (selected) AccentText else OnSurfaceMuted,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
     }
 }
