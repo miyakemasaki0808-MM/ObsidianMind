@@ -1,6 +1,6 @@
 package com.example.newproject.ui.component
 
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -33,7 +33,8 @@ internal fun ModeToggleChip(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .height(40.dp)
+            // 文字を大きくすると高さも伸ばす。固定すると字の下が欠ける。
+            .heightIn(min = 40.dp)
             // **選ばれているかを読み上げにも出す。** 色と塗りだけだと、
             // 見えない利用者にはどちらを見ているのか分からない。
             .semantics { stateDescription = if (selected) "選択中" else "未選択" },
