@@ -150,11 +150,9 @@ internal class AppColorScheme(
     // 一覧は地が常に暗いので、テーマに関わらずダークの組を使う（→ crystal_gallery 判断3）。
     val crystalGem: CrystalGemShades,
     val codePanel: Color,
-    val panelTinted: Color,
     val panelBlue: Color,
     val panelChip: Color,
     val panelRow: Color,
-    val panelBubble: Color,
     val skeletonBase: Color,
     val skeletonHighlight: Color,
     // 罫線
@@ -203,20 +201,7 @@ internal class AppColorScheme(
     val onIntroBand: Color,
     // 意味色
     val errorText: Color,
-    // 塗りとして使うエラー色は文字色と別に持つ。errorText を Badge の containerColor に
-    // 流用すると、暗所で「明るい赤に白文字」という読めない組み合わせが生まれる。
-    val errorSurface: Color,
-    val onErrorSurface: Color,
-    // ステータスバッジ（AIタブの ✓ / !）の中の記号。**塗りの上のラベルとは基準が違う。**
-    // ボタンのラベルは読む文字なので WCAG 1.4.3 の 4.5:1 が要るが、バッジの中身は
-    // 状態を示す記号なので 1.4.11（非テキスト）の 3:1 で足りる。同じ塗り
-    // （buttonSecondary）の上に載るのに前景が別値になるのはこのため。
-    // Success/Error の両バッジで共有する（塗りは違うが、どちらも同じ基準で通る）。
-    val onStatusBadge: Color,
     val dangerAction: Color,
-    val onDangerAction: Color,
-    val successMark: Color,
-    val failureMark: Color,
     val relatedHeading: Color,
     val aiHeading: Color,
     // アクセント（AI・強調）。ライトはブランドのIndigoそのもの、ダークは明度を上げた版。

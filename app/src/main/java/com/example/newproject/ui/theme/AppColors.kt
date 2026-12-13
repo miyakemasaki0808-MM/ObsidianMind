@@ -244,11 +244,9 @@ internal val LightAppColors = AppColorScheme(
     noteField = LightNoteFieldTones,
     crystalGem = LightCrystalGemShades,
     codePanel = Color(0xFFF1F4F8),
-    panelTinted = Color(0xFFF7F3FF),
     panelBlue = Color(0xFFF0F4FF),
     panelChip = Color(0xFFEEF0FF),
     panelRow = Color(0xFFF3F4FB),
-    panelBubble = Color(0xFFF0F2FB),
     skeletonBase = Color(0xFFECEEF6),
     skeletonHighlight = Color(0xFFF6F7FB),
     panelDivider = Color(0xFFD6DDF5),
@@ -296,16 +294,7 @@ internal val LightAppColors = AppColorScheme(
     introBand = Color(0xFF2B2470),
     onIntroBand = Color(0xFFFFFFFF),
     errorText = Color(0xFFCC0000),
-    errorSurface = Color(0xFFCC0000),
-    onErrorSurface = Color.White,      // #CC0000 上で 5.89
-    // 記号なので基準は3:1（→ ui_design_principles）。白は緑 #109384 上で 3.80、
-    // 赤 #CC0000 上で 5.89 と両バッジで通る。黒だと緑5.53／赤3.57で通りはするが、
-    // 小さな塗りの中に黒の記号を置くと面積の大半が黒く見えて重い。
-    onStatusBadge = Color.White,
     dangerAction = Color(0xFFD32F2F),
-    onDangerAction = Color.White,      // #D32F2F 上で 4.98
-    successMark = Color(0xFF4CAF50),
-    failureMark = Color(0xFFEF5350),
     // 見出し2色は 11sp Bold なのでAAの大文字例外に入らず、4.5:1 が要る。
     // 実際に載るのは `panelBlue`（RelatedTab のカード）。下の比は基準面 panelChip の値。
     // どちらも色相を1度も動かさずに済ませた（見分けの根拠が色相の差だけのため）。
@@ -366,11 +355,9 @@ internal val DarkAppColors = AppColorScheme(
     noteField = DarkNoteFieldTones,
     crystalGem = DarkCrystalGemShades,
     codePanel = Color(0xFF202234),
-    panelTinted = Color(0xFF2B2740),
     panelBlue = Color(0xFF22273F),
     panelChip = Color(0xFF2E3350),
     panelRow = Color(0xFF262A40),
-    panelBubble = Color(0xFF242840),
     skeletonBase = Color(0xFF242840),
     skeletonHighlight = Color(0xFF30354F),
     panelDivider = Color(0xFF3A3F5F),
@@ -417,16 +404,7 @@ internal val DarkAppColors = AppColorScheme(
     introBand = Color(0xFF2B2470),
     onIntroBand = Color(0xFFFFFFFF),
     errorText = Color(0xFFFF6B6B),
-    // 暗所の赤は明るいので、その上に載る文字は黒。白のままだと 2.78 まで落ちる。
-    errorSurface = Color(0xFFFF6B6B),
-    onErrorSurface = Color(0xFF000000), // #FF6B6B 上で 7.57
-    // ダークの塗りは明るいので、記号は黒でないと通らない（白は緑2.49／赤2.78で
-    // 3:1 すら割る）。**明暗で反転する**トークンのひとつ。
-    onStatusBadge = Color(0xFF000000), // 緑 #16B8A6 上で 8.44、赤 #FF6B6B 上で 7.57
     dangerAction = Color(0xFFFF7A7A),
-    onDangerAction = Color(0xFF000000), // #FF7A7A 上で 8.32
-    successMark = Color(0xFF66BB6A),
-    failureMark = Color(0xFFEF5350),
     relatedHeading = Color(0xFFA79EFF),
     aiHeading = Color(0xFF3FD9C6),
     // 文字は塗りより明るくする必要がある（#8A80FF は暗面で 4.24 で、塗りの3:1は満たすが
@@ -490,14 +468,10 @@ internal fun noteFieldPaper(field: NoteField?): Color = current.noteField.color(
 @ReadOnlyComposable
 internal fun crystalGemColor(field: NoteField?): Color = current.crystalGem.base.color(field)
 
-/** ✨タブの宝石の明暗。今のテーマの組（→ crystal_gallery §5.6）。 */
-internal val ThemeCrystalGemShades: CrystalGemShades @Composable @ReadOnlyComposable get() = current.crystalGem
 internal val CodePanel: Color @Composable @ReadOnlyComposable get() = current.codePanel
-internal val PanelTinted: Color @Composable @ReadOnlyComposable get() = current.panelTinted
 internal val PanelBlue: Color @Composable @ReadOnlyComposable get() = current.panelBlue
 internal val PanelChip: Color @Composable @ReadOnlyComposable get() = current.panelChip
 internal val PanelRow: Color @Composable @ReadOnlyComposable get() = current.panelRow
-internal val PanelBubble: Color @Composable @ReadOnlyComposable get() = current.panelBubble
 internal val SkeletonBase: Color @Composable @ReadOnlyComposable get() = current.skeletonBase
 internal val SkeletonHighlight: Color @Composable @ReadOnlyComposable get() = current.skeletonHighlight
 
@@ -536,13 +510,7 @@ internal val OnIntroBand: Color @Composable @ReadOnlyComposable get() = current.
 
 // -- 意味色 --
 internal val ErrorText: Color @Composable @ReadOnlyComposable get() = current.errorText
-internal val ErrorSurface: Color @Composable @ReadOnlyComposable get() = current.errorSurface
-internal val OnErrorSurface: Color @Composable @ReadOnlyComposable get() = current.onErrorSurface
-internal val OnStatusBadge: Color @Composable @ReadOnlyComposable get() = current.onStatusBadge
 internal val DangerAction: Color @Composable @ReadOnlyComposable get() = current.dangerAction
-internal val OnDangerAction: Color @Composable @ReadOnlyComposable get() = current.onDangerAction
-internal val SuccessMark: Color @Composable @ReadOnlyComposable get() = current.successMark
-internal val FailureMark: Color @Composable @ReadOnlyComposable get() = current.failureMark
 internal val RelatedHeading: Color @Composable @ReadOnlyComposable get() = current.relatedHeading
 internal val AiHeading: Color @Composable @ReadOnlyComposable get() = current.aiHeading
 internal val AccentText: Color @Composable @ReadOnlyComposable get() = current.accentText

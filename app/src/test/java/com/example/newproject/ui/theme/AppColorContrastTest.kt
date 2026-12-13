@@ -195,11 +195,9 @@ class AppColorContrastTest {
     private fun AppColorScheme.surfacesOf(token: String): List<Pair<String, Color>> {
         // 面の実体（明暗で差し替わる）
         val panelS = "panel" to panel
-        val tinted = "panelTinted" to panelTinted
         val blue = "panelBlue" to panelBlue
         val chip = "panelChip" to panelChip
         val row = "panelRow" to panelRow
-        val bubble = "panelBubble" to panelBubble
         val code = "codePanel" to codePanel
         // ModalBottomSheet / Snackbar など M3 が自前で描く面。ライトは既定の
         // lightColorScheme（`AppTheme` はライトで colorScheme を差し替えない）。
@@ -214,18 +212,18 @@ class AppColorContrastTest {
         )
         return when (token) {
             // 本文Markdown（NoteComponents と FullscreenNoteScreen は**紙の地色**＝全段階）＋各パネルの本文
-            "onSurface" -> listOf(panelS, tinted, blue, chip, row, bubble, code, sheet, "readingChip" to readingChip) + paper // インラインのコードの字
+            "onSurface" -> listOf(panelS, blue, chip, row, code, sheet, "readingChip" to readingChip) + paper // インラインのコードの字
             // Markdown の h5以深＋RelatedTab／AiTab／SearchScreen の状態表示（PanelBlue）
-            "onSurfaceMuted" -> listOf(panelS, tinted, blue, "readingChip" to readingChip) + paper // 題の欄のタグの札も
+            "onSurfaceMuted" -> listOf(panelS, blue, "readingChip" to readingChip) + paper // 題の欄のタグの札も
             // Markdown の引用＋DistillCandidateRow
-            "onSurfaceSubtle" -> listOf(panelS, tinted, blue, sheet) + paper
+            "onSurfaceSubtle" -> listOf(panelS, blue, sheet) + paper
             // 打ち消し線・完了タスク（本文）／空状態・注記（PanelBlue）／「この部分」のシート
-            "onSurfaceFaint" -> listOf(panelS, tinted, blue, sheet) + paper
+            "onSurfaceFaint" -> listOf(panelS, blue, sheet) + paper
             "onSurfaceMetaBlue" -> listOf(blue)          // RelatedTab の更新日時のみ
             "relatedHeading" -> listOf(blue)             // RelatedTab の見出しのみ
             "aiHeading" -> listOf(blue)                  // RelatedTab の見出しのみ
-            "linkText" -> listOf(panelS, tinted) + paper // Markdown のリンク（本文の外）
-            "readingAccent" -> listOf(panelS, tinted, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
+            "linkText" -> listOf(panelS) + paper // Markdown のリンク（本文の外）
+            "readingAccent" -> listOf(panelS, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
             "errorText" -> listOf(panelS, blue, sheet)
             "dangerAction" -> listOf(panelS, blue)
             else -> error("面の対応表に $token がない。使用箇所を確認して追加すること")
@@ -410,72 +408,6 @@ class AppColorContrastTest {
         schemes.forEach { (name, c) ->
             assertAtLeast(4.5, contrast(c.onSurfaceFaint, c.panelChip), "$name の無効な塗りボタンの文字")
         }
-    }
-
-    /**
-     * **バッジの塗りは下部ナビ帯の上では基準を満たしていない**（既知・未修正）。
-     *
-     * パネル上の塗りと違い、バッジはブランド色そのものの帯（ライト=Indigo／ダーク=`navBar`）
-     * に載る。ライトのIndigoは彩度が高く相対輝度も中位なので、その上で3:1を取れる塗りが
-     * ほとんど無い。中の記号は対の前景で読めるようにしてあるため、状態の判別は記号が担う。
-     *
-     * 直すには塗りの明度を上げるか輪郭線を足すかで、どちらもナビ帯の見た目に踏み込む。
-     * ここは実測値を固定するだけに留め、判断は別途行う。
-     */
-    @Test
-    fun `ナビ帯の上のバッジ塗りが基準未達であることを記録する`() {
-        val onLightNav = mapOf(
-            "Successバッジ（緑）" to contrast(LightAppColors.buttonSecondary, LightAppColors.navBar),
-            "Errorバッジ（赤）" to contrast(LightAppColors.errorSurface, LightAppColors.navBar)
-        )
-        onLightNav.forEach { (label, actual) ->
-            assertTrue(
-                "$label がライトのナビ帯で3:1を満たすようになった（実測 ${"%.2f".format(actual)}）。" +
-                    "修正が入ったならこのテストを消し、上の基準テストへ移すこと",
-                actual < 3.0
-            )
-        }
-    }
-
-    /**
-     * バッジの中の記号は**読む文字ではなく状態を示す記号**なので、基準は
-     * WCAG 1.4.11（非テキスト）の 3:1。1.4.3 の 4.5:1 は当てない
-     * （→ [system/ui_design_principles.md]）。
-     *
-     * **同じ塗りに載るのに、ボタンのラベルとは別トークンになる。** `buttonSecondary` は
-     * ボタンの塗りでもバッジの塗りでもあるが、ラベルは読む文字なので 4.5:1 が要り、
-     * 記号は 3:1 でよい。この非対称を消すと、どちらかが不必要に制約される。
-     */
-    @Test
-    fun `ステータスバッジの記号は非テキスト基準を満たす`() {
-        schemes.forEach { (name, c) ->
-            assertAtLeast(3.0, contrast(c.onStatusBadge, c.buttonSecondary), "$name Successバッジの「✓」")
-            assertAtLeast(3.0, contrast(c.onStatusBadge, c.errorSurface), "$name Errorバッジの「!」")
-        }
-    }
-
-    /**
-     * 記号の色は明暗で反転する。ライトは塗りが暗いので白、ダークは塗りが明るいので黒。
-     * 片方の値をもう片方へコピーする事故は、この形でしか検出できない
-     * （`gradientHeaderScrim` の3つ揃いと同じ理由）。
-     */
-    @Test
-    fun `バッジ記号の色は明暗で反転している`() {
-        assertTrue(
-            "ライトのバッジ記号は塗りより明るいこと",
-            relativeLuminance(LightAppColors.onStatusBadge) >
-                relativeLuminance(LightAppColors.buttonSecondary)
-        )
-        assertTrue(
-            "ダークのバッジ記号は塗りより暗いこと",
-            relativeLuminance(DarkAppColors.onStatusBadge) <
-                relativeLuminance(DarkAppColors.buttonSecondary)
-        )
-        // ダークで白へ戻すと 2.49／2.78 で 3:1 すら割る。逆転を禁じる根拠として固定する。
-        assertTrue(
-            "ダークの塗りは明るいので、白の記号では非テキスト基準に届かない",
-            contrast(Color.White, DarkAppColors.buttonSecondary) < 3.0
-        )
     }
 
     /**
@@ -708,8 +640,6 @@ class AppColorContrastTest {
         // 流用したうえで白文字を固定していたため、暗所で「明るい赤に白文字」（2.52〜2.78）
         // という読めない組み合わせが生まれていた。塗りには必ず対の前景を使う。
         schemes.forEach { (name, c) ->
-            assertAtLeast(4.5, contrast(c.onErrorSurface, c.errorSurface), "$name エラーバッジの文字")
-            assertAtLeast(4.5, contrast(c.onDangerAction, c.dangerAction), "$name 削除チップの文字")
             assertAtLeast(4.5, contrast(c.onAccentSurface, c.accentSurface), "$name アクセント塗りの文字")
         }
     }
@@ -719,7 +649,6 @@ class AppColorContrastTest {
         // Readyバッジは `Indigo` 固定のままだと暗背景で 2.20 しかなく、輪郭が出ない。
         // 非文字コントラストの3:1を満たす塗りを使う。
         assertAtLeast(3.0, contrast(DarkAppColors.accentSurface, DarkAppColors.panel), "Readyバッジの塗り")
-        assertAtLeast(3.0, contrast(DarkAppColors.errorSurface, DarkAppColors.navBar), "Errorバッジの塗り")
         assertTrue(
             "Indigoをそのままバッジに使うと暗背景で基準を割る（この前提が変わったら見直す）",
             contrast(Indigo, DarkAppColors.panel) < 3.0
@@ -760,13 +689,12 @@ class AppColorContrastTest {
     @Test
     fun `ライトとダークで全トークンが別の値を持つか意図的に共有している`() {
         // 片方だけ定義し忘れる事故を防ぐ。共有してよいのは、明暗どちらでも成立すると
-        // 判断した色（白文字・ピンク/緑の塗り・誤答）だけ。
+        // 判断した色（白文字・ピンク/緑の塗り）だけ。
         val intentionallyShared = setOf(
             "onVibrant",          // 白。暗面でも明面（グラデーション）でも文字として成立する
             "buttonPrimary",      // ピンク。明暗どちらでも塗りとして基準を満たす
             "onButtonPrimary",    // 黒ラベル
-            "onButtonSecondary",  // 黒ラベル
-            "failureMark"         // 誤答の赤。明暗どちらでも区別できる
+            "onButtonSecondary"   // 黒ラベル
         )
         val pairs = mapOf(
             "panel" to (LightAppColors.panel to DarkAppColors.panel),
@@ -780,9 +708,7 @@ class AppColorContrastTest {
             "buttonAi" to (LightAppColors.buttonAi to DarkAppColors.buttonAi),
             "onButtonPrimary" to (LightAppColors.onButtonPrimary to DarkAppColors.onButtonPrimary),
             "onButtonSecondary" to (LightAppColors.onButtonSecondary to DarkAppColors.onButtonSecondary),
-            "onButtonAi" to (LightAppColors.onButtonAi to DarkAppColors.onButtonAi),
-            "failureMark" to (LightAppColors.failureMark to DarkAppColors.failureMark),
-            "successMark" to (LightAppColors.successMark to DarkAppColors.successMark)
+            "onButtonAi" to (LightAppColors.onButtonAi to DarkAppColors.onButtonAi)
         )
         pairs.forEach { (name, pair) ->
             val (light, dark) = pair
