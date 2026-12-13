@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.example.newproject.model.AppAccent
 import com.example.newproject.model.NotePaperTone
+import kotlin.math.abs
+import kotlin.math.atan2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -138,9 +140,17 @@ class AppColorContrastTest {
         listOf(false, true).forEach { dark ->
             val defaults = roles(if (dark) darkColorScheme() else lightColorScheme())
             AppAccent.entries.forEach { accent ->
-                val material = materialColors(appColors(dark, accent), dark, accent)
+                val colors = appColors(dark, accent)
+                val material = materialColors(colors, dark, accent)
                 roles(material).forEach { (role, color) -> assertNotEquals("${if (dark) "ダーク" else "ライト"}・$accent の $role", defaults[role], color) }
                 assertEquals(accentTones(accent, dark).accent, material.primary)
+                assertEquals(colors.onAccentSurface, material.onPrimary)
+                // 塗りの上の字とチェックの印。蒸留の保存の確認は、色を渡していない塗りのボタンで出る。
+                listOf(
+                    "塗り" to (material.onPrimary to material.primary), "塗り2" to (material.onSecondary to material.secondary),
+                    "塗り3" to (material.onTertiary to material.tertiary), "淡い面" to (material.onPrimaryContainer to material.primaryContainer),
+                    "失敗" to (material.onError to material.error)
+                ).forEach { (role, pair) -> assertAtLeast(4.5, contrast(pair.first, pair.second), "M3 の${role}の字（$accent・dark=$dark）") }
                 assertAtLeast(4.5, contrast(material.inversePrimary, material.inverseSurface), "お知らせの押せる言葉（$accent）")
                 assertAtLeast(4.5, contrast(material.onSurfaceVariant, material.surfaceContainerHigh), "確認の窓の本文（$accent）")
             }
@@ -318,6 +328,34 @@ class AppColorContrastTest {
                 }
             }
         }
+    }
+
+    /**
+     * 淡い3色は、ブランドの3色を同じ並びのまま淡くしたもの（→ docs/dev/features/note_typesetting.md §5.1）。
+     * 作る規則が OKLch なので、色相も同じ色空間で測る。
+     */
+    @Test
+    fun `ライトの淡い地は元の3色の色相と並びを保つ`() {
+        val c = LightAppColors
+        assertEquals(c.appGradientStops, c.readingGroundStops)
+        assertEquals(c.readingGradientStops.size, c.appGradientStops.size)
+        c.readingGradientStops.zip(c.appGradientStops).forEach { (vivid, pale) ->
+            val diff = abs(oklchHue(pale) - oklchHue(vivid)).let { minOf(it, 360 - it) }
+            assertTrue("$pale の色相が $vivid から ${"%.1f".format(diff)} 度ずれた", diff < 3.0)
+            assertTrue("$pale は $vivid より明るい", relativeLuminance(pale) > relativeLuminance(vivid))
+        }
+    }
+
+    /** OKLch の色相（度）。 */
+    private fun oklchHue(color: Color): Double {
+        fun lin(c: Float): Double = if (c <= 0.04045f) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        val r = lin(color.red); val g = lin(color.green); val b = lin(color.blue)
+        val l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        val m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        val s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        val a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+        val bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        return Math.toDegrees(atan2(bb, a)).mod(360.0)
     }
 
     /** 面に載せず、地に直に置く文字（データ管理・痕跡の整理・並べ読みの切り替え）と、読み込みの輪。 */

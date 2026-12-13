@@ -347,7 +347,7 @@ internal fun AppTheme(
 ) {
     // 配色は staticCompositionLocalOf で配るので、作り直すと画面全体が描き直しになる。選び直すまで同じ物を渡す。
     val colors = remember(darkTheme, accent) { appColors(darkTheme, accent) }
-    val material = remember(darkTheme, accent) { materialColors(colors, darkTheme, accent) }
+    val material = remember(colors) { materialColors(colors, darkTheme, accent) }
     // ダークでは常に無効。暗所配色は「明るい画面を暗くしたもの」ではなく別配色として
     // 設計されており、そこへ黄ばみ（光の当たった紙の比喩）を持ち込むと前提と衝突する。
     // → docs/dev/features/note_age_paper.md 判断5
