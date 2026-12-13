@@ -77,7 +77,7 @@ class ReadingTraceCardPanelTest {
     fun 枠が空でも見出しの1文と読んだは出る() {
         show(finished(), ReunionSlot.Hidden)
 
-        composeRule.onNodeWithText("最後まで読んでいます", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("最後まで読みました", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("読んだ").assertIsDisplayed()
     }
 

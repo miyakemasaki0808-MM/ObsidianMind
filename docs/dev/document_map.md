@@ -25,7 +25,7 @@
 |---|---|---|
 | **何をいつ変えたか** | [change_history.md](change_history.md)（**1文100字以内の索引**） | 累積（消さない） |
 | **なぜそうしたか（現在有効な判断）** | [features/](features/)（機能）・[system/](system/)（基盤） | 判断ごとに1本。**現在形で書く** |
-| **なぜその重大判断をしたか** | [decisions/](decisions/)（ADR。**30行以内＝`AdrShapeTest` が固定**） | 覆りにくいものだけ |
+| **なぜその重大判断をしたか** | [decisions/](decisions/)（ADR。**30行以内**） | 覆りにくいものだけ |
 | **どうやってそこへ至ったか** | [owner/journal/](../owner/journal/) | 当時の記録。古くなってよい |
 | **いまコードがどうなっているか** | [owner/01_source_code_analysis.md](../owner/01_source_code_analysis.md) | 測定日つきスナップショット |
 | **同じ失敗を繰り返さないために** | [lessons.md](lessons.md)（索引）＋ [lessons/](lessons/)（カード） | 累積（**IDは永久の住所**。振り直さない） |
@@ -83,10 +83,9 @@
 **内訳は機能仕様と、参照シート1本。**
 
 - **機能仕様**は [`_template.md`](features/_template.md) の12節に揃っている。
-  **節の存在と、空でないことの両方を `AdrShapeTest` が固定する** —
   埋まっていない節は空欄ではなく `> **未確認:**` か `> **該当なし:**` で理由を書く
 - **参照シート1本**（[character_vigilith](features/character_vigilith.md)）は12節に従わない。
-  造形・世界観・作画基準であってフローも状態も持たないため、**検査の例外として明示的に列挙**してある。
+  造形・世界観・作画基準であってフローも状態も持たないため。
   同種の資料（ブランドガイド・文体規定など）が2〜3本に増えたら `reference/` へ独立させる合図
 
 
@@ -101,7 +100,7 @@
 | [reflect_reading_trace.md](features/reflect_reading_trace.md) | ReadingTrace（読書痕跡・サイドカー） |
 | [reflect_margin_memo.md](features/reflect_margin_memo.md) | 余白メモ（**AIを呼ばない唯一のReflect機能**） |
 | [reflect_crystal.md](features/reflect_crystal.md) | 結晶（読んできたノートの要約から共通する筋を1文にして Vault に溜める） |
-| [crystal_gallery.md](features/crystal_gallery.md) | 結晶の展示室（区切り1を実装） — 結晶の一覧をテーマに関わらず夜の陳列にし、✨タブの結晶の見出しに結晶の絵を置き、できた瞬間を一度だけ見せる |
+| [crystal_gallery.md](features/crystal_gallery.md) | 結晶の展示室（区切り1〜3を実装） — 結晶の一覧をテーマに関わらず夜の陳列にし、✨タブの結晶の見出しに結晶の絵を置き、できた瞬間を一度だけ見せる |
 | [note_fullscreen.md](features/note_fullscreen.md) | 全画面ノート（独立ルート化） |
 | [note_image_rendering.md](features/note_image_rendering.md) | ノート内画像の表示（パス解決・復号・描画） |
 | [dark_mode.md](features/dark_mode.md) | ダークモード |
@@ -206,7 +205,7 @@
 | プロジェクトを初めて把握する | [owner/01_source_code_analysis.md](../owner/01_source_code_analysis.md) §1〜§4 → [system/architecture.md](system/architecture.md) |
 | 次に何を作るか決める | [_wip/roadmap.md](../_wip/roadmap.md) → [_wip/current_issues.md](../_wip/current_issues.md) → [_wip/feature_ideas.md](../_wip/feature_ideas.md) |
 | 品質改善に着手する | [レビュー一覧](../review/README.md) → [_wip/current_issues.md](../_wip/current_issues.md) |
-| Codexが実機検証する | [共通手順](../review/device_validation/README.md) → 対象機能のケース → 該当する `features/` / `system/` の正本 |
+| Codexが実機検証する | [指示文](../review/device_validation/codex_run.md) → [共通手順](../review/device_validation/README.md) → 対象機能のケース → 該当する `features/` / `system/` の正本 |
 | 既存コードを触る前に背景を知る | 下の逆引き表 → 該当する `features/` か `system/` |
 | バグを踏んだ | [lessons.md](lessons.md) の索引 →（AI混入バグなら）[L34](lessons/L34.md) で型を判定 |
 

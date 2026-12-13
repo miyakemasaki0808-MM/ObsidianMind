@@ -29,7 +29,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +46,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
@@ -763,32 +767,28 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
             .border(1.dp, borderColor, RoundedCornerShape(MarkdownBodyStyle.TableCorner))
     ) {
         headers.forEach { header ->
-            Row(modifier = Modifier.background(ReadingChip)) {
-                header.forEachIndexed { i, text ->
+            val columnStarts = rememberColumnStarts(header.size)
+            Row(modifier = Modifier.background(ReadingChip).columnLines(columnStarts, borderColor)) {
+                header.forEachIndexed { column, text ->
                     Text(
                         text = text,
                         color = OnSurfaceMuted,
                         style = headerStyle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (i > 0) Modifier.border(width = 1.dp, color = borderColor) else Modifier)
-                            .then(cellPadding)
+                        modifier = Modifier.weight(1f).columnStart(columnStarts[column]).then(cellPadding)
                     )
                 }
             }
             HorizontalDivider(color = borderColor, thickness = 1.dp)
         }
         rows.forEach { row ->
-            Row {
-                row.forEachIndexed { i, text ->
+            val columnStarts = rememberColumnStarts(row.size)
+            Row(modifier = Modifier.columnLines(columnStarts, borderColor)) {
+                row.forEachIndexed { column, text ->
                     Text(
                         text = text,
                         color = OnSurface,
                         style = cellStyle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (i > 0) Modifier.border(width = 1.dp, color = borderColor) else Modifier)
-                            .then(cellPadding)
+                        modifier = Modifier.weight(1f).columnStart(columnStarts[column]).then(cellPadding)
                     )
                 }
             }
@@ -796,6 +796,29 @@ internal fun MarkdownTableView(headers: List<List<AnnotatedString>>, rows: List<
         }
     }
 }
+
+/**
+ * 表の列の境目の縦線。**セルではなく行に引く** — セルに枠を付けると、行の間の線と重なって太くなり、短いセルでは線が途中で切れる。
+ * 描くだけで場所を取らないので、見開きの計測（SpreadBlocks）の高さは変わらない。
+ *
+ * **位置は置かれたセルから受け取る**（[columnStart]）。`Row` は割り切れない余りを端のセルから1画素ずつ配るので、
+ * 幅の割り算で求めると、列が多いほど線がセルの中へ入る。
+ */
+private fun Modifier.columnLines(starts: List<MutableFloatState>, color: Color): Modifier = drawBehind {
+    val stroke = 1.dp.roundToPx().toFloat()
+    // 左端のセルの左は外枠なので引かない。並びの先頭が左端とは限らない（右から左に並ぶ設定では右端に来る）。
+    starts.map { it.floatValue }.sorted().drop(1).forEach { start ->
+        drawRect(color, topLeft = Offset(start, 0f), size = Size(stroke, size.height))
+    }
+}
+
+/** 表の1行の、セルの左端。置いたときに [columnStart] が書き、同じフレームで [columnLines] が読む。 */
+@Composable
+private fun rememberColumnStarts(columns: Int): List<MutableFloatState> =
+    remember(columns) { List(columns) { mutableFloatStateOf(0f) } }
+
+private fun Modifier.columnStart(start: MutableFloatState): Modifier =
+    onPlaced { start.floatValue = it.positionInParent().x }
 
 /** [lead] ならリード文の書式で組む（→ [isLeadParagraph]）。 */
 @Composable

@@ -60,16 +60,16 @@ class CodexReviewScriptTest {
     }
 
     @Test
-    fun `1回目は Astra の極高、再レビューは Astra の高で頼む`() {
+    fun `1回目は Astra の極高、再レビューは Sol の高で頼む`() {
         body("### P2-1. 残る\n")
         assertEquals(0, review().exit)
-        assertEquals(listOf("-m", "gpt-6-astra"), args().windowed(2).first { it[0] == "-m" })
+        assertEquals(listOf("-m", "gpt-6.3-astra"), args().windowed(2).first { it[0] == "-m" })
         assertTrue(args().toString(), "model_reasoning_effort=xhigh" in args())
         intake()
 
         assertEquals(0, review().exit)
 
-        assertEquals(listOf("-m", "gpt-6-astra"), args().windowed(2).first { it[0] == "-m" })
+        assertEquals(listOf("-m", "gpt-6.2-sol"), args().windowed(2).first { it[0] == "-m" })
         assertTrue(args().toString(), "model_reasoning_effort=high" in args())
     }
 

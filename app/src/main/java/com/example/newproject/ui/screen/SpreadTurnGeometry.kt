@@ -61,7 +61,7 @@ internal fun spreadTurnLayers(offset: Float): SpreadTurnLayers {
 /**
  * 綴じ目を手前へ持ち上げる向きの符号。**綴じ目を軸にした右ページは、負の `rotationY` で外側の縁が手前へ出る**
  * （ページャの立方体の変換で知られた向き、冊子の `rotationX` の実測と同じ回転の約束から導いた）。
- * **向きの意味は値に現れないので、描いた画素で確かめる**（`NoteReadingFlowTest` → docs/dev/lessons/L61.md）。
+ * **向きの意味は値に現れないので、描いた画素で確かめる**（`SpreadPlateUiTest` → docs/dev/lessons/L61.md）。
  */
 internal const val SPREAD_TURN_LIFT_SIGN = -1f
 

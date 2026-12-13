@@ -6,12 +6,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.model.RelatedNote
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.model.state.SideFace
 import com.example.newproject.model.state.SideReadingState
@@ -115,9 +115,9 @@ internal fun SideReadingPane(
             Button(
                 // 読めていなければ先頭から開く。
                 onClick = { onMove(note, if (state is SideReadingState.Ready) listState.firstVisibleItemIndex else 0) },
-                colors = ButtonDefaults.buttonColors(containerColor = ButtonPrimary, contentColor = OnButtonPrimary),
+                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                 shape = RoundedCornerShape(20.dp)
-            ) { Text("このノートへ移る", color = OnButtonPrimary, fontSize = 13.sp) }
+            ) { Text("このノートへ移る", fontSize = 13.sp) }
         }
         Text(
             text = note.title,
@@ -130,7 +130,7 @@ internal fun SideReadingPane(
         )
         when (state) {
             is SideReadingState.Loading -> CircularProgressIndicator(
-                modifier = Modifier.padding(top = 16.dp).height(20.dp),
+                modifier = Modifier.padding(top = 16.dp).size(20.dp),
                 color = AccentText,
                 strokeWidth = 2.dp
             )

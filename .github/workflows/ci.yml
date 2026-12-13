@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # AdrShapeTest が `**最終検証:**` の参照コミットを `git cat-file -e` で検証するため、
+      # DocReferenceTest が `**最終検証:**` の参照コミットを `git cat-file -e` で検証するため、
       # 浅いクローン（既定 depth=1）だと過去コミットが「存在しない」と誤判定される。
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest scriptTest --stacktrace
 
       - name: Lint
         run: ./gradlew lintDebug --stacktrace

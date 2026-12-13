@@ -210,7 +210,9 @@ class CrystalShelfUiTest {
                         state = CrystalLogState.Loaded(MANY),
                         knownNotes = mapOf("tech/設計メモ.md" to DocumentRef("tech-ref")),
                         noteFields = mapOf(DocumentRef("tech-ref") to NoteFieldClassification.Provisional(NoteField.Technical)),
+                        justFormed = emptySet(),
                         onLoad = {},
+                        onFormationShown = {},
                         onOpenSource = {},
                         onBack = {}
                     )
@@ -237,7 +239,9 @@ class CrystalShelfUiTest {
                         DocumentRef("tech-ref") to NoteFieldClassification.Provisional(NoteField.Technical),
                         DocumentRef("diary-ref") to NoteFieldClassification.Provisional(NoteField.Reflection)
                     ),
+                    justFormed = emptySet(),
                     onLoad = {},
+                    onFormationShown = {},
                     onOpenSource = onOpenSource,
                     onBack = {}
                 )

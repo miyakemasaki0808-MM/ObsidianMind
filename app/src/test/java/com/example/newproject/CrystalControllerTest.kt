@@ -5,8 +5,10 @@ import com.example.newproject.controller.CrystalController
 import com.example.newproject.fakes.FakeAiClient
 import com.example.newproject.fakes.InMemoryCrystalMaterials
 import com.example.newproject.fakes.InMemoryCrystalStore
+import com.example.newproject.model.Crystal
 import com.example.newproject.model.CrystalMaterial
 import com.example.newproject.model.CrystalMaterialLog
+import com.example.newproject.model.CrystalSource
 import com.example.newproject.model.NoteUiStateStore
 import com.example.newproject.model.state.CrystalLogState
 import java.time.ZoneOffset
@@ -47,6 +49,7 @@ class CrystalControllerTest {
         assertEquals(2, stored.sources.size)
         val log = env.uiStore.value.crystalLog as CrystalLogState.Loaded
         assertEquals(listOf(stored.fileName), log.crystals.map { it.fileName })
+        assertEquals("一覧へ足した結晶は、できたばかり", setOf(stored.fileName), env.uiStore.value.crystalJustFormed)
         val materials = env.materials.load(VAULT_A)
         assertEquals(env.now, materials.lastAttemptAt)
         assertEquals("渡した候補すべての指紋を記録する", 3, materials.presented.size)
@@ -227,6 +230,7 @@ class CrystalControllerTest {
         advanceUntilIdle()
         assertEquals(1, env.store.appendCalls)
         assertEquals(CrystalLogState.Loaded(emptyList()), env.uiStore.value.crystalLog)
+        assertEquals(emptySet<String>(), env.uiStore.value.crystalJustFormed)
 
         // 走行中の保存の数が残っていると、次の読み込みがその Vault の保存を待ち続ける。
         env.switchVault(controller, VAULT_A)
@@ -234,6 +238,89 @@ class CrystalControllerTest {
         advanceUntilIdle()
         assertEquals(CrystalLogState.Loaded(emptyList()), env.uiStore.value.crystalLog)
     }
+
+    // ── できたばかりの結晶（→ features/crystal_gallery.md §5.8・§6）──────────────
+
+    /** 一覧に無い結晶を「できたばかり」にすると、動かす相手のいない印だけが残る。 */
+    @Test
+    fun `一覧がまだ無いうちに保存できても印を付けず、一覧へ足すときに付ける`() = runTest {
+        val env = Env(this)
+        env.seedOthers("b.md", "c.md")
+        val controller = env.controller()
+
+        controller.onNoteShown("a.md", "A")
+        advanceUntilIdle()
+        val saved = env.store.stored(VAULT_A).single()
+        assertEquals(CrystalLogState.NotLoaded, env.uiStore.value.crystalLog)
+        assertEquals(emptySet<String>(), env.uiStore.value.crystalJustFormed)
+
+        controller.ensureLogLoaded()
+        advanceUntilIdle()
+        val log = env.uiStore.value.crystalLog as CrystalLogState.Loaded
+        assertEquals(listOf(saved.fileName), log.crystals.map { it.fileName })
+        assertEquals(setOf(saved.fileName), env.uiStore.value.crystalJustFormed)
+    }
+
+    /** 別の端末で作った結晶と、前から Vault にある結晶は、静かに棚へ並ぶ。 */
+    @Test
+    fun `読み込んだだけの結晶はできたばかりにしない`() = runTest {
+        val env = Env(this)
+        env.store.put(VAULT_A, crystal("other-device.json"))
+        val controller = env.controller()
+
+        controller.ensureLogLoaded()
+        advanceUntilIdle()
+
+        assertEquals(1, (env.uiStore.value.crystalLog as CrystalLogState.Loaded).crystals.size)
+        assertEquals(emptySet<String>(), env.uiStore.value.crystalJustFormed)
+    }
+
+    /** Vault を選び直すと、その前に自分で保存した結晶も読み込みで届く。 */
+    @Test
+    fun `Vaultを選び直した後の読み込みでは、前に保存した結晶もできたばかりにしない`() = runTest {
+        val env = Env(this)
+        env.seedOthers("b.md", "c.md")
+        val controller = env.controller()
+        controller.ensureLogLoaded()
+        controller.onNoteShown("a.md", "A")
+        advanceUntilIdle()
+        assertEquals(1, env.uiStore.value.crystalJustFormed.size)
+
+        env.switchVault(controller, VAULT_A)
+        assertEquals(emptySet<String>(), env.uiStore.value.crystalJustFormed)
+        controller.ensureLogLoaded()
+        advanceUntilIdle()
+
+        assertEquals(1, (env.uiStore.value.crystalLog as CrystalLogState.Loaded).crystals.size)
+        assertEquals(emptySet<String>(), env.uiStore.value.crystalJustFormed)
+    }
+
+    @Test
+    fun `見せたと伝えたファイル名だけが消え、一覧は変わらない`() = runTest {
+        val env = Env(this)
+        val shown = crystal("shown.json")
+        val waiting = crystal("waiting.json")
+        env.uiStore.crystalWriter.update {
+            it.copy(log = CrystalLogState.Loaded(listOf(shown, waiting)), justFormed = setOf("shown.json", "waiting.json"))
+        }
+        val controller = env.controller()
+
+        controller.markFormationShown("shown.json")
+        assertEquals(setOf("waiting.json"), env.uiStore.value.crystalJustFormed)
+        // 2回届いても、知らない名前でも、残りに触らない。
+        controller.markFormationShown("shown.json")
+        controller.markFormationShown("unknown.json")
+
+        assertEquals(setOf("waiting.json"), env.uiStore.value.crystalJustFormed)
+        assertEquals(CrystalLogState.Loaded(listOf(shown, waiting)), env.uiStore.value.crystalLog)
+    }
+
+    private fun crystal(fileName: String) = Crystal(
+        createdAt = 1L,
+        sentence = "結晶の1文。",
+        sources = listOf(CrystalSource("b.md", "B", "断片"), CrystalSource("c.md", "C", "断片")),
+        fileName = fileName
+    )
 
     private class Env(val scope: TestScope, val ai: FakeAiClient = FakeAiClient.returning(ANSWER)) {
         val store = InMemoryCrystalStore()

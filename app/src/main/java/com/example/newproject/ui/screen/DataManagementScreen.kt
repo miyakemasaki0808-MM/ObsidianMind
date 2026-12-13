@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import com.example.newproject.ui.backupProgressText
 import com.example.newproject.ui.backupProtectedDataText
 import com.example.newproject.ui.backupStepLabel
 import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.OptionRow
@@ -124,25 +124,19 @@ fun DataManagementScreen(
                 onClick = onExport,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonPrimary,
-                    contentColor = OnButtonPrimary
-                ),
+                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                 border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                 shape = RoundedCornerShape(24.dp)
-            ) { Text("書き出す", color = OnButtonPrimary) }
+            ) { Text("書き出す") }
 
             Button(
                 onClick = onImport,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonSecondary,
-                    contentColor = OnButtonSecondary
-                ),
+                colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
                 border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                 shape = RoundedCornerShape(24.dp)
-            ) { Text("読み戻す", color = OnButtonSecondary) }
+            ) { Text("読み戻す") }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

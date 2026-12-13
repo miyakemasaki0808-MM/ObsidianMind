@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -151,12 +152,12 @@ internal fun quoteChipPosition(selection: Rect, main: Rect, chip: Size, gap: Flo
 }
 
 /**
- * 札を落とせる場所か。**余白の面 [supporting] のうち、折り目の側の帯 [creaseBand] を除いた範囲**（→ system/fold_experience.md §6
+ * 札を落とせる場所か。**余白の面 [dropArea] のうち、折り目の側の帯 [creaseBand] を除いた範囲**（→ system/fold_experience.md §6
  * 「折り目に操作を置かない」）。折り目のすぐ横で離したものは落とさない。余白の面は折り目の向こう側（主が左）にある。
  */
-internal fun quoteDropTargetFor(pointer: Offset, supporting: Rect, creaseBand: Float): Boolean =
-    pointer.x >= supporting.left + creaseBand && pointer.x < supporting.right &&
-        pointer.y >= supporting.top && pointer.y < supporting.bottom
+internal fun quoteDropTargetFor(pointer: Offset, dropArea: Rect, creaseBand: Float): Boolean =
+    pointer.x >= dropArea.left + creaseBand && pointer.x < dropArea.right &&
+        pointer.y >= dropArea.top && pointer.y < dropArea.bottom
 
 /**
  * 離したときに付けるか。**離した指の位置 [finger] で決め**、描いた時点の判定（縁を強める表示）は使わない — 描く前に離すと、前の位置で決まってしまう。
@@ -168,10 +169,11 @@ internal fun quoteChipDropped(
     supportingAtStart: Rect?,
     mainNow: Rect?,
     supportingNow: Rect?,
-    creaseBand: Float
+    creaseBand: Float,
+    dropArea: Rect? = supportingNow
 ): Boolean =
-    supportingNow != null && mainNow == mainAtStart && supportingNow == supportingAtStart &&
-        quoteDropTargetFor(finger, supportingNow, creaseBand)
+    supportingNow != null && dropArea != null && mainNow == mainAtStart && supportingNow == supportingAtStart &&
+        quoteDropTargetFor(finger, dropArea, creaseBand)
 
 /** 札の大きさ。押せる範囲を広く取る。 */
 internal val QUOTE_CHIP_WIDTH = 88.dp
@@ -193,6 +195,8 @@ internal const val QUOTE_DROP_DESTINATION = "今のノートの余白へ"
  * 札の層。机の画面の面の上に重ね、札が出ているときだけ札を描く。[chip] と [onEvent] は持ち主（机の画面）が持つ。
  * [main]・[supporting] は本文の面と余白の面の位置（窓の座標）を返す。測れていなければ null で、札を出さない。
  * **指の処理からも読むので、値ではなく読み口で受け取る** — 面を測り直した直後の指にも、描き直しを待たずに今の位置を見せる。
+ * [dropArea] は右の面の中で札を落とせる範囲。**札を消すかどうかには使わない** — 並べ読みの切替の行が出入りして範囲だけが変わっても、
+ * 持っている一節は残す。
  * [onAttach] は引用を付ける（メニューの「引用して書く」と同じ口）。
  *
  * **面の位置か大きさが変わったら札を消す**（→ features/margin_quote.md §5.7）。並べ方の値が同じまま高さだけが変わる
@@ -205,7 +209,8 @@ internal fun QuoteChipLayer(
     main: () -> Rect?,
     supporting: () -> Rect?,
     onAttach: (QuoteSelection) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dropArea: () -> Rect? = supporting
 ) {
     val density = LocalDensity.current
     val chipSize = with(density) { Size(QUOTE_CHIP_WIDTH.toPx(), QUOTE_CHIP_HEIGHT.toPx()) }
@@ -218,13 +223,14 @@ internal fun QuoteChipLayer(
     var pointer by remember { mutableStateOf<Offset?>(null) }
     val mainNow = main()
     val supportingNow = supporting()
+    val dropAreaNow = dropArea()
     val home: Offset? = when {
         mainNow == null -> null
         chip is QuoteChip.Holding -> chip.home
         chip is QuoteChip.Offered -> quoteChipPosition(chip.offer.rect, mainNow, chipSize, gap)
         else -> null
     }
-    val hovering = pointer?.let { at -> supportingNow != null && quoteDropTargetFor(at, supportingNow, creaseBand) } == true
+    val hovering = pointer?.let { at -> dropAreaNow != null && quoteDropTargetFor(at, dropAreaNow, creaseBand) } == true
 
     // 指の処理は札が長く持つので、最新の様子と口を読む（→ lessons L34）。
     val currentChip by rememberUpdatedState(chip)
@@ -233,6 +239,7 @@ internal fun QuoteChipLayer(
     val currentOnAttach by rememberUpdatedState(onAttach)
     val currentMain by rememberUpdatedState(main)
     val currentSupporting by rememberUpdatedState(supporting)
+    val currentDropArea by rememberUpdatedState(dropArea)
 
     // 面の位置か大きさが変わったら消す。測れていない間と、最初に測れたときは変わったと数えない。
     val geometry = if (mainNow != null && supportingNow != null) mainNow to supportingNow else null
@@ -257,16 +264,20 @@ internal fun QuoteChipLayer(
     }
 
     Box(modifier = modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        if (hovering && supportingNow != null) {
+        if (hovering && dropAreaNow != null) {
             // 余白の面に入ったら縁を強め、行き先を出す（表示だけ。付けるかは離した指の位置で決める）。
             Box(
                 modifier = Modifier
-                    .offset { (supportingNow.topLeft - origin).round() }
-                    .size(with(density) { supportingNow.width.toDp() }, with(density) { supportingNow.height.toDp() })
-                    .border(2.dp, AccentText, RoundedCornerShape(12.dp)),
+                    .offset { (dropAreaNow.topLeft - origin).round() }
+                    .size(with(density) { dropAreaNow.width.toDp() }, with(density) { dropAreaNow.height.toDp() })
+                    // 角は余白の面と同じ丸み。
+                    .border(2.dp, AccentText, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Text(QUOTE_DROP_DESTINATION, color = AccentText, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                // 背後に余白の中身が続くので、不透明な面に載せる。
+                Surface(color = PanelChip, shape = CircleShape, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(QUOTE_DROP_DESTINATION, color = AccentText, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
             }
         }
         if (home != null) {
@@ -308,7 +319,7 @@ internal fun QuoteChipLayer(
                                     pointer = finger
                                 }
                                 // **離した指の位置で決める**（描いた時点の縁の判定は使わない）。面が変わっていれば付けない。
-                                released && quoteChipDropped(finger, mainAtStart, supportingAtStart, currentMain(), currentSupporting(), creaseBand)
+                                released && quoteChipDropped(finger, mainAtStart, supportingAtStart, currentMain(), currentSupporting(), creaseBand, currentDropArea())
                             } finally {
                                 dragged = Offset.Zero
                                 pointer = null

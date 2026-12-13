@@ -146,6 +146,44 @@ class ReadingTraceStoreTest {
         assertEquals("既存のファイルへ触れた", writesBefore, gateway.writeCount)
     }
 
+    /**
+     * **288KB まで書けた痕跡は、これからも読める。** 上限を下げると、その大きさのメモと訪問が画面から消える。
+     *
+     * 旧版が整えずに書いた見出し名は6倍に膨らむ制御文字を含みうるので、`ReadingTraceLimitsTest` が測る最悪より大きくなる。
+     * そちらは「これから書くもの」が収まることだけを見ていて、保存済みのものが読めることは言わない。
+     */
+    @Test
+    fun `上限の近くまで書かれた保存済みの痕跡を読める`() {
+        val inflating = { bytes: Int -> "\u0001".repeat(bytes) }
+        val saved = trace(
+            path = inflating(ReadingTraceLimits.MAX_RELATIVE_PATH_BYTES),
+            visits = List(ReadingTraceLimits.MAX_VISITS) { ReadingVisit(it.toLong(), inflating(ReadingTraceLimits.MAX_SECTION_TITLE_BYTES), 50) }
+        ).copy(
+            documentId = inflating(ReadingTraceLimits.MAX_DOCUMENT_ID_BYTES),
+            aiSummary = inflating(ReadingTraceLimits.MAX_AI_SUMMARY_BYTES),
+            aiSummaryVisitCount = ReadingTraceLimits.MAX_VISITS,
+            aiSummaryKind = ReunionKind.Overview,
+            markedAtEpochMillis = 1L,
+            markedSummary = inflating(ReadingTraceLimits.MAX_AI_SUMMARY_BYTES),
+            markedKind = ReunionKind.Overview,
+            memos = List(ReadingTraceLimits.MAX_MEMOS) { index ->
+                MarginMemo(
+                    text = "\"".repeat(ReadingTraceLimits.MAX_MEMO_BYTES),
+                    writtenAtEpochMillis = index.toLong(),
+                    sectionTitle = inflating(ReadingTraceLimits.MAX_SECTION_TITLE_BYTES),
+                    passage = MemoPassage.Quoted("\"".repeat(ReadingTraceLimits.MAX_QUOTE_BYTES), context = null, truncated = false)
+                )
+            }
+        )
+        val bytes = ReadingTraceJson.encode(saved)
+        assertTrue("前提: 288KB の近くの大きさになっていない（${bytes.size}）", bytes.size in 272 * 1024 + 1..288 * 1024)
+        val gateway = FakeGateway()
+        val store = ReadingTraceStore(gateway)
+        gateway.syncFromOutside(ReadingTraceStore.keyFor(saved.vaultRelativePath), bytes)
+
+        assertEquals(ReadingTraceReadResult.Valid(saved), store.load(saved.vaultRelativePath, VAULT))
+    }
+
     @Test
     fun `invalid trace is rejected before any write`() {
         val gateway = FakeGateway()

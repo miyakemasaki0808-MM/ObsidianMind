@@ -15,6 +15,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
@@ -356,6 +361,43 @@ class BookletScreenTest {
 
         composeRule.onNodeWithText("編んだ本文。").assertIsDisplayed()
         composeRule.onNodeWithText("引いた本文。").assertDoesNotExist()
+    }
+
+    /**
+     * 地のグラデーションに直に置くと、ライトで文字が 1.6:1 まで落ちる。**文字のすぐ外側が面の色であること**を画素で見る。
+     */
+    @Test
+    fun 編めない理由は地ではなく面の上に載る() {
+        show(
+            openState(
+                entries = listOf(entry("ノートA", BookletCover.Ready("本文。"))),
+                weave = WeaveState.Blocked("読書について.md", WeaveBlockedReason.Empty)
+            )
+        )
+
+        assertAround("関連するノートが見つかりませんでした。", hasText("関連するノートが見つかりませんでした。"), chip)
+    }
+
+    /** 読み込みの輪も同じ。輪の中は抜けているので、下の面の色が見える。 */
+    @Test
+    fun 読み込みの輪は地ではなく面の上に載る() {
+        composeRule.mainClock.autoAdvance = false
+        show(BookletState.Loading)
+
+        assertAround("読み込みの輪", SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), panel)
+    }
+
+    private val chip = Color(0xFFEEF0FF)
+    private val panel = Color(0xFFFDFEFF)
+
+    /** [matcher] の部品の左右の、2dp 外側の画素が [expected] か。 */
+    private fun assertAround(name: String, matcher: SemanticsMatcher, expected: Color) {
+        val bounds = composeRule.onNode(matcher).fetchSemanticsNode().boundsInRoot
+        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        val out = 2 * composeRule.density.density
+        listOf(bounds.left - out, bounds.right + out).forEach { x ->
+            assertEquals("$name の x=$x の外側", expected, image[x.toInt(), bounds.center.y.toInt()])
+        }
     }
 
     private fun weavableState() = openState(

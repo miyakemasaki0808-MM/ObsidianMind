@@ -457,7 +457,9 @@ class MainActivity : ComponentActivity() {
                                 state = uiState.crystalLog,
                                 knownNotes = knownNotes,
                                 noteFields = uiState.noteFields,
+                                justFormed = uiState.crystalJustFormed,
                                 onLoad = { viewModel.openCrystalList(contentResolver) },
+                                onFormationShown = viewModel::markCrystalFormationShown,
                                 onOpenSource = { path ->
                                     openNoteFromTop(bodyPosition) { viewModel.openCrystalSource(contentResolver, path) }
                                     navController.navigateToTab(AppDestination.Note)

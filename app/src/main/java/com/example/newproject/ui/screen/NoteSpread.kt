@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,9 @@ import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.ui.READING_FRACTION_STEPS
+import com.example.newproject.ui.component.READING_PLATE_ELEVATION
+import com.example.newproject.ui.component.ReadingPlate
+import com.example.newproject.ui.component.readingPlateLook
 import com.example.newproject.ui.markdown.HeadingAccessoryWidth
 import com.example.newproject.ui.markdown.InlineMarkdownColors
 import com.example.newproject.ui.markdown.InfoRowColors
@@ -330,6 +334,7 @@ internal fun NoteSpread(
             flingBehavior = settle,
             modifier = Modifier
                 .fillMaxSize()
+                .roomForShadow()
                 // 払えない利用者のめくり。送りは時間で進むので、OS のアニメーションの設定に従う（→ features/note_spread.md 判断7）。
                 .semantics {
                     stateDescription = spreadPositionDescription(pagerState.currentPage)
@@ -361,6 +366,7 @@ internal fun NoteSpread(
                     .zIndex(if (onTop) 1f else 0f)
                     // 見開きは動かさない。ページャが送るために与えた変位を打ち消して、定位置へ置き直す。
                     .graphicsLayer { translationX = size.width * spreadTurnLayers(offset()).slotShift }
+                    .padding(horizontal = SpreadShadowRoom)
             ) {
                 Column(modifier = Modifier.width(pagePaperWidth).fillMaxHeight().spreadTurnFace(rightPage = false, offset, gutterPx, liftRoomPx)) {
                     if (leftPageTop != null) {
@@ -383,7 +389,7 @@ internal fun NoteSpread(
                         imageMeasurements = imageMeasurements,
                         headingAccessory = headingAccessory,
                         onQuote = onQuote,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).spreadRestShadow(rightPage = false, offset)
                     )
                 }
                 Spacer(modifier = Modifier.width(gutter))
@@ -398,7 +404,11 @@ internal fun NoteSpread(
                     imageMeasurements = imageMeasurements,
                     headingAccessory = headingAccessory,
                     onQuote = onQuote,
-                    modifier = Modifier.width(pagePaperWidth).fillMaxHeight().spreadTurnFace(rightPage = true, offset, gutterPx, liftRoomPx)
+                    modifier = Modifier
+                        .width(pagePaperWidth)
+                        .fillMaxHeight()
+                        .spreadTurnFace(rightPage = true, offset, gutterPx, liftRoomPx)
+                        .spreadRestShadow(rightPage = true, offset)
                 )
             }
         }
@@ -420,6 +430,29 @@ private fun Modifier.spreadTurnFace(rightPage: Boolean, offset: () -> Float, gut
         shadowElevation = if (face.shown && face.turning) spreadTurnShadowDp(face.rotationY).dp.toPx() else 0f
         shape = ReadingSurfaceShape
     }
+
+/**
+ * 寝ている紙を場から浮かせる影。縦に流す本文の紙と同じ深さ。**回っている紙には付けない** — 立つほど深い影は [spreadTurnFace] が持ち、
+ * 回り始めと倒れ終わりは、同じ場所で寝ているページの影がつなぐ。
+ * **影は紙そのものに付ける。** 別の所に敷くと、再会カードが出入りしたとき、前のフレームで測った高さで影が出る。
+ */
+private fun Modifier.spreadRestShadow(rightPage: Boolean, offset: () -> Float): Modifier =
+    graphicsLayer {
+        val layers = spreadTurnLayers(offset())
+        val face = if (rightPage) layers.right else layers.left
+        shadowElevation = if (face.turning) 0f else READING_PLATE_ELEVATION.toPx()
+        shape = ReadingSurfaceShape
+    }
+
+/**
+ * ページャを左右へ [SpreadShadowRoom] ずつ広げて置く。**ページャは横を自分の縁で切る**ので、紙いっぱいの幅で置くと、外側の角で影が途切れる。
+ * 広げた分は見開きの中の余白に取るので、紙の位置と幅は変わらない。
+ */
+private fun Modifier.roomForShadow(): Modifier = layout { measurable, constraints ->
+    val room = SpreadShadowRoom.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + room * 2, constraints.maxHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-room, 0) }
+}
 
 /**
  * 1ページ。読む面（紙の色は年代、形は読む面）に、切れ端を本文の順で並べる。[page] が null なら空のページ（最後の見開きの右）。
@@ -448,7 +481,8 @@ private fun SpreadPageView(
         val at = quoteSourceAt(rect.top, pageTop[0], sliceBoxes.filterNotNull().sortedBy { it.top }, contentAbove = false)
         QuoteSelection(text, at.source, at.hint)
     }
-    Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = modifier) {
+    // 影は紙が寝ているかで変わるので、呼び手が付ける（→ [spreadRestShadow]・[spreadTurnFace]）。
+    ReadingPlate(color = paperColor, modifier = modifier, look = readingPlateLook(floating = true).copy(shadow = false)) {
         // 見開きは今のノートの本文だけを組むので、いつも置ける本文として組む。
         QuoteSelectionContainer(quotable = true, onQuote = onQuote, selectionAt = selectionAt) {
             CompositionLocalProvider(LocalNoteLinkTaps provides linkTaps) {
@@ -485,7 +519,7 @@ private fun SpreadPageView(
 @Composable
 private fun SpreadComposing(paperColor: Color, pageWidth: Dp, gutter: Dp) {
     Row(modifier = Modifier.fillMaxSize()) {
-        Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = Modifier.width(pageWidth).fillMaxHeight()) {
+        ReadingPlate(color = paperColor, modifier = Modifier.width(pageWidth).fillMaxHeight()) {
             Box(contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = AccentText, strokeWidth = 2.dp)
@@ -495,7 +529,7 @@ private fun SpreadComposing(paperColor: Color, pageWidth: Dp, gutter: Dp) {
             }
         }
         Spacer(modifier = Modifier.width(gutter))
-        Surface(color = paperColor, shape = ReadingSurfaceShape, modifier = Modifier.width(pageWidth).fillMaxHeight()) {}
+        ReadingPlate(color = paperColor, modifier = Modifier.width(pageWidth).fillMaxHeight()) {}
     }
 }
 
@@ -558,6 +592,9 @@ private val ReadingSaver = Saver<SpreadReading?, ArrayList<Any>>(
 
 /** ページの内側の余白（→ [SPREAD_PAGE_PADDING_DP]）。 */
 private val PagePadding = SPREAD_PAGE_PADDING_DP.dp
+
+/** 寝ている紙の影が左右に出る余地。影の深さ（`READING_PLATE_ELEVATION`）より十分に広く取る。 */
+private val SpreadShadowRoom = 12.dp
 
 /**
  * 左右のページの幅（画素）。**左右とも同じ幅で、溝と合わせて親の幅 [containerWidthPx] に収まる。**

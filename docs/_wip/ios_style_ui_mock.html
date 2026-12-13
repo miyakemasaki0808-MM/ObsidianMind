@@ -1,0 +1,3373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vigilith AI — iOS風 UI刷新 比較モック（Before / After）</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Control bar UI */
+    --ctrl-bg: #111520;
+    --ctrl-surface: #1B2133;
+    --ctrl-border: rgba(255, 255, 255, 0.12);
+    --ctrl-text: #F2F5FA;
+    --ctrl-muted: #9BA5BE;
+    --ctrl-active: #4D3DFF;
+    --ctrl-active-text: #FFFFFF;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0B0E17;
+    color: var(--ctrl-text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+  }
+
+  /* =========================================================
+     Top Comparison Control Bar
+     ========================================================= */
+  .control-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13, 17, 28, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--ctrl-border);
+    padding: 12px 18px 14px;
+  }
+
+  .control-bar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .control-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #FFFFFF;
+  }
+
+  .brand-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: #C7D2FE;
+    background: rgba(77, 61, 255, 0.25);
+    border: 1px solid rgba(158, 151, 255, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .screen-quick-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .quick-label {
+    font-size: 11px;
+    color: var(--ctrl-muted);
+    margin-right: 2px;
+  }
+
+  .toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px 12px;
+  }
+
+  .toggle-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 6px 8px;
+    transition: opacity 0.2s ease;
+  }
+
+  .toggle-group.is-overridden {
+    opacity: 0.62;
+  }
+
+  .toggle-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .toggle-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ctrl-muted);
+  }
+
+  .override-tag {
+    display: none;
+    font-size: 10px;
+    color: #FCD34D;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+
+  .toggle-group.is-overridden .override-tag {
+    display: inline-block;
+  }
+
+  .seg-pair {
+    display: flex;
+    background: #0A0D16;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    flex: 1;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #AEB8CE;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  }
+
+  .seg-btn:hover {
+    color: #FFFFFF;
+  }
+
+  .seg-btn[aria-pressed="true"] {
+    background: var(--ctrl-active);
+    color: var(--ctrl-active-text);
+  }
+
+  .quick-pill {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #CBD5E1;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .quick-pill[aria-pressed="true"] {
+    background: #FFFFFF;
+    color: #0F172A;
+    border-color: #FFFFFF;
+  }
+
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #9BA5BE;
+    padding-top: 2px;
+  }
+
+  .status-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #E2E8F0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+
+  .decision5-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .decision5-bar.is-hidden {
+    opacity: 0.45;
+  }
+
+  /* =========================================================
+     Stage & Device Frame
+     ========================================================= */
+  .stage-wrap {
+    padding: 22px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: auto;
+  }
+
+  .device-frame {
+    position: relative;
+    width: 390px;
+    height: 820px;
+    border-radius: 42px;
+    border: 8px solid #1E2436;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s ease;
+    flex-shrink: 0;
+  }
+
+  .device-frame[data-viewport="fold"] {
+    width: 720px;
+    height: 780px;
+    border-radius: 26px;
+  }
+
+  /* Status bar inside mock device */
+  .device-statusbar {
+    position: relative;
+    z-index: 30;
+    height: 28px;
+    padding: 6px 20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  /* =========================================================
+     Design Token Mapping (Before vs After × Light vs Dark × BG × Accent)
+     ========================================================= */
+
+  /* --- BEFORE: LIGHT --- */
+  .device-frame[data-design="before"][data-theme="light"] {
+    --ground-app: linear-gradient(45deg, #4D3DFF 0%, #00C2FF 50%, #FF6B8A 100%);
+    --ground-reading: linear-gradient(45deg, #E8E9FC 0%, #DAEFF7 50%, #FBE5E8 100%);
+    --ground-reading-vivid: linear-gradient(45deg, #6E63E3 0%, #54B5D4 50%, #E28D9F 100%);
+    --surface-panel: #FDFEFF;
+    --surface-panel-blue: #F0F4FF;
+    --surface-reading-card: #F0F4FF;
+    --surface-chip: #EEF0FF;
+    --surface-input: #FDFEFF;
+    --border-input: #B0BBEE;
+    --divider-color: #D6DDF5;
+    --divider-chat: #E6E9F5;
+    --text-primary: #202124;
+    --text-muted: #555555;
+    --text-subtle: #666666;
+    --text-faint: #6D6D6D;
+    --text-meta: #656C85;
+    --text-link: #2563EB;
+    --accent-text: #4D3DFF;
+    --accent-surface: #4D3DFF;
+    --on-accent: #FFFFFF;
+    --accent-tint: #EEF0FF;
+    --accent-tint-text: #4D3DFF;
+    --reading-accent: #6054DE;
+    --note-paper-fresh: #FDFEFF;
+    --note-paper-aged: #FAF6EB;
+    --note-plate-rim: transparent;
+    --note-plate-light: transparent;
+    --note-plate-shadow: 0 3px 10px rgba(10, 16, 36, 0.14);
+    --card-shadow: 0 1px 3px rgba(10, 16, 36, 0.08);
+    --header-scrim: rgba(253, 254, 255, 0.35);
+    --header-title-color: #050E1D;
+    --header-subtitle-color: #202124;
+    --icon-pill-bg: #4D3DFF;
+    --icon-pill-fg: #FFFFFF;
+    --btn-primary-bg: #FF3D71;
+    --btn-primary-fg: #000000;
+    --btn-secondary-bg: #109384;
+    --btn-secondary-fg: #000000;
+    --btn-ai-bg: #4D3DFF;
+    --btn-ai-fg: #FFFFFF;
+    --btn-outline: #050E1D;
+    --nav-bg: #4D3DFF;
+    --nav-indicator: #00C2FF;
+    --nav-selected-fg: #FFFFFF;
+    --nav-unselected-fg: #EAF7FF;
+    --statusbar-fg: #050E1D;
+    --code-win: #0F1626;
+    --callout-q-bg: #F3F1FF;
+    --callout-q-fg: #6054DE;
+    --reading-chip-bg: #F1F3F6;
+    --switch-on-track: #4D3DFF;
+    --switch-on-thumb: #FFFFFF;
+    --switch-off-track: rgba(32, 33, 36, 0.35);
+    --switch-off-thumb: #FDFEFF;
+  }
+
+  /* --- BEFORE: DARK --- */
+  .device-frame[data-design="before"][data-theme="dark"] {
+    --ground-app: linear-gradient(45deg, #231E4A 0%, #13253A 50%, #33202C 100%);
+    --ground-reading: linear-gradient(45deg, #0D1230 0%, #071426 50%, #140F24 100%);
+    --ground-reading-vivid: linear-gradient(45deg, #0D1230 0%, #071426 50%, #140F24 100%);
+    --surface-panel: #2A2D45;
+    --surface-panel-blue: #22273F;
+    --surface-reading-card: #18233A;
+    --surface-chip: #2E3350;
+    --surface-input: #2A2D45;
+    --border-input: #4A5178;
+    --divider-color: #3A3F5F;
+    --divider-chat: #343A56;
+    --text-primary: #E6EAF2;
+    --text-muted: #C3C9DA;
+    --text-subtle: #B4BACD;
+    --text-faint: #A6ADC2;
+    --text-meta: #9AA2BC;
+    --text-link: #7BA6FF;
+    --accent-text: #A79EFF;
+    --accent-surface: #8A80FF;
+    --on-accent: #000000;
+    --accent-tint: #2E3350;
+    --accent-tint-text: #A79EFF;
+    --reading-accent: #A79EFF;
+    --note-paper-fresh: #111A2E;
+    --note-paper-aged: #111A2E;
+    --note-plate-rim: rgba(255, 255, 255, 0.06);
+    --note-plate-light: rgba(150, 175, 255, 0.05);
+    --note-plate-shadow: none;
+    --card-shadow: none;
+    --header-scrim: transparent;
+    --header-title-color: #FFFFFF;
+    --header-subtitle-color: #C6D3E6;
+    --icon-pill-bg: #4A4480;
+    --icon-pill-fg: #FFFFFF;
+    --btn-primary-bg: #FF3D71;
+    --btn-primary-fg: #000000;
+    --btn-secondary-bg: #16B8A6;
+    --btn-secondary-fg: #000000;
+    --btn-ai-bg: #8A80FF;
+    --btn-ai-fg: #000000;
+    --btn-outline: transparent;
+    --nav-bg: #232640;
+    --nav-indicator: #00C2FF;
+    --nav-selected-fg: #FFFFFF;
+    --nav-unselected-fg: #C6D3E6;
+    --statusbar-fg: #FFFFFF;
+    --code-win: #070C18;
+    --callout-q-bg: #1C2244;
+    --callout-q-fg: #A99CFF;
+    --reading-chip-bg: #1B2640;
+    --switch-on-track: #8A80FF;
+    --switch-on-thumb: #000000;
+    --switch-off-track: rgba(230, 234, 242, 0.35);
+    --switch-off-thumb: #2A2D45;
+  }
+
+  /* --- AFTER: LIGHT (Neutral default, overridden by Vigilith / Rose) --- */
+  .device-frame[data-design="after"][data-theme="light"] {
+    --ground-app: #F2F2F7;
+    --ground-reading: #F2F2F7;
+    --ground-reading-vivid: linear-gradient(45deg, #E8E9FC 0%, #DAEFF7 50%, #FBE5E8 100%);
+    --surface-panel: #FFFFFF;
+    --surface-panel-blue: #FFFFFF;
+    --surface-reading-card: #FFFFFF;
+    --surface-chip: #EFEFF4;
+    --surface-input: #EFEFF4;
+    --border-input: transparent;
+    --divider-color: rgba(60, 60, 67, 0.16);
+    --divider-chat: #E6E9F5;
+    --text-primary: #1C1C1E;
+    --text-muted: #555555;
+    --text-subtle: #666666;
+    /* WCAG AA verified: #6D6D6D is 5.17:1 on #FFFFFF, 4.64:1 on #F2F2F7, 4.51:1 on #EFEFF4 */
+    --text-faint: #6D6D6D;
+    --text-meta: #656C85;
+    --text-link: #2563EB;
+    --accent-text: #4D3DFF;
+    --accent-surface: #4D3DFF;
+    --on-accent: #FFFFFF;
+    --accent-tint: #EDEBFF;
+    --accent-tint-text: #4D3DFF;
+    --reading-accent: #6054DE;
+    --note-paper-fresh: #FDFEFF;
+    --note-paper-aged: #FAF6EB;
+    --note-plate-rim: rgba(15, 23, 42, 0.06);
+    --note-plate-light: transparent;
+    --note-plate-shadow: 0 8px 26px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
+    --card-shadow: none;
+    --header-title-color: #1C1C1E;
+    --header-subtitle-color: #6D6D6D;
+    --icon-pill-bg: rgba(255, 255, 255, 0.86);
+    --icon-pill-border: rgba(0, 0, 0, 0.06);
+    --icon-pill-fg: #4D3DFF;
+    --glass-bg: rgba(255, 255, 255, 0.84);
+    --glass-capsule-bg: rgba(255, 255, 255, 0.86);
+    --glass-rim: rgba(255, 255, 255, 0.72);
+    --glass-hairline: rgba(60, 60, 67, 0.18);
+    --nav-selected-fg: #4D3DFF;
+    --nav-unselected-fg: #6D6D6D;
+    --statusbar-fg: #1C1C1E;
+    --code-win: #0F1626;
+    --callout-q-bg: #F3F1FF;
+    --callout-q-fg: #6054DE;
+    --reading-chip-bg: #F1F3F6;
+    --switch-on-track: #4D3DFF;
+    --switch-on-thumb: #FFFFFF;
+    --switch-off-track: #767680;
+    --switch-off-thumb: #FFFFFF;
+    --seg-track: #E5E5EA;
+    --seg-pill: #FFFFFF;
+  }
+
+  .device-frame[data-design="after"][data-theme="light"][data-bg="vigilith"],
+  .device-frame[data-design="after"][data-theme="light"] .device-shell.is-note-active.is-vivid-ground {
+    --ground-app: linear-gradient(45deg, #E8E9FC 0%, #DAEFF7 50%, #FBE5E8 100%);
+    --ground-reading: linear-gradient(45deg, #E8E9FC 0%, #DAEFF7 50%, #FBE5E8 100%);
+    --header-subtitle-color: #555555;
+    --text-faint: #555555;
+    --nav-unselected-fg: #555555;
+    --glass-bg: rgba(248, 249, 254, 0.82);
+  }
+
+  .device-frame[data-design="after"][data-theme="light"][data-accent="rose"] {
+    /* #E11D48 on #FFFFFF = 4.70:1 (AA). #C81940 achieves 5.04:1 on #EFEFF4, 4.88:1 on #FCE8ED, 5.86:1 on #FFFFFF */
+    --accent-text: #C81940;
+    --accent-surface: #E11D48;
+    --on-accent: #FFFFFF;
+    --accent-tint: #FCE8ED;
+    --accent-tint-text: #C81940;
+    --icon-pill-fg: #C81940;
+    --nav-selected-fg: #C81940;
+    --switch-on-track: #E11D48;
+  }
+
+  /* --- AFTER: DARK --- */
+  .device-frame[data-design="after"][data-theme="dark"] {
+    --ground-app: #0B0C10;
+    --ground-reading: #0B0C10;
+    --ground-reading-vivid: #0B0C10;
+    --surface-panel: #1C1C1E;
+    --surface-panel-blue: #1C1C1E;
+    --surface-reading-card: #1C1C1E;
+    --surface-chip: #2C2C2E;
+    --surface-input: #2C2C2E;
+    --border-input: transparent;
+    --divider-color: rgba(255, 255, 255, 0.12);
+    --divider-chat: #2C3147;
+    --text-primary: #F2F4F8;
+    --text-muted: #C3C9DA;
+    --text-subtle: #B4BACD;
+    --text-faint: #9E9EA8;
+    --text-meta: #9AA2BC;
+    --text-link: #7BA6FF;
+    --accent-text: #9E97FF;
+    --accent-surface: #9E97FF;
+    --on-accent: #090E1C;
+    --accent-tint: rgba(158, 151, 255, 0.15);
+    --accent-tint-text: #ACA6FF;
+    --reading-accent: #A79EFF;
+    --note-paper-fresh: #111A2E;
+    --note-paper-aged: #111A2E;
+    --note-plate-rim: rgba(255, 255, 255, 0.06);
+    --note-plate-light: rgba(150, 175, 255, 0.05);
+    --note-plate-shadow: none;
+    --card-shadow: none;
+    --header-title-color: #FFFFFF;
+    --header-subtitle-color: #A6ADC2;
+    --icon-pill-bg: rgba(255, 255, 255, 0.10);
+    --icon-pill-border: rgba(255, 255, 255, 0.12);
+    --icon-pill-fg: #9E97FF;
+    --glass-bg: rgba(18, 24, 38, 0.86);
+    --glass-capsule-bg: rgba(26, 32, 48, 0.88);
+    --glass-rim: rgba(255, 255, 255, 0.16);
+    --glass-hairline: rgba(255, 255, 255, 0.12);
+    --nav-selected-fg: #9E97FF;
+    --nav-unselected-fg: #98A2B8;
+    --statusbar-fg: #FFFFFF;
+    --code-win: #070C18;
+    --callout-q-bg: #1C2244;
+    --callout-q-fg: #A99CFF;
+    --reading-chip-bg: #1B2640;
+    --switch-on-track: #9E97FF;
+    --switch-on-thumb: #090E1C;
+    --switch-off-track: #6E748A;
+    --switch-off-thumb: #FFFFFF;
+    --seg-track: #2C2C2E;
+    --seg-pill: #3A3A3C;
+  }
+
+  .device-frame[data-design="after"][data-theme="dark"][data-bg="vigilith"] {
+    --ground-app: #090E1C;
+    --ground-reading: linear-gradient(155deg, #0D1230 0%, #071426 52%, #140F24 100%);
+    --ground-reading-vivid: linear-gradient(155deg, #0D1230 0%, #071426 52%, #140F24 100%);
+    --surface-panel: #161B2E;
+    --surface-panel-blue: #161B2E;
+    --surface-reading-card: #18233A;
+    --surface-chip: #1E2640;
+    --surface-input: #1B2238;
+    --glass-bg: rgba(12, 18, 34, 0.86);
+    --glass-capsule-bg: rgba(20, 27, 48, 0.88);
+    --seg-track: #1B2238;
+    --seg-pill: #283354;
+  }
+
+  .device-frame[data-design="after"][data-theme="dark"][data-accent="rose"] {
+    --accent-text: #FB7185;
+    --accent-surface: #FB7185;
+    --on-accent: #18080D;
+    --accent-tint: rgba(251, 113, 133, 0.16);
+    --accent-tint-text: #FDA4AF;
+    --icon-pill-fg: #FB7185;
+    --nav-selected-fg: #FB7185;
+    --switch-on-track: #FB7185;
+  }
+
+  /* =========================================================
+     Scaffold Layout inside Device Frame
+     ========================================================= */
+  .device-shell {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    background: var(--ground-app);
+  }
+
+  .device-shell.is-note-active {
+    background: var(--ground-reading);
+  }
+
+  .device-shell.is-note-active.is-vivid-ground {
+    background: var(--ground-reading-vivid);
+  }
+
+  .device-statusbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    color: var(--statusbar-fg);
+  }
+
+  /* Left Navigation Rail (720px Fold) */
+  .nav-rail {
+    display: none;
+    width: 80px;
+    flex-shrink: 0;
+    padding: 36px 6px 16px;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 25;
+  }
+
+  .device-frame[data-viewport="fold"] .nav-rail {
+    display: flex;
+  }
+
+  .device-frame[data-design="before"] .nav-rail {
+    background: var(--nav-bg);
+  }
+
+  .device-frame[data-design="after"] .nav-rail {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-right: 0.5px solid var(--glass-hairline);
+  }
+
+  .rail-item {
+    width: 68px;
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 6px 4px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  }
+
+  .device-frame[data-design="after"] .rail-item:active {
+    transform: scale(0.95);
+    opacity: 0.85;
+  }
+
+  .rail-icon-wrap {
+    width: 52px;
+    height: 30px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.16s ease;
+  }
+
+  .device-frame[data-design="before"] .rail-item.is-selected .rail-icon-wrap {
+    background: var(--nav-indicator);
+  }
+
+  .device-frame[data-design="after"] .rail-item.is-selected .rail-icon-wrap {
+    background: var(--accent-tint);
+  }
+
+  .rail-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .device-frame[data-design="before"] .rail-item {
+    color: var(--nav-unselected-fg);
+  }
+
+  .device-frame[data-design="before"] .rail-item.is-selected {
+    color: var(--nav-selected-fg);
+    font-weight: 700;
+  }
+
+  .device-frame[data-design="after"] .rail-item {
+    color: var(--nav-unselected-fg);
+  }
+
+  .device-frame[data-design="after"] .rail-item.is-selected {
+    color: var(--nav-selected-fg);
+  }
+
+  .device-frame[data-design="after"] .rail-item.is-selected .rail-label {
+    font-weight: 600;
+  }
+
+  /* Main Content Viewport */
+  .main-pane {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen-view {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 32px 20px 104px;
+    position: relative;
+    scroll-behavior: smooth;
+  }
+
+  .device-frame[data-viewport="fold"] .screen-view {
+    padding-bottom: 28px;
+  }
+
+  .screen-view.is-active {
+    display: block;
+  }
+
+  /* Custom subtle scrollbar */
+  .screen-view::-webkit-scrollbar {
+    width: 4px;
+  }
+  .screen-view::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 140, 0.28);
+    border-radius: 4px;
+  }
+
+  /* Bottom Tab Bar (390px Phone) */
+  .bottom-bar-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    pointer-events: none;
+  }
+
+  .device-frame[data-viewport="fold"] .bottom-bar-wrap {
+    display: none;
+  }
+
+  .bottom-bar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Before bottom bar */
+  .device-frame[data-design="before"] .bottom-bar {
+    background: var(--nav-bg);
+    padding: 8px 6px 14px;
+    border-top: none;
+  }
+
+  /* After Plan A: Fixed Translucent Glass */
+  .device-frame[data-design="after"][data-tabbar="planA"] .bottom-bar {
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 0.5px solid var(--glass-hairline);
+    padding: 7px 6px 14px;
+  }
+
+  /* After Plan B: Floating Glass Capsule */
+  .device-frame[data-design="after"][data-tabbar="planB"] .bottom-bar-wrap {
+    padding: 0 16px 14px;
+  }
+
+  .device-frame[data-design="after"][data-tabbar="planB"] .bottom-bar {
+    background: var(--glass-capsule-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 999px;
+    border: 1px solid var(--glass-rim);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+    padding: 6px 10px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    appearance: none;
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 0;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  }
+
+  .device-frame[data-design="after"] .tab-btn:active {
+    transform: scale(0.94);
+    opacity: 0.85;
+  }
+
+  .tab-icon-box {
+    width: 56px;
+    height: 28px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .device-frame[data-design="before"] .tab-btn.is-selected .tab-icon-box {
+    background: var(--nav-indicator);
+  }
+
+  .device-frame[data-design="after"] .tab-btn .tab-icon-box {
+    width: 28px;
+    height: 24px;
+  }
+
+  .tab-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .device-frame[data-design="before"] .tab-btn {
+    color: var(--nav-unselected-fg);
+  }
+
+  .device-frame[data-design="before"] .tab-btn.is-selected {
+    color: var(--nav-selected-fg);
+    font-weight: 700;
+  }
+
+  .device-frame[data-design="after"] .tab-btn {
+    color: var(--nav-unselected-fg);
+  }
+
+  .device-frame[data-design="after"] .tab-btn.is-selected {
+    color: var(--nav-selected-fg);
+  }
+
+  .device-frame[data-design="after"] .tab-btn.is-selected .tab-label {
+    font-weight: 600;
+  }
+
+  /* Icon visibility toggling (Emoji in Before, SVG in After) */
+  .icon-before {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .icon-after {
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .device-frame[data-design="after"] .icon-before {
+    display: none;
+  }
+
+  .device-frame[data-design="after"] .icon-after {
+    display: inline-flex;
+  }
+
+  .svg-icon {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  .svg-icon-sm {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  /* Outline vs Filled icon inside active tab/rail */
+  .icon-after .svg-filled {
+    display: none;
+  }
+
+  .tab-btn.is-selected .icon-after .svg-outline,
+  .rail-item.is-selected .icon-after .svg-outline {
+    display: none;
+  }
+
+  .tab-btn.is-selected .icon-after .svg-filled,
+  .rail-item.is-selected .icon-after .svg-filled {
+    display: block;
+  }
+
+  /* =========================================================
+     Out-of-Scope Notice Banner for 関連 Tab
+     ========================================================= */
+  .scope-notice-banner {
+    display: none;
+    position: absolute;
+    top: 34px;
+    left: 14px;
+    right: 14px;
+    z-index: 40;
+    background: var(--surface-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--divider-color);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .scope-notice-banner.is-visible {
+    display: flex;
+  }
+
+  .scope-notice-text {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .scope-notice-close {
+    appearance: none;
+    border: none;
+    background: var(--accent-tint);
+    color: var(--accent-tint-text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* =========================================================
+     Compact Scroll-Reactive Sticky Header (After Mode on Note Screen)
+     ========================================================= */
+  .compact-sticky-bar {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    padding: 28px 18px 8px;
+    z-index: 24;
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 0.5px solid var(--glass-hairline);
+    align-items: center;
+    justify-content: space-between;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .device-frame[data-design="after"] .compact-sticky-bar.is-shown {
+    display: flex;
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .compact-sticky-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .compact-sticky-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* =========================================================
+     GradientHeader / iOS Large Title Header
+     ========================================================= */
+  .screen-header {
+    margin: 0 -20px;
+    position: relative;
+  }
+
+  .header-body {
+    padding: 10px 20px 10px;
+  }
+
+  .device-frame[data-design="before"] .header-body {
+    background: var(--header-scrim);
+  }
+
+  .header-fade {
+    display: none;
+    height: 10px;
+    width: 100%;
+    background: linear-gradient(to bottom, var(--header-scrim), transparent);
+  }
+
+  .device-frame[data-design="before"] .header-fade {
+    display: block;
+  }
+
+  .header-title-row {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .header-title {
+    margin: 0;
+    font-weight: 700;
+    color: var(--header-title-color);
+    letter-spacing: -0.02em;
+    transition: font-size 0.2s ease;
+  }
+
+  .device-frame[data-design="before"] .header-title {
+    font-size: 28px;
+    line-height: 1.2;
+  }
+
+  .device-frame[data-design="after"] .header-title {
+    font-size: 31px;
+    line-height: 1.18;
+  }
+
+  .header-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--header-subtitle-color);
+  }
+
+  .header-trailing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* IconPill */
+  .icon-pill {
+    appearance: none;
+    border: none;
+    height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--icon-pill-bg);
+    color: var(--icon-pill-fg);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.15s ease;
+  }
+
+  .icon-pill.is-circle {
+    width: 40px;
+    padding: 0;
+  }
+
+  .icon-pill-label {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .device-frame[data-design="after"] .icon-pill {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 9px;
+    border: 1px solid var(--icon-pill-border);
+  }
+
+  .device-frame[data-design="after"] .icon-pill.is-circle {
+    width: 36px;
+    padding: 0;
+  }
+
+  .device-frame[data-design="after"] .icon-pill:active {
+    transform: scale(0.93);
+    opacity: 0.8;
+  }
+
+  .icon-pill-sm {
+    height: 30px;
+    min-width: 30px;
+    width: 30px;
+    padding: 0;
+    border-radius: 999px;
+    appearance: none;
+    border: 1px solid var(--icon-pill-border);
+    background: var(--icon-pill-bg);
+    color: var(--icon-pill-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  /* =========================================================
+     Screen 1: ノート (Rediscover)
+     ========================================================= */
+  .note-action-row {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn-draw-note {
+    flex: 1;
+    min-height: 48px;
+    border-radius: 24px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.16s ease;
+  }
+
+  .device-frame[data-design="before"] .btn-draw-note {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-fg);
+    border: 1px solid var(--btn-outline);
+  }
+
+  .device-frame[data-design="after"] .btn-draw-note {
+    border: none;
+    border-radius: 14px;
+    min-height: 46px;
+    background: var(--accent-tint);
+    color: var(--accent-tint-text);
+  }
+
+  .device-frame[data-design="after"][data-cta="filled"] .btn-draw-note {
+    background: var(--accent-surface);
+    color: var(--on-accent);
+  }
+
+  .device-frame[data-design="after"] .btn-draw-note:active,
+  .device-frame[data-design="after"] .btn-booklet:active {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+
+  .btn-booklet {
+    width: 64px;
+    height: 48px;
+    border-radius: 24px;
+    font-family: inherit;
+    font-size: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  }
+
+  .device-frame[data-design="before"] .btn-booklet {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-fg);
+    border: 1px solid var(--btn-outline);
+  }
+
+  .device-frame[data-design="after"] .btn-booklet {
+    width: 48px;
+    height: 46px;
+    border-radius: 14px;
+    border: none;
+    background: var(--surface-panel);
+    color: var(--accent-text);
+  }
+
+  /* ReadingTraceCardPanel */
+  .reunion-card {
+    margin-top: 18px;
+    background: var(--surface-reading-card);
+    border-radius: 12px;
+    padding: 14px;
+    border: 1px solid var(--note-plate-rim);
+    box-shadow: var(--card-shadow);
+  }
+
+  .device-frame[data-design="after"] .reunion-card {
+    border-radius: 15px;
+    box-shadow: none;
+  }
+
+  .reunion-card.is-dismissed {
+    display: none;
+  }
+
+  .reunion-restore-pill {
+    display: none;
+    margin-top: 14px;
+    appearance: none;
+    border: 1px dashed var(--divider-color);
+    background: var(--surface-panel);
+    color: var(--accent-text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .reunion-restore-pill.is-visible {
+    display: block;
+  }
+
+  .reunion-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--accent-text);
+    margin: 0 0 6px;
+  }
+
+  .reunion-headline {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .reunion-beside {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-faint);
+    margin: 6px 0 0;
+  }
+
+  .reunion-beside-link {
+    color: var(--text-link);
+    text-decoration: underline;
+  }
+
+  .reunion-slot-lead {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-faint);
+    margin: 10px 0 3px;
+  }
+
+  .reunion-slot-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .reunion-actions {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .text-action-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--accent-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .text-action-btn:hover {
+    background: var(--accent-tint);
+    color: var(--accent-tint-text);
+  }
+
+  /* Preserved NoteContentPanel (16px radius, notePaperColor, note_typesetting) */
+  .note-plate-wrap {
+    margin-top: 16px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .note-plate {
+    position: relative;
+    width: 100%;
+    border-radius: 16px;
+    background: var(--note-paper-fresh);
+    border: 1px solid var(--note-plate-rim);
+    box-shadow: var(--note-plate-shadow);
+    padding: 26px 22px 30px;
+    overflow: hidden;
+  }
+
+  .note-plate.is-aged-paper {
+    background: var(--note-paper-aged);
+  }
+
+  .note-plate-top-light {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 220px;
+    background: linear-gradient(to bottom, var(--note-plate-light), transparent);
+    pointer-events: none;
+  }
+
+  .note-plate-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  /* 2-Page Spread Mode (720px Fold + 見開き) */
+  .spread-grid {
+    display: block;
+  }
+
+  .device-frame[data-viewport="fold"][data-spread="true"] .spread-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .spread-page-two {
+    display: none;
+  }
+
+  .device-frame[data-viewport="fold"][data-spread="true"] .spread-page-two {
+    display: block;
+  }
+
+  .spread-badge {
+    display: none;
+    margin-top: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent-tint-text);
+    background: var(--accent-tint);
+    padding: 4px 10px;
+    border-radius: 999px;
+    width: fit-content;
+  }
+
+  .device-frame[data-viewport="fold"][data-spread="true"] .spread-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .note-doc-title {
+    margin: 0 0 14px;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: var(--text-primary);
+    font-feature-settings: "palt";
+  }
+
+  .note-doc-num {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--reading-accent);
+    margin-bottom: 4px;
+  }
+
+  .note-lead {
+    margin: 0 0 14px;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.82;
+    color: var(--text-primary);
+  }
+
+  .note-h2-bar {
+    width: 22px;
+    height: 2px;
+    background: var(--reading-accent);
+    border-radius: 1px;
+    margin: 20px 0 10px;
+  }
+
+  .note-h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text-primary);
+    font-feature-settings: "palt";
+  }
+
+  .note-p {
+    margin: 0 0 14px;
+    font-size: 16px;
+    line-height: 1.875; /* 30px at 16px */
+    color: var(--text-primary);
+  }
+
+  .inline-code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--reading-chip-bg);
+    padding: 1px 4px;
+  }
+
+  .callout-box {
+    background: var(--callout-q-bg);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 14px 0;
+  }
+
+  .callout-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--callout-q-fg);
+    margin-bottom: 4px;
+  }
+
+  .callout-body {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--text-muted);
+  }
+
+  .code-window {
+    background: var(--code-win);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 14px 0;
+    color: #D7DEEA;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+
+  .code-win-head {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 4px;
+  }
+
+  .code-lang {
+    font-size: 10.5px;
+    color: #8E9AB0;
+    letter-spacing: 0.02em;
+  }
+
+  .tok-kw { color: #C3A6FF; }
+  .tok-str { color: #A6E3A1; }
+  .tok-num { color: #F5A97F; }
+  .tok-cmt { color: #7A86A0; }
+
+  .pull-quote {
+    position: relative;
+    padding-left: 26px;
+    margin: 14px 0;
+  }
+
+  .pull-quote-mark {
+    position: absolute;
+    left: 0;
+    top: -6px;
+    font-size: 32px;
+    line-height: 1;
+    color: var(--reading-accent);
+    font-family: Georgia, serif;
+  }
+
+  .pull-quote-text {
+    margin: 0;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.75;
+    color: var(--text-primary);
+  }
+
+  .note-tags-divider {
+    height: 1px;
+    background: var(--divider-chat);
+    margin: 18px 0 14px;
+  }
+
+  .note-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .note-tag-chip {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--reading-chip-bg);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  /* =========================================================
+     Screen 2: オプション (Options)
+     ========================================================= */
+  .options-stack {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Before: separate 12px cards with 10px gap */
+  .device-frame[data-design="before"] .options-group-label {
+    display: none;
+  }
+
+  .device-frame[data-design="before"] .options-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .device-frame[data-design="before"] .option-row {
+    background: var(--surface-panel);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: var(--card-shadow);
+  }
+
+  .device-frame[data-design="before"] .option-divider {
+    display: none;
+  }
+
+  .device-frame[data-design="before"] .option-chevron {
+    display: none;
+  }
+
+  /* After: Inset Grouped List */
+  .device-frame[data-design="after"] .options-group-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin: 14px 4px 6px;
+  }
+
+  .device-frame[data-design="after"] .options-group-label:first-child {
+    margin-top: 6px;
+  }
+
+  .device-frame[data-design="after"] .options-group {
+    background: var(--surface-panel);
+    border-radius: 15px;
+    overflow: hidden;
+  }
+
+  .device-frame[data-design="after"] .option-row {
+    padding: 13px 16px;
+    background: transparent;
+    transition: background-color 0.14s ease, transform 0.12s ease;
+  }
+
+  .device-frame[data-design="after"] .option-row:active {
+    background: var(--surface-chip);
+  }
+
+  .device-frame[data-design="after"] .option-divider {
+    display: block;
+    height: 0.5px;
+    background: var(--divider-color);
+    /* Inset aligned to text start: 16px left pad + 24px icon + 14px gap = 54px */
+    margin-left: 54px;
+  }
+
+  .option-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .option-icon-slot {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--accent-text);
+  }
+
+  .option-text-col {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .option-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.35;
+  }
+
+  .device-frame[data-design="after"] .option-title {
+    font-size: 15.5px;
+    font-weight: 600;
+  }
+
+  .option-subtitle {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-faint);
+  }
+
+  .option-subtitle.is-empty {
+    display: none;
+  }
+
+  .option-chevron {
+    color: var(--text-faint);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Switch Control: Before (M3 outline) vs After (iOS borderless capsule) */
+  .ios-switch {
+    position: relative;
+    width: 50px;
+    height: 30px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .device-frame[data-design="before"] .ios-switch {
+    width: 52px;
+    height: 32px;
+    background: var(--switch-off-track);
+    border: 2px solid var(--text-faint);
+  }
+
+  .device-frame[data-design="before"] .ios-switch[aria-checked="true"] {
+    background: var(--switch-on-track);
+    border-color: var(--switch-on-track);
+  }
+
+  .ios-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.16s ease, background-color 0.2s ease;
+  }
+
+  .device-frame[data-design="before"] .ios-switch-thumb {
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    background: var(--switch-off-thumb);
+  }
+
+  .device-frame[data-design="before"] .ios-switch[aria-checked="true"] .ios-switch-thumb {
+    width: 24px;
+    height: 24px;
+    top: 2px;
+    transform: translateX(20px);
+    background: var(--switch-on-thumb);
+  }
+
+  .device-frame[data-design="after"] .ios-switch {
+    background: var(--switch-off-track);
+    border: none;
+  }
+
+  .device-frame[data-design="after"] .ios-switch[aria-checked="true"] {
+    background: var(--switch-on-track);
+  }
+
+  .device-frame[data-design="after"] .ios-switch-thumb {
+    background: var(--switch-off-thumb);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  }
+
+  .device-frame[data-design="after"] .ios-switch[aria-checked="true"] .ios-switch-thumb {
+    transform: translateX(20px);
+    background: var(--switch-on-thumb);
+  }
+
+  /* =========================================================
+     Screen 3: さがす (Explore)
+     ========================================================= */
+  .search-mode-wrap {
+    margin-top: 12px;
+  }
+
+  /* Before ModeToggleChip */
+  .device-frame[data-design="before"] .mode-control {
+    display: flex;
+    gap: 8px;
+  }
+
+  .device-frame[data-design="before"] .mode-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 20px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--btn-outline);
+    background: var(--surface-chip);
+    color: var(--text-muted);
+  }
+
+  .device-frame[data-design="before"] .mode-btn[aria-selected="true"] {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-fg);
+  }
+
+  /* After iOS Segmented Control */
+  .device-frame[data-design="after"] .mode-control {
+    display: flex;
+    background: var(--seg-track);
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+
+  .device-frame[data-design="after"] .mode-btn {
+    flex: 1;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .device-frame[data-design="after"] .mode-btn[aria-selected="true"] {
+    background: var(--seg-pill);
+    color: var(--text-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+  }
+
+  /* Search Input Field */
+  .search-input-wrap {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    height: 46px;
+    background: var(--surface-input);
+    transition: all 0.15s ease;
+  }
+
+  .device-frame[data-design="before"] .search-input-wrap {
+    border-radius: 16px;
+    border: 1px solid var(--border-input);
+  }
+
+  .device-frame[data-design="before"] .search-input-wrap:focus-within {
+    border-color: var(--accent-text);
+  }
+
+  .device-frame[data-design="after"] .search-input-wrap {
+    height: 42px;
+    border-radius: 12px;
+    border: none;
+  }
+
+  .search-input-icon {
+    display: none;
+    color: var(--text-faint);
+    flex-shrink: 0;
+  }
+
+  .device-frame[data-design="after"] .search-input-icon {
+    display: inline-flex;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 14.5px;
+  }
+
+  .search-input::placeholder {
+    color: var(--text-faint);
+  }
+
+  .search-clear-btn {
+    appearance: none;
+    border: none;
+    background: var(--surface-chip);
+    color: var(--text-muted);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 12px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .search-clear-btn.is-visible {
+    display: inline-flex;
+  }
+
+  .search-panel {
+    margin-top: 14px;
+    background: var(--surface-panel-blue);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .device-frame[data-design="after"] .search-panel {
+    border-radius: 15px;
+    padding: 12px 14px;
+    box-shadow: none;
+  }
+
+  .panel-section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0 0 6px;
+  }
+
+  .related-note-row {
+    padding: 9px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .related-note-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .related-note-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.4;
+  }
+
+  .related-note-meta {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--text-meta);
+  }
+
+  .linked-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent-tint);
+    padding: 2px 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .device-frame[data-design="after"][data-accent="rose"][data-theme="light"] .linked-badge {
+    color: var(--accent-tint-text);
+  }
+
+  .hairline-divider {
+    height: 0.5px;
+    background: var(--divider-color);
+  }
+
+  /* AI Search Mode Elements */
+  .scope-chips-row {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .scope-chip {
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    background: var(--surface-chip);
+    color: var(--text-primary);
+  }
+
+  .scope-chip[aria-pressed="true"] {
+    background: var(--surface-panel);
+    font-weight: 700;
+  }
+
+  .device-frame[data-design="after"] .scope-chip[aria-pressed="true"] {
+    background: var(--accent-tint);
+    color: var(--accent-tint-text);
+  }
+
+  .scope-note {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--surface-panel);
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+
+  .device-frame[data-design="after"] .scope-note {
+    background: transparent;
+    padding: 4px 2px;
+  }
+
+  .btn-ai-search {
+    margin-top: 10px;
+    width: 100%;
+    height: 48px;
+    border-radius: 24px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .device-frame[data-design="before"] .btn-ai-search {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-fg);
+    border: 1px solid var(--btn-outline);
+  }
+
+  .device-frame[data-design="after"] .btn-ai-search {
+    border: none;
+    border-radius: 14px;
+    height: 46px;
+    background: var(--accent-surface);
+    color: var(--on-accent);
+  }
+
+  .search-mode-section {
+    display: none;
+  }
+
+  .search-mode-section.is-active {
+    display: block;
+  }
+
+  /* =========================================================
+     Screen 4: AI (Reflect)
+     ========================================================= */
+  .ai-panel {
+    margin-top: 12px;
+    background: var(--surface-panel-blue);
+    border-radius: 8px;
+    padding: 14px;
+  }
+
+  .ai-panel.is-distill {
+    margin-top: 16px;
+    border-radius: 12px;
+  }
+
+  .device-frame[data-design="after"] .ai-panel,
+  .device-frame[data-design="after"] .ai-panel.is-distill {
+    border-radius: 15px;
+    box-shadow: none;
+  }
+
+  .ai-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-text);
+    margin: 0 0 8px;
+  }
+
+  .ai-panel.is-distill .ai-panel-head {
+    font-size: 14.5px;
+    margin-bottom: 6px;
+  }
+
+  .ai-summary-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.62;
+    color: var(--text-primary);
+  }
+
+  .crystal-entry-btn {
+    width: 100%;
+    min-height: 44px;
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 8px 0 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--accent-text);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .distill-lead {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary);
+  }
+
+  .btn-distill {
+    width: 100%;
+    min-height: 48px;
+    border: none;
+    border-radius: 24px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .device-frame[data-design="before"] .btn-distill {
+    background: var(--btn-ai-bg);
+    color: var(--btn-ai-fg);
+  }
+
+  .device-frame[data-design="after"] .btn-distill {
+    border-radius: 14px;
+    min-height: 46px;
+    background: var(--accent-surface);
+    color: var(--on-accent);
+  }
+
+  .device-frame[data-design="after"] .btn-distill:active,
+  .device-frame[data-design="after"] .btn-ai-search:active {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+
+  /* Subtle feedback toast inside device */
+  .device-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 90px;
+    transform: translateX(-50%) translateY(8px);
+    background: rgba(20, 24, 38, 0.92);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 8px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 50;
+    white-space: nowrap;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .device-frame[data-viewport="fold"] .device-toast {
+    bottom: 24px;
+  }
+
+  .device-toast.is-shown {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+  <!-- =========================================================
+       Top Comparison Control Bar (All 6 Toggles)
+       ========================================================= -->
+  <header class="control-bar" aria-label="比較コントロール">
+    <div class="control-bar-inner">
+      <div class="control-top-row">
+        <div class="brand-title">
+          <span>Vigilith AI — iOS風 UI刷新モック</span>
+          <span class="brand-badge">§5 自己完結HTML（4画面 × 6比較トグル）</span>
+        </div>
+        <div class="screen-quick-bar" role="group" aria-label="画面クイック切替">
+          <span class="quick-label">画面:</span>
+          <button type="button" class="quick-pill" data-quick-screen="note" aria-pressed="true">ノート</button>
+          <button type="button" class="quick-pill" data-quick-screen="search" aria-pressed="false">さがす</button>
+          <button type="button" class="quick-pill" data-quick-screen="ai" aria-pressed="false">AI</button>
+          <button type="button" class="quick-pill" data-quick-screen="options" aria-pressed="false">オプション</button>
+        </div>
+      </div>
+
+      <div class="toggle-grid">
+        <!-- Toggle 1: Before / After -->
+        <div class="toggle-group" id="group-design">
+          <div class="toggle-label-row">
+            <span class="toggle-label">1. デザイン比較</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="デザイン比較">
+            <button type="button" class="seg-btn" data-toggle="design" data-value="before" aria-pressed="false">Before（現行再現）</button>
+            <button type="button" class="seg-btn" data-toggle="design" data-value="after" aria-pressed="true">After（iOS風）</button>
+          </div>
+        </div>
+
+        <!-- Toggle 2: Light / Dark -->
+        <div class="toggle-group" id="group-theme">
+          <div class="toggle-label-row">
+            <span class="toggle-label">2. テーマ（明暗）</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="テーマ切替">
+            <button type="button" class="seg-btn" data-toggle="theme" data-value="light" aria-pressed="true">ライト</button>
+            <button type="button" class="seg-btn" data-toggle="theme" data-value="dark" aria-pressed="false">ダーク</button>
+          </div>
+        </div>
+
+        <!-- Toggle 3: Phone 390px / Fold 720px -->
+        <div class="toggle-group" id="group-viewport">
+          <div class="toggle-label-row">
+            <span class="toggle-label">3. 画面幅</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="画面幅切替">
+            <button type="button" class="seg-btn" data-toggle="viewport" data-value="phone" aria-pressed="true">スマホ幅 (390px)</button>
+            <button type="button" class="seg-btn" data-toggle="viewport" data-value="fold" aria-pressed="false">Fold幅 (720px・左レール)</button>
+          </div>
+        </div>
+
+        <!-- Toggle 4: Tab Bar Plan A / Plan B (After-only) -->
+        <div class="toggle-group" id="group-tabbar" data-after-only="true">
+          <div class="toggle-label-row">
+            <span class="toggle-label">4. タブバー比較（スマホ）</span>
+            <span class="override-tag">Before中</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="タブバー比較">
+            <button type="button" class="seg-btn" data-toggle="tabbar" data-value="planA" aria-pressed="true">案A（下端固定ガラス）</button>
+            <button type="button" class="seg-btn" data-toggle="tabbar" data-value="planB" aria-pressed="false">案B（浮遊カプセル）</button>
+          </div>
+        </div>
+
+        <!-- Toggle 5: Ground Neutral / Vigilith (After-only) -->
+        <div class="toggle-group" id="group-bg" data-after-only="true">
+          <div class="toggle-label-row">
+            <span class="toggle-label">5. 地色比較</span>
+            <span class="override-tag">Before中</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="地色比較">
+            <button type="button" class="seg-btn" data-toggle="bg" data-value="neutral" aria-pressed="true">無彩色（#F2F2F7 / 漆黒）</button>
+            <button type="button" class="seg-btn" data-toggle="bg" data-value="vigilith" aria-pressed="false">Vigilith淡色（淡3色 / 夜の紺）</button>
+          </div>
+        </div>
+
+        <!-- Toggle 6: Accent Indigo / Rose (After-only) -->
+        <div class="toggle-group" id="group-accent" data-after-only="true">
+          <div class="toggle-label-row">
+            <span class="toggle-label">6. アクセント比較</span>
+            <span class="override-tag">Before中</span>
+          </div>
+          <div class="seg-pair" role="group" aria-label="アクセント比較">
+            <button type="button" class="seg-btn" data-toggle="accent" data-value="indigo" aria-pressed="true">Indigo（#4D3DFF / #9E97FF）</button>
+            <button type="button" class="seg-btn" data-toggle="accent" data-value="rose" aria-pressed="false">ローズ（#E11D48 / #FB7185）</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div class="status-readout" id="status-readout">
+          <span class="status-chip" id="readout-state">After / ライト / 390px / 案A / 無彩色 / Indigo</span>
+          <span id="readout-hint">※ ノート画面を下にスクロールすると、After時のみコンパクト見出し＋0.5px罫線が出現します。</span>
+        </div>
+        <div class="decision5-bar" id="decision5-bar">
+          <span class="quick-label">判断#5「別のノートをひらく」:</span>
+          <button type="button" class="quick-pill" data-cta-style="tinted" aria-pressed="true">淡いティント面</button>
+          <button type="button" class="quick-pill" data-cta-style="filled" aria-pressed="false">アクセント塗り</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       Device Preview Stage
+       ========================================================= -->
+  <main class="stage-wrap">
+    <div
+      class="device-frame"
+      id="device-frame"
+      data-design="after"
+      data-theme="light"
+      data-viewport="phone"
+      data-tabbar="planA"
+      data-bg="neutral"
+      data-accent="indigo"
+      data-screen="note"
+      data-spread="false"
+      data-cta="tinted"
+    >
+      <div class="device-statusbar" aria-hidden="true">
+        <span>9:41</span>
+        <span>5G 100%</span>
+      </div>
+
+      <!-- Out-of-Scope Banner for 関連 (Connect) Tab -->
+      <div class="scope-notice-banner" id="scope-notice-banner" role="status" aria-live="polite">
+        <span class="scope-notice-text">「関連（Connect）」タブは本モックの比較対象外（§5の4画面：ノート／オプション／さがす／AI）</span>
+        <button type="button" class="scope-notice-close" id="scope-notice-close">閉じる</button>
+      </div>
+
+      <div class="device-shell is-note-active" id="device-shell">
+        <!-- Left Navigation Rail (720px Fold, 6 items matching AppScaffold.kt railItems) -->
+        <nav class="nav-rail" aria-label="Foldナビゲーションレール">
+          <button type="button" class="rail-item is-selected" data-nav="note" aria-label="ノート">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">📄</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M9 13h6M9 17h4" stroke="var(--on-accent)" stroke-width="1.6"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">ノート</span>
+          </button>
+
+          <button type="button" class="rail-item" data-nav="spread" aria-label="見開き">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">📖</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">見開き</span>
+          </button>
+
+          <button type="button" class="rail-item" data-nav="search" aria-label="さがす">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">🔎</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5" fill="currentColor" fill-opacity="0.18"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">さがす</span>
+          </button>
+
+          <button type="button" class="rail-item" data-nav="related" aria-label="関連">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">🔗</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">関連</span>
+          </button>
+
+          <button type="button" class="rail-item" data-nav="ai" aria-label="AI">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">✨</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">AI</span>
+          </button>
+
+          <button type="button" class="rail-item" data-nav="options" aria-label="オプション">
+            <span class="rail-icon-wrap">
+              <span class="icon-before">⚙️</span>
+              <span class="icon-after">
+                <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><circle cx="12" cy="12" r="3" fill="var(--on-accent)"/></svg>
+              </span>
+            </span>
+            <span class="rail-label">オプション</span>
+          </button>
+        </nav>
+
+        <!-- Main Pane -->
+        <div class="main-pane">
+          <!-- Scroll-reactive Compact Sticky Header for Note Screen (After mode) -->
+          <div class="compact-sticky-bar" id="note-compact-bar" aria-hidden="true">
+            <span class="compact-sticky-title">Rediscover</span>
+            <div class="compact-sticky-actions">
+              <button type="button" class="icon-pill-sm" data-toast="全節要約（2/5 完了）" aria-label="全節要約">
+                <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2 1-4.5A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h7"/><path d="M8.5 14.5h4.5"/></svg>
+              </button>
+              <button type="button" class="icon-pill-sm" data-toast="余白メモシートを開く" aria-label="余白メモ">
+                <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button type="button" class="icon-pill-sm" data-toast="全画面表示へ切替" aria-label="全画面表示">
+                <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- =========================================================
+               SCREEN 1: ノート (Rediscover)
+               ========================================================= -->
+          <section class="screen-view is-active" id="screen-note" aria-label="ノート画面">
+            <div class="screen-header">
+              <div class="header-body">
+                <div class="header-title-row">
+                  <h1 class="header-title">Rediscover</h1>
+                  <div class="header-trailing">
+                    <button type="button" class="icon-pill" data-toast="全節の要約（2/5 完了）" aria-label="全節の要約">
+                      <span class="icon-before">✓</span>
+                      <span class="icon-after">
+                        <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2 1-4.5A8 8 0 1 1 21 12z"/><path d="M9 12l2 2 4-4"/></svg>
+                      </span>
+                      <span class="icon-pill-label">2/5</span>
+                    </button>
+                    <button type="button" class="icon-pill is-circle" data-toast="余白メモシートを開く" aria-label="余白メモ">
+                      <span class="icon-before">✎</span>
+                      <span class="icon-after">
+                        <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                      </span>
+                    </button>
+                    <button type="button" class="icon-pill is-circle" data-toast="全画面表示へ切替" aria-label="全画面表示">
+                      <span class="icon-before">⛶</span>
+                      <span class="icon-after">
+                        <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <p class="header-subtitle">過去のノートから、思考をひとつ。</p>
+              </div>
+              <div class="header-fade"></div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="note-action-row">
+              <button type="button" class="btn-draw-note" id="btn-draw-note">
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5-5-5"/><path d="M13 17l5-5-5-5"/></svg>
+                </span>
+                <span>別のノートをひらく</span>
+              </button>
+              <button type="button" class="btn-booklet" data-toast="冊子モード（10枚）を開く" aria-label="冊子をひらく">
+                <span class="icon-before">📚</span>
+                <span class="icon-after">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+                </span>
+              </button>
+            </div>
+
+            <div class="spread-badge" aria-live="polite">
+              <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"/></svg>
+              <span>Fold 見開きプレビュー中（2ページ表示）</span>
+            </div>
+
+            <!-- ReadingTraceCardPanel -->
+            <article class="reunion-card" id="reunion-card" aria-label="前回のあなた">
+              <h2 class="reunion-title">
+                <span class="icon-before">✦</span>
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                </span>
+                <span>前回のあなた</span>
+              </h2>
+              <p class="reunion-headline">5日前に、「設計判断」の節まで読みました。</p>
+              <p class="reunion-beside">前回は『<span class="reunion-beside-link">チャネル割り当ての原則</span>』と並べて読んでいました</p>
+              <p class="reunion-slot-lead">前回のあなたはこの問いで止まっていました</p>
+              <p class="reunion-slot-text">「クロームを軽くしたとき、年代の紙や冊子の分野色と役割が混ざらない境界はどこにあるか？」</p>
+              <div class="reunion-actions">
+                <button type="button" class="text-action-btn" id="btn-resume-read">続きから読む</button>
+                <button type="button" class="text-action-btn" data-toast="前回の余白メモを表示">前回のメモを見る</button>
+                <button type="button" class="text-action-btn" id="btn-dismiss-reunion">読んだ</button>
+              </div>
+            </article>
+            <button type="button" class="reunion-restore-pill" id="btn-restore-reunion">「前回のあなた」カードを再表示する</button>
+
+            <!-- Preserved NoteContentPanel (16px radius, note_typesetting) -->
+            <div class="note-plate-wrap">
+              <div class="spread-grid">
+                <article class="note-plate" id="note-plate-main" aria-label="ノート本文プレート">
+                  <div class="note-plate-top-light" aria-hidden="true"></div>
+                  <div class="note-plate-inner" id="note-plate-content">
+                    <h2 class="note-doc-title">
+                      <span class="note-doc-num">0500_0012_UI_Chrome</span>
+                      読む面を引き立てる外殻の引き算
+                    </h2>
+                    <p class="note-lead">長い時間を過ごす本文の組版はすでに静かに整っている。外側の帯やボタンが主張を抑えるほど、ノートそのものの佇まいが前に立つ。</p>
+
+                    <div class="note-h2-bar" aria-hidden="true"></div>
+                    <h3 class="note-h2">設計判断：色と形のチャネルを分ける</h3>
+                    <p class="note-p">読む面の角は <span class="inline-code">16dp</span>（<span class="inline-code">ReadingSurfaceShape</span>）、冊子の眺める面は <span class="inline-code">2dp</span> とし、年代の紙色や分野色の意味を外殻の装飾に奪わせない。</p>
+
+                    <div class="callout-box">
+                      <div class="callout-head">
+                        <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.3"/><path d="M12 16.8v.4"/></svg>
+                        <span>問い</span>
+                      </div>
+                      <p class="callout-body">95% を無彩色に抑えたとき、単一のアクセント色はどこまで静かな案内役でいられるか？</p>
+                    </div>
+
+                    <div class="code-window" aria-label="Kotlinコード例">
+                      <div class="code-win-head"><span class="code-lang">kotlin</span></div>
+                      <div><span class="tok-cmt">// 読む面と冊子の形を役割で分離する</span></div>
+                      <div><span class="tok-kw">val</span> shape = <span class="tok-kw">if</span> (floating) ReadingSurfaceShape <span class="tok-kw">else</span> RectangleShape</div>
+                      <div><span class="tok-kw">val</span> paper = notePaperColor(uiState.notePaperTone)</div>
+                      <div><span class="tok-kw">val</span> maxLine = <span class="tok-num">520</span>.dp <span class="tok-cmt">// 約32字で折り返す</span></div>
+                    </div>
+
+                    <blockquote class="pull-quote">
+                      <span class="pull-quote-mark" aria-hidden="true">“</span>
+                      <p class="pull-quote-text">余白は「空いている場所」ではなく、思考が呼吸するための器である。</p>
+                    </blockquote>
+
+                    <div class="note-tags-divider" aria-hidden="true"></div>
+                    <div class="note-tags-row">
+                      <span class="note-tag-chip">#設計</span>
+                      <span class="note-tag-chip">#Compose</span>
+                      <span class="note-tag-chip">#UI組版</span>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- Second Page shown only in 720px Fold 見開き mode -->
+                <article class="note-plate spread-page-two" id="note-plate-spread2" aria-label="見開き2ページ目">
+                  <div class="note-plate-top-light" aria-hidden="true"></div>
+                  <div class="note-plate-inner">
+                    <div class="note-h2-bar" aria-hidden="true"></div>
+                    <h3 class="note-h2">見開き時の視線とコントラスト</h3>
+                    <p class="note-p">左右に2枚の紙面が並ぶとき、外側のレールは折り目や余白の幅を奪わないよう <span class="inline-code">showsRail</span> と連携し、必要時だけ左端へ滑り込む。</p>
+                    <p class="note-p">ライトの補助文字は <span class="inline-code">#6D6D6D</span> を下限床として維持し、見た目だけを iOS 風に寄せて WCAG AA を落とすことがないよう設計検査で固定する。</p>
+                    <div class="note-tags-divider" aria-hidden="true"></div>
+                    <div class="note-tags-row">
+                      <span class="note-tag-chip">2 / 2 ページ</span>
+                      <span class="note-tag-chip">見開きプレビュー</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <!-- =========================================================
+               SCREEN 2: オプション (Options)
+               ========================================================= -->
+          <section class="screen-view" id="screen-options" aria-label="オプション画面">
+            <div class="screen-header">
+              <div class="header-body">
+                <div class="header-title-row">
+                  <h1 class="header-title">オプション</h1>
+                </div>
+              </div>
+              <div class="header-fade"></div>
+            </div>
+
+            <div class="options-stack">
+              <div class="options-group-label">ライブラリとデータ</div>
+              <div class="options-group">
+                <div class="option-row" data-toast="Vault選択ピッカーを開く">
+                  <div class="option-icon-slot">
+                    <span class="icon-before">📁</span>
+                    <span class="icon-after">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+                    </span>
+                  </div>
+                  <div class="option-text-col">
+                    <div class="option-title">Vaultを変更</div>
+                    <div class="option-subtitle is-empty"></div>
+                  </div>
+                  <span class="option-chevron" aria-hidden="true">
+                    <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+                  </span>
+                </div>
+
+                <div class="option-divider"></div>
+
+                <div class="option-row" data-toast="データ管理画面へ移動">
+                  <div class="option-icon-slot">
+                    <span class="icon-before">🗄</span>
+                    <span class="icon-after">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M9 7h6"/><path d="M9 17h6"/></svg>
+                    </span>
+                  </div>
+                  <div class="option-text-col">
+                    <div class="option-title">データ管理</div>
+                    <div class="option-subtitle">読書痕跡の書き出し・読み戻し・整理</div>
+                  </div>
+                  <span class="option-chevron" aria-hidden="true">
+                    <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+                  </span>
+                </div>
+              </div>
+
+              <div class="options-group-label">表示と読む環境</div>
+              <div class="options-group">
+                <div class="option-row" id="opt-row-dark">
+                  <div class="option-icon-slot">
+                    <span class="icon-before" id="emoji-dark-mode">☀️</span>
+                    <span class="icon-after">
+                      <svg class="svg-icon" id="svg-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                      <svg class="svg-icon" id="svg-moon" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a7.5 7.5 0 1 0 11 11Z"/></svg>
+                    </span>
+                  </div>
+                  <div class="option-text-col">
+                    <div class="option-title">ダークモード</div>
+                    <div class="option-subtitle is-empty"></div>
+                  </div>
+                  <button type="button" class="ios-switch" id="switch-dark" role="switch" aria-checked="false" aria-label="ダークモード">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
+                </div>
+
+                <div class="option-divider"></div>
+
+                <div class="option-row" id="opt-row-paper">
+                  <div class="option-icon-slot">
+                    <span class="icon-before">📜</span>
+                    <span class="icon-after">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13.5h7"/><path d="M8.5 17h5"/></svg>
+                    </span>
+                  </div>
+                  <div class="option-text-col">
+                    <div class="option-title">ノートの紙色</div>
+                    <div class="option-subtitle" id="sub-paper-age">更新が古いノートほど生成りに</div>
+                  </div>
+                  <button type="button" class="ios-switch" id="switch-paper" role="switch" aria-checked="false" aria-label="ノートの紙色">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
+                </div>
+
+                <div class="option-divider"></div>
+
+                <div class="option-row" id="opt-row-vivid">
+                  <div class="option-icon-slot">
+                    <span class="icon-before">🎨</span>
+                    <span class="icon-after">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="9" cy="14" r="1"/><path d="M14.5 14.5a2 2 0 0 1 2 2"/></svg>
+                    </span>
+                  </div>
+                  <div class="option-text-col">
+                    <div class="option-title">読む画面の背景を鮮やかにする</div>
+                    <div class="option-subtitle is-empty" id="sub-vivid-ground"></div>
+                  </div>
+                  <button type="button" class="ios-switch" id="switch-vivid" role="switch" aria-checked="false" aria-label="読む画面の背景を鮮やかにする">
+                    <span class="ios-switch-thumb"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- =========================================================
+               SCREEN 3: さがす (Explore)
+               ========================================================= -->
+          <section class="screen-view" id="screen-search" aria-label="さがす画面">
+            <div class="screen-header">
+              <div class="header-body">
+                <div class="header-title-row">
+                  <h1 class="header-title">Explore</h1>
+                </div>
+                <p class="header-subtitle">タイトルで探すか、ことばで手繰る。</p>
+              </div>
+              <div class="header-fade"></div>
+            </div>
+
+            <!-- Mode Toggle (ModeToggleChip in Before / iOS Segmented Control in After) -->
+            <div class="search-mode-wrap">
+              <div class="mode-control" role="tablist" aria-label="検索モード">
+                <button type="button" class="mode-btn" data-search-mode="title" role="tab" aria-selected="true">タイトル</button>
+                <button type="button" class="mode-btn" data-search-mode="ai" role="tab" aria-selected="false">AI</button>
+              </div>
+            </div>
+
+            <!-- Query Capsule -->
+            <div class="search-input-wrap">
+              <span class="search-input-icon" aria-hidden="true">
+                <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+              </span>
+              <input
+                type="text"
+                class="search-input"
+                id="search-query-input"
+                placeholder="タイトルの一部"
+                aria-label="検索ワード"
+              >
+              <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="入力をクリア">×</button>
+            </div>
+
+            <!-- Title Mode Content -->
+            <div class="search-mode-section is-active" id="search-section-title">
+              <div class="search-panel" id="title-results-panel">
+                <!-- Populated dynamically by JS -->
+              </div>
+            </div>
+
+            <!-- AI Mode Content -->
+            <div class="search-mode-section" id="search-section-ai">
+              <div class="scope-chips-row" role="group" aria-label="検索範囲フォルダ">
+                <button type="button" class="scope-chip" data-scope="all" aria-pressed="true">すべて</button>
+                <button type="button" class="scope-chip" data-scope="tech" aria-pressed="false">技術書</button>
+                <button type="button" class="scope-chip" data-scope="reading" aria-pressed="false">読書ノート</button>
+                <button type="button" class="scope-chip" data-scope="thinking" aria-pressed="false">思考</button>
+              </div>
+              <div class="scope-note" id="scope-note">フォルダを選ぶと、中身まで深く探せます</div>
+
+              <button type="button" class="btn-ai-search" id="btn-ai-search">
+                <span class="icon-before">🔎</span>
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+                </span>
+                <span>ことばでさがす</span>
+              </button>
+
+              <div class="search-panel" id="ai-search-result-panel">
+                <div class="panel-section-title">検索結果</div>
+                <div class="related-note-row" data-toast="ノートを開く: 習慣化を阻む摩擦の正体">
+                  <div class="related-note-main">
+                    <div class="related-note-title">習慣化を阻む摩擦の正体</div>
+                    <div class="related-note-meta">思考 / 2026-11-18</div>
+                  </div>
+                  <span class="linked-badge">linked</span>
+                </div>
+                <div class="hairline-divider"></div>
+                <div class="related-note-row" data-toast="ノートを開く: アトミック・ハビッツ読書メモ">
+                  <div class="related-note-main">
+                    <div class="related-note-title">アトミック・ハビッツ読書メモ</div>
+                    <div class="related-note-meta">読書ノート / 2026-10-04</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- =========================================================
+               SCREEN 4: AI (Reflect)
+               ========================================================= -->
+          <section class="screen-view" id="screen-ai" aria-label="AI画面">
+            <div class="screen-header">
+              <div class="header-body">
+                <div class="header-title-row">
+                  <h1 class="header-title">Reflect</h1>
+                </div>
+                <p class="header-subtitle">AIと一緒に、ノートを深く読み直す。</p>
+              </div>
+              <div class="header-fade"></div>
+            </div>
+
+            <!-- SummaryPanel -->
+            <div class="ai-panel">
+              <h2 class="ai-panel-head">
+                <span class="icon-before">📝</span>
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+                </span>
+                <span>AI 要約</span>
+              </h2>
+              <p class="ai-summary-text">読む面（16dp の角丸と年代の紙色）と外殻クロームの役割を分離し、無彩色 95% と単一アクセントによって思考の邪魔をしない静かな階層へ整理する設計記録。</p>
+            </div>
+
+            <!-- CrystalPanel (Quiet passing-through entry ONLY: no crystal sentence, no sources, no field colors) -->
+            <div class="ai-panel">
+              <h2 class="ai-panel-head">
+                <svg class="svg-icon-sm" viewBox="0 0 44 42" fill="currentColor" aria-hidden="true">
+                  <polygon points="10,4 34,4 42,14 22,38 2,14"/>
+                  <polygon points="10,4 34,4 42,14 2,14" fill="#FFFFFF" fill-opacity="0.28"/>
+                </svg>
+                <span>結晶</span>
+              </h2>
+              <button type="button" class="crystal-entry-btn" data-toast="結晶の展示室（12件）を開く">
+                <span>結晶の一覧（12件）</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+
+            <!-- DistillPanel -->
+            <div class="ai-panel is-distill">
+              <h2 class="ai-panel-head">
+                <span class="icon-before">✦</span>
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                </span>
+                <span>ノートを蒸留</span>
+              </h2>
+              <p class="distill-lead">要点を選んで、太字で残す</p>
+              <button type="button" class="btn-distill" data-toast="重要な箇所を抽出中…">
+                <span class="icon-after">
+                  <svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                </span>
+                <span>重要な箇所を見つける</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Bottom Tab Bar (390px Phone, 5 destinations matching AppScaffold.kt) -->
+          <div class="bottom-bar-wrap">
+            <nav class="bottom-bar" aria-label="下部タブバー">
+              <button type="button" class="tab-btn is-selected" data-nav="note" aria-label="ノート">
+                <span class="tab-icon-box">
+                  <span class="icon-before">📄</span>
+                  <span class="icon-after">
+                    <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+                    <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M9 13h6M9 17h4" stroke="var(--on-accent)" stroke-width="1.6"/></svg>
+                  </span>
+                </span>
+                <span class="tab-label">ノート</span>
+              </button>
+
+              <button type="button" class="tab-btn" data-nav="search" aria-label="さがす">
+                <span class="tab-icon-box">
+                  <span class="icon-before">🔎</span>
+                  <span class="icon-after">
+                    <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+                    <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5" fill="currentColor" fill-opacity="0.18"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+                  </span>
+                </span>
+                <span class="tab-label">さがす</span>
+              </button>
+
+              <button type="button" class="tab-btn" data-nav="related" aria-label="関連">
+                <span class="tab-icon-box">
+                  <span class="icon-before">🔗</span>
+                  <span class="icon-after">
+                    <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
+                    <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
+                  </span>
+                </span>
+                <span class="tab-label">関連</span>
+              </button>
+
+              <button type="button" class="tab-btn" data-nav="ai" aria-label="AI">
+                <span class="tab-icon-box">
+                  <span class="icon-before">✨</span>
+                  <span class="icon-after">
+                    <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+                    <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+                  </span>
+                </span>
+                <span class="tab-label">AI</span>
+              </button>
+
+              <button type="button" class="tab-btn" data-nav="options" aria-label="オプション">
+                <span class="tab-icon-box">
+                  <span class="icon-before">⚙️</span>
+                  <span class="icon-after">
+                    <svg class="svg-icon svg-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <svg class="svg-icon svg-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><circle cx="12" cy="12" r="3" fill="var(--on-accent)"/></svg>
+                  </span>
+                </span>
+                <span class="tab-label">オプション</span>
+              </button>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="device-toast" id="device-toast" role="status" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var state = {
+      design: "after",
+      theme: "light",
+      viewport: "phone",
+      tabbar: "planA",
+      bg: "neutral",
+      accent: "indigo",
+      screen: "note",
+      spread: false,
+      cta: "tinted",
+      paperAging: false,
+      vividGround: false,
+      searchMode: "title",
+      searchQuery: "",
+      scope: "all",
+      reunionDismissed: false,
+      noteSampleIndex: 0
+    };
+
+    var sampleNotes = [
+      {
+        num: "0500_0012_UI_Chrome",
+        title: "読む面を引き立てる外殻の引き算",
+        lead: "長い時間を過ごす本文の組版はすでに静かに整っている。外側の帯やボタンが主張を抑えるほど、ノートそのものの佇まいが前に立つ。",
+        h2: "設計判断：色と形のチャネルを分ける",
+        p1: "読む面の角は <span class=\"inline-code\">16dp</span>（<span class=\"inline-code\">ReadingSurfaceShape</span>）、冊子の眺める面は <span class=\"inline-code\">2dp</span> とし、年代の紙色や分野色の意味を外殻の装飾に奪わせない。",
+        callout: "95% を無彩色に抑えたとき、単一のアクセント色はどこまで静かな案内役でいられるか？",
+        code: "<span class=\"tok-cmt\">// 読む面と冊子の形を役割で分離する</span>\n<span class=\"tok-kw\">val</span> shape = <span class=\"tok-kw\">if</span> (floating) ReadingSurfaceShape <span class=\"tok-kw\">else</span> RectangleShape\n<span class=\"tok-kw\">val</span> paper = notePaperColor(uiState.notePaperTone)\n<span class=\"tok-kw\">val</span> maxLine = <span class=\"tok-num\">520</span>.dp <span class=\"tok-cmt\">// 約32字で折り返す</span>",
+        quote: "余白は「空いている場所」ではなく、思考が呼吸するための器である。",
+        tags: ["#設計", "#Compose", "#UI組版"]
+      },
+      {
+        num: "0412_0008_Reading_Trace",
+        title: "再会カードが担う思考の橋渡し",
+        lead: "数日ぶりに開いたノートで最初に欲しいのは、過去の進捗を責める数字ではなく、思考の続きをそっと差し出す一行である。",
+        h2: "前回の問いを1件だけ置く理由",
+        p1: "再会カード（<span class=\"inline-code\">ReadingTraceCardPanel</span>）は本文プレートの外に置き、スクロール位置の判定や全画面の静けさを邪魔しない。",
+        callout: "途切れた思考を再開するために、UI が見せるべき最小限の手がかりは何か？",
+        code: "<span class=\"tok-cmt\">// 見出し1文と枠1件だけで意味を通す</span>\n<span class=\"tok-kw\">val</span> slot = reunionSlot(visibleTraceCard, summaryState)\n<span class=\"tok-kw\">val</span> line = readingTraceHeadline(visibleTraceCard, now)",
+        quote: "良い再会は、忘れていたことを思い出すのではなく、今の自分と繋ぎ直す。",
+        tags: ["#Rediscover", "#再会カード", "#記憶"]
+      }
+    ];
+
+    var todayHistory = [
+      { title: "読む面を引き立てる外殻の引き算", folder: "設計", date: "今日", linked: true },
+      { title: "チャネル割り当ての原則", folder: "設計", date: "今日", linked: false },
+      { title: "習慣化を阻む摩擦の正体", folder: "思考", date: "昨日", linked: true }
+    ];
+
+    var titleCatalog = [
+      { title: "読む面を引き立てる外殻の引き算", folder: "設計", date: "2026-12-10", linked: true },
+      { title: "チャネル割り当ての原則", folder: "設計", date: "2026-12-08", linked: true },
+      { title: "再会カードが担う思考の橋渡し", folder: "設計", date: "2026-12-06", linked: false },
+      { title: "習慣化を阻む摩擦の正体", folder: "思考", date: "2026-11-18", linked: true },
+      { title: "アトミック・ハビッツ読書メモ", folder: "読書ノート", date: "2026-10-04", linked: false }
+    ];
+
+    var frame = document.getElementById("device-frame");
+    var shell = document.getElementById("device-shell");
+    var toastEl = document.getElementById("device-toast");
+    var scopeBanner = document.getElementById("scope-notice-banner");
+    var noteScreenEl = document.getElementById("screen-note");
+    var compactBar = document.getElementById("note-compact-bar");
+    var toastTimer = null;
+
+    function showToast(msg) {
+      if (!toastEl || !msg) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add("is-shown");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.classList.remove("is-shown");
+      }, 1800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderSearchTitleResults() {
+      var container = document.getElementById("title-results-panel");
+      if (!container) return;
+      var q = state.searchQuery.trim().toLowerCase();
+      var html = "";
+
+      if (!q) {
+        html += '<div class="panel-section-title">';
+        html += '<span class="icon-before">🕐</span>';
+        html += '<span class="icon-after"><svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>';
+        html += '<span>今日読んだノート</span></div>';
+
+        for (var i = 0; i < todayHistory.length; i++) {
+          var item = todayHistory[i];
+          html += '<div class="related-note-row" data-open-title="' + escapeHtml(item.title) + '">';
+          html += '<div class="related-note-main"><div class="related-note-title">' + escapeHtml(item.title) + '</div>';
+          html += '<div class="related-note-meta">' + escapeHtml(item.folder + " / " + item.date) + '</div></div>';
+          if (item.linked) html += '<span class="linked-badge">linked</span>';
+          html += '</div>';
+          if (i < todayHistory.length - 1) html += '<div class="hairline-divider"></div>';
+        }
+      } else {
+        var matches = [];
+        for (var j = 0; j < titleCatalog.length; j++) {
+          var cand = titleCatalog[j];
+          if (cand.title.toLowerCase().indexOf(q) !== -1 || cand.folder.toLowerCase().indexOf(q) !== -1) {
+            matches.push(cand);
+          }
+        }
+        if (matches.length === 0) {
+          html += '<div class="related-note-meta" style="padding:4px 0;">タイトルに見つかりませんでした。</div>';
+        } else {
+          for (var k = 0; k < matches.length; k++) {
+            var m = matches[k];
+            html += '<div class="related-note-row" data-open-title="' + escapeHtml(m.title) + '">';
+            html += '<div class="related-note-main"><div class="related-note-title">' + escapeHtml(m.title) + '</div>';
+            html += '<div class="related-note-meta">' + escapeHtml(m.folder + " / " + m.date) + '</div></div>';
+            if (m.linked) html += '<span class="linked-badge">linked</span>';
+            html += '</div>';
+            if (k < matches.length - 1) html += '<div class="hairline-divider"></div>';
+          }
+        }
+      }
+      container.innerHTML = html;
+
+      var rows = container.querySelectorAll("[data-open-title]");
+      for (var r = 0; r < rows.length; r++) {
+        rows[r].addEventListener("click", function () {
+          showToast("ノートを開く: " + this.getAttribute("data-open-title"));
+        });
+      }
+    }
+
+    function renderNotePlateContent() {
+      var note = sampleNotes[state.noteSampleIndex % sampleNotes.length];
+      var el = document.getElementById("note-plate-content");
+      if (!el) return;
+      var tagsHtml = "";
+      for (var i = 0; i < note.tags.length; i++) {
+        tagsHtml += '<span class="note-tag-chip">' + escapeHtml(note.tags[i]) + '</span>';
+      }
+      el.innerHTML =
+        '<h2 class="note-doc-title"><span class="note-doc-num">' + escapeHtml(note.num) + '</span>' + escapeHtml(note.title) + '</h2>' +
+        '<p class="note-lead">' + escapeHtml(note.lead) + '</p>' +
+        '<div class="note-h2-bar" aria-hidden="true"></div>' +
+        '<h3 class="note-h2">' + escapeHtml(note.h2) + '</h3>' +
+        '<p class="note-p">' + note.p1 + '</p>' +
+        '<div class="callout-box">' +
+          '<div class="callout-head">' +
+            '<svg class="svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.3"/><path d="M12 16.8v.4"/></svg>' +
+            '<span>問い</span>' +
+          '</div>' +
+          '<p class="callout-body">' + escapeHtml(note.callout) + '</p>' +
+        '</div>' +
+        '<div class="code-window" aria-label="Kotlinコード例"><div class="code-win-head"><span class="code-lang">kotlin</span></div>' +
+        note.code.split("\n").map(function (line) { return "<div>" + line + "</div>"; }).join("") +
+        '</div>' +
+        '<blockquote class="pull-quote"><span class="pull-quote-mark" aria-hidden="true">“</span><p class="pull-quote-text">' + escapeHtml(note.quote) + '</p></blockquote>' +
+        '<div class="note-tags-divider" aria-hidden="true"></div>' +
+        '<div class="note-tags-row">' + tagsHtml + '</div>';
+    }
+
+    function updateCompactBar() {
+      if (!compactBar) return;
+      var scrolled = noteScreenEl ? (noteScreenEl.scrollTop || 0) > 24 : false;
+      var shown = state.design === "after" && state.screen === "note" && scrolled;
+      compactBar.classList.toggle("is-shown", shown);
+      compactBar.setAttribute("aria-hidden", shown ? "false" : "true");
+    }
+
+    function syncUI() {
+      if (!frame) return;
+
+      // Apply attributes to device frame
+      frame.setAttribute("data-design", state.design);
+      frame.setAttribute("data-theme", state.theme);
+      frame.setAttribute("data-viewport", state.viewport);
+      frame.setAttribute("data-tabbar", state.tabbar);
+      frame.setAttribute("data-bg", state.bg);
+      frame.setAttribute("data-accent", state.accent);
+      frame.setAttribute("data-screen", state.screen);
+      frame.setAttribute("data-spread", state.spread && state.viewport === "fold" && state.screen === "note" ? "true" : "false");
+      frame.setAttribute("data-cta", state.cta);
+
+      // Update shell active reading ground class
+      if (shell) {
+        shell.classList.toggle("is-note-active", state.screen === "note");
+        shell.classList.toggle("is-vivid-ground", state.vividGround);
+      }
+
+      // Update top toggle buttons aria-pressed
+      var toggleKeys = ["design", "theme", "viewport", "tabbar", "bg", "accent"];
+      for (var t = 0; t < toggleKeys.length; t++) {
+        var key = toggleKeys[t];
+        var btns = document.querySelectorAll('[data-toggle="' + key + '"]');
+        for (var b = 0; b < btns.length; b++) {
+          btns[b].setAttribute("aria-pressed", btns[b].getAttribute("data-value") === state[key] ? "true" : "false");
+        }
+      }
+
+      // Indicate After-only toggles when Before mode is active
+      var afterOnlyGroups = document.querySelectorAll('[data-after-only="true"]');
+      for (var g = 0; g < afterOnlyGroups.length; g++) {
+        afterOnlyGroups[g].classList.toggle("is-overridden", state.design === "before");
+      }
+
+      var decision5Bar = document.getElementById("decision5-bar");
+      if (decision5Bar) {
+        decision5Bar.classList.toggle("is-hidden", state.design === "before");
+      }
+
+      // Quick screen pills
+      var quickPills = document.querySelectorAll("[data-quick-screen]");
+      for (var q = 0; q < quickPills.length; q++) {
+        quickPills[q].setAttribute("aria-pressed", quickPills[q].getAttribute("data-quick-screen") === state.screen ? "true" : "false");
+      }
+
+      // Decision #5 CTA style pills
+      var ctaPills = document.querySelectorAll("[data-cta-style]");
+      for (var c = 0; c < ctaPills.length; c++) {
+        ctaPills[c].setAttribute("aria-pressed", ctaPills[c].getAttribute("data-cta-style") === state.cta ? "true" : "false");
+      }
+
+      // Active screen section
+      var screens = ["note", "options", "search", "ai"];
+      for (var s = 0; s < screens.length; s++) {
+        var sec = document.getElementById("screen-" + screens[s]);
+        if (sec) sec.classList.toggle("is-active", state.screen === screens[s]);
+      }
+
+      // Bottom Tab Bar selection
+      var tabBtns = document.querySelectorAll(".tab-btn[data-nav]");
+      for (var tb = 0; tb < tabBtns.length; tb++) {
+        var tNav = tabBtns[tb].getAttribute("data-nav");
+        tabBtns[tb].classList.toggle("is-selected", tNav === state.screen);
+      }
+
+      // Fold Left Rail selection (6 items: note, spread, search, related, ai, options)
+      var railBtns = document.querySelectorAll(".rail-item[data-nav]");
+      for (var rb = 0; rb < railBtns.length; rb++) {
+        var rNav = railBtns[rb].getAttribute("data-nav");
+        var selected = false;
+        if (rNav === "spread") {
+          selected = state.screen === "note" && state.spread;
+        } else if (rNav === "note") {
+          selected = state.screen === "note" && !state.spread;
+        } else {
+          selected = rNav === state.screen;
+        }
+        railBtns[rb].classList.toggle("is-selected", selected);
+      }
+
+      // Options screen switches & subtitles
+      var darkSwitch = document.getElementById("switch-dark");
+      var paperSwitch = document.getElementById("switch-paper");
+      var vividSwitch = document.getElementById("switch-vivid");
+      var isDark = state.theme === "dark";
+
+      if (darkSwitch) darkSwitch.setAttribute("aria-checked", isDark ? "true" : "false");
+      if (paperSwitch) paperSwitch.setAttribute("aria-checked", state.paperAging ? "true" : "false");
+      if (vividSwitch) vividSwitch.setAttribute("aria-checked", state.vividGround ? "true" : "false");
+
+      var darkEmoji = document.getElementById("emoji-dark-mode");
+      var sunSvg = document.getElementById("svg-sun");
+      var moonSvg = document.getElementById("svg-moon");
+      if (darkEmoji) darkEmoji.textContent = isDark ? "🌙" : "☀️";
+      if (sunSvg) sunSvg.style.display = isDark ? "none" : "block";
+      if (moonSvg) moonSvg.style.display = isDark ? "block" : "none";
+
+      var subPaper = document.getElementById("sub-paper-age");
+      var subVivid = document.getElementById("sub-vivid-ground");
+      if (subPaper) {
+        subPaper.textContent = isDark ? "ダークモードの間は効きません" : "更新が古いノートほど生成りに";
+        subPaper.classList.remove("is-empty");
+      }
+      if (subVivid) {
+        if (isDark) {
+          subVivid.textContent = "ダークモードの間は効きません";
+          subVivid.classList.remove("is-empty");
+        } else {
+          subVivid.textContent = "";
+          subVivid.classList.add("is-empty");
+        }
+      }
+
+      // Note plate paper aging in Light mode
+      var plateMain = document.getElementById("note-plate-main");
+      var plateSpread = document.getElementById("note-plate-spread2");
+      var showAged = !isDark && state.paperAging;
+      if (plateMain) plateMain.classList.toggle("is-aged-paper", showAged);
+      if (plateSpread) plateSpread.classList.toggle("is-aged-paper", showAged);
+
+      // Reunion card dismiss state
+      var reunionCard = document.getElementById("reunion-card");
+      var restoreBtn = document.getElementById("btn-restore-reunion");
+      if (reunionCard) reunionCard.classList.toggle("is-dismissed", state.reunionDismissed);
+      if (restoreBtn) restoreBtn.classList.toggle("is-visible", state.reunionDismissed);
+
+      // Search mode & scope
+      var modeBtns = document.querySelectorAll("[data-search-mode]");
+      for (var mb = 0; mb < modeBtns.length; mb++) {
+        modeBtns[mb].setAttribute("aria-selected", modeBtns[mb].getAttribute("data-search-mode") === state.searchMode ? "true" : "false");
+      }
+      var titleSec = document.getElementById("search-section-title");
+      var aiSec = document.getElementById("search-section-ai");
+      if (titleSec) titleSec.classList.toggle("is-active", state.searchMode === "title");
+      if (aiSec) aiSec.classList.toggle("is-active", state.searchMode === "ai");
+
+      var searchInput = document.getElementById("search-query-input");
+      if (searchInput) {
+        searchInput.placeholder = state.searchMode === "title" ? "タイトルの一部" : "例: 習慣化について書いたやつ";
+      }
+      var clearBtn = document.getElementById("search-clear-btn");
+      if (clearBtn) clearBtn.classList.toggle("is-visible", state.searchQuery.length > 0);
+
+      var scopeBtns = document.querySelectorAll("[data-scope]");
+      for (var sb = 0; sb < scopeBtns.length; sb++) {
+        scopeBtns[sb].setAttribute("aria-pressed", scopeBtns[sb].getAttribute("data-scope") === state.scope ? "true" : "false");
+      }
+      var scopeNote = document.getElementById("scope-note");
+      if (scopeNote) {
+        scopeNote.style.display = state.scope === "all" ? "inline-block" : "none";
+      }
+
+      // Compact sticky header only when on Note screen in After mode and scrolled
+      updateCompactBar();
+
+      // Status readout
+      var readout = document.getElementById("readout-state");
+      if (readout) {
+        var dText = state.design === "before" ? "Before（現行）" : "After（iOS風）";
+        var tText = state.theme === "light" ? "ライト" : "ダーク";
+        var vText = state.viewport === "phone" ? "390px" : "720px Fold";
+        if (state.design === "before") {
+          readout.textContent = dText + " / " + tText + " / " + vText + "（4・5・6は現行配色で上書き中）";
+        } else {
+          var barText = state.tabbar === "planA" ? "案A" : "案B";
+          var bgText = state.bg === "neutral" ? "無彩色" : "Vigilith淡色";
+          var acText = state.accent === "indigo" ? "Indigo" : "ローズ";
+          readout.textContent = dText + " / " + tText + " / " + vText + " / " + barText + " / " + bgText + " / " + acText;
+        }
+      }
+    }
+
+    function navigateTo(target) {
+      if (target === "related") {
+        // Out-of-scope notice without breaking or desyncing active screen
+        if (scopeBanner) scopeBanner.classList.add("is-visible");
+        return;
+      }
+      if (scopeBanner) scopeBanner.classList.remove("is-visible");
+
+      if (target === "spread") {
+        state.screen = "note";
+        state.spread = true;
+      } else if (target === "note") {
+        state.screen = "note";
+        state.spread = false;
+      } else {
+        state.screen = target;
+      }
+      syncUI();
+    }
+
+    // Bind Top Control Bar Toggles
+    var toggleButtons = document.querySelectorAll("[data-toggle]");
+    for (var i = 0; i < toggleButtons.length; i++) {
+      toggleButtons[i].addEventListener("click", function () {
+        var key = this.getAttribute("data-toggle");
+        var val = this.getAttribute("data-value");
+        state[key] = val;
+        if (key === "viewport" && val === "phone") {
+          state.spread = false;
+        }
+        syncUI();
+      });
+    }
+
+    // Bind Quick Screen Pills
+    var quickScreenBtns = document.querySelectorAll("[data-quick-screen]");
+    for (var q = 0; q < quickScreenBtns.length; q++) {
+      quickScreenBtns[q].addEventListener("click", function () {
+        navigateTo(this.getAttribute("data-quick-screen"));
+      });
+    }
+
+    // Bind Decision #5 CTA Pills
+    var ctaBtns = document.querySelectorAll("[data-cta-style]");
+    for (var c = 0; c < ctaBtns.length; c++) {
+      ctaBtns[c].addEventListener("click", function () {
+        state.cta = this.getAttribute("data-cta-style");
+        syncUI();
+      });
+    }
+
+    // Bind Bottom Tab Bar & Fold Left Rail
+    var navBtns = document.querySelectorAll("[data-nav]");
+    for (var n = 0; n < navBtns.length; n++) {
+      navBtns[n].addEventListener("click", function () {
+        navigateTo(this.getAttribute("data-nav"));
+      });
+    }
+
+    // Close out-of-scope notice
+    var closeNoticeBtn = document.getElementById("scope-notice-close");
+    if (closeNoticeBtn) {
+      closeNoticeBtn.addEventListener("click", function () {
+        if (scopeBanner) scopeBanner.classList.remove("is-visible");
+      });
+    }
+
+    // Scroll listener on Note screen for iOS Compact Sticky Header
+    if (noteScreenEl) {
+      noteScreenEl.addEventListener("scroll", function () {
+        updateCompactBar();
+      });
+    }
+
+    // Note Screen Interactions
+    var drawBtn = document.getElementById("btn-draw-note");
+    if (drawBtn) {
+      drawBtn.addEventListener("click", function () {
+        state.noteSampleIndex = (state.noteSampleIndex + 1) % sampleNotes.length;
+        renderNotePlateContent();
+        showToast("別のノートをひらきました");
+      });
+    }
+
+    var dismissReunionBtn = document.getElementById("btn-dismiss-reunion");
+    if (dismissReunionBtn) {
+      dismissReunionBtn.addEventListener("click", function () {
+        state.reunionDismissed = true;
+        syncUI();
+      });
+    }
+
+    var restoreReunionBtn = document.getElementById("btn-restore-reunion");
+    if (restoreReunionBtn) {
+      restoreReunionBtn.addEventListener("click", function () {
+        state.reunionDismissed = false;
+        syncUI();
+      });
+    }
+
+    var resumeBtn = document.getElementById("btn-resume-read");
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", function () {
+        state.reunionDismissed = true;
+        syncUI();
+        if (noteScreenEl) noteScreenEl.scrollTop = 180;
+        showToast("「設計判断」の節へ移動しました");
+      });
+    }
+
+    // Options Screen Switches (Dark Mode syncs Toggle 2!)
+    var optRowDark = document.getElementById("opt-row-dark");
+    var optRowPaper = document.getElementById("opt-row-paper");
+    var optRowVivid = document.getElementById("opt-row-vivid");
+
+    if (optRowDark) {
+      optRowDark.addEventListener("click", function () {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        syncUI();
+      });
+    }
+    if (optRowPaper) {
+      optRowPaper.addEventListener("click", function () {
+        state.paperAging = !state.paperAging;
+        syncUI();
+        showToast(state.theme === "dark" ? "ダークモードの間は効きません" : ("ノートの紙色: " + (state.paperAging ? "オン" : "オフ")));
+      });
+    }
+    if (optRowVivid) {
+      optRowVivid.addEventListener("click", function () {
+        state.vividGround = !state.vividGround;
+        syncUI();
+        showToast(state.theme === "dark" ? "ダークモードの間は効きません" : ("背景を鮮やかに: " + (state.vividGround ? "オン" : "オフ")));
+      });
+    }
+
+    // Search Screen Mode & Input
+    var searchModeBtns = document.querySelectorAll("[data-search-mode]");
+    for (var sm = 0; sm < searchModeBtns.length; sm++) {
+      searchModeBtns[sm].addEventListener("click", function () {
+        state.searchMode = this.getAttribute("data-search-mode");
+        syncUI();
+      });
+    }
+
+    var searchInputEl = document.getElementById("search-query-input");
+    if (searchInputEl) {
+      searchInputEl.addEventListener("input", function () {
+        state.searchQuery = this.value || "";
+        renderSearchTitleResults();
+        syncUI();
+      });
+    }
+
+    var searchClearEl = document.getElementById("search-clear-btn");
+    if (searchClearEl) {
+      searchClearEl.addEventListener("click", function () {
+        state.searchQuery = "";
+        if (searchInputEl) searchInputEl.value = "";
+        renderSearchTitleResults();
+        syncUI();
+      });
+    }
+
+    var scopeChipBtns = document.querySelectorAll("[data-scope]");
+    for (var sc = 0; sc < scopeChipBtns.length; sc++) {
+      scopeChipBtns[sc].addEventListener("click", function () {
+        state.scope = this.getAttribute("data-scope");
+        syncUI();
+      });
+    }
+
+    var aiSearchBtn = document.getElementById("btn-ai-search");
+    if (aiSearchBtn) {
+      aiSearchBtn.addEventListener("click", function () {
+        showToast("ことばでさがしています…");
+      });
+    }
+
+    // Generic toast triggers
+    var toastTriggers = document.querySelectorAll("[data-toast]");
+    for (var tt = 0; tt < toastTriggers.length; tt++) {
+      toastTriggers[tt].addEventListener("click", function () {
+        showToast(this.getAttribute("data-toast"));
+      });
+    }
+
+    // Initial Render
+    renderNotePlateContent();
+    renderSearchTitleResults();
+    syncUI();
+  })();
+  </script>
+</body>
+</html>

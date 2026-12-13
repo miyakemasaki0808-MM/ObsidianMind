@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,7 +15,6 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.theme.ButtonOutlineOnGradient
 import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.OnButtonSecondary
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelChip
 
@@ -40,12 +38,9 @@ internal fun ModeToggleChip(
             // **選ばれているかを読み上げにも出す。** 色と塗りだけだと、
             // 見えない利用者にはどちらを見ているのか分からない。
             .semantics { stateDescription = if (selected) "選択中" else "未選択" },
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) ButtonSecondary else PanelChip,
-            contentColor = if (selected) OnButtonSecondary else OnSurfaceMuted,
-            // 無効時の既定はテーマ由来のαなので、明示して不透明に保つ。
-            disabledContainerColor = PanelChip,
-            disabledContentColor = OnSurfaceFaint
+        colors = filledButtonColors(
+            container = if (selected) ButtonSecondary else PanelChip,
+            content = if (selected) OnButtonSecondary else OnSurfaceMuted
         ),
         border = BorderStroke(1.dp, ButtonOutlineOnGradient),
         shape = RoundedCornerShape(20.dp)

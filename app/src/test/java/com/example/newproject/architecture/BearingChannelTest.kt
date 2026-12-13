@@ -9,6 +9,7 @@ import com.example.newproject.ui.theme.BrowsingSheetShape
 import com.example.newproject.ui.theme.DarkAppColors
 import com.example.newproject.ui.theme.LightAppColors
 import com.example.newproject.ui.theme.ReadingSurfaceShape
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,7 @@ class BearingChannelTest {
      */
     private val bookletFiles = bookletSources().map { source("main", "ui/screen/${it.name}") }
     private val noteComponents = source("main", "ui/component/NoteComponents.kt")
+    private val noteSpread = source("main", "ui/screen/NoteSpread.kt")
     private val fullscreen = source("main", "ui/screen/FullscreenNoteScreen.kt")
 
     /** 全画面の本文を描く関数の本体。本文パネルと並ぶ、もう1枚の「読む面」。 */
@@ -121,14 +123,25 @@ class BearingChannelTest {
         )
     }
 
-    /** 本文パネルが「読む面」の役割を通ること。**同じく代入で見る。** */
+    /**
+     * 本文の紙が「読む面」の役割を通ること。**同じく代入で見る。**
+     * 本文・引く前の場・見開きのページが同じ部品を通ることも見る — 見開きだけ面を直に描くと、縁と光を持たず、ダークで背景に沈む。
+     */
     @Test
-    fun `本文パネルは読む面の役割を引く`() {
+    fun `本文の紙はどこでも同じ部品で読む面の役割を引く`() {
         // 全画面の紙は角を持たない（→ features/note_typesetting.md §5.1）ので、形は浮かせるときだけ読む面の役割から引く。
         assertTrue(
-            "本文パネルの `shape =` が読む面の役割（ReadingSurfaceShape）を引いていません。",
-            Regex("""shape = [^\n]*ReadingSurfaceShape""").containsMatchIn(notePanelBody)
+            "本文の紙の `shape =` が読む面の役割（ReadingSurfaceShape）を引いていません。",
+            Regex("""shape = [^\n]*ReadingSurfaceShape""").containsMatchIn(noteComponents.bodyOf("internal fun ReadingPlate("))
         )
+        val users = mapOf(
+            "本文パネル" to notePanelBody,
+            "引く前の場" to noteComponents.bodyOf("internal fun EmptyPlacePanel("),
+            "見開きのページ" to noteSpread.bodyOf("private fun SpreadPageView("),
+            "組み上がる前のページ" to noteSpread.bodyOf("private fun SpreadComposing(")
+        )
+        val surface = Regex("""(?<![A-Za-z])Surface\(""")
+        assertEquals("本文の紙の部品（ReadingPlate）を通らない面", emptySet<String>(), users.filterValues { "ReadingPlate(" !in it || surface.containsMatchIn(it) }.keys)
     }
 
     /**

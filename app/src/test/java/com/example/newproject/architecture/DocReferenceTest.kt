@@ -6,53 +6,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * ADR（`docs/dev/decisions/ADR-*.md`）の様式を固定する。
+ * 正本の文書が指す先（節・コミット・課題）が実在し、廃棄する番号に寄りかからないことを固定する。
  *
- * **なぜテストにするか。** 「20行以内」という規則は
- * [docs/dev/decisions/README.md] に書いた**その同じコミットで4本とも破られた**。
- * このリポジトリで規則が守られたのは検査に載せたときだけ、というのが実績である
- * （→ docs/dev/lessons.md L29）。**文書に書くだけの規則は増やさない。**
- *
- * **行数は実ファイルの行数で数える。** 旧規則は「20行以内」としか書いておらず、
- * 空行込みか本文だけかが決まっていなかった（本文なら18〜20行で全て収まり、
- * ファイル行数なら26〜28行で全て超過する、という状態だった）。
- * **`wc -l` で誰でも同じ値になる数え方**へ寄せ、上限を30行に置く。
- *
- * 上限の意図は短さそのものではなく、**ADRに設計の写しを置かせないこと**である。
- * 詳細を書き始めると必ず溢れるので、溢れた時点で
- * 「正本は `features/` か `system/` にあるはず」と気づける。
+ * **様式（行数・見出しの有無）は見ない。** 崩れても読めば分かり、実装を誤らせない。
+ * 指す先が無い参照は、開くまで気づけず、読んだ人を別の場所へ送る。
  */
-class AdrShapeTest {
-
-    @Test
-    fun `ADR は30行以内に収める`() {
-        val violations = adrFiles()
-            .map { it to it.readLines().size }
-            .filter { (_, lines) -> lines > MAX_LINES }
-            .map { (file, lines) -> "${file.name}: ${lines}行（上限 $MAX_LINES）" }
-
-        assertTrue(
-            "ADRが長すぎます。設計の詳細は features/ か system/ の正本へ移し、" +
-                "ADRには文脈・決定・帰結だけを残してください:\n" +
-                violations.joinToString("\n"),
-            violations.isEmpty()
-        )
-    }
-
-    @Test
-    fun `ADR は状態と決定日と詳細の正本を持つ`() {
-        val required = listOf("**状態:**", "**決定日:**", "**詳細の正本:**")
-        val violations = adrFiles().flatMap { file ->
-            val text = file.readText()
-            required.filterNot { text.contains(it) }.map { "${file.name}: $it が無い" }
-        }
-
-        assertTrue(
-            "ADRのヘッダが欠けています（様式は docs/dev/decisions/README.md）:\n" +
-                violations.joinToString("\n"),
-            violations.isEmpty()
-        )
-    }
+class DocReferenceTest {
 
     /**
      * **恒久文書から `_wip/` の項目IDを参照しない。**
@@ -110,57 +69,6 @@ class AdrShapeTest {
         return listOf(workingDirectory.resolve("../docs"), workingDirectory.resolve("docs"))
             .firstOrNull { it.isDirectory }
             ?: error("docs が見つかりません（作業ディレクトリ: $workingDirectory）")
-    }
-
-    /**
-     * **`features/` の文書は、節を空のまま残さない。**
-     *
-     * 空欄は「未調査」「該当なし」「書き忘れ」の区別が付かない。
-     * 埋められないときは `> **未確認:**` か `> **該当なし:**` で理由を書く
-     * （様式は `features/_template.md`）。
-     *
-     * **問題はブランクではなく、未完成なのに完成済みに見えることである。**
-     */
-    @Test
-    fun `features の文書に空の節を残さない`() {
-        val violations = featureDocs().flatMap { file ->
-            emptySections(file.readText()).map { "${file.name}: $it が空" }
-        }
-
-        assertTrue(
-            "空の節があります。`> **未確認:**` か `> **該当なし:**` で理由を書いてください:\n" +
-                violations.joinToString("\n"),
-            violations.isEmpty()
-        )
-    }
-
-    /**
-     * **`features/` の文書は12節をすべて持つ。**
-     *
-     * 空の節を禁じるだけでは、**節ごと無い**文書が素通りする
-     * （書き忘れと「そもそも節が無い」は別の壊れ方）。見出しの存在自体を数える。
-     *
-     * **例外は `character_vigilith.md` の1本だけ。** 造形と作画の基準であって
-     * ユーザーフローも状態も持たず、12節を当てると大半が「該当なし」になる。
-     * **例外はここに列挙して、増えたら気づけるようにする** — 2〜3本に増えたら
-     * `reference/` へ独立させる合図。
-     */
-    @Test
-    fun `features の文書は12節をすべて持つ`() {
-        val violations = featureDocs()
-            .filterNot { it.name in TEMPLATE_EXEMPT }
-            .flatMap { file ->
-                val text = file.readText()
-                (1..12).filterNot { n -> Regex("""^## $n\. """, RegexOption.MULTILINE).containsMatchIn(text) }
-                    .map { n -> "${file.name}: §$n が無い" }
-            }
-
-        assertTrue(
-            "12節が欠けています（様式は features/_template.md）。" +
-                "該当しない節も見出しを置き、`> **該当なし:**` で理由を書いてください:\n" +
-                violations.joinToString("\n"),
-            violations.isEmpty()
-        )
     }
 
     /**
@@ -246,42 +154,7 @@ class AdrShapeTest {
             .waitFor() == 0
     }.getOrDefault(false)
 
-    /** 見出しの直後に本文が1行も無い節を返す。 */
-    private fun emptySections(text: String): List<String> {
-        val lines = text.lines()
-        val headings = lines.withIndex().filter { (_, l) -> l.startsWith("## ") }
-        return headings.filter { (index, _) ->
-            lines.drop(index + 1)
-                .takeWhile { !it.startsWith("## ") }
-                .none { it.isNotBlank() }
-        }.map { (_, heading) -> heading.removePrefix("## ") }
-    }
-
-    private fun featureDocs(): List<File> =
-        devRoot().resolve("features")
-            .listFiles { f -> f.isFile && f.extension == "md" && f.name != "README.md" }
-            .orEmpty()
-            .sorted()
-
-    private fun adrFiles(): List<File> =
-        decisionsRoot().listFiles { f -> f.isFile && f.name.startsWith("ADR-") }
-            ?.sorted()
-            ?.also { require(it.isNotEmpty()) { "ADRが1本も見つかりません" } }
-            ?: error("docs/dev/decisions を読めません")
-
-    private fun decisionsRoot(): File = devRoot().resolve("decisions")
-
     private companion object {
-        const val MAX_LINES = 30
-
-        /**
-         * 12節の様式から外すことを認めた文書。
-         *
-         * **`character_vigilith.md` は機能仕様ではなく参照シート**（造形・世界観・作画基準）。
-         * 同種の資料が2〜3本に増えたら `reference/` などへ独立させる。
-         */
-        val TEMPLATE_EXEMPT = setOf("character_vigilith.md")
-
         /** `## ABC-9 …` の形（カテゴリ記号つき見出し）。 */
         val WIP_HEADING_ID = Regex("""^#+\s+\*{0,2}([A-Z][A-Z0-9]*-\d+)""", RegexOption.MULTILINE)
 

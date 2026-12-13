@@ -138,7 +138,9 @@ interface NoteFieldStateWriter {
  * 結晶の一覧（Vault単位）。書き手は結晶の Controller だけで、Vault 切替でだけ落ちる。
  */
 data class CrystalSlice(
-    val log: CrystalLogState
+    val log: CrystalLogState,
+    /** できたばかりの結晶のファイル名（→ [NoteUiState.crystalJustFormed]）。**[log] へ足すのと同じ `update` で足す。** */
+    val justFormed: Set<String>
 )
 
 interface CrystalStateWriter {
@@ -290,13 +292,16 @@ internal class NoteUiStateStore(
 
     val crystalWriter: CrystalStateWriter = object : CrystalStateWriter {
         override val current: CrystalSlice
-            get() = CrystalSlice(mutableState.value.crystalLog)
+            get() = mutableState.value.crystalSlice()
 
         override fun update(transform: (CrystalSlice) -> CrystalSlice) {
             mutableState.update { state ->
-                state.copy(crystalLog = transform(CrystalSlice(state.crystalLog)).log)
+                val next = transform(state.crystalSlice())
+                state.copy(crystalLog = next.log, crystalJustFormed = next.justFormed)
             }
         }
+
+        private fun NoteUiState.crystalSlice() = CrystalSlice(crystalLog, crystalJustFormed)
     }
 
     fun restoreVault(todayHistory: List<HistoryEntry>) {
@@ -404,7 +409,8 @@ private fun NoteUiState.withNoteScopedReset(): NoteUiState = copy(
     rebuttalSentence = null,
     // 残すと、次のノートのペインに前のノートへのリンクが出る。
     backlinks = BacklinksState.Idle
-    // **結晶の一覧は落とさない**（Vault単位）。
+    // **結晶の一覧と、できたばかりの結晶は落とさない**（Vault単位）。
+    // 落とすと、読み終えて次のノートへ移ってから一覧を開いた人には、できた瞬間が出ない。
 )
 
 private fun NoteUiState.withVaultScopedReset(): NoteUiState = copy(
@@ -430,6 +436,8 @@ private fun NoteUiState.withVaultScopedReset(): NoteUiState = copy(
     noteFields = emptyMap(),
     // 旧Vaultの結晶を新Vaultの✨タブへ出さない。次に必要になったとき読み直す。
     crystalLog = CrystalLogState.NotLoaded,
+    // 一覧と一緒に捨てる。残すと、別の Vault の同じ名前のファイルが、できたばかりとして動く。
+    crystalJustFormed = emptySet(),
     // 前の Vault の進み具合を残さない。新しい Vault を開いたら作る側が書き直す。
     knowledgeIndexProgress = KnowledgeIndexProgress.Unknown
 )

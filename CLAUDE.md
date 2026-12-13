@@ -77,7 +77,7 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 ## 検証と完了条件
 
 `java` / `javac` はスタブでJDK未インストール。**Android Studio 同梱のJBRを使う**（`/Applications` 直下ではなく `AIセット` フォルダ配下にあるため `/usr/libexec/java_home` では見つからない）。
-ゲートのスクリプトがJBRを指定して `./gradlew testDebugUnitTest lintDebug --offline` を流す。
+ゲートのスクリプトがJBRを指定して `./gradlew testDebugUnitTest scriptTest lintDebug --offline` を流す。
 
 ```bash
 .claude/gate/gate.sh
@@ -86,8 +86,10 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 - **コード変更後は必ず上記を通してからコミットする。** 静的レビューだけで通したコードにコンパイルエラーが混入した前例がある。
   **成功したときだけ通過が記録され、Claude の `git commit` は Git の pre-commit が、コミットされるコードをその記録と照らす**（文書だけの変更は止めない → [harness](docs/dev/harness/README.md) §1）。
   止められたら、ゲートを単独のコマンドで流し直す。ゲートとコミットを `;` や `&&` でつながない。`--no-verify` で飛ばさない
+- **テストと検査を足すのは、「壊れたら利用者が何に困るか」を1文で言えるときだけにする。** データを失うもの、画面を見ても気づけないものを優先する。
+  文書の様式（行数・見出し・件数）と、画面を見れば分かる書き方の違いは検査に載せない（→ [L29](docs/dev/lessons/L29.md)）
 - `androidTest` を触ったら `.claude/gate/gate.sh assembleDebugAndroidTest`（CIと同じ組み立てタスクを足す）で通す。既定のゲートはこれをコンパイルしない
-- **実機ケースの判定はCodexが行い、組み立てと片付けはClaudeが行う**（区間の割りは [共通手順](docs/review/device_validation/README.md) が持つ）。
+- **実機検証は準備から判定までCodexが行い、片付けと記録の確定はClaudeが行う**（区間の割りは [共通手順](docs/review/device_validation/README.md) が持つ）。
   **どちらの担い手も**着手前に共通手順と対象機能のケースを読み、
   一時領域だけで検証し、**元Vaultへは戻さず常設の検証用Vaultで終える**（戻す操作自体が読書痕跡を増やすため）。
   共通手順の権限範囲は実機検証依頼に含まれるため、操作ごとに承認を取り直さない。
@@ -135,7 +137,7 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 |---|---|---|
 | `dev/features/` | **ユーザーから見える機能**の仕様と実現方法。様式は [`_template.md`](docs/dev/features/_template.md) | 「何ができるか」をオーナーが読んで分かるか |
 | `dev/system/` | **横断的な基盤**（責務・保証・不変条件・利用者）。ユーザーフローは書かない | ユーザー機能ではなく、全機能に効くか |
-| `dev/decisions/` | **ADR。覆りにくい重大判断だけ**（文脈・決定・帰結、**30行以内＝`AdrShapeTest` が固定**） | 後から「なぜ？」となるか。機能追加ごとには作らない |
+| `dev/decisions/` | **ADR。覆りにくい重大判断だけ**（文脈・決定・帰結、**30行以内**） | 後から「なぜ？」となるか。機能追加ごとには作らない |
 
 - **ADRに設計の写しを置かない。** `decisions/` は「なぜ」の索引であって正本ではない。**詳細の正本は必ず `features/` か `system/` 側**で、ADRはそこへリンクする（正本が2つに割れると、どちらかが必ず古くなる）
 - **`docs/review/` 配下の日付つきレビュー本文は転記まで最大1本を置き、書き換えない。**
@@ -158,8 +160,8 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 | 担い手 | やる | **やらない** |
 |---|---|---|
 | **オーナー** | 判断・優先順位・実機の体感・GitHub側のブランチ作成とPRマージ・**完了の線を引くこと**（→ [L64](docs/dev/lessons.md#l64-検証の限界をそのまま完了条件にしない)） | 実装・文書の執筆 |
-| **Claude** | 実装・文書・机上ゲート（JVM／Lint／`assembleDebugAndroidTest`）・**Codex へのレビュー依頼と往復**（Skill `review-loop`）・レビュー指摘への対応・**実機検証の組み立てと片付け**（→ [device_validation](docs/review/device_validation/README.md) の「誰が行うか」） | **自分のdiffを自分でレビューしたことにしない。サブエージェントも起こさない**（下記）／**実機ケースの期待値の決定と合否の判定**／`owner/` の更新（依頼されたときだけ → [owner/README](docs/owner/README.md)） |
-| **Codex** | **別の目のdiffレビュー**（Claude がコマンドで頼む）・**実機ケースの実行と判定**（→ [device_validation](docs/review/device_validation/README.md)） | 製品コードの変更 |
+| **Claude** | 実装・文書・机上ゲート（JVM／Lint／`assembleDebugAndroidTest`）・**Codex へのレビュー依頼と往復**（Skill `review-loop`）・レビュー指摘への対応・**実機検証の片付けと記録の確定**（→ [device_validation](docs/review/device_validation/README.md) の「誰が行うか」） | **自分のdiffを自分でレビューしたことにしない。サブエージェントも起こさない**（下記）／**実機ケースの期待値の決定と合否の判定**／`owner/` の更新（依頼されたときだけ → [owner/README](docs/owner/README.md)） |
+| **Codex** | **別の目のdiffレビュー**（Claude がコマンドで頼む）・**実機検証の準備から実行・判定まで**（→ [device_validation](docs/review/device_validation/README.md)） | 製品コードの変更 |
 
 - **修正1件＝1コミット。** コミットメッセージは日本語で「何を・なぜ」。`_wip/` の項目番号ではなく内容で書く（`_wip/` を廃棄すると番号の意味が消え、経緯を辿れなくなる）
 - PR本文も日本語で、修正表＋「見た目・挙動の変更点」＋「実機確認ポイント」を載せる
@@ -167,4 +169,4 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 - **修正が効いていることの主張は、修正コードを別の目で読むまで確定させない。** 方針が正しいと、実装が効いていなくても文書とコミットメッセージだけ通ってしまう
 - **「別の目」は、実装したのとは別のモデル／エージェントがdiffをレビューすること。自分の2回目のパスは数えない。** コミット前に通す恒久の工程であって、余裕があるときの安全網ではない — 実績上、見落としを最も確実に捕まえているのはこの工程である（外部レビューで9件・4件・2件。自己パスの検出はゼロではないが同水準ではない）
 - **その担い手は Codex であって、Claude が起こすサブエージェントではない。** Codex のレビューは `docs/review/` に本文が残り受付簿の検査にも載るが、**サブエージェントの結果はどこにも残らず、同じ役割を二重に払うことになる。**
-- **修正・変異確認・ゲートまで済ませたら、Skill `review-loop` で Codex に頼み、指摘を直して頼み直す。** P1・P2 が0件になるか、同じシリーズで3回に達したら止めてオーナーへ渡す。回数はスクリプトが数えて断る（→ [harness](docs/dev/harness/README.md) §3）。**完了の線はオーナーが引く** — 往復が終わっても「確定」とは書かず、残った指摘と受付を添えて渡す
+- **修正・変異確認・ゲートまで済ませたら、Skill `review-loop` で Codex に頼み、指摘を直して頼み直す。** P1・P2 が0件になるか、残りがテストと検査への指摘だけになるか、同じシリーズで3回に達したら止めてオーナーへ渡す。回数はスクリプトが数えて断る（→ [harness](docs/dev/harness/README.md) §3）。**完了の線はオーナーが引く** — 往復が終わっても「確定」とは書かず、残った指摘と受付を添えて渡す

@@ -141,11 +141,12 @@ Vault を切り替えると、読み込み中の一覧と生成中の試行を�
 
 ## 6. 状態とデータ
 
-**UI状態:** 書き手は結晶の Controller だけで、1欄をスライス（`CrystalSlice`）で持つ。
+**UI状態:** 書き手は結晶の Controller だけで、2欄をスライス（`CrystalSlice`）で持つ。
 
 | 欄 | 中身 | 寿命 |
 |---|---|---|
 | `crystalLog` | `CrystalLogState` — `NotLoaded` / `Loading` / `Loaded(crystals)`。`crystals` は新しい順 | **Vault単位** |
+| `crystalJustFormed` | できたばかりの結晶のファイル名。一覧が一度だけ見せて消す（→ [crystal_gallery](crystal_gallery.md) §5.8・§6） | **Vault単位** |
 
 ✨タブの欄は、一覧が読込済みで1件以上あるときだけ出る。
 
@@ -155,7 +156,7 @@ Vault を切り替えると、読み込み中の一覧と生成中の試行を�
 |---|---|---|
 | `cancelNoteScopedJobs()` | **載せる** — `crystal.cancelAndClear()` は生成ジョブだけを止め、requestId を進める。**保存に入った結晶と一覧には触らない**（→ 判断9） | 試行はノートを開いた契機で走る |
 | `withNoteScopedReset()` | **載せない** | 一覧は Vault 全体のもの。ノートを切り替えただけで一覧が消えるのは誤り |
-| `withVaultScopedReset()` | **載せる** — `crystalLog = NotLoaded`。`clearVaultScoped()` が読み込みと生成を止めて requestId を進める。**保存は止めないが、その完了を新しい Vault の一覧へ足さない**（→ 判断9） | 別 Vault の結晶を出さない |
+| `withVaultScopedReset()` | **載せる** — `crystalLog = NotLoaded`、`crystalJustFormed` は空。`clearVaultScoped()` が読み込みと生成を止めて requestId を進める。**保存は止めないが、その完了を新しい Vault の一覧へ足さない**（→ 判断9） | 別 Vault の結晶を出さない |
 
 **結晶（Vault 内・1件1ファイル）:** `_ReadingTraces/crystals/<作成時刻のエポックミリ秒>.json`
 

@@ -1,9 +1,9 @@
 # 結晶の展示室 — 結晶の一覧を夜の陳列にし、できた瞬間を一度だけ見せる
 
-**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認済み（低い窓の画面テストの揺れが1件残る → §11）。区切り3は設計済み・未実装で、見せる場所を展示室へ移した（→ 判断9）。データ・AI・並べ方は変えない
-**最終検証:** 2026-12-11 / `23da17c8`（区切り2の実機検証。Pixel 10 Pro Fold の通し版で `GAL-12`〜`GAL-17` 成功。区切り3は未実装）
-**関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3で触るのは `ui/screen/CrystalListScreen.kt`・`ui/screen/CrystalShelfViews.kt`・`controller/CrystalController.kt`・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
-**関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`CrystalGalleryMotionTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`・`CrystalGalleryClockUiTest`。区切り3で足すものは §10
+**状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認済み（カバー画面の画面テストの揺れが2件残る → §11）。区切り3（結晶ができた瞬間、展示室で見せる → 判断9・判断11）は実装済み・実機確認済み。データ・AI・並べ方は変えない
+**最終検証:** 2026-12-13 / `c29d7bc9`（区切り3の実機検証。Pixel 10 Pro Fold のカバー・内側。`GAL-19` は一部確認、ほかは成功）
+**関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3は `ui/CrystalFormation.kt`（`crystalFormationFrame`・`crystalFormationsToStart`・`crystalGemSpans`・`CrystalFormationPlayer`・`CrystalFormationStage`）・`ui/screen/CrystalFormationViews.kt`（`rememberCrystalFormationStage`・`crystalFormationBackdrop`・`crystalFormationGem`）・`controller/CrystalController.kt`（`reflect`・`markFormationShown`）・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
+**関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`CrystalGalleryMotionTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`・`CrystalGalleryClockUiTest`。区切り3は `CrystalFormationTest`・`CrystalControllerTest`・`CrystalSaveInterleavingTest`・`NoteSessionCoordinatorTest`・androidTest `CrystalFormationUiTest`
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
 
 **関連:** [reflect_crystal](reflect_crystal.md) 判断11（宝石の陳列と分野の色）・[bearing_channels](../system/bearing_channels.md) §2・§11（夜の地と動きの3行目）・
@@ -174,25 +174,33 @@
 **見せる場所は展示室**（2026-11-30、オーナー判断 → 判断9）。
 
 - **契機:** 結晶の保存が成功し、一覧へ足されたとき（`vaultGeneration` の照合を通ったとき）、その結晶を「できたばかり」とする。
-  一覧で**その宝石の描画領域が一覧の表示範囲（可視領域）に入ったとき**に一度だけ動かす（`LazyColumn` の先読みで画面外に事前構成されただけの段では開始も既読化もしない）。一覧を開いている間に見えていれば、その場で動く
+  一覧で**その宝石の描画領域の全体が一覧の表示範囲（可視領域）に収まったとき**に一度だけ動かす（`LazyColumn` の先読みで画面外に事前構成されただけの段では開始も既読化もしない）。一覧を開いている間に見えていれば、その場で動く
+- **画面の切り替えが終わってから始める。** 一覧へ移るフェードの間は待ち、前面（`RESUMED`）になってから動かす（→ 判断10）
+- **動き始めるまで、その宝石と台座は描かない**（日の文字と押せる枠は出す）。収まった姿で出してから動かすと、宝石が一度消えて見える
 - **できたばかりにするのは、このアプリの保存が足した結晶だけ。** Vault を選び直したときの読み込み・別の端末で作った結晶は、静かに棚へ並ぶ
 - **ノートを切り替えても捨てない。** 一覧はノートに紐づかないので、読み終えて次のノートへ移ってから一覧を開いても見られる。捨てるのは Vault 切替だけ（→ 判断8）
-- **複数あれば、表示範囲に入ったものを同時に動かす。** 1つのノートで試すのは1日1回までなので、何件もたまることは少ない。順に1件ずつ動かすと、一覧を開いてから全部が収まるまで待たされる
+- **複数あれば、表示範囲に入ったものを同時に動かす。** 結晶を試すのは Vault ごとに1日1回までなので、何件もたまることは少ない。順に1件ずつ動かすと、一覧を開いてから全部が収まるまで待たされる
 - **表示範囲に入って動かし始めた時点で見たことにする。** その後スクロールで画面外へ出入りしたり、途中で一覧を離れて戻ったりしても動き直さない（開始回数は1回のまま）
 - **開いた額は自動で開かない。** 1文は、宝石を押して額を開けば読める
-- **動き（2.4秒・モックの値）:** 宝石の位置で、宝石の大きさに合わせて描く
+- **動き（2.4秒・モックの値 → 判断11）:** 宝石の位置で、宝石の大きさに合わせて描く。右から左に並ぶ端末でも、並んだ宝石の位置に出す（欠片の左右の色は宝石と同じで、入れ替えない）
 
   | 時（全体に対する割合） | 動き |
   |---|---|
-  | 0〜52% | 2つの欠片（左は1つ目の分野の色、右は2つ目）が左右から寄り、回りながら重なる。1分野なら同じ色の2片 |
+  | 0〜52% | 宝石の左右の半分（左は1つ目の分野の色、右は2つ目）が左右から寄り、回りながら重なる。1分野なら同じ色の2片 |
   | 50〜100% | 2色の輪が広がって消える |
-  | 50〜72% | 宝石が小さく現れ、少し弾んで収まる。台座の光も一緒に現れる |
-  | 66〜100% | 星が一度光って消える |
+  | 52% | 重なった2片が、そのまま1つの宝石になる。消えて出直すことは無い |
+  | 52〜74% | 継ぎ目が上から下まで白く一度光り、宝石が少し膨らんで収まる。台座と宝石の後ろの光もここで敷かれる |
+  | 66〜100% | 左上の角で星が一度光って消える |
+  | 72〜98% | 最後に、光の筋が宝石を左から右へ一度だけ通る |
 
   モックの最後にあった「1文と根拠の行が下から現れる」は、カードに収まる形の名残なので外した。長さは強さとして決めた2.4秒のまま
-- **輪は月のケースの中で切る。** 輪は宝石の枠より大きく広がるが、ケースの外（凡例・隣の月）へは出さない
+- **輪と欠片は月のケースの中で切る。** 輪は宝石の枠より大きく広がり、左端の宝石の欠片は枠の左から入ってくるが、ケースの外（凡例・隣の月・画面の余白）へは出さない。
+  左右は切り、上下は見出しの高さ（下限 30dp）と段の高さ（下限 76dp と下の余白 10dp）に収まる大きさにしてある
+- **欠片は、収まった宝石の左右の半分そのものにする。** 外形だけでなく、切り子・陰影・光沢・稜線まで宝石と同じ描き方で描き、大きさと位置も画素でそろえる。
+  **宝石の描き方を変えたら欠片も一緒に変わるよう、別に描かない**（`CrystalGemHalves` が宝石と同じ部品を引く）
+- **最後に通る光の筋は、常時の動きの筋（§5.7）と同じ形で、少し強くする。** 走る間、その宝石が常時持つ筋と星は伏せ、終わりに戻す。止まった筋と通る筋が重なると、どちらも読めない
 - **輪と欠片は加算で重ねない。** 2色の光を加算で重ねると、境で別の分野の色相が出る（→ 判断4）。輪は線として描き、欠片は面として塗る
-- **走る間は、一覧の常時の動き（区切り2）を止める**（→ bearing_channels §11）。終わったら止めた位置から続ける
+- **走る間は、一覧の常時の動き（区切り2）を止める**（→ bearing_channels §11）。終わったら止めた位置から続ける。複数が時間をずらして走るときは、最後の1つが終わるまで止める
 - **触覚・音・通知を付けない。** 冊子と見開きのめくりの触覚をやめた判断とは別に扱ったうえで、一瞬の出来事でも足さない（→ 判断7）
 - **端末のアニメーションを無効にしている間は動かさず、収まった後の姿だけを出す**（欠片・輪・星は描かない）。そのときも見たことにする
 
@@ -218,6 +226,8 @@
 | `withVaultScopedReset()` | **載せる** — 空にする | 一覧と一緒に捨てる。残すと、別の Vault の一覧で同じ名前のファイルが形になりうる |
 
 - **欄へ足すのは、保存が成功し、一覧へ足したときだけ。** 一覧へ足す照合（`vaultGeneration`）を通った同じ `update` の中で足す。照合を別に重ねない（→ 判断8）
+- **一覧がまだ無いうちに保存が終わった結晶は、次に一覧ができるときの `update` で足す。** 未読込・読み込み中の間は足さず、読み込みの完了で自分の保存を重ねるときに、一覧と一緒に足す。
+  列挙に現れていても足す — このアプリの保存が足した結晶であることは変わらず、まだ誰にも見せていない
 - **消すのは、一覧が動かし始めたとき（窓口から Controller へ、そのファイル名を1回伝える）と、Vault 単位のリセットだけ**
 - **端末に残さない。** Snackbar も出さないので、未確認管理（`markViewed`）には当たらない（→ [architecture](../system/architecture.md) の Controller 共通化の再検討条件）。
   アプリを閉じれば見ずに終わってよい（結晶そのものは一覧に残る）
@@ -234,7 +244,8 @@
                 ├─ 月のケース     ← よぎる光は時計から（区切り2）
                 ├─ 宝石の段        ← CrystalGem（16面・クリスタル光沢・台座）。きらめきと光の筋は時計から
                 │    └─ できた瞬間 ← crystalJustFormed に含まれる宝石が一覧の表示範囲に入ったときに1回だけ（区切り3）
-                │                    先読みで組まれただけでは動かさず、動かし始めに窓口へ「見せた」を伝え、走る間は時計を止める
+                │                    先読みで組まれただけでは動かさず、動かし始めに窓口へ「見せた」を伝え、走る間は時計を止める。
+                │                    欠片と輪は段の後ろ（月のケースの中で切る）、宝石と星は宝石の位置に描く
                 └─ 開いた額        ← 大きな宝石・魔法陣・光の粒は時計から
 
 ✨タブ
@@ -331,6 +342,25 @@
 - **棚は新しい順なので、できたばかりの宝石は開いた直後に必ず見える位置にある**
 - **常時の動きとの重なりは、規則が先に決めている。** 同じ面で一瞬が走る間は常時の動きを止める（→ bearing_channels §11）
 
+### 判断10: 全体が見え、画面の切り替えが終わってから始める（2026-12-13）
+
+一度きりの動きなので、**見えていない間に使い切らない**ことを始める条件に置く。
+
+- **宝石の全体が収まってから。** 端が1画素かかっただけで始めると、送っている途中で動きが終わる。収まるまでは宝石を描かないので、
+  画面の端に掛かった新しい宝石は、もう少し送るまで日だけが見える
+- **一覧へ移るフェードが終わってから。** 画面の切り替えは約0.7秒で、すぐ始めると欠片が寄る前半（1.25秒）の半分以上がフェードに重なる。
+  ナビゲーションのライブラリは、行き先の画面を切り替えの間 `STARTED` に留め、終わると `RESUMED` にするので、それを合図にする（`CrystalFormationUiTest` が実際の `NavHost` で確かめる）
+
+### 判断11: 欠片は宝石と同じ質感にし、消さずに宝石へ入れ替える（2026-12-13、オーナー判断）
+
+実機で2回見たオーナーの所感は「出来上がったあとはいいが、出来上がる過程がチープ」だった。原因は2つあった。
+
+- **欠片だけが平たい塗りだった。** 合意したモックの欠片は2面の塗りで、その後に宝石だけ光沢を足した（§5.4）
+- **合わさった2片が宝石にならなかった。** 重なった後に消え、別の宝石が0.55倍から現れ直すので、そこで一度途切れて暗くなった
+
+3つの案をモックで見比べ、**欠片を宝石の半分そのものにしてそのまま宝石にする案に、別の案の「最後に光の筋が通る」を足した形**に決めた。
+16枚の切り子が1枚ずつ集まる案は採らなかった（光の筋だけを引き継いだ）。継ぎ目の光と、合わさった後の膨らみは Claude の提案で、モックに入った状態でオーナーが選んだ。
+
 ### 採らなかった案
 
 | 案 | 採らなかった理由 |
@@ -350,6 +380,8 @@
 | できたばかりの結晶の額を自動で開く | 一瞬の出来事が、送りと1文の表示まで連れてくる。1文は押せば読める |
 | 複数の結晶を1件ずつ順に動かす | 全部が収まるまで待たされる |
 | できた瞬間に触覚を添える | 判断7 |
+| 宝石が少しでも見えたら始める | 送っている途中で動きが終わり、見ないまま見たことになる（判断10） |
+| 動く前の宝石を、収まった姿で出しておく | 動き始めに宝石が一度消える |
 
 ## 9. 品質要件
 
@@ -369,16 +401,19 @@
     切り子は左右8面ずつで境をまたがず、外形をすき間なく埋める（`CrystalGemShapeTest`）
   - 区切り1: 並べ方・開き方・送り方・分野の今のテストがそのまま通る（`CrystalShelfTest`・`CrystalFieldsTest`）
   - 区切り2: アニメーション無効なら時計が止まった時刻を返す／できた瞬間が走る間は時計が進まず、終われば止めた位置から続く／動きの周期がどれも3秒以上（「ゆっくり」）／二重の光の筋がピーク時点でともに光り間に谷がある／窓より高い額でも棚と額の境でケースの光がずれない／停止から即復帰しても非表示時間が加わらない／静止キャッシュが60フレームで再生成されない／結晶1件以上のときだけ時計が起動する（`CrystalGalleryMotionTest`）
-  - 区切り3: どの宝石を動かすかの純関数 — できたばかりに含まれ、かつ描画領域が一覧の表示範囲に入った宝石だけ（先読みで組まれただけの画面外の段は未表示のまま）、空ならどれも動かさない、見せた後は表示範囲を出入りしても動かさない（開始回数1回）、複数なら全部
-  - 区切り3: `CrystalControllerTest` — 保存が成功し一覧へ足したときだけ欄へ足される／保存の失敗・未読込の一覧では足されない／見せたと伝えたファイル名だけが消える
+  - 区切り3: `CrystalFormationTest` — 時間割（始まりは何も描かず、終わりは静止した宝石と同じ。欠片が重なった形のまま宝石へ入れ替わり、途切れない。継ぎ目・星・光の筋の順）／輪が月の見出しより上と最後の段より下へ出ない大きさ／アニメーション無効なら収まった姿
+  - 区切り3: どの宝石を動かすかの純関数（`CrystalFormationTest`）— できたばかりに含まれ、かつ描画領域の全体が一覧の表示範囲に収まった宝石だけ（先読みで組まれただけの画面外の段は未表示のまま）、空ならどれも動かさない、見せた後は表示範囲を出入りしても動かさない（開始回数1回）、複数なら全部
+  - 区切り3: `CrystalControllerTest` — 保存が成功し一覧へ足したときだけ欄へ足される／保存の失敗・未読込の一覧では足されず、次に一覧ができるときに足される／読み込んだだけの結晶と、Vault を選び直した後の読み込みでは足されない／見せたと伝えたファイル名だけが消える
   - 区切り3: `CrystalSaveInterleavingTest` — **保存の途中でノートを切り替えてから解放すると、一覧に1回だけ足され、欄にも足される**／
     **保存の途中で Vault を切り替えてから解放すると、一覧にも欄にも足されない**
   - 区切り3: `NoteSessionCoordinatorTest` — ノート切替で欄も一覧も残り、Vault 切替で両方消える
 - **instrumentation:**
   - `CrystalShelfUiTest` が新しい見え方で通る（宝石を押すと段の直下に開き、もう一度押すと閉じる、下端の送り）
   - 区切り2: `CrystalGalleryClockUiTest` — 手動時計でフレームを配らずに停止と再開を通しても60秒後の初回フレームで時計が跳ばない／`CrystalGem` を60フレーム進めても静止パス生成は初回のみで星と光の筋が変化する／空一覧ではフレームを要求せず1件追加で進行し再び空で止まる
-  - 区切り3: 一覧で、事前に先読みされただけの画面外の段では開始せず、表示範囲に入ったときに一度だけ動き、出入りや一覧への再入場でも再び動かない（時計を止めて確かめる）
-- **実機確認:** ケースは [結晶の展示室の実機ケース](../../review/device_validation/crystal_gallery.md)（区切り1は `GAL-01`〜`GAL-11`、区切り2は `GAL-12`〜`GAL-17`）
+  - 区切り3: `CrystalFormationUiTest` — 事前に先読みされただけの画面外の段では開始せず、表示範囲に入ったときに一度だけ動き、出入りや、形になる途中で一覧を離れて戻った後でも再び動かない（時計を止めて確かめる）／
+    一覧を開いている間に足された結晶がその場で動く／画面の切り替えの途中と、前面でない間は始めない／走る間は常時の動きが止まり、止めた位置から続く／
+    欠片が宝石の位置へ寄り、輪が宝石の外へ広がる（左から右・右から左の両方の並び）／動き始めは宝石を描かず、終わった後は静止した宝石と同じ画素になる／輪が凡例・隣の月・ケースの左へ出ない／アニメーション無効では動かさずに見せたことにする
+- **実機確認:** ケースは [結晶の展示室の実機ケース](../../review/device_validation/crystal_gallery.md)（区切り1は `GAL-01`〜`GAL-11`、区切り2は `GAL-12`〜`GAL-17`、区切り3は `GAL-18`〜`GAL-23`）
   - 区切り1: ライトとダークの両方で一覧が夜の地になり、システムバーの記号が読める。戻ると✨タブは今のテーマのまま
   - 区切り1: 1分野・2分野・分野なしの宝石が切り子で見分けられ、台座が敷かれ、開いた額が出る。✨タブは結晶の絵と見出しと一覧への入口だけ
   - 区切り1: 31個の月・空の一覧・読み込み中。スマホと開いた Fold
@@ -399,6 +434,7 @@
 - **再会の演出は、できた瞬間の強さにそろえる。** 引き当て・再会・束の入れ替わりの強さは、まだ決まっていない（→ [bearing_channels](../system/bearing_channels.md) §8）
 - **文言は実機で見て決め直す。** 見出しの「結晶の一覧」と「N個」
 - **低い窓（640×400dp）で下端の宝石を押すと1文が見える画面テストが、実機のカバー画面で5回に1回落ちた。** アプリの表示不良かテストのタイミングかは決まっていない
+- **別の宝石を押すと額が替わる画面テストも、実機のカバー画面で1回落ちた**（前の額の1文が残る）。内側の画面と実アプリの操作では替わった。これも原因は決まっていない
 
 ## 12. 開発経緯
 

@@ -1,6 +1,12 @@
 package com.example.newproject.ui
 
 import android.graphics.Bitmap
+import com.example.newproject.ui.theme.LightAppColors
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.PixelMap
+import com.example.newproject.ui.screen.QUOTE_DROP_DESTINATION
+import com.example.newproject.ui.screen.QUOTE_CHIP_DESCRIPTION
+import androidx.compose.ui.test.longClick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -186,8 +192,8 @@ class NoteReadingFlowTest {
             }
         }
 
-        // タイトルと枠は先に出る（待っている間も画面は空にしない）。
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        // 枠は先に出る（待っている間も画面は空にしない）。
+        composeRule.onNodeWithText("別のノートをひらく").assertIsDisplayed()
         // 本文は1行も出ていない。
         composeRule.onNodeWithText(FIRST_PARAGRAPH, substring = true).assertDoesNotExist()
     }
@@ -840,21 +846,21 @@ class NoteReadingFlowTest {
     // --- 補助 -----------------------------------------------------------------
 
     /**
-     * **低い横長の画面でも、再会カードがノート名と本文を隠さない**（→ features/rediscover.md 判断6）。
+     * **低い横長の画面でも、再会カードが本文を隠さない**（→ features/rediscover.md 判断6）。
      *
      * 縦に積むと、見出し・操作ボタン・カードが先に高さを取り、本文は残りだけになる。
      * 左右2列なら本文は高さをまるごと使う。**カードは左列でスクロールして届く**ことも見る。
      * 枠は多くの端末の縦幅に収まる大きさで、低い横長の条件（高さ480dp未満・幅＞高さ）を作る。
      */
     @Test
-    fun 低い横長の画面では再会カードがあってもノート名と本文が見える() {
+    fun 低い横長の画面では再会カードがあっても本文が見える() {
         val state = loadedNote(BODY).copy(
             readingTraceCard = ReadingTraceCard(
                 visitCount = 3,
                 lastVisitAtMillis = 0L,
                 lastSectionTitle = "見出し",
                 lastProgressPercent = 50,
-                // **本文の文言（[FIRST_PARAGRAPH]・[TITLE]）をカードの文へ入れない。** 部分一致の検索が
+                // **本文の文言（[FIRST_PARAGRAPH]）をカードの文へ入れない。** 部分一致の検索が
                 // カードにも当たり、本文が見えているかを判定できなくなる。
                 aiSummary = "直前は導入を読んでいた。この先は説明が続き、例が3つ並ぶ。",
                 aiSummaryKind = ReunionKind.Passage,
@@ -870,7 +876,6 @@ class NoteReadingFlowTest {
             }
         }
 
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
         composeRule.onNodeWithText(FIRST_PARAGRAPH, substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("読んだ").performScrollTo().assertIsDisplayed()
         // スクロールしても本文は隠れない（左列だけが動く）。
@@ -1607,14 +1612,14 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
         composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
 
         // 余白の上から右へ払う。1画面の余白は窓いっぱいなので、窓の中ほどから払える。
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
         composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
@@ -1631,11 +1636,11 @@ class NoteReadingFlowTest {
             swipeRight(startX = right - 240.dp.toPx(), endX = right - 210.dp.toPx(), durationMillis = 40)
         }
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         Espresso.pressBack()
         composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
     }
 
     /** 本文を縦に払うとスクロールするだけで、片側は広げない（縦横は動き始めで決める）。 */
@@ -1681,9 +1686,70 @@ class NoteReadingFlowTest {
                 swipe(start = start, end = start + direction * density, durationMillis = 300)
             }
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+            assertMainShown()
             composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
         }
+    }
+
+    /**
+     * **引用の札を右の面へ運んでいる間、落とし先の枠と案内はつまみの段にかからない**（→ features/margin_quote.md §5.1）。
+     * 右の面の位置にはつまみの段も入っているので、段ごと渡すと、枠が面の上へはみ出し、案内がつまみと重なる。
+     */
+    @Test
+    fun 引用の札を運んでいる間_落とし先の枠と案内はつまみの段にかからない() {
+        assumeDeskWindow()
+        setDesk()
+        val strip = composeRule.onNodeWithContentDescription("操作を出す").fetchSemanticsNode().boundsInRoot
+
+        val (label, image) = carryQuoteToPane()
+
+        assertTrue("案内がつまみの段にかかる（案内の上端 ${label.top}、段の下端 ${strip.bottom}）", label.top >= strip.bottom)
+        assertFrameBelow(image, label, strip)
+    }
+
+    /** 並べ読みの切替の行が出ている間は、落とし先は行の下の面から始まる。行は面の外にあり、高さも文字の倍率で変わる。 */
+    @Test
+    fun 並べ読みの切替の行が出ている間_落とし先の枠と案内は行にかからない() {
+        assumeDeskWindow()
+        var state by mutableStateOf(
+            loadedNote(SHORT_TWO_SECTIONS).withMemos()
+                .copy(relatedNotesState = RelatedNotesState.Success(listOf(SIDE_NOTE, OTHER_NOTE), emptyList()))
+        )
+        setSideReadingDesk(state = { state }, onState = { state = it }, onClose = {})
+        composeRule.runOnIdle { state = state.copy(sideReading = state.sideReading.withFace(SideFace.Draft)) }
+        val row = composeRule.onNodeWithText("書きかけ").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+        val (label, image) = carryQuoteToPane()
+
+        assertTrue("案内が切替の行にかかる（案内の上端 ${label.top}、行の下端 ${row.bottom}）", label.top >= row.bottom)
+        assertFrameBelow(image, label, row)
+    }
+
+    /** 左の本文の一節を選び、札を右の面の中ほどまで運んだところの、案内の位置と画像を返す。指は離さずに取り消す。 */
+    private fun carryQuoteToPane(): Pair<Rect, PixelMap> {
+        composeRule.onAllNodesWithText("短い段落。").onFirst().performTouchInput { longClick() }
+        val chip = composeRule.onNodeWithContentDescription(QUOTE_CHIP_DESCRIPTION)
+        composeRule.waitUntil(5_000) { chip.isDisplayed() }
+        val strip = composeRule.onNodeWithContentDescription("操作を出す").fetchSemanticsNode().boundsInRoot
+        val chipCenter = chip.fetchSemanticsNode().boundsInRoot.center
+        chip.performTouchInput {
+            down(center)
+            repeat(10) { moveBy((strip.center + Offset(0f, 250.dp.toPx()) - chipCenter) / 10f) }
+        }
+        composeRule.waitForIdle()
+        val label = composeRule.onNodeWithText(QUOTE_DROP_DESTINATION).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        chip.performTouchInput { cancel() }
+        return label to image
+    }
+
+    /** 落とし先の枠の左の線が、案内の高さにはあり、[above] の高さには無い。 */
+    private fun assertFrameBelow(image: PixelMap, label: Rect, above: Rect) {
+        val lineX = composeRule.onNodeWithContentDescription("操作を出す").fetchSemanticsNode().boundsInRoot.left.roundToInt() + 1
+        val line = LightAppColors.accentText
+        val inside = image[lineX, (label.bottom + with(composeRule.density) { 24.dp.toPx() }).roundToInt()]
+        assertTrue("枠の左の線が見つからず、この検査が効いていない（$inside）", inside.near(line))
+        assertFalse("枠が上の段まで囲んでいる", image[lineX, above.center.y.roundToInt()].near(line))
     }
 
     /**
@@ -1718,11 +1784,11 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         val after = composeRule.onNodeWithText(bottomMemo).getUnclippedBoundsInRoot().top
         assertEquals("余白の位置が戻っていない: $before → $after", before.value, after.value, 1f)
@@ -1741,12 +1807,12 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
         assertTrue("広げても右の位置が縮まず、この検査が効いていない", firstShownWrapping(SIDE_WRAP).first < before.first)
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         val after = firstShownWrapping(SIDE_WRAP)
         assertEquals("右の段落が戻っていない: $before → $after", before.first, after.first)
@@ -1763,7 +1829,7 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
         // 広がると、末尾に近い位置は上限へ縮められている。縦に送ったかは、縮んだ後の位置と比べる。
         val wide = firstShownWrapping(SIDE_WRAP).first
         // 見えている段落に指を置いて下へ動かし、手前の段落へ戻る向きに送る。
@@ -1781,7 +1847,7 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         assertEquals("1画面の間に送った先が残っていない", moved, firstShownWrapping(SIDE_WRAP).first)
     }
@@ -1874,7 +1940,7 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
 
         composeRule.mainClock.autoAdvance = false
         swipeDeskWhilePaused(dxDp = 200f)
@@ -1883,7 +1949,7 @@ class NoteReadingFlowTest {
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals("戻る途中に送れていない", JUMPED_BLOCK, firstShownWrapping(SIDE_WRAP).first)
         composeRule.mainClock.autoAdvance = true
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         assertEquals("戻る途中に送った先が、広げる前の位置で上書きされた", JUMPED_BLOCK, firstShownWrapping(SIDE_WRAP).first)
     }
@@ -1938,13 +2004,13 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertMainHidden()
         wrappingList(SIDE_WRAP).performScrollToIndex(0)
         composeRule.onNodeWithText(shortWrappingParagraph(SIDE_WRAP, 0)).assertIsDisplayed()
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
 
         composeRule.onNodeWithText(shortWrappingParagraph(SIDE_WRAP, 0)).assertIsDisplayed()
     }
@@ -1978,7 +2044,7 @@ class NoteReadingFlowTest {
             }
         }
         composeRule.onNode(hasSetTextAction()).assertExists()
-        scrollNearEnd(MAIN_WRAP)
+        scrollNearEnd(MAIN_WRAP, backDp = 40)
     }
 
     /**
@@ -2017,9 +2083,9 @@ class NoteReadingFlowTest {
      * 末尾まで送ってから少し戻す。**末尾そのものにはしない** — 末尾に留める直し方でも通ってしまう。
      * 残りは窓より少し長いだけなので、幅が倍ほどに広がって折り返しが減ると窓に収まり、位置が上限へ縮む。
      */
-    private fun scrollNearEnd(side: String, lastIndex: Int = WRAPPING_COUNT - 1) {
+    private fun scrollNearEnd(side: String, lastIndex: Int = WRAPPING_COUNT - 1, backDp: Int = 200) {
         wrappingList(side).performScrollToIndex(lastIndex)
-        val back = with(composeRule.density) { 200.dp.toPx() }
+        val back = with(composeRule.density) { backDp.dp.toPx() }
         wrappingList(side).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -back) }
         composeRule.waitForIdle()
     }
@@ -2059,7 +2125,7 @@ class NoteReadingFlowTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertMainShown()
         composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
@@ -2694,6 +2760,11 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithText("別のノートをひらく").assertIsDisplayed()
     }
 
+    /** 机の左の面に本文が出ている・いない。見出しの文字は余白の面にも出るので、段落の文字で見る。 */
+    private fun assertMainShown() = composeRule.onAllNodesWithText(SHORT_PARAGRAPH).onFirst().assertIsDisplayed()
+
+    private fun assertMainHidden() = composeRule.onAllNodesWithText(SHORT_PARAGRAPH).assertCountEquals(0)
+
     /** 本文とペインを並べた机の画面。ペインの入力欄が出ていることを確かめてから返す。 */
     private fun setDesk(onRandomNote: () -> Unit = {}) {
         composeRule.setContent {
@@ -2720,32 +2791,24 @@ class NoteReadingFlowTest {
     @Test
     fun 文字の倍率でレールが広がっても_重ねたレールが机の帯にかからない() {
         assumeDeskWindow()
-        setShellWithBand(fontScale = 2f, spread = false)
-        assertBandClearOfRail(widened = true)
-    }
-
-    /** 見開きも同じ帯。倍率2倍では1行の字数が下限を割って見開きにならないので、見開きに入れる中で大きい倍率で見る。 */
-    @Test
-    fun 文字の倍率でレールが広がっても_重ねたレールが見開きの帯にかからない() {
-        assumeDeskWindow()
-        setShellWithBand(fontScale = 1.6f, spread = true)
+        setShellWithBand(fontScale = 2f)
         assertBandClearOfRail(widened = true)
     }
 
     @Test
     fun 倍率1倍でも_重ねたレールは帯にかからない() {
         assumeDeskWindow()
-        setShellWithBand(fontScale = 1f, spread = false)
+        setShellWithBand(fontScale = 1f)
         assertBandClearOfRail(widened = false)
     }
 
     /**
-     * 本番の外殻（[AppScaffold]）の中に、机か見開きのノートの画面を組む。外殻は帯が出ている間レールを重ねて出す。
+     * 本番の外殻（[AppScaffold]）の中に、机のノートの画面を組む。外殻は帯が出ている間レールを重ねて出す。
      * 箱は本番の外殻と同じく窓の左端から置く。
      */
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
-    private fun setShellWithBand(fontScale: Float, spread: Boolean) {
-        val body = if (spread) SPREAD_BODY else SHORT_TWO_SECTIONS
+    private fun setShellWithBand(fontScale: Float) {
+        val body = SHORT_TWO_SECTIONS
         val model = buildNoteSectionModel(body)
         composeRule.setContent {
             AppTheme(darkTheme = false) {
@@ -2761,8 +2824,8 @@ class NoteReadingFlowTest {
                             snackbarHostState = remember { SnackbarHostState() },
                             notePaneVisible = paneVisible,
                             noteBarShown = barShown,
-                            spreadTab = spread,
-                            spreadSelected = spread
+                            spreadTab = false,
+                            spreadSelected = false
                         ) { modifier ->
                             NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
                                 composable(AppDestination.Note.route) {
@@ -2770,10 +2833,9 @@ class NoteReadingFlowTest {
                                         loadedNote(body),
                                         model,
                                         rememberLazyListState(),
-                                        marginPaneOpen = !spread,
+                                        marginPaneOpen = true,
                                         window = window,
                                         onMarginPaneVisibleChange = { paneVisible = it },
-                                        spreadSelected = spread,
                                         onDeskBarShownChange = { barShown = it }
                                     )
                                 }
@@ -2867,46 +2929,8 @@ class NoteReadingFlowTest {
     }
 
     /**
-     * **めくる1枚は綴じ目を軸に手前へ持ち上がる**（→ features/note_spread.md 判断7）。右ページを左へ4分の1ほど引いたまま止め、
-     * めくる紙の外寄りの列で、紙の色がページの上の縁より上まで続くことを画素で確かめる。手前へ出れば縁が伸びて上へはみ出し、
-     * 奥へ倒れれば縮んで、下から現れるページの縁で止まる。**向きは値に現れないので、ここでしか確かめられない**（→ docs/dev/lessons/L61.md）。
-     * 同じ画像で、めくらない左ページの紙の色が止まっているときと同じことも見る（紙の色も透明度も動かさず、影が左ページへ広がらない）。
-     */
-    @Test
-    fun 見開きをめくる途中_めくる紙は手前へ持ち上がり_左ページの紙の色は変わらない() {
-        assumeDeskWindow()
-        setSpread(SPREAD_BODY)
-        val density = composeRule.density
-        val box = composeRule.onNodeWithTag(DESK_TAG).fetchSemanticsNode().boundsInRoot
-        val spine = (box.left + box.right) / 2f
-        val page = with(density) { SPREAD_TEST_PAGE_DP.dp.toPx() }
-        val title = composeRule.onNodeWithText(TITLE).fetchSemanticsNode().boundsInRoot
-        // 題名の上はページの内側の余白で、紙の色だけがある。めくらない左ページの4分の1の列で紙の色を取る。
-        val leftColumn = (spine - page * 0.75f).roundToInt()
-        val paperY = (title.top - with(density) { 9.dp.toPx() }).roundToInt()
-        val rest = composeRule.onRoot().captureToImage().toPixelMap()
-        val paper = rest[leftColumn, paperY]
-        val pageTop = (paperY downTo 0).first { !rest[leftColumn, it].near(paper) } + 1
-
-        composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
-            down(Offset(centerX + 300.dp.toPx(), centerY))
-            repeat(12) { moveBy(Offset(-20.dp.toPx(), 0f)) }
-        }
-        composeRule.waitForIdle()
-        val turning = composeRule.onRoot().captureToImage().toPixelMap()
-        composeRule.onNodeWithTag(DESK_TAG).performTouchInput { up() }
-
-        assertTrue("めくっていない左ページの紙の色が変わった（${turning[leftColumn, paperY]}・止まっているとき $paper）", turning[leftColumn, paperY].near(paper))
-        val turnColumn = (spine + page * 0.3f).roundToInt()
-        val paperRun = (pageTop + 4 downTo 0).takeWhile { turning[turnColumn, it].near(paper) }
-        assertTrue("めくる紙の上の縁の内側が紙の色でない（${turning[turnColumn, pageTop + 4]}）", paperRun.isNotEmpty())
-        val lift = pageTop - paperRun.last()
-        assertTrue("めくる紙が手前へ持ち上がっていない（ページの上の縁より ${lift}px 上まで）", lift >= with(density) { 2.dp.toPx() })
-    }
-
-    /**
      * **長い段落の途中までめくっても、同じ段落の先頭への送りで毎回先頭の見開きへ戻る**（→ features/note_spread.md §5「位置の書き込み」）。
-     * めくっても一覧の位置は同じブロックのままなので、値の変化だけを見ると送りを見分けられない。題名は最初のページにだけ出る。
+     * めくっても一覧の位置は同じブロックのままなので、値の変化だけを見ると送りを見分けられない。何番目の見開きかで見分ける。
      */
     @Test
     fun 長い段落の途中までめくっても_同じ段落の先頭への送りで毎回先頭の見開きへ戻る() {
@@ -2917,10 +2941,10 @@ class NoteReadingFlowTest {
 
         repeat(2) {
             turnSpread()
-            composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+            assertEquals("2番目の見開き", spreadPosition())
             composeRule.runOnIdle { assertEquals("同じ段落の中のはず", 0, listState.firstVisibleItemIndex) }
             composeRule.runOnIdle { position.moveTo(0) }
-            composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+            assertEquals(FIRST_SPREAD, spreadPosition())
         }
     }
 
@@ -3095,7 +3119,7 @@ class NoteReadingFlowTest {
 
     /**
      * 長い段落の途中で離れて戻ると、**送りが無ければ同じ見開き**に戻る。**同じ段落への送りがあれば、その段落の先頭の見開き**へ戻る
-     * （全画面で同じ段落から戻ったとき）。一覧の位置は同じブロックのままなので、番号で見分けるほかない。題名は最初のページにだけ出る。
+     * （全画面で同じ段落から戻ったとき）。一覧の位置は同じブロックのままなので、番号で見分けるほかない。何番目の見開きかで見分ける。
      */
     @Test
     fun 長い段落の途中で離れて戻ると_送りが無ければ同じ見開き_同じ段落への送りなら先頭の見開き() {
@@ -3105,17 +3129,17 @@ class NoteReadingFlowTest {
         var shown by mutableStateOf(true)
         setSpreadAway({ loadedNote(LONG_PARAGRAPH, targetUri = NOTE_A) }, { buildNoteSectionModel(LONG_PARAGRAPH) }, listState, position) { shown }
         turnSpread()
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertEquals("2番目の見開き", spreadPosition())
 
         leaveSpread { shown = it }
         composeRule.runOnIdle { shown = true }
         composeRule.onAllNodesWithText(LONG_PARAGRAPH.take(4), substring = true).onFirst().assertIsDisplayed()
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertEquals("2番目の見開き", spreadPosition())
 
         leaveSpread { shown = it }
         composeRule.runOnIdle { position.moveTo(0) }
         composeRule.runOnIdle { shown = true }
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertEquals(FIRST_SPREAD, spreadPosition())
     }
 
     /**
@@ -3230,7 +3254,7 @@ class NoteReadingFlowTest {
 
     /**
      * **同じノートで本文を解析し直すと（蒸留の保存など）、読む位置の段落の先頭の見開きへ戻る**（→ features/note_spread.md §5「読む位置」）。
-     * 文字の位置は古い表示文字列のものなので持ち越さない。題名は最初のページにだけ出る。
+     * 文字の位置は古い表示文字列のものなので持ち越さない。何番目の見開きかで見分ける。
      */
     @Test
     fun 長い段落の途中で本文を解析し直すと_その段落の先頭の見開きへ戻る() {
@@ -3240,11 +3264,11 @@ class NoteReadingFlowTest {
         var model by mutableStateOf(buildNoteSectionModel(LONG_PARAGRAPH))
         setSpreadAway({ loadedNote(LONG_PARAGRAPH, targetUri = NOTE_A) }, { model }, listState, position) { true }
         turnSpread()
-        composeRule.onNodeWithText(TITLE).assertDoesNotExist()
+        assertEquals("2番目の見開き", spreadPosition())
 
         composeRule.runOnIdle { model = buildNoteSectionModel("$LONG_PARAGRAPH\n\n$REPARSED_TAIL") }
 
-        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        assertEquals(FIRST_SPREAD, spreadPosition())
         composeRule.runOnIdle { assertEquals(0, listState.firstVisibleItemIndex) }
     }
 
@@ -3395,6 +3419,11 @@ class NoteReadingFlowTest {
         }
         composeRule.waitForIdle()
     }
+
+    /** 今の見開きが何番目か（読み上げが伝える文）。 */
+    private fun spreadPosition(): String = composeRule.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+    ).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
 
     /** 見開きを左へ払って次の見開きへめくる。右ページの中ほどから払う。 */
     private fun turnSpread() {
@@ -3818,7 +3847,7 @@ class NoteReadingFlowTest {
 
     @Test
     fun 隠している間に右の読み込みが失敗しても_本の形へ戻して机を開くと右だけに失敗が出る() {
-        finishSideReadingWhileHidden(SideReadingState.Failed(SIDE_NOTE, "読めない"), shown = "このノートを読み込めませんでした")
+        finishSideReadingWhileHidden(SideReadingState.Failed(SIDE_NOTE, "読めない"), shown = "読めない")
     }
 
     /**
@@ -4093,8 +4122,6 @@ class NoteReadingFlowTest {
         const val SEAM_TOLERANCE = 12f / 255f
         /** 紙の色とみなす差（1チャンネルあたり）。紙は1色で塗るので、文字や背景とはこれより大きく離れる。 */
         const val PAPER_TOLERANCE = 6f / 255f
-        /** [PostureBox] の本の形で、ペインを閉じた見開きの1ページの幅（箱 960dp から画面の余白 20dp ずつと溝 16dp を引いた半分）。 */
-        const val SPREAD_TEST_PAGE_DP = 452f
         val NOTICE = SectionChatProblem.AiStatus(
             AiStatusNotice(message = NOTICE_MESSAGE, action = AiNoticeAction.None, canTryAgainLater = false)
         )
@@ -4118,15 +4145,18 @@ class NoteReadingFlowTest {
             append("## 付記\n\n短い付記。\n")
         }
 
+        const val SHORT_PARAGRAPH = "短い段落。"
+        const val FIRST_SPREAD = "1番目の見開き"
+
         /** 本文領域に収まる短い2節。どちらの見出しも上端まで送れない。 */
         val SHORT_TWO_SECTIONS = """
             # 節A
 
-            短い段落。
+            $SHORT_PARAGRAPH
 
             # 節B
 
-            短い段落。
+            $SHORT_PARAGRAPH
         """.trimIndent()
 
         /** 画像を1枚挟んだ本文。画像の後ろにも十分なブロックを置く。 */

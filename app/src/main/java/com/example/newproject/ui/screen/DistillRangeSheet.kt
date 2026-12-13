@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -57,6 +56,7 @@ import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
 import com.example.newproject.model.state.DistillRangePreset
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.OnSurfaceMuted
@@ -169,11 +169,8 @@ internal fun DistillRangeSheetContent(
                     Button(
                         onClick = { onSelectPreset(preset) },
                         modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ButtonAi,
-                            contentColor = OnButtonAi
-                        )
-                    ) { Text("✓ ${preset.label()}", color = OnButtonAi) }
+                        colors = filledButtonColors(ButtonAi, OnButtonAi)
+                    ) { Text("✓ ${preset.label()}") }
                 } else {
                     OutlinedButton(
                         onClick = { onSelectPreset(preset) },

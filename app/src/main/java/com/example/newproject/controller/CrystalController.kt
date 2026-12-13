@@ -50,7 +50,8 @@ import kotlinx.coroutines.withContext
  * **照合は2つあり、守るものが違う。** requestId は「この生成を保存へ渡してよいか」、
  * Vault の世代は「この保存を今の一覧へ足してよいか」。
  *
- * **失敗を見せない。** 状態は一覧だけで、生成中も失敗も持たない。モデルのDLも始めない（判断8）。
+ * **失敗を見せない。** 状態は一覧と、できたばかりの結晶（一覧で一度だけ形になる → crystal_gallery.md §5.8）だけで、
+ * 生成中も失敗も持たない。モデルのDLも始めない（判断8）。
  */
 internal class CrystalController(
     private val scope: CoroutineScope,
@@ -100,13 +101,26 @@ internal class CrystalController(
             pendingSaves.first { (it[vaultKey] ?: 0) == 0 }
             val listing = withContext(ioDispatcher) { store.readAll(vaultKey) }
             if (generation != vaultGeneration()) return@launch
-            val next = when (listing) {
-                is CrystalListing.Available -> CrystalLogState.Loaded(mergeCrystals(listing.crystals, localAppends))
+            when (listing) {
+                is CrystalListing.Available -> {
+                    // 一覧が無い間に保存できた結晶は、ここで初めて一覧へ足される。列挙に現れていても、できたばかりに変わりはない。
+                    val appended = localAppends.toList()
+                    state.update { slice ->
+                        slice.copy(
+                            log = CrystalLogState.Loaded(mergeCrystals(listing.crystals, appended)),
+                            justFormed = slice.justFormed + appended.map { it.fileName }
+                        )
+                    }
+                }
                 // 読めなかったら未読込へ戻し、次に必要になったとき読み直す。
-                is CrystalListing.Unavailable -> CrystalLogState.NotLoaded
+                is CrystalListing.Unavailable -> state.update { it.copy(log = CrystalLogState.NotLoaded) }
             }
-            state.update { it.copy(log = next) }
         }
+    }
+
+    /** 一覧が [fileName] のできた瞬間を見せ始めた。**見せ始めた時点で消す** — 途中で離れて戻っても、もう一度は動かない。 */
+    fun markFormationShown(fileName: String) {
+        state.update { it.copy(justFormed = it.justFormed - fileName) }
     }
 
     /**
@@ -217,13 +231,19 @@ internal class CrystalController(
         }
     }
 
-    /** 保存できた結晶を足す。読込済みならその場で、読込中なら完了時に重ねる。未読込なら次の読み込みが拾う。 */
+    /**
+     * 保存できた結晶を足す。読込済みならその場で、読込中なら完了時に重ねる。未読込なら次の読み込みが拾う。
+     * **できたばかりの印は、一覧へ足す `update` の中でだけ付ける。** 照合は呼び出し側の Vault の世代の1つで、印のために重ねない。
+     */
     private fun reflect(saved: Crystal) {
         localAppends += saved
         state.update { slice ->
             val log = slice.log
             if (log is CrystalLogState.Loaded) {
-                slice.copy(log = CrystalLogState.Loaded(mergeCrystals(log.crystals, listOf(saved))))
+                slice.copy(
+                    log = CrystalLogState.Loaded(mergeCrystals(log.crystals, listOf(saved))),
+                    justFormed = slice.justFormed + saved.fileName
+                )
             } else {
                 slice
             }

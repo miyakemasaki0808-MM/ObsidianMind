@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +28,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -101,6 +101,7 @@ import com.example.newproject.model.state.MarginMemoState
 import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.RebuttalSentence
+import com.example.newproject.ui.component.filledButtonColors
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.DangerAction
@@ -545,16 +546,10 @@ internal fun MarginMemoSheetContent(
                     enabled = ready != null &&
                         ready.status != MemoSaveStatus.Saving &&
                         action != MemoSendAction.None,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ButtonPrimary,
-                        contentColor = OnButtonPrimary
-                    ),
+                    colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                     shape = RoundedCornerShape(20.dp)
                 ) {
-                    Text(
-                        if (action == MemoSendAction.Verify) "保存を確かめる" else "置く",
-                        color = OnButtonPrimary
-                    )
+                    Text(if (action == MemoSendAction.Verify) "保存を確かめる" else "置く")
                 }
             }
 
@@ -577,7 +572,7 @@ internal fun MarginMemoSheetContent(
 
             when (state) {
                 is MarginMemoState.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
+                    modifier = Modifier.size(20.dp),
                     color = AccentText,
                     strokeWidth = 2.dp
                 )
