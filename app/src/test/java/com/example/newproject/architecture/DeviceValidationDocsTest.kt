@@ -97,7 +97,7 @@ class DeviceValidationDocsTest {
          * ケース表を持たない文書。`progress.md` は検証中だけ在る進行の記録で、
          * 外さないと、検証の後処理でこの検査を流せない（消すのは検査より後）。
          */
-        val PROCEDURE_DOCS = setOf("README.md", "quick_check.md", "progress.md")
+        val PROCEDURE_DOCS = setOf("README.md", "quick_check.md", "codex_run.md", "progress.md")
 
         /** 簡易版のスモーク行。`| 機能 | [file.md](file.md) | \`ID\` \`ID\` |` の3列目からIDを拾う。 */
         val SMOKE_ROW = Regex("""^\| [^|]+ \| \[([a-z_]+\.md)\]\([^)]+\) \|([^|]+)\|""", RegexOption.MULTILINE)

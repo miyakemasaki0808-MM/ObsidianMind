@@ -89,7 +89,7 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 - **テストと検査を足すのは、「壊れたら利用者が何に困るか」を1文で言えるときだけにする。** データを失うもの、画面を見ても気づけないものを優先する。
   文書の様式（行数・見出し・件数）と、画面を見れば分かる書き方の違いは検査に載せない（→ [L29](docs/dev/lessons/L29.md)）
 - `androidTest` を触ったら `.claude/gate/gate.sh assembleDebugAndroidTest`（CIと同じ組み立てタスクを足す）で通す。既定のゲートはこれをコンパイルしない
-- **実機ケースの判定はCodexが行い、組み立てと片付けはClaudeが行う**（区間の割りは [共通手順](docs/review/device_validation/README.md) が持つ）。
+- **実機検証は準備から判定までCodexが行い、片付けと記録の確定はClaudeが行う**（区間の割りは [共通手順](docs/review/device_validation/README.md) が持つ）。
   **どちらの担い手も**着手前に共通手順と対象機能のケースを読み、
   一時領域だけで検証し、**元Vaultへは戻さず常設の検証用Vaultで終える**（戻す操作自体が読書痕跡を増やすため）。
   共通手順の権限範囲は実機検証依頼に含まれるため、操作ごとに承認を取り直さない。
@@ -160,8 +160,8 @@ Android / Kotlin / Jetpack Compose。AIはオンデバイスの Gemini Nano（ML
 | 担い手 | やる | **やらない** |
 |---|---|---|
 | **オーナー** | 判断・優先順位・実機の体感・GitHub側のブランチ作成とPRマージ・**完了の線を引くこと**（→ [L64](docs/dev/lessons.md#l64-検証の限界をそのまま完了条件にしない)） | 実装・文書の執筆 |
-| **Claude** | 実装・文書・机上ゲート（JVM／Lint／`assembleDebugAndroidTest`）・**Codex へのレビュー依頼と往復**（Skill `review-loop`）・レビュー指摘への対応・**実機検証の組み立てと片付け**（→ [device_validation](docs/review/device_validation/README.md) の「誰が行うか」） | **自分のdiffを自分でレビューしたことにしない。サブエージェントも起こさない**（下記）／**実機ケースの期待値の決定と合否の判定**／`owner/` の更新（依頼されたときだけ → [owner/README](docs/owner/README.md)） |
-| **Codex** | **別の目のdiffレビュー**（Claude がコマンドで頼む）・**実機ケースの実行と判定**（→ [device_validation](docs/review/device_validation/README.md)） | 製品コードの変更 |
+| **Claude** | 実装・文書・机上ゲート（JVM／Lint／`assembleDebugAndroidTest`）・**Codex へのレビュー依頼と往復**（Skill `review-loop`）・レビュー指摘への対応・**実機検証の片付けと記録の確定**（→ [device_validation](docs/review/device_validation/README.md) の「誰が行うか」） | **自分のdiffを自分でレビューしたことにしない。サブエージェントも起こさない**（下記）／**実機ケースの期待値の決定と合否の判定**／`owner/` の更新（依頼されたときだけ → [owner/README](docs/owner/README.md)） |
+| **Codex** | **別の目のdiffレビュー**（Claude がコマンドで頼む）・**実機検証の準備から実行・判定まで**（→ [device_validation](docs/review/device_validation/README.md)） | 製品コードの変更 |
 
 - **修正1件＝1コミット。** コミットメッセージは日本語で「何を・なぜ」。`_wip/` の項目番号ではなく内容で書く（`_wip/` を廃棄すると番号の意味が消え、経緯を辿れなくなる）
 - PR本文も日本語で、修正表＋「見た目・挙動の変更点」＋「実機確認ポイント」を載せる

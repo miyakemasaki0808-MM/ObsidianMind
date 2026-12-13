@@ -205,7 +205,7 @@
 | プロジェクトを初めて把握する | [owner/01_source_code_analysis.md](../owner/01_source_code_analysis.md) §1〜§4 → [system/architecture.md](system/architecture.md) |
 | 次に何を作るか決める | [_wip/roadmap.md](../_wip/roadmap.md) → [_wip/current_issues.md](../_wip/current_issues.md) → [_wip/feature_ideas.md](../_wip/feature_ideas.md) |
 | 品質改善に着手する | [レビュー一覧](../review/README.md) → [_wip/current_issues.md](../_wip/current_issues.md) |
-| Codexが実機検証する | [共通手順](../review/device_validation/README.md) → 対象機能のケース → 該当する `features/` / `system/` の正本 |
+| Codexが実機検証する | [指示文](../review/device_validation/codex_run.md) → [共通手順](../review/device_validation/README.md) → 対象機能のケース → 該当する `features/` / `system/` の正本 |
 | 既存コードを触る前に背景を知る | 下の逆引き表 → 該当する `features/` か `system/` |
 | バグを踏んだ | [lessons.md](lessons.md) の索引 →（AI混入バグなら）[L34](lessons/L34.md) で型を判定 |
 

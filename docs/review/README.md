@@ -58,7 +58,7 @@
 `device_validation/evidence/`（スクリーンショット・UIダンプ・pullしたファイル）・使い捨ての依頼書。
 **再利用できる手順とケースはリポジトリに置く** — 実機依頼のたびに導出し直さないため。
 
-実機検証を依頼されたCodexは、まず [共通手順](device_validation/README.md) を読み、
+実機検証の依頼文は [codex_run](device_validation/codex_run.md) が持つ。依頼されたCodexは、その進め方と [共通手順](device_validation/README.md) を読み、
 対象機能のケースIDを選ぶ。**機能別ケースの一覧は [簡易版](device_validation/quick_check.md) のスモークセットが持つ。**
 全ケースが載っていることを `DeviceValidationDocsTest` が検査するので、ここには写さない。
 
