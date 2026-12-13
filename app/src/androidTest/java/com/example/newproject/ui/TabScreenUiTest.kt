@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -108,6 +109,56 @@ class TabScreenUiTest {
             assertEquals("消えていく帯に隠れた項目が押せた", emptyList<Int>(), pressed)
         }
         composeRule.onNodeWithText("題名").assertIsDisplayed()
+    }
+
+    /** 帯と一緒に指の行き先が無くなると、先頭へ戻す途中で送りが止まり、指を置き直さないと戻れない。 */
+    @Test
+    fun 題名の帯の上から戻す途中で帯が消えても_同じ指と慣性で先頭まで送れる() {
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 360.dp, height = 640.dp).testTag(SCREEN)) {
+                    ScrollingTabScreen(title = "題名") { repeat(40) { Text("項目$it", modifier = Modifier.fillMaxWidth().height(40.dp)) } }
+                }
+            }
+        }
+        val screen = composeRule.onNodeWithTag(SCREEN)
+        val unit = composeRule.density.density
+        val title = composeRule.onNodeWithText("題名")
+        val top = title.fetchSemanticsNode().positionInRoot.y
+        fun shift() = top - title.fetchSemanticsNode().positionInRoot.y
+        fun sendAway() {
+            screen.performTouchInput {
+                down(Offset(width / 2f, height * 0.8f))
+                repeat(10) {
+                    advanceEventTime(50)
+                    moveBy(Offset(0f, -22 * unit))
+                }
+                // 止めてから離す。慣性を残さない。
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+            assertTrue("帯が出る所まで送れていない（${shift()}px）", shift() > 100 * unit)
+        }
+
+        sendAway()
+        screen.performTouchInput { down(Offset(width / 2f, 10 * unit)) }
+        // 先頭まで 44dp より近づけて帯を消し、消え終わってから同じ指で残りを引く。
+        repeat(40) {
+            if (shift() > 30 * unit) screen.performTouchInput { moveBy(Offset(0f, 10 * unit)) }
+            composeRule.waitForIdle()
+        }
+        composeRule.mainClock.advanceTimeBy(500)
+        screen.performTouchInput { repeat(8) { moveBy(Offset(0f, 10 * unit)) } }
+        composeRule.waitForIdle()
+        screen.performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals("同じ指で先頭まで戻らない", 0f, shift(), 1f)
+
+        sendAway()
+        screen.performTouchInput { swipe(Offset(width / 2f, 10 * unit), Offset(width / 2f, 110 * unit), durationMillis = 50) }
+        composeRule.waitForIdle()
+        assertEquals("払った慣性が先頭まで続かない", 0f, shift(), 1f)
     }
 
     /** キーボードで残りが低くなった窓でも帯が出ると、打っている欄が帯の下に隠れ、何を打っているか見えない。 */

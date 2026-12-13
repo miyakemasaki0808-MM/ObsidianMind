@@ -98,29 +98,32 @@ internal fun LazyListState.titlePassed(thresholdPx: Int): Boolean = firstVisible
 /**
  * 縮んだ題名の帯。大きい題名と同じ言葉なので、読み上げには出さない。**指は帯が受けて、後ろの一覧 [scroll] を送る** —
  * 後ろへ通すと、隠れて見えない項目が押せる。受けるだけだと、帯の上から送り始められない。消えていく間も同じ。
+ *
+ * **指を受ける器は帯が消えても外さない。** 帯と一緒に外すと、帯の上から先頭へ戻す途中で、帯が消えた所で送りも慣性も止まる。
+ * 帯の無い間は高さが0になり、新しい押下は後ろへ届く。
  */
 @Composable
 private fun CompactTitleBar(title: String, shown: State<Boolean>, scroll: ScrollableState, modifier: Modifier) {
     val hairline = BarHairline
-    AnimatedVisibility(visible = shown.value, modifier = modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clearAndSetSemantics {}
-                .scrollable(scroll, Orientation.Vertical, reverseDirection = true)
-                // 大きい題名がすぐ後ろを通るので、下のタブバーより濃くする。透けると、同じ言葉が二重に見える。
-                .background(BarGlass.copy(alpha = 0.97f))
-                .drawWithContent {
-                    drawContent()
-                    val line = 0.5.dp.toPx().coerceAtLeast(1f)
-                    drawRect(hairline, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
-                }
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .heightIn(min = 44.dp)
-                .padding(horizontal = SCREEN_HORIZONTAL_PADDING, vertical = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(title, color = OnSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier = modifier.fillMaxWidth().clearAndSetSemantics {}.scrollable(scroll, Orientation.Vertical, reverseDirection = true)) {
+        AnimatedVisibility(visible = shown.value, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 大きい題名がすぐ後ろを通るので、下のタブバーより濃くする。透けると、同じ言葉が二重に見える。
+                    .background(BarGlass.copy(alpha = 0.97f))
+                    .drawWithContent {
+                        drawContent()
+                        val line = 0.5.dp.toPx().coerceAtLeast(1f)
+                        drawRect(hairline, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+                    }
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = SCREEN_HORIZONTAL_PADDING, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(title, color = OnSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
