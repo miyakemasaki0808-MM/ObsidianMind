@@ -119,7 +119,8 @@ class BottomBarUiTest {
                 }
             }
         }
-        for (w in listOf(320.dp, 360.dp)) for (scale in listOf(1f, 1.5f, 2f)) {
+        // 280dp は、320dp の窓の左右に切り欠きが合わせて 40dp ある場合の残り。
+        for (w in listOf(280.dp, 320.dp, 360.dp)) for (scale in listOf(1f, 1.5f, 2f)) {
             composeRule.runOnIdle {
                 width = w
                 fontScale = scale
