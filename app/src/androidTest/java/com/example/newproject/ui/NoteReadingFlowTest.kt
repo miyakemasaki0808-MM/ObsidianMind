@@ -1818,7 +1818,12 @@ class NoteReadingFlowTest {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
         assertMainHidden()
-        assertTrue("広げても右の位置が縮まず、この検査が効いていない", firstShownWrapping(SIDE_WRAP).first < before.first)
+        // 上限へ縮むと手前へ戻る。**段落の番号だけで見ない** — 文字の大きさによっては、同じ段落の中で戻るだけになる。
+        val wide = firstShownWrapping(SIDE_WRAP)
+        assertTrue(
+            "広げても右の位置が縮まず、この検査が効いていない（$before → $wide）",
+            wide.first < before.first || (wide.first == before.first && wide.second > before.second + 1f)
+        )
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeRight(startX = centerX - 100.dp.toPx(), endX = centerX + 100.dp.toPx(), durationMillis = 300)
         }
@@ -1878,7 +1883,12 @@ class NoteReadingFlowTest {
         }
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.runOnIdle {
-            assertTrue("広げても本文の位置が縮まず、この検査が効いていない", listState.firstVisibleItemIndex < before.first)
+            // 上限へ縮むと手前へ戻る。段落の番号だけで見ない（文字の大きさによっては、同じ段落の中で戻るだけになる）。
+            val wide = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+            assertTrue(
+                "広げても本文の位置が縮まず、この検査が効いていない（$before → $wide）",
+                wide.first < before.first || (wide.first == before.first && wide.second < before.second)
+            )
         }
         composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
@@ -2910,6 +2920,54 @@ class NoteReadingFlowTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         assertEquals("シートを閉じても読む位置が戻らない", before, shown())
+    }
+
+    /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    @Test
+    fun シートを画面いっぱいに広げて払って閉じても_末尾近くの読む位置が戻る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        val memos = (1..20).map { MarginMemo("メモ$it", it.toLong(), null) }
+        var state by mutableStateOf(loadedNote(SPREAD_BODY).withMemos(*memos.toTypedArray()))
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                    val nav = rememberNavController()
+                    AppScaffold(
+                        windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+                        navController = nav,
+                        snackbarHostState = remember { SnackbarHostState() },
+                        notePaneVisible = false,
+                        memoSheetShown = state.isMarginMemoSheetVisible
+                    ) { modifier ->
+                        NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                            composable(AppDestination.Note.route) {
+                                ReaderTab(state, model, listState, onDismissMarginMemo = { state = state.copy(isMarginMemoSheetVisible = false) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.waitForIdle()
+        fun shown() = composeRule.runOnIdle { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+        val before = shown()
+        val fullHeight = composeRule.runOnIdle { listState.layoutInfo.viewportSize.height }
+
+        composeRule.runOnIdle { state = state.copy(isMarginMemoSheetVisible = true) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(200)
+        val close = composeRule.onNodeWithText("閉じる")
+        close.performTouchInput { swipe(Offset(center.x - 400f, center.y), Offset(center.x - 400f, center.y - 900f), durationMillis = 200) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue("シートが画面いっぱいに広がっていない", listState.layoutInfo.viewportSize.height < fullHeight / 4) }
+        close.performTouchInput { swipe(Offset(center.x - 400f, center.y), Offset(center.x - 400f, center.y + 1500f), durationMillis = 200) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertFalse("シートが閉じていない", state.isMarginMemoSheetVisible) }
+        assertEquals("読む位置が戻らない", before, shown())
     }
 
     /**
