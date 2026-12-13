@@ -75,7 +75,6 @@ import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelBlue
 import com.example.newproject.ui.theme.PanelDivider
 
 private enum class ExploreMode { Title, Ai }
@@ -280,7 +279,7 @@ private fun TitleMatchRow(match: TitleMatch, isFirst: Boolean, isLast: Boolean, 
             .exploreRowPadding()
             .fillMaxWidth()
             .padding(top = if (isFirst) 16.dp else 0.dp),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(
             topStart = if (isFirst) corner else 0.dp,
             topEnd = if (isFirst) corner else 0.dp,
@@ -306,7 +305,7 @@ private fun MessagePanel(content: @Composable ColumnScope.() -> Unit) {
             .exploreRowPadding()
             .fillMaxWidth()
             .padding(top = 16.dp),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), content = content)
@@ -388,7 +387,7 @@ private fun TodayHistoryPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -440,7 +439,7 @@ private fun SearchResultPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

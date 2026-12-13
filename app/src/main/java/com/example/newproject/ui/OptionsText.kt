@@ -15,7 +15,4 @@ internal fun vaultOptionSubtitle(vaultSelected: Boolean): String? = if (vaultSel
 internal fun notePaperOptionSubtitle(darkTheme: Boolean): String =
     if (darkTheme) DARK_THEME_NOT_APPLIED else "更新が古いノートほど生成りに"
 
-/** 読む画面の背景を鮮やかにする行。題が変わることを言っているので、ライトでは副題を出さない。 */
-internal fun vividGroundOptionSubtitle(darkTheme: Boolean): String? = if (darkTheme) DARK_THEME_NOT_APPLIED else null
-
 internal const val DARK_THEME_NOT_APPLIED = "ダークモードの間は効きません"

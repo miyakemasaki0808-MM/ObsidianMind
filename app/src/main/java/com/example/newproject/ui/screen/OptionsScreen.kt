@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.notePaperOptionSubtitle
 import com.example.newproject.ui.vaultOptionSubtitle
-import com.example.newproject.ui.vividGroundOptionSubtitle
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.OptionRow
@@ -47,12 +46,10 @@ fun OptionsScreen(
     vaultSelected: Boolean,
     darkTheme: Boolean,
     notePaperAging: Boolean,
-    vividReadingGround: Boolean,
     onSelectVault: () -> Unit,
     onManageData: () -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
-    onToggleNotePaperAging: (Boolean) -> Unit,
-    onToggleVividReadingGround: (Boolean) -> Unit
+    onToggleNotePaperAging: (Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -100,16 +97,6 @@ fun OptionsScreen(
             subtitle = notePaperOptionSubtitle(darkTheme),
             checked = notePaperAging,
             onCheckedChange = onToggleNotePaperAging
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 年代の紙と同じく、ダークでは効かないことを説明文で言い切り、トグルは隠さない。
-        OptionSwitchRow(
-            icon = AppIcons.Accent,
-            title = "読む画面の背景を鮮やかにする",
-            subtitle = vividGroundOptionSubtitle(darkTheme),
-            checked = vividReadingGround,
-            onCheckedChange = onToggleVividReadingGround
         )
     }
 }

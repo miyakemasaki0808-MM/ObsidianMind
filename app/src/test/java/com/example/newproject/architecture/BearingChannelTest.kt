@@ -167,7 +167,7 @@ class BearingChannelTest {
     /**
      * **束の縁は明暗で分岐しない。**
      *
-     * `panelRow` は明暗どちらでも `panel` より暗い唯一の既存の面トークンで、
+     * `panelRow` は明暗どちらでも冊子の紙より暗い面トークンで、
      * だから `if (dark) ... else ...` を書かずに「沈む」を表せる。
      * **分岐が生えたら、それは明暗で値をコピーし始めた合図**である
      * （→ docs/dev/system/ui_design_principles.md §2）。

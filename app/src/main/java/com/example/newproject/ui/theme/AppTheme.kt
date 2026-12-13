@@ -84,7 +84,7 @@ internal class CalloutFaceTones(
  * 実行時に色空間の計算は持ち込まず、規則で作った結果をここへ書く。
  * **検査は値ではなく関係を見る**（明度が揃っていること・床を割らないこと）→ `AppColorContrastTest`。
  *
- * [neutral] は**未判定と「該当なし」の紙**。`panel` と同値にして、分野色が付く前の見た目を変えない。
+ * [neutral] は**未判定と「該当なし」の紙**。外殻の面（`panel`）を動かしても冊子の紙は変えないよう、別に持つ。
  */
 internal class NoteFieldTones(
     val neutral: Color,
@@ -150,7 +150,6 @@ internal class AppColorScheme(
     // 一覧は地が常に暗いので、テーマに関わらずダークの組を使う（→ crystal_gallery 判断3）。
     val crystalGem: CrystalGemShades,
     val codePanel: Color,
-    val panelBlue: Color,
     val panelChip: Color,
     val panelRow: Color,
     val skeletonBase: Color,
@@ -238,16 +237,14 @@ internal class AppColorScheme(
     // （テストは最も暗い停止色だけを測っていた）。`Brush` から色は取り出せないので、
     // **単一ソースにするには色の側を持つしかない**。
     val appGradientStops: List<Color>,
-    val readingGradientStops: List<Color>,
-    // ノートを読む画面の場の停止色。強さ（鮮やか／淡い）ごとに持つ。ライトの鮮やかは [readingGradientStops] と同じ3色。
-    // ダークは強さによらず夜の紺（→ docs/dev/features/note_typesetting.md §5.6）で、起動の画面と冊子の地（readingGradientStops）とは別。
-    val readingGroundVividStops: List<Color>,
-    val readingGroundPaleStops: List<Color>
+    // ノートを読む画面の地。ライトは触る画面と同じ、ダークは紙より暗い夜の紺の3色。
+    val readingGroundStops: List<Color>,
+    // 起動の画面と冊子の地。外殻の色を変えてもここは変えない。
+    val readingGradientStops: List<Color>
 ) {
     val appGradient: Brush = diagonalGradient(appGradientStops)
+    val readingGround: Brush = diagonalGradient(readingGroundStops)
     val readingGradient: Brush = diagonalGradient(readingGradientStops)
-    val readingGroundVivid: Brush = diagonalGradient(readingGroundVividStops)
-    val readingGroundPale: Brush = diagonalGradient(readingGroundPaleStops)
 }
 
 /** 左下から右上へ流す。全画面で向きを揃えるため、向きは [diagonalGradientOver] だけが決める。 */
@@ -276,14 +273,6 @@ internal val LocalAppColors = staticCompositionLocalOf { LightAppColors }
  * ノートを開き直さずに反映させるため。段階は状態に載ったままで、色へ写す係だけが切り替わる。
  */
 private val LocalNotePaperAging = staticCompositionLocalOf { false }
-
-/** 読む画面の場を鮮やかにするか。**[AppTheme] だけが提供する。** 既定は淡い（→ docs/dev/features/note_typesetting.md 判断17）。 */
-private val LocalReadingGroundVivid = staticCompositionLocalOf { false }
-
-/** 読む画面の場を鮮やかにするか。画面は [ReadingGround]・[ReadingGroundStops] を通して読み、これを直接読まない。 */
-@Composable
-@ReadOnlyComposable
-internal fun readingGroundVivid(): Boolean = LocalReadingGroundVivid.current
 
 /**
  * 放置期間の段階を実際の色へ写す唯一の窓口。**画面はこれだけを呼ぶ。**
@@ -316,7 +305,6 @@ internal fun notePaperColor(tone: NotePaperTone): Color {
 internal fun AppTheme(
     darkTheme: Boolean,
     notePaperAging: Boolean = false,
-    vividReadingGround: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colors = if (darkTheme) DarkAppColors else LightAppColors
@@ -340,8 +328,7 @@ internal fun AppTheme(
     // → docs/dev/features/note_age_paper.md 判断5
     CompositionLocalProvider(
         LocalAppColors provides colors,
-        LocalNotePaperAging provides (notePaperAging && !darkTheme),
-        LocalReadingGroundVivid provides vividReadingGround
+        LocalNotePaperAging provides (notePaperAging && !darkTheme)
     ) {
         MaterialTheme(colorScheme = material, content = content)
     }

@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.example.newproject.ui.theme.BrowsingSheetShape
-import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelRow
+import com.example.newproject.ui.theme.noteFieldPaper
 
 private val SHEET_RESTING_SHADOW = 3.dp
 private val SHEET_LIFTED_SHADOW = 6.dp
@@ -70,10 +70,10 @@ internal fun BookletSheet(
     isBundleSheet: Boolean,
     turn: () -> Float,
     restack: () -> Float,
-    // 紙の地色。**分野が決まっていないページは `Panel`**（既定値）。
+    // 紙の地色。**分野が決まっていないページは色の付かない紙**（既定値）。
     // 表と裏（めくれた折り返し）の両方へ同じ色を塗る — 片方だけだと、めくる途中に
     // 別の色が覗いて「別の紙をめくっている」ように見える。
-    paper: Color = Panel,
+    paper: Color = noteFieldPaper(null),
     content: @Composable () -> Unit
 ) {
     Box(

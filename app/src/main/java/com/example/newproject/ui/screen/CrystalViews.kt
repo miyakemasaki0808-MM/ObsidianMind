@@ -50,7 +50,7 @@ import com.example.newproject.ui.theme.CrystalNightText
 import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.PanelBlue
+import com.example.newproject.ui.theme.Panel
 
 /** 結晶のカードの文字の色。✨タブはテーマの色、一覧の額は夜の地の固定の色（→ crystal_gallery §5.5）。 */
 internal class CrystalCardColors(val sentence: Color, val muted: Color, val link: Color, val sourceTitle: Color)
@@ -82,7 +82,7 @@ internal fun CrystalPanel(
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
 
-    Surface(modifier = modifier.fillMaxWidth(), color = PanelBlue, shape = RoundedCornerShape(8.dp)) {
+    Surface(modifier = modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

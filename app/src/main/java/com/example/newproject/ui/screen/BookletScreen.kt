@@ -71,8 +71,6 @@ import com.example.newproject.ui.theme.OnButtonSecondary
 import com.example.newproject.ui.theme.noteFieldPaper
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.ReadingGradient
 import kotlinx.coroutines.launch
 import com.example.newproject.ui.icon.AppIcons
@@ -484,7 +482,7 @@ private fun BookletModeToggle(
         if (weave is WeaveState.Blocked) {
             // 地に直に置くと、ライトで文字が 1.6:1 まで落ちる。
             Surface(
-                color = PanelChip,
+                color = noteFieldPaper(null),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
@@ -706,7 +704,7 @@ internal fun bookletPagePosition(page: Int, total: Int): String =
 private fun BookletLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // 輪の藍は地の藍と同じ色相なので、地に直に置くと見えない。ノートの読み込みの輪と同じ面に載せる。
-        Surface(color = Panel, shape = CircleShape) {
+        Surface(color = noteFieldPaper(null), shape = CircleShape) {
             CircularProgressIndicator(color = AccentText, modifier = Modifier.padding(12.dp))
         }
     }
@@ -715,7 +713,7 @@ private fun BookletLoading() {
 @Composable
 private fun BookletNotice(message: String, isError: Boolean = false) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+        Surface(color = noteFieldPaper(null), shape = RoundedCornerShape(12.dp)) {
             Text(
                 text = message,
                 color = if (isError) ErrorText else OnSurface,

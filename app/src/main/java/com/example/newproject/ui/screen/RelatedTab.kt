@@ -49,7 +49,6 @@ import com.example.newproject.ui.theme.RelatedHeading
 import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.PanelBlue
 import com.example.newproject.ui.theme.PanelDivider
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -121,7 +120,7 @@ internal fun BacklinksPanel(
     val more = rememberBacklinksExpansion(noteLoadId)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -156,7 +155,7 @@ internal fun RebuttalPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -208,7 +207,7 @@ internal fun RelatedNotesPanel(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {

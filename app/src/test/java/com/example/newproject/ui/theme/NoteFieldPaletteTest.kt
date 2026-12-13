@@ -60,28 +60,15 @@ class NoteFieldPaletteTest {
     }
 
     /**
-     * **未判定と「該当なし」の紙は、分野色が入る前と同じ見た目である。**
-     *
-     * ここが `panel` からずれると、**機能をオフにしたときと有効なときで
-     * 何も分類されていない紙の見た目が変わる。**
-     */
-    @Test
-    fun `未判定の紙はパネル色と一致する`() {
-        assertEquals(LightAppColors.panel, LightAppColors.noteField.neutral)
-        assertEquals(DarkAppColors.panel, DarkAppColors.noteField.neutral)
-    }
-
-    /**
      * **ダークでは紙が背景から浮く。**
      *
-     * 既存の「ダークではパネルが背景から浮いている」という関係を、分野色でも崩さない。
-     * 6色のどれかが `panel` より暗いと、その分野のページだけ沈んで見える。
+     * 6色のどれかが色の付かない紙より暗いと、その分野のページだけ沈んで見える。
      */
     @Test
-    fun `ダークの分野色はパネルより明るい`() {
-        val panel = relativeLuminance(DarkAppColors.panel)
+    fun `ダークの分野色は色の付かない紙より明るい`() {
+        val plain = relativeLuminance(DarkAppColors.noteField.neutral)
         val sunk = DarkAppColors.noteField.fieldColors
-            .filter { relativeLuminance(it) <= panel }
+            .filter { relativeLuminance(it) <= plain }
             .map { it.hex() }
         assertTrue("ダークで背景へ沈む分野色があります: ${sunk.joinToString()}", sunk.isEmpty())
     }
@@ -138,16 +125,13 @@ class NoteFieldPaletteTest {
 
     /**
      * **宝石はパネルの上で見分けられる。** 色で分野を伝えるので、記号と同じ 3:1 を求める（ui_design_principles §1）。
-     * テーマの宝石が実際に載るのは✨タブの結晶のパネル（`panelBlue`）で、ライトでは `panel` より暗い。両方で測る。
      */
     @Test
     fun `宝石の7色はパネルの上で3対1を満たす`() {
         val violations = listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors).flatMap { (theme, scheme) ->
-            listOf("panel" to scheme.panel, "panelBlue" to scheme.panelBlue).flatMap { (surface, color) ->
-                (scheme.crystalGem.base.fieldColors + scheme.crystalGem.base.neutral).mapNotNull { gem ->
-                    val ratio = contrastRatio(gem, color)
-                    if (ratio >= 3.0) null else "$theme: %s が $surface の上で %.2f".format(gem.hex(), ratio)
-                }
+            (scheme.crystalGem.base.fieldColors + scheme.crystalGem.base.neutral).mapNotNull { gem ->
+                val ratio = contrastRatio(gem, scheme.panel)
+                if (ratio >= 3.0) null else "$theme: %s がパネルの上で %.2f".format(gem.hex(), ratio)
             }
         }
         assertTrue("パネルの上で見分けにくい宝石があります:\n${violations.joinToString("\n")}", violations.isEmpty())

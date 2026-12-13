@@ -61,7 +61,7 @@ import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelBlue
+import com.example.newproject.ui.theme.PanelChip
 
 // ---------------------------------------------------------------------------
 // タブ3: AI（要約・蒸留）
@@ -206,7 +206,7 @@ private fun DistillPanel(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -431,7 +431,7 @@ private fun DistillCandidateRow(
     onToggle: (String) -> Unit,
     onOpenRangeSheet: (String) -> Unit
 ) {
-    Surface(color = Panel.copy(alpha = 0.72f), shape = RoundedCornerShape(8.dp)) {
+    Surface(color = PanelChip, shape = RoundedCornerShape(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top) {
             // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
@@ -501,7 +501,7 @@ internal fun SummaryPanel(summaryState: SummaryState, modifier: Modifier = Modif
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

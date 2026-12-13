@@ -331,7 +331,7 @@ ZINEは眺めるためのもので、深く作業する場所ではない。**�
   （[`BrowsingSheetShape`](../../../app/src/main/java/com/example/newproject/ui/theme/AppShapes.kt) /
   [`ReadingSurfaceShape`](../../../app/src/main/java/com/example/newproject/ui/theme/AppShapes.kt)）。
   **値を直に書かない** — 両方が同じ値を書いていたから区別が消えていた。
-- **縁は `panelRow` 1つで足りた。** 明暗どちらでも `panel` より暗い唯一の既存の面トークンなので、
+- **縁は `panelRow` 1つで足りた。** 明暗どちらでも冊子の紙より暗い面トークンなので、
   **明暗の分岐を書かずに「沈む」を表せる**（新しい色トークンは作っていない）。
 - **縁の幅は紙の余白を超えられない。** 縁は紙の右下へずれて描かれるので、
   [`STACK_EDGE_MAX`](../../../app/src/main/java/com/example/newproject/ui/screen/BookletSheet.kt) を上げるなら

@@ -19,28 +19,22 @@ internal val LogoNavy = Color(0xFF050E1D)
 internal val VigilithSlate = Color(0xFF314158) // アイコン／起動面。黒曜石を背景から分離する月光色
 internal val LogoPurple = Color(0xFF9A5CE6)   // 起動OPの背面発光（Aqua/Indigoと3色で使う）
 
-// 「読む」画面用の低彩度版（Indigo/Aqua/Coralの彩度を3〜4割落としたもの）。
-// 長時間滞在する閲覧画面では背景より本文を前に出す。
+// 冊子と起動の画面の地に使う低彩度版（Indigo/Aqua/Coralの彩度を3〜4割落としたもの）。
 internal val MutedIndigo = Color(0xFF6E63E3)
 internal val MutedAqua = Color(0xFF54B5D4)
 internal val MutedCoral = Color(0xFFE28D9F)
 
 /**
- * 読む画面の場の1色。**色と強さを分けて持つ**ため、強さ（鮮やか／淡い）ごとの値を対で持つ（→ docs/dev/features/note_typesetting.md 判断17）。
- * 淡い値は、鮮やかな値の色相を保ったまま OKLch で明度 0.94・彩度 0.025 にそろえたもの。実行時に色空間の計算は持ち込まず、規則で作った結果をここへ書く。
- * **検査は値ではなく関係を見る**（淡い値が鮮やかな値より明るく、色相がずれないこと）→ `AppColorContrastTest`。
+ * ライトの地の3色（左下から右上へ流す順）。**触る画面もノートを読む画面も同じ**（→ docs/dev/system/ui_design_principles.md §0.5）。
+ * 上の3色の色相を保ったまま、OKLch で明度 0.94・彩度 0.025 にそろえたもの。実行時に色空間の計算は持ち込まず、規則で作った結果をここへ書く。
  */
-internal class ReadingGroundColor(val vivid: Color, val pale: Color)
+private val PaleGround: List<Color> = listOf(Color(0xFFE8E9FC), Color(0xFFDAEFF7), Color(0xFFFBE5E8))
 
-/** ダークのノートを読む画面の場。3色の色相を残したまま夜の紺へ沈めたもの。紙（`#111A2E`）より暗い。 */
-internal val DarkReadingGround: List<Color> = listOf(Color(0xFF0D1230), Color(0xFF071426), Color(0xFF140F24))
+/** ダークの触る画面の地。1色で塗る。 */
+private val NightGround = Color(0xFF090E1C)
 
-/** ライトの読む画面の場の3色（左下から右上へ流す順）。 */
-internal val DefaultReadingGround: List<ReadingGroundColor> = listOf(
-    ReadingGroundColor(vivid = MutedIndigo, pale = Color(0xFFE8E9FC)),
-    ReadingGroundColor(vivid = MutedAqua, pale = Color(0xFFDAEFF7)),
-    ReadingGroundColor(vivid = MutedCoral, pale = Color(0xFFFBE5E8))
-)
+/** ダークのノートを読む画面の地。3色の色相を残したまま夜の紺へ沈めたもの。紙（`#111A2E`）より暗い。 */
+private val NightReadingGround: List<Color> = listOf(Color(0xFF0D1230), Color(0xFF071426), Color(0xFF140F24))
 
 // コードの色分けの色。コードの枠はテーマに関わらず暗い窓なので、明暗で値を替えない（→ docs/dev/features/note_typesetting.md §5.4）。
 // どれも2つの窓（ライト・ダーク）の上で 4.5:1 を超える → AppColorContrastTest。
@@ -244,33 +238,31 @@ internal val LightAppColors = AppColorScheme(
     noteField = LightNoteFieldTones,
     crystalGem = LightCrystalGemShades,
     codePanel = Color(0xFFF1F4F8),
-    panelBlue = Color(0xFFF0F4FF),
-    panelChip = Color(0xFFEEF0FF),
+    panelChip = Color(0xFFEFEFF4),
     panelRow = Color(0xFFF3F4FB),
     skeletonBase = Color(0xFFECEEF6),
     skeletonHighlight = Color(0xFFF6F7FB),
-    panelDivider = Color(0xFFD6DDF5),
-    panelDividerStrong = Color(0xFFB0BBEE),
+    panelDivider = Color(0xFFE0E1E6),
+    panelDividerStrong = Color(0xFFC7C8D1),
     chatDivider = Color(0xFFE6E9F5),
     contentDivider = Color(0xFFCCCCCC),
     checkboxOutline = Color(0xFFAAAAAA),
     onSurface = Color(0xFF202124),
-    // 弱い文字の基準面は `panel` ではなく **`panelChip #EEF0FF`**（文字を載せる面のうち
+    // 弱い文字の基準面は `panel` ではなく **`panelChip`**（文字を載せる面のうち
     // 最も暗い）。`panel` で測ると、同じトークンが別の面へ載った瞬間に基準を割る。
     // 以下の比は panelChip 上の値で、より明るい面ではこれより良くなる。
-    onSurfaceMuted = Color(0xFF555555),   // 6.58
-    onSurfaceSubtle = Color(0xFF666666),  // 5.07
-    // #6E6E6E がちょうど4.50なので、端数で割らないよう1段暗い値を採る。
-    onSurfaceFaint = Color(0xFF6D6D6D),   // 4.57
+    onSurfaceMuted = Color(0xFF555555),   // 6.50
+    onSurfaceSubtle = Color(0xFF666666),  // 5.01
+    onSurfaceFaint = Color(0xFF6D6D6D),   // 4.51
     // 一覧の更新日時。青みは残したいので色相228を保ったまま明度だけ下げた。
-    onSurfaceMetaBlue = Color(0xFF656C85), // 4.59
+    onSurfaceMetaBlue = Color(0xFF656C85), // 4.54
     onVibrant = Color.White,
     onVibrantMuted = Color(0xFFEAF7FF),
     linkText = Color(0xFF2563EB),
     readingAccent = Color(0xFF6054DE),
     readingPlateRim = Color.Transparent,
     readingPlateLight = Color.Transparent,
-    readingCard = Color(0xFFF0F4FF),
+    readingCard = LightPanel,
     readingChip = Color(0xFFF1F3F6),
     readingBadge = Color(0xFFEBE9FC),
     codeWindow = Color(0xFF0F1626),
@@ -296,10 +288,10 @@ internal val LightAppColors = AppColorScheme(
     errorText = Color(0xFFCC0000),
     dangerAction = Color(0xFFD32F2F),
     // 見出し2色は 11sp Bold なのでAAの大文字例外に入らず、4.5:1 が要る。
-    // 実際に載るのは `panelBlue`（RelatedTab のカード）。下の比は基準面 panelChip の値。
+    // 実際に載るのは `panel`（RelatedTab のカード）。下の比は基準面 panelChip の値。
     // どちらも色相を1度も動かさずに済ませた（見分けの根拠が色相の差だけのため）。
-    relatedHeading = Color(0xFF6054DE), // 色相245を保ち彩度100→68・明度72→60。4.85
-    aiHeading = Color(0xFF0C796C),      // 色相173を保ち明度40→26。彩度は据え置き。4.67
+    relatedHeading = Color(0xFF6054DE), // 色相245を保ち彩度100→68・明度72→60。4.80
+    aiHeading = Color(0xFF0C796C),      // 色相173を保ち明度40→26。彩度は据え置き。4.62
     accentText = Indigo,
     accentSurface = Indigo,
     onAccentSurface = Color.White,
@@ -335,33 +327,30 @@ internal val LightAppColors = AppColorScheme(
     onGradientHeaderTitle = LogoNavy,
     onGradientHeaderSubtitle = Color(0xFF202124),
     buttonOutlineOnGradient = LogoNavy,
-    appGradientStops = listOf(Indigo, Aqua, Coral),
-    readingGradientStops = DefaultReadingGround.map { it.vivid },
-    readingGroundVividStops = DefaultReadingGround.map { it.vivid },
-    readingGroundPaleStops = DefaultReadingGround.map { it.pale }
+    appGradientStops = PaleGround,
+    readingGroundStops = PaleGround,
+    readingGradientStops = listOf(MutedIndigo, MutedAqua, MutedCoral)
 )
 
 /**
- * ダーク。土台は背景 #1A1C2E ／面 #2A2D45 の暗色配色で、目視を通った値から広げている。
+ * ダーク。地は夜の紺で、面は地から明度の差で浮かせる（地 < `panel` < `panelChip`）。
  *
  * 文字・アイコンは面に対して4.5:1、塗りボタンは3:1（輪郭）＋ラベル4.5:1を満たす。
  * 数値は `AppColorContrastTest` で固定している。
  */
 internal val DarkAppColors = AppColorScheme(
-    panel = Color(0xFF2A2D45),
-    // ダークでは段階を作らない（判断5）。全段階を panel と同値にして演出を殺す。
+    panel = Color(0xFF161B2E),
     // 読む画面の紙は夜の紺（→ note_typesetting §5.6）。ダークでは段階を作らない（判断5）。
     notePaper = NotePaperTones.uniform(Color(0xFF111A2E)),
     noteField = DarkNoteFieldTones,
     crystalGem = DarkCrystalGemShades,
     codePanel = Color(0xFF202234),
-    panelBlue = Color(0xFF22273F),
-    panelChip = Color(0xFF2E3350),
+    panelChip = Color(0xFF1E2640),
     panelRow = Color(0xFF262A40),
-    skeletonBase = Color(0xFF242840),
-    skeletonHighlight = Color(0xFF30354F),
-    panelDivider = Color(0xFF3A3F5F),
-    panelDividerStrong = Color(0xFF4A5178),
+    skeletonBase = Color(0xFF1E2640),
+    skeletonHighlight = Color(0xFF2A3352),
+    panelDivider = Color(0xFF2E3448),
+    panelDividerStrong = Color(0xFF454C66),
     chatDivider = Color(0xFF343A56),
     contentDivider = Color(0xFF444A66),
     checkboxOutline = Color(0xFF6E7699),
@@ -436,14 +425,10 @@ internal val DarkAppColors = AppColorScheme(
     onGradientHeaderTitle = Color.White,
     onGradientHeaderSubtitle = Color(0xFFC6D3E6),
     buttonOutlineOnGradient = Color.Transparent,
-    // 3色の色相は捨てずに暗所へ残す。明るい面をそのまま暗くすると濁るので、
-    // 彩度ではなく明度で沈める（縁だけに残す案は見送り → features/dark_mode.md 判断3）。
-    appGradientStops = listOf(Color(0xFF231E4A), Color(0xFF13253A), Color(0xFF33202C)),
-    // 「読む」画面はさらに静かに。触る画面との性質の差はダークでも保つ。
-    readingGradientStops = listOf(Color(0xFF1C1B33), Color(0xFF151E2C), Color(0xFF261B24)),
-    // ノートを読む画面の場は夜の紺。3色の色相を残したまま紺へ沈める。強さの設定はダークでは効かないので両方同じ。
-    readingGroundVividStops = DarkReadingGround,
-    readingGroundPaleStops = DarkReadingGround
+    appGradientStops = listOf(NightGround, NightGround),
+    readingGroundStops = NightReadingGround,
+    // 冊子と起動の画面の地。3色の色相を残したまま明度で沈める。
+    readingGradientStops = listOf(Color(0xFF1C1B33), Color(0xFF151E2C), Color(0xFF261B24))
 )
 
 // ---------------------------------------------------------------------------
@@ -458,7 +443,7 @@ private inline val current: AppColorScheme
 // -- 面 --
 internal val Panel: Color @Composable @ReadOnlyComposable get() = current.panel
 
-/** 冊子の紙の地色を分野から引く。**未判定と「該当なし」は `panel` と同値。** */
+/** 冊子の紙の地色を分野から引く。**未判定と「該当なし」は色の付かない紙。** 冊子の中の知らせの面もこれを使う。 */
 @Composable
 @ReadOnlyComposable
 internal fun noteFieldPaper(field: NoteField?): Color = current.noteField.color(field)
@@ -469,7 +454,6 @@ internal fun noteFieldPaper(field: NoteField?): Color = current.noteField.color(
 internal fun crystalGemColor(field: NoteField?): Color = current.crystalGem.base.color(field)
 
 internal val CodePanel: Color @Composable @ReadOnlyComposable get() = current.codePanel
-internal val PanelBlue: Color @Composable @ReadOnlyComposable get() = current.panelBlue
 internal val PanelChip: Color @Composable @ReadOnlyComposable get() = current.panelChip
 internal val PanelRow: Color @Composable @ReadOnlyComposable get() = current.panelRow
 internal val SkeletonBase: Color @Composable @ReadOnlyComposable get() = current.skeletonBase
@@ -558,19 +542,14 @@ internal val ButtonOutlineOnGradient: Color
     @Composable @ReadOnlyComposable get() = current.buttonOutlineOnGradient
 
 // -- 背景 --
+/** 触る画面（さがす・関連・AI・オプション・データ管理）の地。ライトは淡い3色、ダークは夜の紺1色。 */
 internal val AppGradient: Brush @Composable @ReadOnlyComposable get() = current.appGradient
 
-/** 起動の画面と冊子の地（低彩度の3色）。ノートを読む画面の地は [ReadingGround] で、強さの設定はこちらに効かない。 */
+/** ノートを読む画面（本文の紙と机の帯）の地。ライトは [AppGradient] と同じで、ダークは3色の色相を残した夜の紺（→ docs/dev/features/note_typesetting.md §5.6）。 */
+internal val ReadingGround: Brush @Composable @ReadOnlyComposable get() = current.readingGround
+
+/** [ReadingGround] の停止色。地の上に重なる部品を、地の続きとして塗るときに使う（→ [diagonalGradientOver]）。 */
+internal val ReadingGroundStops: List<Color> @Composable @ReadOnlyComposable get() = current.readingGroundStops
+
+/** 起動の画面と冊子の地（低彩度の3色）。外殻の色とは別に持つ。 */
 internal val ReadingGradient: Brush @Composable @ReadOnlyComposable get() = current.readingGradient
-
-/**
- * ノートを読む画面（本文の紙と机の帯）の地。ライトは強さをオプションで選び、既定は淡い（→ [readingGroundVivid]・docs/dev/features/note_typesetting.md 判断17）。
- * ライトで鮮やかにしたときは [ReadingGradient] と同じ色になる。ダークは強さによらず夜の紺（→ 同 §5.6）。
- */
-internal val ReadingGround: Brush
-    @Composable @ReadOnlyComposable get() = if (readingGroundVivid()) current.readingGroundVivid else current.readingGroundPale
-
-/** ノートを読む画面の地（[ReadingGround]）の停止色。地の上に重なる部品を、地の続きとして塗るときに使う（→ [diagonalGradientOver]）。 */
-internal val ReadingGroundStops: List<Color>
-    @Composable @ReadOnlyComposable get() = if (readingGroundVivid()) current.readingGroundVividStops else current.readingGroundPaleStops
-

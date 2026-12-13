@@ -2,7 +2,6 @@ package com.example.newproject
 
 import com.example.newproject.controller.ReadingPauseReason
 import com.example.newproject.domain.isDuplicateLauncherLaunch
-import com.example.newproject.model.state.BookletMode
 import com.example.newproject.model.state.BookletState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.ui.screen.DraftQuoteActions
@@ -15,7 +14,6 @@ import com.example.newproject.ui.screen.PendingNoteStart
 import com.example.newproject.ui.screen.openNoteAt
 import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
-import com.example.newproject.model.state.SummaryState
 import com.example.newproject.ui.theme.Indigo
 import android.content.Intent
 import android.widget.Toast
@@ -50,7 +48,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.newproject.domain.readingTraceBackupFileName
-import com.example.newproject.model.state.RelatedNotesState
 import com.example.newproject.ui.screen.AiTab
 import com.example.newproject.ui.screen.CrystalListScreen
 import com.example.newproject.ui.screen.DataManagementScreen
@@ -130,8 +127,7 @@ class MainActivity : ComponentActivity() {
             // テーマ判定に必要な1値だけをAppThemeの外で購読する。
             val darkTheme by viewModel.darkTheme.collectAsStateWithLifecycle()
             val notePaperAging by viewModel.notePaperAging.collectAsStateWithLifecycle()
-            val vividReadingGround by viewModel.vividReadingGround.collectAsStateWithLifecycle()
-            AppTheme(darkTheme = darkTheme, notePaperAging = notePaperAging, vividReadingGround = vividReadingGround) {
+            AppTheme(darkTheme = darkTheme, notePaperAging = notePaperAging) {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 // 本文のパース結果は Main の外で1回だけ作られる。noteListState と同じく
                 // ここで受けて通常表示と全画面表示へ配り、進入のたびの再解析をなくす。
@@ -473,15 +469,11 @@ class MainActivity : ComponentActivity() {
                                 vaultSelected = uiState.vaultSelected,
                                 darkTheme = darkTheme,
                                 notePaperAging = notePaperAging,
-                                vividReadingGround = vividReadingGround,
                                 onSelectVault = { openVault.launch(null) },
                                 onManageData = { navController.navigate("data_management") },
                                 onToggleDarkTheme = { enabled -> viewModel.setDarkTheme(enabled) },
                                 onToggleNotePaperAging = { enabled ->
                                     viewModel.setNotePaperAging(enabled)
-                                },
-                                onToggleVividReadingGround = { enabled ->
-                                    viewModel.setVividReadingGround(enabled)
                                 }
                             )
                         }
