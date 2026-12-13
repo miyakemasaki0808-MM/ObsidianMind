@@ -937,7 +937,7 @@ internal fun NoteReaderTab(
                 // ペインへ送る依頼をシートに残さない。残すと、後でシートを出したときに古い依頼で広がる。
                 expandRequested = memoReveal != null && !paneVisible,
                 onDismiss = dismissMemoSheet,
-                sheet = {
+                sheet = { frame ->
                     // **書いた場所は書き始めた時点の本文の節**（紐づけではなく当時の記録 → reflect_margin_memo 判断2）。
                     MarginMemoSheetContent(
                         state = uiState.marginMemoState,
@@ -956,6 +956,7 @@ internal fun NoteReaderTab(
                         onSubmit = onSubmitMemo,
                         onDelete = onDeleteMarginMemo,
                         asSheet = true,
+                        sheetFrame = frame,
                         onClose = dismissMemoSheet,
                         focusIntent = memoFocusIntent,
                         onFocusIntentChange = onMemoFocusIntentChange,

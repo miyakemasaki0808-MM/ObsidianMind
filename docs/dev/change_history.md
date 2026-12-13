@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-13 | 余白メモを書いている間、入力欄と「置く」がキーボードや3ボタンの裏に隠れず、払っても落ちないようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-13 | 外殻の刷新の実機検証ケースを、見た目・キーボード・読んだ記録・端末の設定の4つの趣旨で書いた | [app_chrome](../review/device_validation/app_chrome.md) |
 | 2026-12-13 | 外殻の刷新の区切り2として、下のタブバーを半透明で浮かせ、見出しの白い霞をやめ、操作ボタンを静かな面にした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断8 |
 | 2026-12-13 | 外殻の刷新の区切り1として、地を淡い3色と夜の紺に、強い色をアクセント1色（藍・ローズを選べる）に、記号を自前の線画にした | [ui_design_principles](system/ui_design_principles.md) §0.5 |

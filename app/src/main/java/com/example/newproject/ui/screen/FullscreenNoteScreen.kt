@@ -227,7 +227,7 @@ internal fun FullscreenNoteScreen(
             visible = sheetShown,
             expandRequested = false,
             onDismiss = dismissSheet,
-            sheet = {
+            sheet = { frame ->
                 MarginMemoSheetContent(
                     state = uiState.marginMemoState,
                     draft = memoDraft,
@@ -242,6 +242,7 @@ internal fun FullscreenNoteScreen(
                     onSubmit = { onSubmitMarginMemo(face.bodySection) },
                     onDelete = onDeleteMarginMemo,
                     asSheet = true,
+                    sheetFrame = frame,
                     // 上端の「閉じる」は出さない。✎ が同じ位置でしまう口を兼ねる。
                     focusIntent = memoFocusIntent,
                     onFocusIntentChange = onMemoFocusIntentChange,
