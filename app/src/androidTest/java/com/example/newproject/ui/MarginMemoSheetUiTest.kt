@@ -1177,9 +1177,11 @@ class MarginMemoSheetUiTest {
             state = MarginMemoState.Ready(memos = memos),
             onSheetState = { sheetState = it }
         )
-        listOf(0, 4, 8, 12).forEach { start ->
+        // 欄を押してキーボードが上がるのが、実際の順序。欄に触れないまま領域だけが縮む場合も見る。
+        listOf(false, true).flatMap { writing -> listOf(0, 4, 8, 12).map { writing to it } }.forEach { (writing, start) ->
             composeRule.mainClock.autoAdvance = true
             keyboard.show(0.dp)
+            composeRule.runOnIdle { keyboard.focusIntent = writing }
             composeRule.waitForIdle()
             composeRule.mainClock.autoAdvance = false
             val sheet = composeRule.onNodeWithTag(SHEET_TAG)
@@ -1194,8 +1196,16 @@ class MarginMemoSheetUiTest {
             composeRule.runOnUiThread {
                 assertEquals("${start}枚目から払った後", SheetValue.PartiallyExpanded, sheetState.currentValue)
                 assertEquals("${start}枚目から払った後に閉じた", 0, keyboard.dismissed)
-                assertEquals("${start}枚目から払った後の位置", keyboard.regionHeight / 2f, sheetState.requireOffset(), 1.5f)
+                // 書いている間は、入力欄と「置く」が入る高さまで上がる。
+                val rest = keyboard.regionHeight / 2f
+                val offset = sheetState.requireOffset()
+                if (writing) {
+                    assertTrue("${start}枚目から払った後の位置（$offset）", offset <= rest + 1.5f)
+                } else {
+                    assertEquals("${start}枚目から払った後の位置", rest, offset, 1.5f)
+                }
             }
+            if (writing) input.assertIsFocused()
         }
     }
 
@@ -1286,6 +1296,17 @@ class MarginMemoSheetUiTest {
         composeRule.runOnIdle { assertTrue("題名の行を引いて書くのを止めた", keyboard.focusIntent) }
         pull(120.dp, fromHandle = true)
         composeRule.runOnIdle { assertFalse("はっきり引いても書いているまま", keyboard.focusIntent) }
+
+        // 読み上げでは引けないので、同じことを操作として選べる。
+        input.performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue(keyboard.focusIntent) }
+        composeRule.onNode(SemanticsMatcher("キーボードを閉じる操作") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "キーボードを閉じる" })
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle {
+            assertFalse("読み上げの操作でキーボードが閉じない", keyboard.focusIntent)
+            assertEquals("読み上げの操作でシートまで閉じた", 0, keyboard.dismissed)
+        }
     }
 
     /** **3ボタンのナビゲーションの後ろに、入力欄や「置く」を出さない。** 半分で止まっているときも、画面いっぱいに広げても同じ。 */

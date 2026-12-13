@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.draw.clipToBounds
@@ -313,6 +314,7 @@ internal class SheetFrame(private val offset: () -> Float?) {
 /**
  * シートのつまみ。**書いている間に下へ引いたら、キーボードだけを閉じる。** シートごと隠すと、書きかけを見失ううえに、
  * 上の操作を隠したまま本文へ高さが戻り、見ていない末尾が読了と記録される。
+ * 読み上げでは引けないので、同じことを操作として渡す。シートの器は、払えない間は自分の操作（閉じる・広げる）を出さない。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -327,7 +329,20 @@ private fun SheetHandle(writing: Boolean) {
         }
     }
     Box(
-        modifier = Modifier.fillMaxWidth().then(if (writing) closeKeyboard else Modifier),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (writing) {
+                    closeKeyboard.semantics {
+                        onClick(label = "キーボードを閉じる") {
+                            focusManager.clearFocus()
+                            true
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) { BottomSheetDefaults.DragHandle() }
 }
