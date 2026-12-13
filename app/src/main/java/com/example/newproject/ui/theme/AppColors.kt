@@ -444,6 +444,7 @@ internal val CheckboxOutline: Color @Composable @ReadOnlyComposable get() = curr
 internal val ControlOff: Color @Composable @ReadOnlyComposable get() = current.controlOff
 
 // -- 文字 --
+// 地に直に置けるのは OnSurface と OnSurfaceMuted だけ。これより弱い文字は、淡い地の上で 4.5:1 を割るので面に載せる。
 internal val OnSurface: Color @Composable @ReadOnlyComposable get() = current.onSurface
 internal val OnSurfaceMuted: Color @Composable @ReadOnlyComposable get() = current.onSurfaceMuted
 internal val OnSurfaceSubtle: Color @Composable @ReadOnlyComposable get() = current.onSurfaceSubtle

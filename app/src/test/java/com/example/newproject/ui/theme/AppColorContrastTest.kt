@@ -308,6 +308,17 @@ class AppColorContrastTest {
         }
     }
 
+    /** 面に載せず、地に直に置く文字（データ管理・痕跡の整理・並べ読みの切り替え）と、読み込みの輪。 */
+    @Test
+    fun `地に直に置く文字は触る画面と読む画面の地の上で読める`() {
+        schemes.forEach { (name, c) ->
+            (c.appGradientStops + c.readingGroundStops).forEach { stop ->
+                listOf("onSurface" to c.onSurface, "onSurfaceMuted" to c.onSurfaceMuted, "accentText" to c.accentText)
+                    .forEach { (token, color) -> assertAtLeast(4.5, contrast(color, stop), "$name $token（地 $stop 上）") }
+            }
+        }
+    }
+
     /**
      * 弱い文字は3段階しか持たない。
      *

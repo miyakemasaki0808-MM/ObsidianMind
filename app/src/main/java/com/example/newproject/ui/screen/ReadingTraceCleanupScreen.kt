@@ -42,6 +42,7 @@ import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.DangerAction
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.withheldLocation
 import com.example.newproject.ui.withheldReasonText
@@ -159,7 +160,7 @@ private fun LoadingBody() {
     ) {
         CircularProgressIndicator(color = AccentText)
         Spacer(modifier = Modifier.height(12.dp))
-        Text(text = "Vault を調べています…", color = OnSurfaceFaint, fontSize = 14.sp)
+        Text(text = "Vault を調べています…", color = OnSurfaceMuted, fontSize = 14.sp)
     }
 }
 
@@ -197,7 +198,7 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = noCandidateText(state.withheld.size),
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 14.sp
             )
         } else {
@@ -217,7 +218,7 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "ノートが見つからなくても、読み取りに失敗しただけの可能性がある分です。",
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 13.sp
             )
             state.withheld.forEach { group ->

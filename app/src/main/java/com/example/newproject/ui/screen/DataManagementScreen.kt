@@ -45,6 +45,7 @@ import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.DangerAction
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.unreadableTraceLocation
 import com.example.newproject.ui.withheldImportText
@@ -95,7 +96,7 @@ fun DataManagementScreen(
             // **文面は `ReadingTraceBackupText` が持つ。** 画面へ直書きすると、
             // 保護対象が変わったときに食い違いを検査できない。
             text = backupProtectedDataText(),
-            color = OnSurfaceFaint,
+            color = OnSurfaceMuted,
             fontSize = 13.sp
         )
 
@@ -110,7 +111,7 @@ fun DataManagementScreen(
         if (!vaultSelected) {
             Text(
                 text = "Vault を選ぶと使えます",
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
