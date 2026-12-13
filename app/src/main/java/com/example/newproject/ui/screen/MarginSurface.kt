@@ -10,6 +10,8 @@ import com.example.newproject.model.state.SectionSummary
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * ✎ を押したときの動き（→ features/margin_pane.md §5.4）。
@@ -55,7 +57,7 @@ internal fun marginToggleDescription(toggle: MarginToggle): String = when (toggl
  * 全画面の ✎ の記号。シートが出ている間は同じ位置で「しまう」向きにする（→ features/note_fullscreen.md 判断5）。
  * ✕ は全画面を抜ける記号なので使わない。
  */
-internal fun fullscreenMemoSymbol(sheetShown: Boolean): String = if (sheetShown) "▾" else "✎"
+internal fun fullscreenMemoIcon(sheetShown: Boolean): ImageVector = if (sheetShown) AppIcons.ChevronDown else AppIcons.Memo
 
 /** 全画面の ✎ の読み上げ名。 */
 internal fun fullscreenMemoDescription(sheetShown: Boolean): String =

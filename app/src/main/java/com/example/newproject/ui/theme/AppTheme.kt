@@ -229,6 +229,8 @@ internal class AppColorScheme(
     // 下部ナビ／レール
     val navBar: Color,
     val navIndicator: Color,
+    // 選んでいるタブの印（navIndicator）の上の記号。白は印の水色の上で 2.07 しか無い。
+    val onNavIndicator: Color,
     // ボタン（塗りとラベルは必ず対で持つ）
     val buttonPrimary: Color,
     val buttonSecondary: Color,

@@ -125,6 +125,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.material3.Icon
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 余白メモのシートを、本文と**併存させて**出す器（→ features/margin_pane.md §5.5）。[body] は本文側。
@@ -1118,7 +1120,7 @@ private fun DraftQuoteField(quote: DraftQuote?, quoting: Boolean, hasHeadings: B
                 IconButton(
                     onClick = actions.onDetach,
                     modifier = Modifier.semantics { contentDescription = "引用を外す" }
-                ) { Text("✕", color = OnSurfaceMuted, fontSize = 14.sp) }
+                ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp)) }
             }
             Text(DRAFT_QUOTE_DESTINATION, color = OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 12.dp))
             if (quote != null && quote.choosing && finder != null) {

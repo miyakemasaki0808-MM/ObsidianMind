@@ -37,7 +37,6 @@ import com.example.newproject.domain.isBatchRunning
 import com.example.newproject.domain.isQueued
 import com.example.newproject.domain.sectionBatchEntryCount
 import com.example.newproject.domain.sectionBatchEntryDescription
-import com.example.newproject.domain.sectionBatchEntrySymbol
 import com.example.newproject.domain.sectionBatchNote
 import com.example.newproject.domain.sectionBatchStatus
 import com.example.newproject.domain.showsResultOnPress
@@ -63,6 +62,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.clickable
@@ -107,7 +107,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.BesideNote
@@ -136,9 +135,11 @@ import com.example.newproject.ui.theme.OnButtonSecondary
 import com.example.newproject.ui.theme.ButtonOutlineOnGradient
 import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.ButtonSecondary
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
 import com.example.newproject.ui.theme.ReadingGround
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
+import com.example.newproject.domain.SectionBatchStatus
 
 // ---------------------------------------------------------------------------
 // タブ1: ノート（本文リーダー）
@@ -434,20 +435,20 @@ internal fun NoteReaderTab(
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。
                         IconPill(
-                            symbol = sectionBatchEntrySymbol(batchStatus),
+                            icon = sectionBatchEntryIcon(batchStatus),
                             label = sectionBatchEntryCount(batchStatus),
                             contentDescription = sectionBatchEntryDescription(batchStatus)
                         ) {
                             onSummaryEntry()
                             afterAction()
                         }
-                        IconPill(symbol = "✎", contentDescription = marginToggleDescription(memoToggle)) {
+                        IconPill(icon = AppIcons.Memo, contentDescription = marginToggleDescription(memoToggle)) {
                             onMemoToggle(memoToggle)
                             afterAction()
                         }
                         // **出ていたシートはしまってから入る。** 全画面は本文だけで始める面である
                         // （→ features/note_fullscreen.md）。
-                        IconPill(symbol = "⛶", contentDescription = "全画面表示") {
+                        IconPill(icon = AppIcons.Fullscreen, contentDescription = "全画面表示") {
                             dismissMemoSheet()
                             onEnterFullscreen()
                             afterAction()
@@ -1364,9 +1365,17 @@ private fun NoteActionButtons(
             border = outline,
             shape = RoundedCornerShape(24.dp)
         ) {
-            Text("📚", fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {})
+            Icon(AppIcons.Booklet, contentDescription = null, modifier = Modifier.size(22.dp))
         }
     }
+}
+
+/** 見出しの要約ボタンの記号。状態はボタンの上で静かに示し、浮く通知は作らない。 */
+private fun sectionBatchEntryIcon(status: SectionBatchStatus): ImageVector = when (status) {
+    SectionBatchStatus.Idle, is SectionBatchStatus.Partial -> AppIcons.Summary
+    is SectionBatchStatus.Working -> AppIcons.Working
+    SectionBatchStatus.Ready -> AppIcons.Check
+    SectionBatchStatus.Error -> AppIcons.Alert
 }
 
 /**

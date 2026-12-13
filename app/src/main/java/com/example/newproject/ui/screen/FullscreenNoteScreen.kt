@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -53,10 +52,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.newproject.domain.isQuotable
@@ -71,11 +68,12 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.ui.theme.AccentGlass
-import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.notePaperColor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
 
 // ---------------------------------------------------------------------------
 // 全画面ノート（独立ルート note_fullscreen）
@@ -271,7 +269,7 @@ internal fun FullscreenNoteScreen(
                     formParts = sectionModel?.formParts.orEmpty()
                 )
                 IconPill(
-                    symbol = "✕",
+                    icon = AppIcons.Close,
                     contentDescription = "全画面表示を閉じる",
                     modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
                     // 既定の不透明な下地をそのまま使う。半透明にすると、下のノートパネルが
@@ -284,7 +282,7 @@ internal fun FullscreenNoteScreen(
         // キーボードの間は隠す。真上に浮くと入力欄や「置く」に重なる。
         if (!keyboardShown) {
             FullscreenMemoButton(
-                symbol = fullscreenMemoSymbol(sheetShown),
+                icon = fullscreenMemoIcon(sheetShown),
                 description = fullscreenMemoDescription(sheetShown),
                 offset = memoButtonOffset,
                 onDrag = { dragAmount -> memoButtonOffset += dragAmount },
@@ -300,7 +298,7 @@ internal fun FullscreenNoteScreen(
  */
 @Composable
 private fun BoxScope.FullscreenMemoButton(
-    symbol: String,
+    icon: ImageVector,
     description: String,
     offset: Offset,
     onDrag: (Offset) -> Unit,
@@ -334,7 +332,7 @@ private fun BoxScope.FullscreenMemoButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, color = OnVibrant, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Icon(icon, contentDescription = null, tint = OnVibrant, modifier = Modifier.size(22.dp))
     }
 }
 

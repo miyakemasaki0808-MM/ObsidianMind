@@ -37,8 +37,10 @@ import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.Panel
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
+import com.example.newproject.ui.component.OptionIcon
 
 @Composable
 fun OptionsScreen(
@@ -63,7 +65,7 @@ fun OptionsScreen(
         GradientHeader(title = "オプション")
 
         OptionRow(
-            emoji = "📁",
+            icon = AppIcons.Folder,
             title = "Vaultを変更",
             subtitle = vaultOptionSubtitle(vaultSelected),
             onClick = onSelectVault
@@ -73,7 +75,7 @@ fun OptionsScreen(
         // 痕跡の退避と整理は「アプリが管理している非表示データを
         // 人間が扱えるようにする」という同じ性質なので、1画面へまとめる。
         OptionRow(
-            emoji = "🗄",
+            icon = AppIcons.Drawers,
             title = "データ管理",
             subtitle = "読書痕跡の書き出し・読み戻し・整理",
             onClick = onManageData
@@ -82,7 +84,7 @@ fun OptionsScreen(
 
         // OS設定には追従しない。暗い場所で読むかどうかは本人が決める。
         OptionSwitchRow(
-            emoji = if (darkTheme) "🌙" else "☀️",
+            icon = if (darkTheme) AppIcons.Moon else AppIcons.Sun,
             title = "ダークモード",
             subtitle = null,
             checked = darkTheme,
@@ -93,7 +95,7 @@ fun OptionsScreen(
         // ダークでは効かないので、その旨を説明文で言い切る（トグル自体は隠さない。
         // 隠すと「設定が消えた」に見えるうえ、ライトへ戻したときに気づけない）。
         OptionSwitchRow(
-            emoji = "📜",
+            icon = AppIcons.Paper,
             title = "ノートの紙色",
             subtitle = notePaperOptionSubtitle(darkTheme),
             checked = notePaperAging,
@@ -103,7 +105,7 @@ fun OptionsScreen(
 
         // 年代の紙と同じく、ダークでは効かないことを説明文で言い切り、トグルは隠さない。
         OptionSwitchRow(
-            emoji = "🎨",
+            icon = AppIcons.Accent,
             title = "読む画面の背景を鮮やかにする",
             subtitle = vividGroundOptionSubtitle(darkTheme),
             checked = vividReadingGround,
@@ -114,7 +116,7 @@ fun OptionsScreen(
 
 @Composable
 private fun OptionSwitchRow(
-    emoji: String,
+    icon: ImageVector,
     title: String,
     subtitle: String?,
     checked: Boolean,
@@ -138,7 +140,7 @@ private fun OptionSwitchRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(emoji, fontSize = 22.sp)
+            OptionIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 // 任意のαで薄めない。12sp は AA の大文字例外に入らないので、

@@ -1,6 +1,5 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,13 +56,10 @@ import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
 import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelBlue
 
@@ -510,7 +506,7 @@ internal fun SummaryPanel(summaryState: SummaryState, modifier: Modifier = Modif
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "📝 AI 要約",
+                text = "AI 要約",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = AccentText

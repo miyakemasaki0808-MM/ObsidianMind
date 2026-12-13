@@ -75,6 +75,7 @@ import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.ReadingGradient
 import kotlinx.coroutines.launch
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 冊子から本文へ渡す境界。**先頭から開くことをここで保証する。**
@@ -236,7 +237,7 @@ internal fun BookletScreen(
         GradientHeader(
             title = "冊子",
             subtitle = "めくって、読みたい1枚",
-            trailing = { IconPill(symbol = "✕", contentDescription = "冊子を閉じる") { onExit() } }
+            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる") { onExit() } }
         )
 
         when (state) {

@@ -74,7 +74,6 @@ import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelBlue
 import com.example.newproject.ui.theme.PanelDivider
@@ -202,7 +201,7 @@ fun SearchTab(
                         colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
                         border = BorderStroke(1.dp, ButtonOutlineOnGradient),
                         shape = RoundedCornerShape(24.dp)
-                    ) { Text("🔎 ことばでさがす") }
+                    ) { Text("ことばでさがす") }
                 }
                 item(key = "result") {
                     SearchResultPanel(
@@ -244,7 +243,7 @@ private fun LazyListScope.titleResults(
                 TextButton(
                     onClick = onSearchWithAi,
                     colors = ButtonDefaults.textButtonColors(contentColor = AccentText)
-                ) { Text("🔎 同じことばを AI でさがす") }
+                ) { Text("同じことばを AI でさがす") }
             }
         }
         TitleBody.Matches -> {
@@ -394,7 +393,7 @@ private fun TodayHistoryPanel(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                "🕐 今日読んだノート",
+                "今日読んだノート",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = OnSurface

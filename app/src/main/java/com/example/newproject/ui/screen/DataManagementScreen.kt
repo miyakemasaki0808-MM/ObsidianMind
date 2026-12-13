@@ -53,6 +53,7 @@ import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.unreadableTraceLocation
 import com.example.newproject.ui.withheldImportText
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * データ管理。**アプリが管理している非表示データを人間が扱えるようにする**画面。
@@ -87,7 +88,7 @@ fun DataManagementScreen(
             title = "データ管理",
             titleSize = 24.sp,
             leading = {
-                IconPill(symbol = "‹", contentDescription = "戻る", symbolSize = 22.sp, onClick = onBack)
+                IconPill(icon = AppIcons.Back, contentDescription = "戻る", onClick = onBack)
             }
         )
 
@@ -152,7 +153,7 @@ fun DataManagementScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         OptionRow(
-            emoji = "🧹",
+            icon = AppIcons.Sweep,
             title = "読書痕跡を整理",
             subtitle = "無くなったノートの読書痕跡を確認",
             onClick = onManageReadingTraces

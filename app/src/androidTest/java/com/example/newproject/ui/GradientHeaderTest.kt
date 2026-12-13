@@ -35,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 見出しの霞が、画面の余白のどちらへ広がるか。
@@ -83,9 +84,9 @@ class GradientHeaderTest {
                             bleedEnd = false,
                             trailing = {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconPill(symbol = "💬", contentDescription = FIRST_PILL) {}
-                                    IconPill(symbol = "✎", contentDescription = "余白") {}
-                                    IconPill(symbol = "⛶", contentDescription = LAST_PILL) {}
+                                    IconPill(icon = AppIcons.Summary, contentDescription = FIRST_PILL) {}
+                                    IconPill(icon = AppIcons.Memo, contentDescription = "余白") {}
+                                    IconPill(icon = AppIcons.Fullscreen, contentDescription = LAST_PILL) {}
                                 }
                             }
                         )

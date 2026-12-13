@@ -53,7 +53,7 @@ class SearchTabTest {
 
         composeRule.onNodeWithText("タイトルの一部").assertIsDisplayed()
         composeRule.onNodeWithText("すべて").assertDoesNotExist()
-        composeRule.onNodeWithText("🔎 ことばでさがす").assertDoesNotExist()
+        composeRule.onNodeWithText("ことばでさがす").assertDoesNotExist()
         composeRule.onNodeWithText("🎰 ランダムに引く").assertDoesNotExist()
     }
 
@@ -95,7 +95,7 @@ class SearchTabTest {
         show(NoteUiState(folders = listOf(folder), selectedFolder = folder, titleSearch = TitleSearchState.Matches(emptyList())))
         input().performTextInput("習慣")
 
-        composeRule.onNodeWithText("🔎 同じことばを AI でさがす").performClick()
+        composeRule.onNodeWithText("同じことばを AI でさがす").performClick()
 
         assertEquals(listOf("習慣"), wholeVaultQueries)
         assertEquals("範囲つきの検索を頼んだ", emptyList<String>(), aiQueries)
@@ -116,7 +116,7 @@ class SearchTabTest {
     fun AIは範囲が最初からすべてで_打った言葉を保ち_ボタンを押したときだけ走る() {
         val folder = NoteFolder("ideas", "doc-ideas")
         show(NoteUiState(folders = listOf(folder)))
-        composeRule.onNodeWithText("🔎 ことばでさがす").assertDoesNotExist()
+        composeRule.onNodeWithText("ことばでさがす").assertDoesNotExist()
         input().performTextInput("習慣")
 
         composeRule.onNodeWithText("AI").performClick()
@@ -128,7 +128,7 @@ class SearchTabTest {
         input().performImeAction()
         assertEquals(emptyList<String>(), aiQueries)
 
-        composeRule.onNodeWithText("🔎 ことばでさがす").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("ことばでさがす").assertIsEnabled().performClick()
         assertEquals(listOf("習慣"), aiQueries)
     }
 
@@ -162,7 +162,7 @@ class SearchTabTest {
 
         composeRule.onNodeWithText("AI").performClick()
 
-        composeRule.onNodeWithText("🔎 ことばでさがす").assertIsNotEnabled()
+        composeRule.onNodeWithText("ことばでさがす").assertIsNotEnabled()
     }
 
     @Test

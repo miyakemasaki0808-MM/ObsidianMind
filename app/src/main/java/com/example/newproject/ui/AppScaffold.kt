@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -58,18 +56,21 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.newproject.ui.theme.OnVibrantMuted
-import com.example.newproject.ui.theme.Aqua
 import com.example.newproject.ui.theme.NavBar
 import com.example.newproject.ui.theme.NavIndicator
 import com.example.newproject.ui.theme.OnVibrant
+import androidx.compose.material3.Icon
+import com.example.newproject.ui.icon.AppIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.theme.OnNavIndicator
 
 /** トップレベルのタブ。route は NavHost のルート名と一致させる。**行き先の単一の定義元**で、見開きはここに足さない（→ [RailItem]）。 */
-enum class AppDestination(val route: String, val label: String, val emoji: String) {
-    Note("note", "ノート", "📄"),
-    Search("search", "さがす", "🔎"),
-    Related("related", "関連", "🔗"),
-    Ai("ai", "AI", "✨"),
-    Options("options", "オプション", "⚙️")
+enum class AppDestination(val route: String, val label: String) {
+    Note("note", "ノート"),
+    Search("search", "さがす"),
+    Related("related", "関連"),
+    Ai("ai", "AI"),
+    Options("options", "オプション")
 }
 
 /**
@@ -81,9 +82,8 @@ internal sealed interface RailItem {
     data object Spread : RailItem
 }
 
-/** 見開きのタブの名前と記号。冊子のボタンは 📚 を使う（→ features/note_spread.md §5「見開きのタブ」）。 */
+/** 見開きのタブの名前。記号は開いた本で、冊子のボタンの重ねた本と分ける（→ features/note_spread.md §5「見開きのタブ」）。 */
 internal const val SPREAD_TAB_LABEL = "見開き"
-internal const val SPREAD_TAB_EMOJI = "📖"
 
 /** レールの並び。**見開きは「ノート」のすぐ下で、見開きのタブを出す窓だけ**（→ `canShowSpreadTab`）。下のバーは行き先の5つのまま。 */
 internal fun railItems(spreadTab: Boolean): List<RailItem> = AppDestination.entries.flatMap { dest ->
@@ -208,10 +208,10 @@ internal fun AppScaffold(
                             NavigationBarItem(
                                 selected = currentRoute == dest.route,
                                 onClick = { navController.navigateToTab(dest) },
-                                icon = { TabIcon(dest.emoji) },
+                                icon = { TabIcon(RailItem.Tab(dest), selected = currentRoute == dest.route) },
                                 label = { TabLabel(dest.label) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = OnVibrant,
+                                    selectedIconColor = OnNavIndicator,
                                     selectedTextColor = OnVibrant,
                                     unselectedIconColor = OnVibrantMuted,
                                     unselectedTextColor = OnVibrantMuted,
@@ -282,13 +282,14 @@ internal fun overlaysRail(isTabRoute: Boolean, useRail: Boolean, currentRoute: S
 private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: Boolean, onSelect: (RailItem) -> Unit) {
     NavigationRail(containerColor = NavBar) {
         items.forEach { item ->
+            val selected = railItemSelected(item, currentRoute, spreadChosen)
             NavigationRailItem(
-                selected = railItemSelected(item, currentRoute, spreadChosen),
+                selected = selected,
                 onClick = { onSelect(item) },
-                icon = { TabIcon(if (item is RailItem.Tab) item.destination.emoji else SPREAD_TAB_EMOJI) },
+                icon = { TabIcon(item, selected) },
                 label = { TabLabel(if (item is RailItem.Tab) item.destination.label else SPREAD_TAB_LABEL) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = OnVibrant,
+                    selectedIconColor = OnNavIndicator,
                     selectedTextColor = OnVibrant,
                     unselectedIconColor = OnVibrantMuted,
                     unselectedTextColor = OnVibrantMuted,
@@ -387,10 +388,21 @@ internal class RailCover : WindowInsets {
     override fun getBottom(density: Density) = 0
 }
 
-/** AIタブの意味は常に✨のまま保つ。 */
+/** タブの記号。選んでいる間は塗りの絵にする。名前はラベルが読み上げるので、記号は読み上げに出さない。 */
 @Composable
-private fun TabIcon(emoji: String) {
-    Text(emoji, fontSize = 20.sp)
+private fun TabIcon(item: RailItem, selected: Boolean) {
+    Icon(imageVector = tabIcon(item, selected), contentDescription = null, modifier = Modifier.size(24.dp))
+}
+
+private fun tabIcon(item: RailItem, selected: Boolean): ImageVector = when (item) {
+    RailItem.Spread -> if (selected) AppIcons.SpreadSelected else AppIcons.Spread
+    is RailItem.Tab -> when (item.destination) {
+        AppDestination.Note -> if (selected) AppIcons.NoteSelected else AppIcons.Note
+        AppDestination.Search -> if (selected) AppIcons.SearchSelected else AppIcons.Search
+        AppDestination.Related -> if (selected) AppIcons.RelatedSelected else AppIcons.Related
+        AppDestination.Ai -> if (selected) AppIcons.AiSelected else AppIcons.Ai
+        AppDestination.Options -> if (selected) AppIcons.OptionsSelected else AppIcons.Options
+    }
 }
 
 @Composable

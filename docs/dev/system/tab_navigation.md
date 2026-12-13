@@ -14,7 +14,7 @@
 
 **タブは5つ** — 📄ノート／🔎さがす／🔗関連／✨AI／⚙️オプション。5つは NavHost の行き先で、`AppScaffold.kt` の enum が行き先の単一の定義元。
 
-**縦の折り目のある開いた窓のレールだけ、6つ目に「見開き」が「ノート」のすぐ下に並ぶ**（2026-10-21、オーナー判断。記号は 📖 → [note_spread](../features/note_spread.md) §5）。
+**縦の折り目のある開いた窓のレールだけ、6つ目に「見開き」が「ノート」のすぐ下に並ぶ**（2026-10-21、オーナー判断。記号は開いた本 → [note_spread](../features/note_spread.md) §5）。
 - **見開きは行き先ではなく、ノートの行き先の中の読む形（ふだん／見開き）を選ぶ項目である**（→ [note_spread](../features/note_spread.md) 判断13）。行き先の enum には足さず、レールの並びを決める純関数（[`railItems`](../../../app/src/main/java/com/example/newproject/ui/AppScaffold.kt)）で足す。
   レールで選んでいる項目は、ノートの行き先なら読む形から決める
 - **出すのは、横幅が Expanded で、縦の折り目が本文領域の中にあり、高さの足りない横長ではない窓だけ。** 閉じた画面とスマホの下のバーは5つのまま。折り目の無い Expanded の窓・横の折り目・狭い分割窓・高さを下げた分割窓のレールにも出さない。窓の寸法と折り目だけから決め、ノートの中身では出し分けない
@@ -65,7 +65,7 @@ Pixel Fold で操作ボタンが画面外に切れ、同時にダブルタップ
 ## 4. 判断3: 依存を増やさない
 
 - `NavigationBar` / `NavigationRail` は material3 コアに含まれるため新規依存なし
-- **タブアイコンは絵文字**（📄🔎🔗✨⚙️）を使い `material-icons` 依存を回避。見開きは 📖 で、冊子のボタンは 📚 へ替えた（2026-10-22、オーナー判断 → [note_spread](../features/note_spread.md) §5）
+- **タブの記号は自前の線画**（`ui/icon/AppIcons.kt`）。選んでいるタブは塗りの絵に替える。端末の絵文字は端末ごとに絵が変わり色も選べないので使わず、`material-icons` の依存も足さない（→ [ui_design_principles](ui_design_principles.md) §0.5）
 - `NoteViewModel` / `NoteUiState` は無変更。状態が集約済みだったため、各タブは同一 `uiState` の別スライスを表示するだけで成立した
 
 ## 5. 共有UI部品の色は「置かれる背景」を前提にしない

@@ -18,6 +18,16 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.Panel
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
+import com.example.newproject.ui.theme.AccentText
+
+/** 設定の行の頭の記号。行の言葉が意味を持つので、読み上げに出さない。 */
+@Composable
+internal fun OptionIcon(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = AccentText, modifier = Modifier.size(24.dp))
+}
 
 /**
  * 設定系の画面で「押すと次の画面へ行く」1行。
@@ -26,7 +36,7 @@ import com.example.newproject.ui.theme.Panel
  */
 @Composable
 internal fun OptionRow(
-    emoji: String,
+    icon: ImageVector,
     title: String,
     subtitle: String?,
     onClick: () -> Unit
@@ -43,7 +53,7 @@ internal fun OptionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(emoji, fontSize = 22.sp)
+            OptionIcon(icon)
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(title, color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 // 任意のαで薄めない。12sp は AA の大文字例外に入らないので、

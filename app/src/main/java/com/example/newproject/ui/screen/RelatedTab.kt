@@ -49,8 +49,6 @@ import com.example.newproject.ui.theme.RelatedHeading
 import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
 import com.example.newproject.ui.theme.PanelBlue
 import com.example.newproject.ui.theme.PanelDivider
 import java.text.SimpleDateFormat
@@ -215,7 +213,7 @@ internal fun RelatedNotesPanel(
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Text(
-                text = "🔗 関連ノート",
+                text = "関連ノート",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = AccentText

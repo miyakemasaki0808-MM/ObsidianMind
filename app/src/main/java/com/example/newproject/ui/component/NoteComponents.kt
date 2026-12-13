@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.drawBehind
 import com.example.newproject.ui.theme.ReadingPlateLight
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.state.NoteState
@@ -75,6 +74,8 @@ import com.example.newproject.ui.theme.ReadingSurfaceShape
 import com.example.newproject.ui.theme.notePaperColor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 
 // ---------------------------------------------------------------------------
 // ノート表示の共用部品。
@@ -149,17 +150,16 @@ internal fun ReadingProgressReporter(
 }
 
 /**
- * 丸いアイコンボタン（material-icons 依存を避けるため絵文字/記号を使用）。
+ * 丸いアイコンボタン。記号は線画（→ `AppIcons`）。
  * 既定色はグラデーション背景に置く前提。明色パネルの上に置く場合は
  * containerColor で暗めの下地を指定しないと視認できない。
  */
 @Composable
 internal fun IconPill(
-    symbol: String,
+    icon: ImageVector,
     contentDescription: String,
     modifier: Modifier = Modifier,
     containerColor: Color = AccentGlass,
-    symbolSize: TextUnit = 18.sp,
     /** 記号に添える短い文字（進み具合など）。**渡すと丸が文字の幅まで伸びる。** 右寄せの並びでは左へ伸び、隣の丸を動かさない。 */
     label: String? = null,
     /**
@@ -170,7 +170,7 @@ internal fun IconPill(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    // contentDescription を実際にSemanticsへ設定し、絵文字記号は読み上げ対象から外す。
+    // contentDescription は面へ設定し、記号と添えた文字は読み上げ対象から外す。
     val description = contentDescription
     Surface(
         modifier = modifier
@@ -191,14 +191,14 @@ internal fun IconPill(
             contentAlignment = Alignment.Center
         ) {
             if (label == null) {
-                Text(symbol, color = OnVibrant, fontSize = symbolSize, fontWeight = FontWeight.Bold)
+                Icon(icon, contentDescription = null, tint = OnVibrant, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
             } else {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(symbol, color = OnVibrant, fontSize = symbolSize, fontWeight = FontWeight.Bold)
+                    Icon(icon, contentDescription = null, tint = OnVibrant, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
                     Text(label, color = OnVibrant, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
@@ -208,6 +208,9 @@ internal fun IconPill(
 
 /** [IconPill] の直径。見出しの題名の行はこの高さを最初から持つ（→ [GradientHeader]）。 */
 internal val ICON_PILL_SIZE = 40.dp
+
+/** [IconPill] の中の記号の大きさ。 */
+private val ICON_PILL_ICON_SIZE = 20.dp
 
 /** プレートの中の余白（→ features/note_typesetting.md §5.1）。 */
 private val PLATE_PADDING_TOP = 26.dp

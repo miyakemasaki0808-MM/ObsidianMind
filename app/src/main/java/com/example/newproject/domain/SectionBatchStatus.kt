@@ -41,14 +41,6 @@ internal fun sectionBatchStatus(chat: SectionChatState): SectionBatchStatus {
 internal fun SectionBatchStatus.showsResultOnPress(): Boolean =
     this is SectionBatchStatus.Working || this == SectionBatchStatus.Ready
 
-/** 見出しの要約ボタンの記号。状態はボタンの上で静かに示し、浮く通知は作らない。 */
-internal fun sectionBatchEntrySymbol(status: SectionBatchStatus): String = when (status) {
-    SectionBatchStatus.Idle, is SectionBatchStatus.Partial -> "💬"
-    is SectionBatchStatus.Working -> "⏳"
-    SectionBatchStatus.Ready -> "✓"
-    SectionBatchStatus.Error -> "!"
-}
-
 /** 記号に添える進み具合。**節が1つなら数えない** — 「0/1」は押した本人に何も足さない。 */
 internal fun sectionBatchEntryCount(status: SectionBatchStatus): String? = when (status) {
     is SectionBatchStatus.Working -> "${status.done}/${status.total}".takeIf { status.total > 1 }
@@ -70,9 +62,9 @@ internal fun sectionBatchNote(chat: SectionChatState): String? = when (val statu
     is SectionBatchStatus.Working -> "全節を要約しています（${status.total}節中${status.done}節）"
     is SectionBatchStatus.Partial ->
         if (chat.batch?.stoppedBusy == true) {
-            "端末のAIが混み合っています。少し待って 💬 を押すと、続きを作ります（${status.total}節中${status.done}節）"
+            "端末のAIが混み合っています。少し待って要約のボタンを押すと、続きを作ります（${status.total}節中${status.done}節）"
         } else {
-            "${status.total}節中${status.done}節を要約しました。💬 を押すと続きを作ります"
+            "${status.total}節中${status.done}節を要約しました。要約のボタンを押すと続きを作ります"
         }
     SectionBatchStatus.Error -> "出せなかった節があります。! を押すと作り直します"
     SectionBatchStatus.Idle, SectionBatchStatus.Ready -> null
