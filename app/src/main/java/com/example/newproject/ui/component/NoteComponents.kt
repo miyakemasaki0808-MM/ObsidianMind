@@ -151,8 +151,7 @@ internal fun ReadingProgressReporter(
 
 /**
  * 丸いアイコンボタン。記号は線画（→ `AppIcons`）。
- * 既定色はグラデーション背景に置く前提。明色パネルの上に置く場合は
- * containerColor で暗めの下地を指定しないと視認できない。
+ * 既定の下地は不透明で、白い記号が読める濃さを自分で持つので、地の上にもパネルの上にも置ける。
  */
 @Composable
 internal fun IconPill(

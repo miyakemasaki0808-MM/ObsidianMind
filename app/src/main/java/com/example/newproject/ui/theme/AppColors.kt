@@ -50,8 +50,7 @@ private val LightPanel = Color(0xFFFDFEFF)
 /**
  * 紙の地色（放置期間の段階 → 色）。**ライトのみ**。
  *
- * 相対輝度は 0.9899 / 0.9797 / 0.9554 / 0.9223 で、いずれも弱い文字トークンの基準面
- * `panelChip`（0.8772）より明るい。**この順序が崩れると既存の全テキストトークンが基準を割る**ので、
+ * どの段階も、弱い文字トークンの基準面 `panelChip` より明るい。**この順序が崩れると既存の全テキストトークンが基準を割る**ので、
  * `AppColorContrastTest` が段階ごとの比と床の両方を強制する。
  *
  * **初期値は意図的に弱い。** 実機で見てから強めるかを決めるため、値をここ1箇所へ集約している。
@@ -70,7 +69,7 @@ internal val LightNotePaperTones = NotePaperTones(
  * **OKLch の L=0.93・C=0.032 を固定し、色相を 25°から60°刻み**で6つ置いた結果である
  * （→ `docs/dev/features/note_field_color.md` 判断15）。手で1色ずつ選んでいない。
  *
- * **床は本文の紙より低い。** 本文の紙は最も弱い文字トークンまで載せるので `panelChip`（0.8772）を
+ * **床は本文の紙より低い。** 本文の紙は最も弱い文字トークンまで載せるので `panelChip` を
  * 下回れないが、**冊子の紙に載るのは `onSurface`・`onSurfaceMuted`・`errorText` だけ**である。
  * 最も厳しいのは `errorText`（0xFFCC0000）で、面の輝度の下限は **0.7527**。
  * 実値は 0.7941〜0.8155 で、いずれもこれを上回る。
@@ -326,8 +325,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
 /**
  * ダーク。地は夜の紺で、面は地から明度の差で浮かせる（地 < `panel` < `panelChip`）。
  *
- * 文字・アイコンは面に対して4.5:1、塗りボタンは3:1（輪郭）＋ラベル4.5:1を満たす。
- * 数値は `AppColorContrastTest` で固定している。
+ * 文字は面に対して 4.5:1、言葉の無い操作部品は 3:1、ボタンの字は塗りに対して 4.5:1 を満たす（→ `AppColorContrastTest`）。
  */
 private fun darkColors(accent: AccentTones) = AppColorScheme(
     panel = Color(0xFF161B2E),

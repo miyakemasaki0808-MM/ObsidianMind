@@ -175,10 +175,10 @@ class AppColorContrastTest {
         val chip = "panelChip" to panelChip
         val row = "panelRow" to panelRow
         val code = "codePanel" to codePanel
-        // ノート本文の紙。放置期間で `panel` から生成り側へ寄るので、**本文に載る文字は
-        // 全段階の上で測る**。Fresh は panel と同値なので panelS が兼ねる。
-        // ダークは uniform（全段階 panel）なので、ここは panel の再測定になるだけ。
+        // ノート本文の紙。ライトは放置期間で `panel` から生成り側へ寄り、ダークは全段階が夜の紺なので、
+        // **本文に載る文字は全段階の上で測る**。
         val paper = listOf(
+            "notePaper(Fresh)" to notePaper.fresh,
             "notePaper(Settling)" to notePaper.settling,
             "notePaper(Aged)" to notePaper.aged,
             "notePaper(Weathered)" to notePaper.weathered
@@ -237,7 +237,7 @@ class AppColorContrastTest {
 
     /**
      * **Fresh は `panel` と完全に同値**。オプションでオフのときと見た目を一致させるための要で、
-     * `notePaperColor` が無効時に `panel` を返すことと対になっている。
+     * `notePaperColor` が無効時に最も新しい段階を返すことと対になっている（ライトだけの関係で、ダークの紙はパネルより沈んだ夜の紺）。
      *
      * **同時に、これは「最も新しい四分位ではトグルが視覚的に無反応になる」ことを意味する。**
      * 仕様として正しいが、動作確認のときに「トグルが壊れている」と誤診する原因になるので

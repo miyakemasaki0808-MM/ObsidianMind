@@ -2,7 +2,7 @@
 
 **状態:** 区切り1と区切り2（技術書の意味の部品）を実装し、実機検証まで終えた。区切り3（読書ノートの意味の部品）は全6段を実装し、実機検証まで終えた（§5.10・判断21〜24。8件中7件成功。残りの1件は、文字の倍率を上げた要点カードで見開きの計測と描画の高さが合わないこと）。ページより高い表の行の手前に空白ができる見開きの割り方は未解決（区切り2より前からある）。題の欄を紙から外し、タグの札を本文の末尾へ移した（§5.3・判断8。2026-11-29 に実機検証まで終えた）
 **最終検証:** 2026-11-29 / `bd8a5c85`（区切り3の実機検証。Pixel 10 Pro Fold の通し版で8件中7件成功、失敗の1件は倍率を上げた要点カードの画面テスト）
-**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）・読書ノートの部品は `domain/ReadingNoteParts.kt`（`placeReadingNoteParts`・`infoSplitOf`・`headingNumberOf`）、箱と用語集と読書ノートの部品は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`・`MarkdownInfoRows`・`ListLook`・`OwnWords`・`MarkdownIntroBand`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`・`infoRowText`・`headingNumberText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、場の強さの設定は `data/AppPreferences.kt`（`vividReadingGround`）・`ui/screen/OptionsScreen.kt`、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。本文への適用は `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
+**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）・読書ノートの部品は `domain/ReadingNoteParts.kt`（`placeReadingNoteParts`・`infoSplitOf`・`headingNumberOf`）、箱と用語集と読書ノートの部品は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`・`MarkdownInfoRows`・`ListLook`・`OwnWords`・`MarkdownIntroBand`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`・`infoRowText`・`headingNumberText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。本文への適用は `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
 **関連テスト:** `NoteFormJudgeTest`・`FormPartsTest`・`SpreadBoxEdgesTest`・`FormPartTextTest`・`MarkdownBodyStyleTest`・`AppColorContrastTest`・`NoteTitleBlockTest`・`CodeTokensTest`・`CalloutFaceTest`・`EmptyPlaceTextTest`・`EndSpaceTest`・`SpreadPageSizeTest`・`ReadingPlateLookTest`、画面テストは `TypesetRoundingUiTest`・`FormPartsUiTest`・`SpreadPageWidthUiTest`・`CalloutHeaderUiTest`・`EndSpaceUiTest`
 **正本:** この文書（読む面の紙面の組み方と、ノートの型の決め方）。チャネルの割り当ては [bearing_channels](../system/bearing_channels.md) §11、見開きの割り方は [note_spread](note_spread.md)、Markdown の解析は [markdown_rendering](../system/markdown_rendering.md)
 
@@ -55,7 +55,7 @@
 - **型を選ばせる設定を作らない。** 型は本文から決まる（→ 判断1）。明示したいときは Obsidian 標準の `cssclasses` に書く
 - **型で地の色・プレートの形を変えない。** 地の色は年代、プレートの形は面の役割が持つ（→ 判断2）
 - **紙の配色を選ばせない。** 年代の紙の案（地を生成りにする3案）は採らない。年代の紙は今のオプション（既定オフ）のまま、プレートの地に載せる。
-  選べるのは、何も表さない読む画面の背景の強さだけにする（→ 5.1）
+  読む画面の背景も選ばせない（→ 判断17）
 - **ノートの分野（AI の判定）で型を決めない。** 判定は開いた後に届く（→ 判断1）
 - **書体を同梱しない（区切り1）。** 本文も等幅も端末の書体で組む。等幅は実機で読み比べ、足りなければ区切り1の中で決め直す
 - **コードの色分けのためにライブラリを足さない。** 自前の小さな切り分けで、3つの言語の4種だけを色分けする（→ 判断15）
@@ -122,11 +122,10 @@
 - **場はブランドの3色を淡くした地にする。** 触る画面と同じ地で、切り替えは持たない（→ 判断17）
   - 淡い3色は、今の3色（`MutedIndigo`・`MutedAqua`・`MutedCoral`）の色相を保ち、OKLch で明度 0.94・彩度 0.025 にそろえる**規則で作る**（冊子の分野色と同じ作り方）。値は `#E8E9FC`・`#DAEFF7`・`#FBE5E8`。
     モックの手で選んだ値は色相が最大11度ずれていたので使わない。検査は OKLch の色相の差（3度未満）で見る
-  - **ライトだけで効く。** ダークは設定によらず夜の紺（→ 5.6）。年代の紙と同じ扱い
-  - **場の3色と強さは設定から引く形にする。** 背景の3色を選ぶ機能は、区切り1の後に別の機能として足す（このとき作り直しが要らないように、色の組と強さを分けて持つ）
-  - 机の上端の帯は今どおり読む画面の場と同じ色を引くので、強さの切り替えに付いてくる
-  - **起動の画面と冊子の地は今のまま**（低彩度の3色）。設定はノートを読む画面（`ReadingGround`）だけに効く
-  - 場は何も表さない（→ [bearing_channels](../system/bearing_channels.md)）。強さを選ばせても、年代・型の見え方は変わらない
+  - **ライトだけで使う。** ダークは夜の紺（→ 5.6）
+  - 机の上端の帯は、読む画面の場と同じ色を引く
+  - **起動の画面と冊子の地は今のまま**（低彩度の3色）
+  - 場は何も表さない（→ [bearing_channels](../system/bearing_channels.md)）
 - **全画面は、プレートを浮かせず画面全体を紙にする。** 今の全ブリードのまま、本文の列だけを 5.5 の上限で絞る
   **角・影・縁・上端の光も付けない**（`readingPlateLook`）。紙は安全領域の内側から始まるので、角や光を残すとステータスバーの下から別の面が始まって見える（ダークで紙の輪郭と色の段差になる）
 - **見開きの左右のページは、プレートと同じ形・色・縁・上端の光・影を、同じ部品（`ReadingPlate`）から引く。** 組み上がる前の2枚も同じ。1つずつ持つと、ダークで片方だけが背景に沈む。影だけはめくりに合わせて出し分ける（→ [note_spread](note_spread.md) 判断7）。版面の非対称は扱わない（→ §2）
@@ -452,7 +451,7 @@
 1. **型の判定。** `model` の列挙と `domain` の純関数、JVM テスト。画面には配線しない
 2. **紙面の書式。** 題・見出し・リード文・行の高さ・字間・斜体・余白・藍の色の役割。見開きの定数を組で変える
 3. **プレートと1行の長さ。** 角・中の余白・浮き・全画面の列
-4. **場の強さ。** 淡い3色の規則・オプションの切り替え・設定から3色と強さを引く形
+4. **場の色。** 淡い3色の規則
 5. **題の欄。** 道筋とタグと罫
 6. **コードの枠。** 解析で言語を残す → 暗い窓と言語の札 → 色分け
 7. **コールアウトの面。** 種類ごとの面と記号の線画
@@ -665,7 +664,7 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - コールアウトの頭の色と中身の字を、それぞれの面の上で
   - コードの字と色分けの4色を、暗い窓の上で
   - インラインのコードの字を淡い面の上で、番号の札の字を札の上で
-  - 見出しの帯の文字とボタンの輪郭を、淡い3色の場と今のグラデーションの両方の上で（今のグラデーションは今の検査が持つ）
+  - 見出しの帯の文字を、淡い3色の場と夜の紺の上で
   - 見出しの線と箇条の点は装飾で、見出しは大きさと太さでも見分けられる
 - **色だけで伝えない:** コールアウトの種類は言葉で伝え、色と記号は補助。色分けは補助で、色が無くてもコードは読める。最初の1枚を引く前の場の失敗は言葉で伝える（→ [ui_design_principles](../system/ui_design_principles.md) §1 の 1.4.1）
 - **文字の倍率:** 1行の上限は dp で決め、倍率を上げた人の字数を減らす（→ 判断6）。見開きの入る条件は今のまま
@@ -685,7 +684,7 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - 形: 読む面の角が眺める面より大きい（`BearingChannelTest` は今のまま通る）
   - 案内の文: `「」` で指す名前が、画面にあるボタンの文字として実在する（ソース走査）
   - 末尾の余白: 窓を替えて戻すと、余白が戻った窓で要る分を超えない（`EndSpaceTest`）
-  - 場の強さ: 淡い3色が今の3色の色相を保ち、今のグラデーションより明るい／ダークでは設定によらず夜の紺
+  - 場の色: 淡い3色が今の3色の色相と並びを保ち、今のグラデーションより明るい
   - 部品の役（区切り2）: 技術書でないノートは全部「役なし」／役の数はブロックの数と同じ／目的の節に段落以外があれば箱にしない／
     注意点の箱は節の末尾のリンクだけの段落を含めない／用語集は1つでも形の違う項目があれば当てない／レベルは長い段落を札にしない／
     題の採番は数字を含む組だけを数える（`VSCode_` を数えない）／`cssclasses` で型を変えると役も変わる／部品の文字は字を変えない

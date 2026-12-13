@@ -19,7 +19,7 @@ import com.example.newproject.model.NotePaperTone
 /**
  * ノート本文を載せる紙の地色。放置期間の段階（[NotePaperTone]）から引く。
  *
- * **上限は `panelChip` の相対輝度（0.8772）。** 弱い文字トークンの基準面が
+ * **`panelChip` より暗くしない。** 弱い文字トークンの基準面が
  * 「文字が載る面のうち最も暗い `panelChip`」に置かれているため、ここがそれより暗くなると
  * 既存の全テキストトークンが一斉に基準を割る。→ `docs/dev/features/note_age_paper.md` §5
  *
@@ -274,14 +274,14 @@ private val LocalNotePaperAging = staticCompositionLocalOf { false }
 /**
  * 放置期間の段階を実際の色へ写す唯一の窓口。**画面はこれだけを呼ぶ。**
  *
- * 無効時（オプションでオフ／ダーク）は現行の `panel` を返すので、
+ * 無効時（オプションでオフ／ダーク）は最も新しい段階の紙を返すので、
  * 呼び出し側に「演出が効いているか」の分岐を書かせない。
  */
 @Composable
 @ReadOnlyComposable
 internal fun notePaperColor(tone: NotePaperTone): Color {
     val colors = LocalAppColors.current
-    // 無効時は最も新しい段階の紙。ライトはパネル色と同じ値で、ダークは読む画面の夜の紺。
+    // 最も新しい段階は、ライトではパネル色と同じ値で、ダークでは読む画面の夜の紺。
     return if (LocalNotePaperAging.current) colors.notePaper.color(tone) else colors.notePaper.fresh
 }
 
