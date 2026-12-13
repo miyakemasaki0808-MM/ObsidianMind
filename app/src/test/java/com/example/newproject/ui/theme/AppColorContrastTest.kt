@@ -107,10 +107,14 @@ class AppColorContrastTest {
             faces.forEach { (face, surface) ->
                 val selected = c.readingSelection.compositeOver(surface)
                 assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（$face）")
-                assertAtLeast(4.5, contrast(c.onSurfaceFaint, selected), "$name 選んだ済みのタスク（$face）")
+                assertAtLeast(4.5, contrast(c.onSurfaceSubtle, selected), "$name 選んだ済みのタスク（$face）")
                 // インラインのコードは字の背景を持ち、選んだ範囲の色の上に重なる。
                 val code = c.inlineCodeWash.compositeOver(selected)
-                listOf(c.onSurface, c.readingAccent).forEach { assertAtLeast(4.5, contrast(it, code), "$name 選んだコードの字（$face・$it）") }
+                // 済みのタスクと取り消し線の中のコードは、薄い字のまま背景が付く。
+                listOf(c.onSurface, c.readingAccent, c.onSurfaceSubtle).forEach {
+                    assertAtLeast(4.5, contrast(it, code), "$name 選んだコードの字（$face・$it）")
+                    assertAtLeast(4.5, contrast(it, c.inlineCodeWash.compositeOver(surface)), "$name コードの字（$face・$it）")
+                }
                 assertTrue("$name 選んでもコードの地が変わらない（$face）", code != c.inlineCodeWash.compositeOver(surface))
             }
             assertAtLeast(4.5, contrast(c.readingAccent, c.readingSelection.compositeOver(c.readingBadge)), "$name 選んだ番号の札")
@@ -120,9 +124,6 @@ class AppColorContrastTest {
             val band = c.readingSelection.compositeOver(c.introBand)
             assertAtLeast(4.5, contrast(c.onIntroBand, band), "$name 選んだ紹介文の帯")
             assertAtLeast(4.5, contrast(c.onIntroBand, c.inlineCodeWash.compositeOver(c.introBand)), "$name 紹介文の帯の中のコード")
-            NotePaperTone.entries.forEach {
-                assertAtLeast(4.5, contrast(c.onSurfaceFaint, c.inlineCodeWash.compositeOver(c.notePaper.color(it))), "$name 済みのタスクの中のコード（$it）")
-            }
             val window = CodeWindowSelection.compositeOver(c.codeWindow)
             listOf(c.onCodeWindow, CodeKeyword, CodeString, CodeComment, CodeNumber)
                 .forEach { assertAtLeast(4.5, contrast(it, window), "$name 選んだコード（$it）") }

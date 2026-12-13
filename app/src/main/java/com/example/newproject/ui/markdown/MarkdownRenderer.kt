@@ -78,7 +78,6 @@ import com.example.newproject.ui.theme.IntroBand
 import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.ContentDivider
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.ChatDivider
@@ -283,7 +282,7 @@ private fun MarkdownBlockBody(
                         val text = rememberInline(block.text)
                         val role = part.role as FormRole.HeadingNumber
                         val accent = ReadingAccent
-                        val faint = OnSurfaceFaint
+                        val faint = OnSurfaceSubtle
                         MarkdownHeadingText(
                             block.level,
                             remember(text, role, accent, faint) { headingNumberText(text, role, accent, faint) },
@@ -329,7 +328,7 @@ private fun MarkdownBlockBody(
 private fun rememberInline(text: String): AnnotatedString {
     // 色はテーマ由来なので、非Composableな remember ブロックの外で読んでキーに含める。
     val colors = InlineMarkdownColors(
-        strikethrough = OnSurfaceFaint,
+        strikethrough = OnSurfaceSubtle,
         codeBackground = InlineCodeWash,
         link = ReadingAccent
     )
@@ -987,7 +986,8 @@ internal fun MarkdownListRows(
                 Spacer(modifier = Modifier.width(MarkdownBodyStyle.ListMarkerGap))
                 Text(
                     text = row.text,
-                    color = if (checked == true) OnSurfaceFaint else textColor,
+                    // 中のコードは字の背景を持ち、選ぶとその上に選択の色も重なる。これより薄い字はそこで読めなくなる。
+                    color = if (checked == true) OnSurfaceSubtle else textColor,
                     style = style,
                     textDecoration = if (checked == true) TextDecoration.LineThrough else TextDecoration.None,
                     modifier = Modifier.weight(1f)

@@ -99,9 +99,9 @@ import com.example.newproject.ui.quantizeReadingFraction
 import com.example.newproject.ui.shouldReportReadingProgress
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.InlineCodeWash
+import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.FormBoxes
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.ReadingSurfaceShape
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -151,7 +151,7 @@ internal fun NoteSpread(
         val parts = sectionModel.formParts
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val baseStyle = LocalTextStyle.current
-        val colors = InlineMarkdownColors(strikethrough = OnSurfaceFaint, codeBackground = InlineCodeWash, link = ReadingAccent)
+        val colors = InlineMarkdownColors(strikethrough = OnSurfaceSubtle, codeBackground = InlineCodeWash, link = ReadingAccent)
         // 情報カードの色。計測で作った文字を見開きがそのまま描くので、明暗を替えたら組み直す（鍵に入れる）。
         val infoColors = InfoRowColors(FormBoxes.info.title, FormBoxes.status.title, FormBoxes.status.surface)
         val currentOnLink by rememberUpdatedState(onLink)
