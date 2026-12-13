@@ -145,7 +145,7 @@ internal const val CRYSTAL_GEM_BASE_STEP = 2
 internal class AppColorScheme(
     // 面
     val panel: Color,
-    // 紙の地色。Fresh は panel と同値にする（既定オフのときと見た目を一致させるため）。
+    // 紙の地色。ライトの Fresh は panel と同値にする。ダークは全段階が panel より沈んだ夜の紺。
     val notePaper: NotePaperTones,
     // 冊子の紙の地色（分野）。**読む面には載せない**（→ bearing_channels 判断6）。
     val noteField: NoteFieldTones,

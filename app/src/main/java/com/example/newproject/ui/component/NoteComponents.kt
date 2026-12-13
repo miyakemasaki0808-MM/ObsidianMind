@@ -299,7 +299,7 @@ internal fun NoteContentPanel(
     /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
     formParts: List<FormPart> = emptyList()
 ) {
-    // 紙の地色は放置期間で決まる。演出が無効なら現行の `Panel` と同値が返る。
+    // 紙の地色は放置期間で決まる。演出が無効なら最も新しい段階の紙が返る。
     ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating)) {
         BoxWithConstraints {
             // 本文の列を最大幅で中央に置く。題も同じ余白で本文の頭にそろえる。
