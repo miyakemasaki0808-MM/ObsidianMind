@@ -25,11 +25,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -57,6 +59,7 @@ import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
 import com.example.newproject.ui.CRYSTAL_MONTH_HEADING_MIN_DP
 import com.example.newproject.ui.CRYSTAL_SHELF_CELL_MIN_DP
 import com.example.newproject.ui.CRYSTAL_NO_FIELD_LABEL
+import com.example.newproject.ui.CrystalFormationFrame
 import com.example.newproject.ui.CrystalFormationStage
 import com.example.newproject.ui.CrystalGalleryClock
 import com.example.newproject.ui.CrystalGemCacheKey
@@ -95,6 +98,7 @@ import com.example.newproject.ui.theme.CrystalNightHeading
 import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.CrystalSelectedCell
 import com.example.newproject.ui.theme.DarkCrystalGemShades
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -108,6 +112,9 @@ internal val CrystalShelfInnerPadding = 10.dp
 
 /** 一覧の宝石の色。地が常に暗いので、テーマに関わらずダークの組（→ crystal_gallery 判断3）。 */
 internal val CrystalNightGemShades: CrystalGemShades = DarkCrystalGemShades
+
+/** 棚の宝石の左右の境に引く線の色。できた瞬間の欠片も同じ線で描く。 */
+internal val CrystalShelfGemSeam: Color = CrystalNightGround.copy(alpha = 0.5f)
 
 /** 宝石に載せる星の種類。棚の宝石は2つ、開いた額の大きな宝石はテーブル角に1つだけ置く。 */
 internal enum class GemSparkleKind { None, Shelf, Detail }
@@ -281,6 +288,7 @@ private fun buildCrystalGemStaticCache(
  * 宝石1つ（16面の切り子＋内部透過・鏡面反射）。[fields] の1つ目で左8面、2つ目で右8面を塗り、1つなら両方、空なら灰色にする。
  * **混ぜない** — 6分野は色相を等間隔に置いたので、2色の中間が別の分野の色相になる（→ reflect_crystal.md 判断11）。
  * 静止形状のパスとブラシは [CrystalGemCacheMemo] と `drawWithCache` で保持し、時計 [readClock] は動く層（光の筋・星）だけで読む。
+ * できた瞬間の途中（[formingFrame]）では、止まった時計の筋と星を伏せ、最後に通る光の筋だけを描く。
  * 読み上げは持たない（押せる枠が持つ）。
  */
 @Composable
@@ -293,6 +301,7 @@ internal fun CrystalGem(
     sparkleKind: GemSparkleKind = GemSparkleKind.None,
     phaseKey: String = "",
     readClock: (() -> CrystalGalleryClock)? = null,
+    formingFrame: (() -> CrystalFormationFrame?)? = null,
     onStaticPathsBuilt: (() -> Unit)? = null,
     onDynamicDrawn: ((sparkle: Float, streakProgress: Float) -> Unit)? = null
 ) {
@@ -315,6 +324,7 @@ internal fun CrystalGem(
                     val clock = readClock?.invoke()
                     drawCrystalGemDynamicOverlay(
                         clock = clock,
+                        forming = formingFrame?.invoke(),
                         cache = cache,
                         scratchPath = scratchPath,
                         sparkleKind = sparkleKind,
@@ -352,8 +362,43 @@ private fun DrawScope.drawCrystalGemStaticBody(cache: CrystalGemStaticCache) {
     }
 }
 
+/** 収まった宝石の外縁と、2分野の境の線。 */
+private fun DrawScope.drawCrystalGemEdges(cache: CrystalGemStaticCache) {
+    cache.outerLines.forEach { line ->
+        drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
+    }
+}
+
+/** 動く光を載せない宝石1つを、左右に割って描くための入れ物。できた瞬間の欠片が、収まった宝石と同じ形と光沢を引く。 */
+internal class CrystalGemHalves(size: Size, fields: List<NoteField>, shades: CrystalGemShades, seam: Color) {
+    private val cache = buildCrystalGemStaticCache(size, fields, shades, seam)
+    private val around = Rect(Offset.Zero, size).inflate(2f * cache.unit)
+
+    /** 左右を分ける x。整数の画素に置く — 画素の途中だと、並べたときに境の列だけ二重に塗られる。 */
+    private val split = floor(size.width / 2 + 0.5f)
+    private val left = Path().apply { addRect(Rect(around.left, around.top, split, around.bottom)) }
+    private val right = Path().apply { addRect(Rect(split, around.top, around.right, around.bottom)) }
+    private val fade = Paint()
+
+    /**
+     * [side] の半分を [scope] へ描く。左右を同じ場所に描くと、収まった宝石と同じ画素になる。
+     * 透かすときは半分をまとめて透かす（面と光沢を1つずつ透かすと、重なった所だけ濃くなる）。
+     * 傾けても切り口が滑らかになるよう、四角ではなくパスで切る。
+     */
+    fun draw(scope: DrawScope, side: GemSide, alpha: Float) = with(scope) {
+        val canvas = drawContext.canvas
+        if (alpha < 1f) canvas.saveLayer(around, fade.apply { this.alpha = alpha })
+        clipPath(if (side == GemSide.Left) left else right) {
+            drawCrystalGemStaticBody(cache)
+            drawCrystalGemEdges(cache)
+        }
+        if (alpha < 1f) canvas.restore()
+    }
+}
+
 private fun DrawScope.drawCrystalGemDynamicOverlay(
     clock: CrystalGalleryClock?,
+    forming: CrystalFormationFrame?,
     cache: CrystalGemStaticCache,
     scratchPath: Path,
     sparkleKind: GemSparkleKind,
@@ -362,20 +407,20 @@ private fun DrawScope.drawCrystalGemDynamicOverlay(
     onDynamicDrawn: ((sparkle: Float, streakProgress: Float) -> Unit)? = null
 ) {
     val unit = cache.unit
+    val ownLight = forming?.ownLightAlpha ?: 1f
     var drawnStreakProgress = -1f
     if (clock != null && clock.animatorsEnabled) {
         crystalGemStreak(clock, streakOffset)?.let { streak ->
             drawnStreakProgress = streak.progress
             clipPath(cache.outlinePath) {
-                drawGemLightStreak(streak, scratchPath)
+                drawGemLightStreak(streak.copy(intensity = streak.intensity * ownLight), scratchPath)
             }
         }
     }
+    forming?.sweep?.let { sweep -> clipPath(cache.outlinePath) { drawGemLightStreak(sweep, scratchPath) } }
 
     // 外縁と2分野の境界線は光の筋の上・星の下に重ね、ピーク時にも暗い境界線が白く潰れないようにする。
-    cache.outerLines.forEach { line ->
-        drawLine(line.color, line.start, line.end, strokeWidth = line.strokeWidth)
-    }
+    drawCrystalGemEdges(cache)
 
     var drawnSparkle = 0f
     when (sparkleKind) {
@@ -387,7 +432,7 @@ private fun DrawScope.drawCrystalGemDynamicOverlay(
             }
         } else {
             CrystalGemSparkles.forEachIndexed { idx, (x, y) ->
-                val k = crystalShelfSparkleIntensity(clock, sparkleOffset, idx)
+                val k = crystalShelfSparkleIntensity(clock, sparkleOffset, idx) * ownLight
                 if (k > drawnSparkle) drawnSparkle = k
                 if (k > 0.01f) {
                     drawSparkle(Offset(x * unit, y * unit), (2.2f + 4.8f * k) * unit, Color.White.copy(alpha = 0.85f * k), scratchPath)
@@ -594,20 +639,22 @@ internal fun CrystalShelfRow(
                     CrystalGem(
                         fields = fields,
                         shades = CrystalNightGemShades,
-                        seam = CrystalNightGround.copy(alpha = 0.5f),
+                        seam = CrystalShelfGemSeam,
                         width = CrystalShelfGemWidth,
                         sparkleKind = GemSparkleKind.Shelf,
                         phaseKey = crystal.fileName,
                         readClock = readClock,
+                        formingFrame = if (forming) ({ formation.frameOf(crystal.fileName) }) else null,
                         modifier = Modifier
                             .then(if (forming) Modifier.crystalFormationGem { formation.frameOf(crystal.fileName) } else Modifier)
                             .drawBehind {
-                                drawGemGlow(fields, CrystalNightGemShades, center, size.width * 0.7f, size.height * 0.7f, alpha = 0.32f)
+                                val shown = if (forming) formation.frameOf(crystal.fileName)?.lightAlpha ?: 1f else 1f
+                                drawGemGlow(fields, CrystalNightGemShades, center, size.width * 0.7f, size.height * 0.7f, alpha = 0.32f * shown)
                             }
                     )
                     // 台座。宝石1つずつには輪郭線を付けず、色の淡い光を敷く（→ crystal_gallery 判断5）。
                     Canvas(modifier = Modifier.size(width = 38.dp, height = 9.dp).clearAndSetSemantics {}) {
-                        val shown = if (forming) formation.frameOf(crystal.fileName)?.pedestalAlpha ?: 1f else 1f
+                        val shown = if (forming) formation.frameOf(crystal.fileName)?.lightAlpha ?: 1f else 1f
                         drawGemGlow(fields, CrystalNightGemShades, Offset(size.width / 2, 0.5f * size.height), size.width / 2, size.height / 2, alpha = 0.45f * shown)
                     }
                     Text(

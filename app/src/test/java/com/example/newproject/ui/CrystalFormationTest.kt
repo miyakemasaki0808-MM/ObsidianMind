@@ -204,48 +204,60 @@ class CrystalFormationTest {
     @Test
     fun `始まりは何も描かず、終わりは静止した宝石と同じ`() {
         val start = crystalFormationFrame(0f)
-        listOf(start.leftShard.alpha, start.rightShard.alpha, start.ringAlpha, start.gemAlpha, start.pedestalAlpha, start.starAlpha)
+        assertFalse(start.joined)
+        listOf(start.leftShard.alpha, start.rightShard.alpha, start.ringAlpha, start.lightAlpha, start.seamAlpha, start.starAlpha)
             .forEach { assertEquals(0f, it, 0f) }
 
         val end = crystalFormationFrame(1f)
-        assertEquals(1f, end.gemAlpha, 0f)
-        assertEquals(1f, end.gemScale, 0.0001f)
-        assertEquals(1f, end.pedestalAlpha, 0.0001f)
-        listOf(end.leftShard.alpha, end.rightShard.alpha, end.ringAlpha, end.starAlpha).forEach { assertEquals(0f, it, 0.0001f) }
+        assertTrue(end.joined)
+        listOf(end.gemScale, end.lightAlpha, end.ownLightAlpha).forEach { assertEquals(1f, it, 0.0001f) }
+        listOf(end.ringAlpha, end.seamAlpha, end.starAlpha).forEach { assertEquals(0f, it, 0.0001f) }
+        assertNull(end.sweep)
     }
 
     @Test
-    fun `欠片は左右から寄って52パーセントで重なり、その後に消える`() {
+    fun `欠片は左右から回りながら寄る`() {
         val early = crystalFormationFrame(0.05f)
         assertTrue(early.leftShard.offsetX < -10f && early.rightShard.offsetX > 10f)
         assertTrue(early.leftShard.degrees < 0f && early.rightShard.degrees > 0f)
+    }
 
-        val joined = crystalFormationFrame(0.52f)
-        listOf(joined.leftShard, joined.rightShard).forEach { shard ->
+    /** 宝石が途切れるか跳ぶと、できたばかりの結晶が一度消えて別の宝石が出直したように見える。 */
+    @Test
+    fun `欠片が重なった形のまま宝石へ入れ替わり、途切れも跳びもしない`() {
+        val before = crystalFormationFrame(CRYSTAL_FORMATION_JOIN - 0.0005f)
+        assertFalse(before.joined)
+        listOf(before.leftShard, before.rightShard).forEach { shard ->
             assertEquals(1f, shard.alpha, 0f)
-            listOf(shard.offsetX, shard.offsetY, shard.degrees).forEach { assertEquals(0f, it, 0.001f) }
+            listOf(shard.offsetX, shard.offsetY, shard.degrees).forEach { assertEquals(0f, it, 0.05f) }
         }
-        steps().filter { it >= 0.62f }.forEach { assertEquals("$it", 0f, crystalFormationFrame(it).leftShard.alpha, 0.0001f) }
+
+        val after = crystalFormationFrame(CRYSTAL_FORMATION_JOIN)
+        assertTrue(after.joined)
+        assertEquals(1f, after.gemScale, 0.0001f)
+        steps().filter { it >= CRYSTAL_FORMATION_JOIN }.forEach { assertTrue("$it", crystalFormationFrame(it).joined) }
     }
 
     @Test
-    fun `輪と宝石と台座は50パーセントから、星は66パーセントから現れる`() {
-        steps().filter { it <= 0.50f }.forEach {
-            val frame = crystalFormationFrame(it)
-            assertEquals("$it", 0f, frame.ringAlpha + frame.gemAlpha + frame.pedestalAlpha, 0.0001f)
-        }
-        steps().filter { it <= 0.66f }.forEach { assertEquals("$it", 0f, crystalFormationFrame(it).starAlpha, 0.0001f) }
-        assertTrue(crystalFormationFrame(0.55f).let { it.ringAlpha > 0f && it.gemAlpha > 0f && it.pedestalAlpha > 0f })
-        assertTrue(crystalFormationFrame(0.80f).starAlpha > 0.99f)
+    fun `宝石は合わさった後に少し膨らんで、74パーセントで収まる`() {
+        val scales = steps().filter { it >= CRYSTAL_FORMATION_JOIN }.map { it to crystalFormationFrame(it).gemScale }
+        assertEquals(1.12f, scales.maxOf { it.second }, 0.0001f)
+        assertTrue("元の大きさより縮んだ", scales.all { it.second >= 0.9999f })
+        scales.filter { it.first >= 0.74f }.forEach { assertEquals("${it.first}", 1f, it.second, 0.0001f) }
     }
 
     @Test
-    fun `宝石は小さく現れ、少し行き過ぎてから72パーセントで収まる`() {
-        assertEquals(0.55f, crystalFormationFrame(0.50f).gemScale, 0.0001f)
-        val peak = steps().maxOf { crystalFormationFrame(it).gemScale }
-        assertTrue("弾んでいない: $peak", peak > 1.01f)
-        assertTrue("弾みが大きすぎる: $peak", peak < 1.1f)
-        steps().filter { it >= 0.72f }.forEach { assertEquals("$it", 1f, crystalFormationFrame(it).gemScale, 0.0001f) }
+    fun `継ぎ目の光、星、光の筋の順に光る`() {
+        fun peak(value: (CrystalFormationFrame) -> Float) = steps().maxBy { value(crystalFormationFrame(it)) }
+        val seam = peak { it.seamAlpha }
+        val star = peak { it.starAlpha }
+        val sweeping = steps().filter { crystalFormationFrame(it).sweep != null }
+
+        assertEquals(0.57f, seam, 0.006f)
+        assertEquals(0.80f, star, 0.006f)
+        assertTrue(seam < sweeping.first() && star < sweeping.average() && sweeping.last() < 1f)
+        val progress = sweeping.map { crystalFormationFrame(it).sweep!!.progress }
+        assertTrue("光の筋が戻った", progress.zipWithNext().all { (a, b) -> b > a })
     }
 
     @Test

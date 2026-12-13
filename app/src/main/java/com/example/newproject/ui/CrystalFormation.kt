@@ -39,28 +39,39 @@ internal const val CRYSTAL_MONTH_HEADING_MIN_DP = 30f
 internal const val CRYSTAL_SHELF_CELL_MIN_DP = 76f
 internal const val CRYSTAL_CASE_BOTTOM_PADDING_DP = 10f
 
+/** 2つの欠片が重なり、そのまま1つの宝石になる時点。**欠片を描くのはこの前だけ、宝石を描くのはこの後だけ。** */
+internal const val CRYSTAL_FORMATION_JOIN = 0.52f
+
+/** 最後に宝石を通る光の筋の強さ。常時の筋の頂点（1）より強くし、一度きりの仕上げだと分かるようにする。 */
+private const val FORMATION_SWEEP_INTENSITY = 1.3f
+
 /** 欠片1つの形。[offsetX]・[offsetY] は収まる位置からのずれ、[degrees] は欠片の中心まわりの傾き。 */
 internal data class CrystalShardFrame(val alpha: Float, val offsetX: Float, val offsetY: Float, val degrees: Float)
 
-/** できた瞬間の、ある時点の形。 */
+/**
+ * できた瞬間の、ある時点の形。
+ * [joined] が偽の間は2つの欠片、真になったら宝石を描く。[lightAlpha] は台座と宝石の後ろの光、[seamAlpha] は継ぎ目の白い光、
+ * [sweep] は最後に通る光の筋、[ownLightAlpha] はその宝石が常時持つ光の筋と星の濃さ。
+ */
 internal data class CrystalFormationFrame(
     val leftShard: CrystalShardFrame,
     val rightShard: CrystalShardFrame,
+    val joined: Boolean,
+    val gemScale: Float,
+    val lightAlpha: Float,
+    val seamAlpha: Float,
+    val sweep: CrystalGemStreak?,
+    val ownLightAlpha: Float,
     val ringAlpha: Float,
     val ringScale: Float,
-    val gemAlpha: Float,
-    val gemScale: Float,
-    val pedestalAlpha: Float,
     val starAlpha: Float,
     val starScale: Float,
     val starDegrees: Float
 )
 
 private val ShardEasing: Easing = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f)
-
-/** 1 を少し超えてから戻る。宝石が弾んで収まるのはこの超過分。 */
-private val GemEasing: Easing = CubicBezierEasing(0.3f, 1.5f, 0.5f, 1f)
 private val FadeEasing: Easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+private val SettleEasing: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 /** [from]〜[to] の間の進み（0f..1f）に [easing] をかける。範囲の外は端で止まる。 */
 private fun section(progress: Float, from: Float, to: Float, easing: Easing): Float =
@@ -71,21 +82,24 @@ private fun between(start: Float, end: Float, fraction: Float): Float = start + 
 /**
  * 進み [progress]（0f..1f）の形。**0 では何も描かれず、1 では静止した宝石と同じになる** —
  * 動く前の宝石は 0 の形で隠しておくので、端がずれると始まりと終わりで宝石が跳ぶ。
+ *
+ * **[CRYSTAL_FORMATION_JOIN] では、欠片のずれが 0、宝石の大きさが 1 でそろう。** 欠片は宝石の左右の半分そのものなので、
+ * ここがそろっていれば入れ替わりは見えない。消してから出し直すと、宝石が一度途切れて見える。
  */
 internal fun crystalFormationFrame(progress: Float): CrystalFormationFrame {
     val p = progress.coerceIn(0f, 1f)
 
-    val gather = section(p, 0f, 0.52f, ShardEasing)
-    val shardAlpha = when {
-        p <= 0.25f -> section(p, 0f, 0.25f, ShardEasing)
-        p <= 0.52f -> 1f
-        else -> 1f - section(p, 0.52f, 0.62f, ShardEasing)
-    }
+    val gather = section(p, 0f, CRYSTAL_FORMATION_JOIN, ShardEasing)
+    val shardAlpha = section(p, 0f, 0.25f, ShardEasing)
+
+    val swell = section(p, CRYSTAL_FORMATION_JOIN, 0.60f, FadeEasing)
+    val settle = section(p, 0.60f, 0.74f, SettleEasing)
+
+    val seamIn = section(p, CRYSTAL_FORMATION_JOIN, 0.57f, FadeEasing)
+    val seamOut = section(p, 0.57f, 0.72f, FadeEasing)
 
     val ringIn = section(p, 0.50f, 0.58f, FadeEasing)
     val ringOut = section(p, 0.58f, 1f, FadeEasing)
-
-    val gem = section(p, 0.50f, 0.72f, GemEasing)
 
     val starIn = section(p, 0.66f, 0.80f, FadeEasing)
     val starOut = section(p, 0.80f, 1f, FadeEasing)
@@ -104,11 +118,14 @@ internal fun crystalFormationFrame(progress: Float): CrystalFormationFrame {
             offsetY = between(10f, 0f, gather),
             degrees = between(28f, 0f, gather)
         ),
+        joined = p >= CRYSTAL_FORMATION_JOIN,
+        gemScale = if (p <= 0.60f) between(1f, 1.12f, swell) else between(1.12f, 1f, settle),
+        lightAlpha = section(p, CRYSTAL_FORMATION_JOIN, 0.72f, FadeEasing),
+        seamAlpha = if (p <= 0.57f) seamIn else 1f - seamOut,
+        sweep = if (p > 0.72f && p < 0.98f) CrystalGemStreak((p - 0.72f) / 0.26f, FORMATION_SWEEP_INTENSITY) else null,
+        ownLightAlpha = section(p, 0.95f, 1f, FadeEasing),
         ringAlpha = if (p <= 0.58f) 0.85f * ringIn else 0.85f * (1f - ringOut),
         ringScale = if (p <= 0.58f) between(0.3f, 0.7f, ringIn) else between(0.7f, CRYSTAL_FORMATION_RING_MAX_SCALE, ringOut),
-        gemAlpha = gem.coerceIn(0f, 1f),
-        gemScale = between(0.55f, 1f, gem),
-        pedestalAlpha = section(p, 0.50f, 0.72f, FadeEasing),
         starAlpha = if (starRising) starIn else 1f - starOut,
         starScale = if (starRising) between(0.2f, 1.15f, starIn) else between(1.15f, 0.4f, starOut),
         starDegrees = if (starRising) between(0f, 45f, starIn) else between(45f, 90f, starOut)
