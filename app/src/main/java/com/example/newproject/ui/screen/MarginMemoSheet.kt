@@ -1,5 +1,8 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -148,6 +151,7 @@ import com.example.newproject.ui.icon.AppIcons
  * **置いても閉じない。** 続けて書けることがこの機能の要点。
  *
  * 戻る操作は内側から順に閉じる。キーボード（IME が先に閉じる）、画面いっぱいなら半分へ、半分なら閉じる。
+ * **下へ払うときも同じ順にする。** 書いている間はシートを払わせず、つまみを下へ引いたらキーボードだけを閉じる（→ [SheetHandle]）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -242,11 +246,12 @@ internal fun MarginMemoSheetHost(
         BottomSheetScaffold(
             scaffoldState = scaffoldState,
             sheetPeekHeight = restHeight,
-            sheetSwipeEnabled = heightSettled,
+            // 書いている間は止まる位置が中身（引用・行数）でも変わる。指を置いたまま変わると、離しただけで閉じる（上と同じ `updateAnchors`）。
+            sheetSwipeEnabled = heightSettled && !frame.writing,
             sheetContainerColor = if (sheetShown) Panel else Color.Transparent,
             sheetShadowElevation = if (sheetShown) BottomSheetDefaults.Elevation else 0.dp,
             sheetDragHandle = if (sheetShown) {
-                { BottomSheetDefaults.DragHandle() }
+                { SheetHandle(writing = frame.writing) }
             } else {
                 null
             },
@@ -287,30 +292,88 @@ internal class SheetFrame(private val offset: () -> Float?) {
     /** シートを置く領域の高さ（px）。 */
     var containerHeight by mutableIntStateOf(0)
 
-    /** 広げていないときのシートの上端（px）。しまう途中も、中身はこの高さを下回らせない。 */
+    /** 広げていないときのシートの上端（px）。 */
     var restOffset by mutableIntStateOf(0)
 
     /** 書いている間に見せたい高さ（px）。つまみから入力欄・置くボタンまで。書いていなければ0。 */
     var typingHeight by mutableIntStateOf(0)
 
-    /** 見えている範囲の上に隠れずに残る、シートの上端の位置（px）。 */
-    fun shownOffset(): Int = minOf(offset()?.roundToInt() ?: restOffset, restOffset).coerceAtLeast(0)
+    val writing: Boolean get() = typingHeight > 0
+
+    /** 今のシートの上端（px）。 */
+    fun top(): Int = (offset()?.roundToInt() ?: restOffset).coerceAtLeast(0)
+
+    /** 広げていない位置から、下へどれだけ隠れかけているか（px）。 */
+    fun sunk(): Int = (top() - restOffset).coerceAtLeast(0)
+
+    /** 中身を見せる窓の高さ（px）。測るたびに書く。 */
+    var windowHeight = 0
 }
+
+/**
+ * シートのつまみ。**書いている間に下へ引いたら、キーボードだけを閉じる。** シートごと隠すと、書きかけを見失ううえに、
+ * 上の操作を隠したまま本文へ高さが戻り、見ていない末尾が読了と記録される。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetHandle(writing: Boolean) {
+    val focusManager = LocalFocusManager.current
+    val closeKeyboard = Modifier.pointerInput(focusManager) {
+        var pulled = 0f
+        detectVerticalDragGestures(onDragStart = { pulled = 0f }) { change, dragAmount ->
+            change.consume()
+            pulled += dragAmount
+            if (pulled > HANDLE_PULL.toPx()) focusManager.clearFocus()
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxWidth().then(if (writing) closeKeyboard else Modifier),
+        contentAlignment = Alignment.Center
+    ) { BottomSheetDefaults.DragHandle() }
+}
+
+/** 書いている間につまみをこれだけ下へ引いたら、キーボードを閉じる。 */
+private val HANDLE_PULL = 24.dp
 
 /**
  * シートの中身の高さは変えずに、スクロールする範囲だけを見えている高さに合わせる。[scrollState] は直後に付ける縦のスクロールのもの。
  * **高さを見えている分にすると、シートの止まりどころ（画面いっぱい）が消える。**
+ *
+ * 押せるシステムバー [bars] の後ろには中身を出さない。下へ引いている途中も、見えている範囲で切る。
+ * **スクロールの範囲は、引いている途中には縮めない** — 縮めると、打っている欄を見せようとして中身が動く。
  */
-private fun Modifier.sheetViewport(frame: SheetFrame, scrollState: ScrollState, typing: Boolean) =
-    layout { measurable, constraints ->
-        val shown = (constraints.maxHeight - frame.shownOffset()).coerceAtLeast(0)
-        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = shown))
-        val whole = placeable.height + scrollState.maxValue
-        // 領域の高さと中身の上限の差が、中身の上にあるつまみの高さ。
-        val handle = (frame.containerHeight - constraints.maxHeight).coerceAtLeast(0)
-        frame.typingHeight = if (typing) handle + whole - SHEET_BOTTOM_PADDING.roundToPx() else 0
-        layout(placeable.width, whole.coerceAtMost(constraints.maxHeight)) { placeable.place(0, 0) }
-    }
+@Composable
+private fun Modifier.sheetViewport(frame: SheetFrame, scrollState: ScrollState, typing: Boolean, bars: WindowInsets): Modifier =
+    this
+        .layout { measurable, constraints ->
+            val shown = (constraints.maxHeight - frame.top()).coerceAtLeast(0)
+            val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = shown))
+            // 直後のスクロールが測った中身の全高と、その下で避けたシステムバーの分。
+            val whole = scrollState.viewportSize + scrollState.maxValue + (placeable.height - frame.windowHeight)
+            // 領域の高さと中身の上限の差が、中身の上にあるつまみの高さ。
+            val handle = (frame.containerHeight - constraints.maxHeight).coerceAtLeast(0)
+            frame.typingHeight = if (typing) handle + whole - SHEET_BOTTOM_PADDING.roundToPx() else 0
+            layout(placeable.width, whole.coerceAtMost(constraints.maxHeight)) { placeable.place(0, 0) }
+        }
+        .windowInsetsPadding(bars)
+        .clipToBounds()
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(maxHeight = constraints.maxHeight + frame.sunk()))
+            val height = placeable.height.coerceAtMost(constraints.maxHeight)
+            frame.windowHeight = height
+            layout(placeable.width, height) { placeable.place(0, 0) }
+        }
+
+/**
+ * 書いている間に、シートの中身を送る位置（px）。引用が届く・行が増えるなどで並びが変わるたびに求め直す。
+ * 入力欄から「置く」までが入る高さなら両方を、入らなければ入力欄の下の端（打っている行）を見せる。いまの位置で見えていれば動かさない。
+ */
+internal fun typingScroll(current: Int, field: IntRange, actionsBottom: Int, viewport: Int): Int {
+    val bottom = if (actionsBottom - field.first <= viewport) actionsBottom else field.last
+    // 入力欄だけでも入らない高さでは、下の端を優先する。
+    val lowest = bottom - viewport
+    return current.coerceAtMost(field.first).coerceAtLeast(lowest).coerceAtLeast(0)
+}
 
 /**
  * 広げていないシートの高さ。ふだんは領域の半分。書いている間は、入力欄と置くボタンが入る [typing] まで上げる。
@@ -321,8 +384,8 @@ internal fun sheetRestHeight(container: Dp, typing: Dp): Dp {
     return maxOf(container / 2, minOf(typing, room))
 }
 
-/** 書いている間に本文へ残す高さ。およそ3行。 */
-internal val SHEET_BODY_MIN = 96.dp
+/** 書いている間に本文へ残す高さ。およそ3行が読める（紙の上下の余白と、下端で字が溶ける分を含む）。 */
+internal val SHEET_BODY_MIN = 140.dp
 
 /** 低い窓でも、書いている間のシートに渡す高さ。 */
 internal val SHEET_INPUT_MIN = 220.dp
@@ -547,16 +610,35 @@ internal fun MarginMemoSheetContent(
         }
     }
 
+    // 書いている間は、引用や行数が変わっても入力欄と「置く」を見せておく。**並びが変わったときだけ動かす** —
+    // 引用を読み返すために利用者が送った位置は、打つまで戻さない。
+    var inputTop by remember { mutableIntStateOf(0) }
+    var inputBottom by remember { mutableIntStateOf(0) }
+    var actionsBottom by remember { mutableIntStateOf(0) }
+    LaunchedEffect(compact && sheetFrame != null, scrollState) {
+        if (!compact || sheetFrame == null) return@LaunchedEffect
+        snapshotFlow { listOf(inputTop, inputBottom, actionsBottom, scrollState.viewportSize) }.collect { (top, bottom, actions, viewport) ->
+            val target = typingScroll(scrollState.value, top..bottom, actions, viewport)
+            // 利用者が送っている最中でも取り消されない口で動かす（`scrollTo` は取り消されると、この見張りごと止まる）。
+            scrollState.dispatchRawDelta((target - scrollState.value).toFloat())
+        }
+    }
+
     val ready = state as? MarginMemoState.Ready
     val action = draft.sendAction()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (sheetFrame != null) Modifier.sheetViewport(sheetFrame, scrollState, typing = compact) else Modifier)
-            // **押せるシステムバー（3ボタン）の後ろには中身を流さない。** 半分の高さで止まっているときも、入力欄と置くボタンが重ならない。
+            // **押せるシステムバー（3ボタン）の後ろには中身を流さない。** 入力欄と置くボタンが重ならない。
             // ジェスチャーの細い線の後ろには流し、末尾だけが避ける。
-            .then(if (asSheet) Modifier.windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)) else Modifier)
+            .then(
+                if (sheetFrame != null) {
+                    Modifier.sheetViewport(sheetFrame, scrollState, typing = compact, bars = WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
+                } else {
+                    Modifier
+                }
+            )
             .verticalScroll(scrollState)
             // シートは窓の下端から出るので、末尾の操作が下のシステムバーに重ならないようにする。
             .then(if (asSheet) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)
@@ -619,6 +701,10 @@ internal fun MarginMemoSheetContent(
                 placeholder = memoInputPlaceholder(draft),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned {
+                        inputTop = it.positionInParent().y.roundToInt()
+                        inputBottom = inputTop + it.size.height
+                    }
                     .focusRequester(focusRequester)
                     .onFocusChanged { focus ->
                         if (focus.isFocused) onFocusIntentChange(true) else if (inputFocused) blurPending = true
@@ -639,7 +725,10 @@ internal fun MarginMemoSheetContent(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { actionsBottom = it.positionInParent().y.roundToInt() + it.size.height }
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {

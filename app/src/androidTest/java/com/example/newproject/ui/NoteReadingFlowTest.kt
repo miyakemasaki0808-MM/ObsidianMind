@@ -1,5 +1,8 @@
 package com.example.newproject.ui
 
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.test.TouchInjectionScope
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
@@ -997,18 +1000,7 @@ class NoteReadingFlowTest {
     fun 再会カードの前回のメモを見るで_閉じたシートからメモの並びが見える() {
         val state = loadedNote(SHORT_TWO_SECTIONS)
             .withMemos(MarginMemo("節Bのメモ", 1L, "節B"))
-            .copy(
-                readingTraceCard = ReadingTraceCard(
-                    visitCount = 2,
-                    lastVisitAtMillis = 0L,
-                    lastSectionTitle = "節A",
-                    lastProgressPercent = 50,
-                    aiSummary = null,
-                    aiSummaryKind = null,
-                    hasMemos = true,
-                    resumeBlockIndex = null
-                )
-            )
+            .copy(readingTraceCard = MEMO_CARD)
         setReaderWithSheet(state, SHORT_TWO_SECTIONS)
 
         composeRule.onNodeWithText("前回のメモを見る").performClick()
@@ -2960,11 +2952,13 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { state = state.copy(isMarginMemoSheetVisible = true) }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(200)
+        // 始点はシートの中（「閉じる」の左）に置く。上へは、広げ切った後に中身まで送ってしまわない距離にとどめる。
         val close = composeRule.onNodeWithText("閉じる")
-        close.performTouchInput { swipe(Offset(center.x - 400f, center.y), Offset(center.x - 400f, center.y - 900f), durationMillis = 200) }
+        val start: TouchInjectionScope.() -> Offset = { Offset(center.x - 120.dp.toPx(), center.y) }
+        close.performTouchInput { swipe(start(), start() - Offset(0f, 340.dp.toPx()), durationMillis = 200) }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue("シートが画面いっぱいに広がっていない", listState.layoutInfo.viewportSize.height < fullHeight / 4) }
-        close.performTouchInput { swipe(Offset(center.x - 400f, center.y), Offset(center.x - 400f, center.y + 1500f), durationMillis = 200) }
+        close.performTouchInput { swipe(start(), start() + Offset(0f, 620.dp.toPx()), durationMillis = 200) }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertFalse("シートが閉じていない", state.isMarginMemoSheetVisible) }
         assertEquals("読む位置が戻らない", before, shown())
@@ -3041,6 +3035,138 @@ class NoteReadingFlowTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         assertEquals("シートを閉じても読む位置が戻らない", before, shown())
+    }
+
+    /**
+     * **末尾をまだ見ていない位置で書き、キーボードを出したままシートを閉じても、読んでいない末尾まで読了にならず、読む位置も戻る。**
+     * 書いている間は上の操作と再会カードを隠しているので、閉じる途中でその高さが本文に回ると、最後の段落が一瞬見えて読了として残る。
+     */
+    @Test
+    fun 書いたままシートを閉じても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = false)
+
+    /** 再会カードがあると、隠して空く高さがさらに大きい。 */
+    @Test
+    fun 再会カードのあるノートで書いたままシートを閉じても_見ていない末尾は読了にならない() = assertClosingKeepsProgress(card = true)
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+    private fun assertClosingKeepsProgress(card: Boolean) {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        val note = loadedNote(SPREAD_BODY).withMemos()
+        var state by mutableStateOf(if (card) note.copy(readingTraceCard = MEMO_CARD) else note)
+        var deepest = 0f
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+                AppTheme(darkTheme = false) {
+                    // 端まで送ったときの伸びは、指を置いている間ずっと描き直すので、時計を止めたテストの待ちが終わらない。
+                    CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 800.dp)) {
+                        val nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false,
+                            memoSheetShown = state.isMarginMemoSheetVisible
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) {
+                                    ReaderTab(
+                                        state, model, listState,
+                                        onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) },
+                                        onDismissMarginMemo = { state = state.copy(isMarginMemoSheetVisible = false) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+        }
+        var keyboardDp = 0
+        fun keyboard(heightDp: Int) = composeRule.runOnUiThread {
+            keyboardDp = heightDp
+            val density = view.resources.displayMetrics.density
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (24 * density).roundToInt()))
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (heightDp * density).roundToInt()))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+        keyboard(0)
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.waitForIdle()
+        fun shown() = composeRule.runOnUiThread {
+            Triple(listState.layoutInfo.viewportSize.height, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
+        // 最後の段落が、ちょうど見えなくなるところまで戻す。
+        while (composeRule.runOnIdle { listState.layoutInfo.visibleItemsInfo.last().index >= model.blocks.lastIndex }) {
+            composeRule.runOnIdle { listState.dispatchRawDelta(-8f) }
+            composeRule.waitForIdle()
+        }
+        val before = shown()
+
+        listOf<Pair<String, () -> Unit>>(
+            // 題名の行を引いても動かない。つまみを引くと、先にキーボードだけが閉じる。もう一度引くとシートが閉じる。
+            "払って" to {
+                listOf(0.dp, (-36).dp, (-36).dp).forEachIndexed { pull, fromTitle ->
+                    val bounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
+                    val root = composeRule.onRoot()
+                    // つまみは「閉じる」の行のすぐ上にある。
+                    root.performTouchInput { down(Offset(width / 2f, bounds.top + fromTitle.toPx())) }
+                    repeat(15) {
+                        root.performTouchInput { moveBy(Offset(0f, 16.dp.toPx())) }
+                        composeRule.mainClock.advanceTimeByFrame()
+                    }
+                    root.performTouchInput { up() }
+                    repeat(60) { frame ->
+                        if (pull > 0) keyboard(maxOf(keyboardDp - 20, 0))
+                        composeRule.mainClock.advanceTimeByFrame()
+                        assertTrue("${pull}回目に引いた後の${frame}枚目で一覧が広がった", shown().first <= before.first)
+                    }
+                }
+            },
+            "閉じるボタンで" to {
+                composeRule.onNodeWithText("閉じる").performClick()
+                // シートが隠れ切るまで、キーボードは出たままにする。
+                repeat(60) { composeRule.mainClock.advanceTimeByFrame() }
+                while (keyboardDp > 0) {
+                    keyboard(maxOf(keyboardDp - 20, 0))
+                    composeRule.mainClock.advanceTimeByFrame()
+                }
+            }
+        ).forEach { (how, close) ->
+            composeRule.runOnIdle {
+                deepest = 0f
+                state = state.copy(isMarginMemoSheetVisible = true)
+            }
+            composeRule.waitForIdle()
+            composeRule.onNode(hasSetTextAction()).performClick()
+            composeRule.mainClock.autoAdvance = false
+            while (keyboardDp < 280) {
+                keyboard(keyboardDp + 20)
+                composeRule.mainClock.advanceTimeByFrame()
+            }
+            repeat(60) { composeRule.mainClock.advanceTimeByFrame() }
+            composeRule.onNodeWithText("Rediscover").assertDoesNotExist()
+
+            close()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            composeRule.runOnIdle { assertFalse("${how}シートが閉じていない", state.isMarginMemoSheetVisible) }
+            assertTrue("${how}閉じる途中で、見ていない末尾まで読了になった（$deepest）", deepest <= model.blocks.lastIndex)
+            assertEquals("${how}閉じても読む位置が戻らない", before, shown())
+        }
+        // 実際に末尾まで送れば、読了になる。
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals("末尾まで送ったのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
     }
 
     /**
@@ -4422,6 +4548,18 @@ class NoteReadingFlowTest {
 
         /** 見開きで読む、短い段落だけの本文。最初の見開きには40段落ほどが入る。 */
         const val SPREAD_PARAGRAPHS = 120
+
+        /** 前回のメモがある再会カード。 */
+        val MEMO_CARD = ReadingTraceCard(
+            visitCount = 2,
+            lastVisitAtMillis = 0L,
+            lastSectionTitle = "節A",
+            lastProgressPercent = 50,
+            aiSummary = null,
+            aiSummaryKind = null,
+            hasMemos = true,
+            resumeBlockIndex = null
+        )
         val SPREAD_BODY = (0 until SPREAD_PARAGRAPHS).joinToString("\n\n") { "${markerAt(it)} の本文です。" }
 
         /** 見出しと1行の段落を交互に並べた本文の節の数。最初の見開きは見出しで埋まる。 */

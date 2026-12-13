@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlinx.coroutines.awaitCancellation
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.newproject.ui.screen.SHEET_BODY_MIN
 import com.example.newproject.ui.screen.MarginMemoSheetHost
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.Modifier
@@ -1136,6 +1138,7 @@ class MarginMemoSheetUiTest {
         composeRule.runOnUiThread { keyboard.focusIntent = true }
         // 実機の閉じた画面で手書きキーボードが出ているときと同じ、519dp の領域にする。
         keyboard.show(800.dp - 519.dp)
+        keyboard.assertWriting(519.dp)
 
         listOf(null, DraftQuote(MemoPassage.Quoted("橋の下で小さな魚が跳ねました。", context = null, truncated = false))).forEach { quote ->
             composeRule.runOnIdle { draft = draft.copy(quote = quote) }
@@ -1145,12 +1148,12 @@ class MarginMemoSheetUiTest {
             assertWhole(input.fetchSemanticsNode(), region.bottom, "$label の入力欄")
             assertWhole(composeRule.onNode(hasText("置く") and hasClickAction()).fetchSemanticsNode(), region.bottom, "$label の置く")
             val bodyHeight = composeRule.onNodeWithTag(BODY_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }
-            assertTrue("$label で本文が残っていない（$bodyHeight）", bodyHeight >= 95.dp)
+            assertTrue("$label で本文が残っていない（$bodyHeight）", bodyHeight >= SHEET_BODY_MIN - 1.dp)
         }
 
         // さらに低い窓では全部は入らない。それでも、送れば「置く」まで届く。
         keyboard.show(800.dp - 400.dp)
-        composeRule.waitForIdle()
+        keyboard.assertWriting(400.dp)
         val put = composeRule.onNode(hasText("置く") and hasClickAction())
         put.performScrollTo()
         val region = composeRule.onNodeWithTag(REGION_TAG).fetchSemanticsNode().boundsInRoot
@@ -1192,6 +1195,76 @@ class MarginMemoSheetUiTest {
         }
     }
 
+    /**
+     * **書いている途中に中身が伸びても、入力欄と「置く」が両方見えている。** 長い引用が遅れて届く・行が増える・引用を外すのどれでも。
+     * 見えなくなると、打った文字の確認と保存のたびにシートを送ることになる。
+     */
+    @Test
+    fun 書いている途中に引用や行が増えても_入力欄と置くが見える() {
+        var draft by mutableStateOf(MarginMemoDraft(text = "考えたこと", quoting = 1L))
+        val keyboard = setSheetWithKeyboard({ draft })
+        composeRule.runOnUiThread { keyboard.focusIntent = true }
+        keyboard.show(800.dp - 519.dp)
+        keyboard.assertWriting(519.dp)
+        fun assertBothShown(label: String) {
+            composeRule.waitForIdle()
+            val limit = composeRule.onNodeWithTag(REGION_TAG).fetchSemanticsNode().boundsInRoot.bottom
+            assertWhole(input.fetchSemanticsNode(), limit, "$label の入力欄")
+            assertWhole(composeRule.onNode(hasText("置く") and hasClickAction()).fetchSemanticsNode(), limit, "$label の置く")
+        }
+        composeRule.runOnIdle { draft = draft.copy(quote = quote(LONG_QUOTE), quoting = null) }
+        assertBothShown("長い引用")
+        composeRule.runOnIdle { draft = draft.copy(quote = quote("橋の下で小さな魚が跳ねました。"), text = (1..6).joinToString("\n") { "$it 行目" }) }
+        assertBothShown("6行")
+        composeRule.runOnIdle { draft = draft.copy(quote = null) }
+        assertBothShown("引用を外した後")
+    }
+
+    private fun quote(text: String) = DraftQuote(MemoPassage.Quoted(text, context = null, truncated = false))
+
+    /**
+     * **書いている間につまみを下へ引いても、シートは閉じない。** 止まる位置は引用や行数で動くので、引いている間に引用が届くと、
+     * 離しただけで閉じて書く面を失っていた。はっきり引いたときはキーボードだけを閉じ、シートと文字は残る。
+     */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun 書いている間につまみを引いても_シートは閉じずキーボードだけを閉じる() {
+        lateinit var sheetState: SheetState
+        var draft by mutableStateOf(MarginMemoDraft(text = "考えたこと", quoting = 1L))
+        val keyboard = setSheetWithKeyboard({ draft }, onSheetState = { sheetState = it })
+        composeRule.runOnUiThread { keyboard.focusIntent = true }
+        keyboard.show(180.dp)
+        keyboard.assertWriting(620.dp)
+        composeRule.mainClock.advanceTimeBy(200)
+        val region = composeRule.onNodeWithTag(REGION_TAG)
+        fun pull(by: Dp, fromHandle: Boolean, midway: () -> Unit = {}) {
+            val top = composeRule.runOnIdle { sheetState.requireOffset() }
+            val start = Offset(keyboard.regionWidth / 2f, top + with(keyboard.density) { (if (fromHandle) 20.dp else 70.dp).toPx() })
+            region.performTouchInput { down(start) }
+            repeat(3) { region.performTouchInput { moveBy(Offset(0f, by.toPx() / 3), delayMillis = 35) } }
+            midway()
+            composeRule.waitForIdle()
+            region.performTouchInput { up() }
+            composeRule.waitForIdle()
+            composeRule.runOnIdle {
+                assertEquals(SheetValue.PartiallyExpanded, sheetState.currentValue)
+                assertEquals("引いただけで閉じた", 0, keyboard.dismissed)
+            }
+            input.assertTextContains("考えたこと")
+        }
+        // 引いている間に引用が届いて、止まる位置が変わる。つまみでも、題名の行でも。
+        listOf(true, false).forEach { fromHandle ->
+            composeRule.runOnIdle { draft = draft.copy(quote = null, quoting = 1L) }
+            composeRule.waitForIdle()
+            pull(26.dp, fromHandle) { composeRule.runOnIdle { draft = draft.copy(quote = quote(LONG_QUOTE.take(150)), quoting = null) } }
+            composeRule.runOnIdle { assertTrue("少し引いただけで書くのを止めた", keyboard.focusIntent) }
+        }
+        pull(120.dp, fromHandle = false)
+        composeRule.runOnIdle { assertTrue("題名の行を引いて書くのを止めた", keyboard.focusIntent) }
+        pull(120.dp, fromHandle = true)
+        composeRule.runOnIdle { assertFalse("はっきり引いても書いているまま", keyboard.focusIntent) }
+    }
+
     /** **3ボタンのナビゲーションの後ろに、入力欄や「置く」を出さない。** 半分で止まっているときも、画面いっぱいに広げても同じ。 */
     @Test
     fun 押せるシステムバーの後ろへ_シートの操作を流さない() {
@@ -1209,12 +1282,27 @@ class MarginMemoSheetUiTest {
             if (value == SheetValue.Expanded) composeRule.runOnIdle { scope.launch { sheetState.expand() } }
             composeRule.waitForIdle()
             composeRule.runOnIdle { assertEquals(value, sheetState.currentValue) }
-            val limit = composeRule.onNodeWithTag(REGION_TAG).fetchSemanticsNode().boundsInRoot.bottom - keyboard.buttonsPx
-            composeRule.onNodeWithTag(SHEET_TAG).fetchSemanticsNode().let { sheet ->
-                sheet.allDescendants().filter { it.boundsInRoot.height > 0f }.forEach { node ->
-                    assertTrue("$value: ${node.config} がボタンの後ろにある", node.boundsInRoot.bottom <= limit + 1f)
-                }
-            }
+            assertAboveButtons(keyboard, "$value")
+        }
+        // 半分の位置から下へ引いている途中も同じ。
+        composeRule.runOnIdle { scope.launch { sheetState.partialExpand() } }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(200)
+        val sheet = composeRule.onNodeWithTag(SHEET_TAG)
+        sheet.performTouchInput { down(Offset(width / 2f, 10.dp.toPx())) }
+        repeat(6) { step ->
+            sheet.performTouchInput { moveBy(Offset(0f, 20.dp.toPx())) }
+            composeRule.waitForIdle()
+            assertAboveButtons(keyboard, "下へ引く途中の${step}回目")
+        }
+        composeRule.runOnIdle { assertTrue("シートが下がっていない", sheetState.requireOffset() > keyboard.regionHeight / 2f + 1f) }
+        sheet.performTouchInput { up() }
+    }
+
+    private fun assertAboveButtons(keyboard: FakeKeyboard, label: String) {
+        val limit = composeRule.onNodeWithTag(REGION_TAG).fetchSemanticsNode().boundsInRoot.bottom - keyboard.buttonsPx
+        composeRule.onNodeWithTag(SHEET_TAG).fetchSemanticsNode().allDescendants().filter { it.boundsInRoot.height > 0f }.forEach { node ->
+            assertTrue("$label: ${node.config} がボタンの後ろにある", node.boundsInRoot.bottom <= limit + 1f)
         }
     }
 
@@ -1233,10 +1321,18 @@ class MarginMemoSheetUiTest {
         lateinit var density: Density
         var focusIntent by mutableStateOf(false)
         var regionHeight = 0
+        var regionWidth = 0
         var dismissed = 0
         var buttonsPx = 0f
 
         fun show(height: Dp) = dispatch(WindowInsetsCompat.Type.ime(), height)
+
+        /** 配った高さが届いて領域が [region] になり、書いている状態（メモを1行に畳む）で組まれているか。届かなければ、この先の判定に意味が無い。 */
+        fun assertWriting(region: Dp) {
+            composeRule.waitForIdle()
+            assertEquals("シートを置く領域の高さ", with(density) { region.toPx() }, regionHeight.toFloat(), 2f)
+            composeRule.onNodeWithText("メモ 0件").assertExists()
+        }
 
         /** 3ボタンのナビゲーションの高さ。 */
         fun showButtons(height: Dp) {
@@ -1272,7 +1368,10 @@ class MarginMemoSheetUiTest {
                 InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
                     Box(modifier = Modifier.fillMaxWidth().height(800.dp).imePadding()) {
                         MarginMemoSheetHost(
-                            modifier = Modifier.testTag(REGION_TAG).onSizeChanged { keyboard.regionHeight = it.height },
+                            modifier = Modifier.testTag(REGION_TAG).onSizeChanged {
+                                keyboard.regionHeight = it.height
+                                keyboard.regionWidth = it.width
+                            },
                             visible = true,
                             expandRequested = false,
                             onDismiss = { keyboard.dismissed++ },
@@ -1825,6 +1924,9 @@ class MarginMemoSheetUiTest {
         const val PANE_TAG = "ペイン"
         const val BELOW_TAG = "器の下"
         const val SHEET_TAG = "シート"
+
+        /** 入力欄のある高さを使い切る長さの引用。 */
+        val LONG_QUOTE = "橋の下で小さな魚が跳ねました。".repeat(20)
         const val NOTE_A = "content://vault-a/a.md"
         const val NOTE_B = "content://vault-a/b.md"
         /** 前回の跡の文言の頭。日付は今日によって年が付くかが変わるので、頭だけで探す。 */
