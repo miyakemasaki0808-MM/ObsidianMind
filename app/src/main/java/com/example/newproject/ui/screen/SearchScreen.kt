@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -110,8 +113,9 @@ fun SearchTab(
         LazyColumn(
             state = listState,
             // 一覧は画面の端まで広げ、左右の余白は各行で取る（一覧は自分の枠で中身を切る）。
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            contentPadding = contentInsets().only(WindowInsetsSides.Vertical).add(WindowInsets(top = 8.dp, bottom = 12.dp)).asPaddingValues()
+            // **キーボードの分は一覧の外で避ける。** 一覧が低くなれば、打っている欄が見える所まで自動で送られる。中の余白で避けると送られない。
+            modifier = Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            contentPadding = contentInsets().exclude(WindowInsets.ime).only(WindowInsetsSides.Vertical).add(WindowInsets(top = 8.dp, bottom = 12.dp)).asPaddingValues()
         ) {
             item(key = "header") {
                 GradientHeader(
