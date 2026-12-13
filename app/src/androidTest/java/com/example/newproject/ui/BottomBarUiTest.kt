@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,8 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,13 +27,20 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.newproject.ui.component.BottomBarTab
+import com.example.newproject.ui.component.FloatingBottomBar
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +102,38 @@ class BottomBarUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText(AppDestination.Search.label).performTouchInput { click() }
         composeRule.onNodeWithText(search).assertExists()
+    }
+
+    /** 5つに分けた幅にいちばん長い名前が収まらないと、「オプショ」のように端が欠け、どこへ行くタブか読めない。 */
+    @Test
+    fun 幅が狭く文字が大きくても_どのタブ名も欠けない() {
+        var width by mutableStateOf(360.dp)
+        var fontScale by mutableStateOf(1f)
+        val labels = AppDestination.entries.map { it.label }
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    Box(modifier = Modifier.requiredSize(width = width, height = 120.dp)) {
+                        FloatingBottomBar(labels.map { BottomBarTab(it, AppIcons.Search, selected = true) {} })
+                    }
+                }
+            }
+        }
+        for (w in listOf(320.dp, 360.dp)) for (scale in listOf(1f, 1.5f, 2f)) {
+            composeRule.runOnIdle {
+                width = w
+                fontScale = scale
+            }
+            labels.forEach { label ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                val node = composeRule.onNodeWithText(label)
+                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val text = layouts.single()
+                assertEquals("幅 $w・文字 $scale 倍で「$label」の終わりが次の行へ落ちて消えた", label.length, text.getLineEnd(0))
+                assertTrue("幅 $w・文字 $scale 倍で「$label」の端が欠ける", text.getLineRight(0) - text.getLineLeft(0) <= node.fetchSemanticsNode().size.width)
+                node.assertWidthIsAtLeast(48.dp)
+            }
+        }
     }
 
     private companion object {

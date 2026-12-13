@@ -3,7 +3,9 @@ package com.example.newproject.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,17 +27,19 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,8 +59,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.theme.AccentText
@@ -130,7 +137,8 @@ internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Mo
             .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.widthIn(max = 480.dp)) {
+        BoxWithConstraints(modifier = Modifier.widthIn(max = 480.dp)) {
+            val labelSize = tabLabelSize(tabs.map { it.label }, (maxWidth - BAR_PADDING_HORIZONTAL * 2) / tabs.size)
             // 影は帯の外にだけ描く。半透明の帯の下にも影が描かれると、帯の内側が黒ずむ。
             Box(modifier = Modifier.matchParentSize().clipOutCapsule().shadow(elevation = 12.dp, shape = CircleShape, ambientColor = BarShadow, spotColor = BarShadow))
             Row(
@@ -140,24 +148,47 @@ internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Mo
                     .border(1.dp, BarGlassRim, CircleShape)
                     // タブとタブの間に落ちた指を、後ろの画面へ渡さない。
                     .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = BAR_PADDING_HORIZONTAL, vertical = 4.dp)
                     .selectableGroup()
             ) {
-                tabs.forEach { tab -> BottomBarItem(tab, enabled, Modifier.weight(1f)) }
+                tabs.forEach { tab -> BottomBarItem(tab, enabled, labelSize, Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/**
+ * タブ名の字の大きさ。文字の倍率に合わせて大きくし、**いちばん長い名前が1つのタブの幅 [tabWidth] に収まるところで止める** —
+ * 名前は1行で置くので、収まらない字は端が欠ける。どのタブも同じ大きさにそろえる。
+ */
 @Composable
-private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, modifier: Modifier) {
+private fun tabLabelSize(labels: List<String>, tabWidth: Dp): TextUnit {
+    val measurer = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    return with(LocalDensity.current) {
+        val wanted = minOf(11.sp.toPx(), 14.dp.toPx())
+        // 選んだときの太い字で測る。選び替えても大きさが変わらない。
+        val style = base.copy(fontSize = wanted.toSp(), fontWeight = FontWeight.SemiBold)
+        val widest = labels.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+        val room = (tabWidth - TAB_LABEL_GAP).toPx()
+        if (widest <= room) wanted.toSp() else (wanted * room / widest).toSp()
+    }
+}
+
+@Composable
+private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUnit, modifier: Modifier) {
     val tint = if (tab.selected) AccentText else OnSurfaceMuted
-    // 5つを1行に並べるので、字はある大きさで止める。名前は読み上げと絵でも伝わる。
-    val labelSize = with(LocalDensity.current) { minOf(11.sp.toPx(), 14.dp.toPx()).toSp() }
     Column(
         modifier = modifier
-            .clip(CircleShape)
-            .selectable(selected = tab.selected, enabled = enabled, role = Role.Tab, onClick = tab.onClick)
+            // 押した印は切り抜かずに円で描く。丸く切り抜くと、幅いっぱいの名前の両端が欠ける。
+            .selectable(
+                selected = tab.selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = false, radius = 32.dp),
+                enabled = enabled,
+                role = Role.Tab,
+                onClick = tab.onClick
+            )
             .heightIn(min = 50.dp)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -176,6 +207,12 @@ private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, modifier: Modifie
         )
     }
 }
+
+/** 帯の左右の内側の余白。 */
+private val BAR_PADDING_HORIZONTAL = 6.dp
+
+/** 隣のタブの名前との間。 */
+private val TAB_LABEL_GAP = 2.dp
 
 private val BarShadow = Color.Black.copy(alpha = 0.35f)
 
