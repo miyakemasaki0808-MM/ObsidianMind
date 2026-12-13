@@ -1,20 +1,15 @@
 package com.example.newproject.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -24,9 +19,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.example.newproject.ui.theme.GradientHeaderScrim
-import com.example.newproject.ui.theme.OnGradientHeaderSubtitle
-import com.example.newproject.ui.theme.OnGradientHeaderTitle
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 
@@ -36,9 +28,6 @@ import com.example.newproject.ui.theme.OnSurfaceMuted
  * **[leading]・[trailing] は題名の行にだけ並べ、副題はその下に全幅で通す。** 題名と副題の列の横に並べると、
  * ボタンの幅だけ副題が細い列へ押し込まれて折り返す。題名とボタンが1行に収まらないときだけ、[trailing] を題名の下の行へ回す（→ [HeaderTitleRow]）。
  * 題名の行は丸ボタンの高さ（[ICON_PILL_TOUCH_SIZE]）を最初から持つので、ボタンの有無で見出しの高さは変わらない。
- *
- * **[haze] は冊子だけが立てる。** 冊子の地は濃い色の流れで、そのままでは文字が基準を割るので、ライトでは白く霞ませた帯を文字の後ろに敷く
- * （ダークは敷かなくても読める）。帯は画面の端まで抜くので、立てる画面は [screenContentPadding] で余白を取る。
  */
 @Composable
 internal fun GradientHeader(
@@ -47,40 +36,7 @@ internal fun GradientHeader(
     subtitle: String? = null,
     titleSize: TextUnit = LARGE_TITLE_SIZE,
     leading: @Composable (() -> Unit)? = null,
-    trailing: @Composable (() -> Unit)? = null,
-    haze: Boolean = false
-) {
-    if (haze) {
-        val scrim = GradientHeaderScrim
-        Column(modifier = modifier.fillMaxWidth().bleedHorizontally(SCREEN_HORIZONTAL_PADDING)) {
-            // 内側の余白を bleed と同じにすることで、外へ広げても文字の位置は動かない。
-            HeaderText(
-                title, subtitle, titleSize, OnGradientHeaderTitle, OnGradientHeaderSubtitle, leading, trailing,
-                Modifier.background(scrim).padding(horizontal = SCREEN_HORIZONTAL_PADDING)
-            )
-            // フェード。文字とは別の要素にする。1つの縦の流れで兼ねると、副題が2行に折り返したときにフェードが文字へ食い込む。
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SCRIM_FADE_HEIGHT)
-                    .background(Brush.verticalGradient(listOf(scrim, Color.Transparent)))
-            )
-        }
-    } else {
-        HeaderText(title, subtitle, titleSize, OnSurface, OnSurfaceMuted, leading, trailing, modifier)
-    }
-}
-
-@Composable
-private fun HeaderText(
-    title: String,
-    subtitle: String?,
-    titleSize: TextUnit,
-    titleColor: Color,
-    subtitleColor: Color,
-    leading: @Composable (() -> Unit)?,
-    trailing: @Composable (() -> Unit)?,
-    modifier: Modifier
+    trailing: @Composable (() -> Unit)? = null
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         HeaderTitleRow(
@@ -88,10 +44,10 @@ private fun HeaderText(
             leading = leading,
             trailing = trailing
         ) {
-            Text(text = title, color = titleColor, fontSize = titleSize, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em)
+            Text(text = title, color = OnSurface, fontSize = titleSize, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em)
         }
         if (subtitle != null) {
-            Text(text = subtitle, color = subtitleColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(text = subtitle, color = OnSurfaceMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -169,9 +125,7 @@ private val STACKED_ROW_GAP = 8.dp
 /**
  * 親が与えた左右の余白の外側まで広がる。
  *
- * 各画面は本文用に左右の余白を持っており、その内側で背景を描くと帯が浮いたカードに
- * 見える。見出しの面だけは端まで抜きたいので、測定時に横幅を広げて負のオフセットで
- * 戻す。**[bleed] が親の余白と食い違うと、見出しの面だけが端からずれる** —
+ * 測定時に横幅を広げ、負のオフセットで戻す。**[bleed] が親の余白と食い違うと、広げた器が画面の端からずれる** —
  * だから余白と同じ定数から渡す（→ [screenContentPadding]）。
  */
 private fun Modifier.bleedHorizontally(bleed: Dp) = this.layout { measurable, constraints ->
@@ -217,6 +171,3 @@ internal val SCREEN_HORIZONTAL_PADDING = 20.dp
 
 /** 画面見出しの題名の大きさ。 */
 private val LARGE_TITLE_SIZE = 31.sp
-
-/** 帯の下端で面を透明へ抜く区間の高さ。文字は載らない。 */
-internal val SCRIM_FADE_HEIGHT = 10.dp

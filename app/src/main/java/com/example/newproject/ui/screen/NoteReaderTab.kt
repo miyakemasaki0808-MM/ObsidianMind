@@ -936,7 +936,7 @@ internal fun NoteReaderTab(
             @OptIn(ExperimentalMaterial3Api::class)
             MarginMemoSheetHost(
                 // **器を画面の端まで広げ、中身は同じ幅だけ戻す。** 器（Material3 のシート）は中身を自分の枠で切るので、
-                // 余白の内側に置いたままだと見出しの霞が本文の列の幅で止まり、題名が霞の左端に付く。シートも幅の上限（640dp）までは端まで広がる。
+                // 余白の内側に置いたままだと紙の影が紙の縁で四角く切れる。シートも幅の上限（640dp）までは端まで広がる。
                 modifier = Modifier.bleedScreenPadding(),
                 sheetState = memoSheetState,
                 // **ペインが出ている間はシートを出さない**（ペインとシートを同時に出さない → §5.4）。

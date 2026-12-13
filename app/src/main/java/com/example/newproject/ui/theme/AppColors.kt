@@ -20,7 +20,7 @@ internal val LogoNavy = Color(0xFF050E1D)
 internal val VigilithSlate = Color(0xFF314158) // アイコン／起動面。黒曜石を背景から分離する月光色
 internal val LogoPurple = Color(0xFF9A5CE6)   // 起動OPの背面発光（Aqua/Indigoと3色で使う）
 
-// 冊子と起動の画面の地に使う低彩度版（Indigo/Aqua/Coralの彩度を3〜4割落としたもの）。
+// 起動の画面の地に使う低彩度版（Indigo/Aqua/Coralの彩度を3〜4割落としたもの）。
 internal val MutedIndigo = Color(0xFF6E63E3)
 internal val MutedAqua = Color(0xFF54B5D4)
 internal val MutedCoral = Color(0xFFE28D9F)
@@ -313,14 +313,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     // 白い紙の上に重なるので、白い縁では輪郭が消える。
     barGlassRim = Color(0xFF3C3C43).copy(alpha = 0.10f),
     barHairline = Color(0xFF3C3C43).copy(alpha = 0.18f),
-    // 見出しの背後は**暗くせず、白で霞ませる**。暗幕は帯として重く出てしまうため。
-    // 白を薄く重ねると停止色が持ち上がり、そこへ濃い文字を置ける
-    // （白文字と違い、濃い側は Indigo 停止色でも余裕がある）。
-    // α=0.35 での最悪はIndigo上で タイトル6.15／副題5.12。
-    gradientHeaderScrim = LightPanel.copy(alpha = 0.35f),
-    // ヘイズの上に置く文字。ロゴの濃紺で見出しの性格を残す。
-    onGradientHeaderTitle = LogoNavy,
-    onGradientHeaderSubtitle = Color(0xFF202124),
+    deskGrip = Color(0xFF202124),
     appGradientStops = PaleGround,
     readingGroundStops = PaleGround,
     readingGradientStops = listOf(MutedIndigo, MutedAqua, MutedCoral)
@@ -398,15 +391,10 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     barGlass = Color(0xFF1A2138).copy(alpha = 0.92f),
     barGlassRim = Color.White.copy(alpha = 0.16f),
     barHairline = Color.White.copy(alpha = 0.12f),
-    // ダークのグラデーションは明度で沈めてあり、白文字も副題も元から基準を満たす。
-    // 霞ませる必要が無いので何も敷かず、文字も白のまま据え置く。
-    // 「足りているから置かない」ことは AppColorContrastTest が確かめる。
-    gradientHeaderScrim = Color.Transparent,
-    onGradientHeaderTitle = Color.White,
-    onGradientHeaderSubtitle = Color(0xFFC6D3E6),
+    deskGrip = Color(0xFFC6D3E6),
     appGradientStops = listOf(NightGround, NightGround),
     readingGroundStops = NightReadingGround,
-    // 冊子と起動の画面の地。3色の色相を残したまま明度で沈める。
+    // 起動の画面の地。3色の色相を残したまま明度で沈める。
     readingGradientStops = listOf(Color(0xFF1C1B33), Color(0xFF151E2C), Color(0xFF261B24))
 )
 
@@ -494,24 +482,17 @@ internal val BarGlass: Color @Composable @ReadOnlyComposable get() = current.bar
 internal val BarGlassRim: Color @Composable @ReadOnlyComposable get() = current.barGlassRim
 internal val BarHairline: Color @Composable @ReadOnlyComposable get() = current.barHairline
 
-// -- グラデーション見出し（`GradientHeader` だけが使う） --
-/** 見出しの背後へ薄く敷く面。ライトは白のヘイズ、ダークは透明。 */
-internal val GradientHeaderScrim: Color
-    @Composable @ReadOnlyComposable get() = current.gradientHeaderScrim
-internal val OnGradientHeaderTitle: Color
-    @Composable @ReadOnlyComposable get() = current.onGradientHeaderTitle
-internal val OnGradientHeaderSubtitle: Color
-    @Composable @ReadOnlyComposable get() = current.onGradientHeaderSubtitle
+internal val DeskGrip: Color @Composable @ReadOnlyComposable get() = current.deskGrip
 
 // -- 背景 --
 /** 触る画面（さがす・関連・AI・オプション・データ管理）の地。ライトは淡い3色、ダークは夜の紺1色。 */
 internal val AppGradient: Brush @Composable @ReadOnlyComposable get() = current.appGradient
 
-/** ノートを読む画面（本文の紙と机の帯）の地。ライトは [AppGradient] と同じで、ダークは3色の色相を残した夜の紺（→ docs/dev/features/note_typesetting.md §5.6）。 */
+/** ノートを読む画面（本文の紙と机の帯）と冊子の地。ライトは [AppGradient] と同じで、ダークは3色の色相を残した夜の紺（→ docs/dev/features/note_typesetting.md §5.6）。 */
 internal val ReadingGround: Brush @Composable @ReadOnlyComposable get() = current.readingGround
 
 /** [ReadingGround] の停止色。地の上に重なる部品を、地の続きとして塗るときに使う（→ [diagonalGradientOver]）。 */
 internal val ReadingGroundStops: List<Color> @Composable @ReadOnlyComposable get() = current.readingGroundStops
 
-/** 起動の画面と冊子の地（低彩度の3色）。外殻の色とは別に持つ。 */
+/** 起動の画面の地（低彩度の3色）。外殻の色とは別に持つ。 */
 internal val ReadingGradient: Brush @Composable @ReadOnlyComposable get() = current.readingGradient

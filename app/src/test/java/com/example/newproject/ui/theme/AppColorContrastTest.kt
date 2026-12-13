@@ -60,8 +60,8 @@ class AppColorContrastTest {
     // 実装だけ変えるとテストが古い色を測ったまま全緑になる状態だった。
     private fun AppColorScheme.gradients(): Map<String, List<Color>> = mapOf(
         "触る画面の地" to appGradientStops,
-        "読む画面の地" to readingGroundStops,
-        "冊子の地" to readingGradientStops
+        "読む画面と冊子の地" to readingGroundStops,
+        "起動の画面の地" to readingGradientStops
     )
 
     /** 半透明の面を下地へ重ねた実効色。`Color.copy(alpha = …)` の見え方に対応する。 */
@@ -515,50 +515,6 @@ class AppColorContrastTest {
         val c = DarkAppColors
         listOf("onSurface" to c.onSurface, "onSurfaceFaint" to c.onSurfaceFaint, "readingAccent" to c.readingAccent)
             .forEach { (name, color) -> assertAtLeast(4.5, contrast(color, c.readingCard), "再会カードの $name") }
-    }
-
-    /**
-     * 冊子の見出しは、面を敷いた**実効的な背景**で基準を満たす（ほかの画面の見出しは地に直に置く）。
-     *
-     * ライトは白のヘイズで停止色を持ち上げ、そこへ濃い文字を置く。
-     * ダークは何も敷かないので実効背景＝停止色そのもの（白文字が元から通る）。
-     * **明暗で面と文字が反転するため、どちらも同じ式で測れる形にしてある。**
-     */
-    @Test
-    fun `冊子の見出しは実効的な背景で基準を満たす`() {
-        schemes.forEach { (name, c) ->
-            c.readingGradientStops.forEach { stop ->
-                val effective = blend(c.gradientHeaderScrim, stop, c.gradientHeaderScrim.alpha)
-                assertAtLeast(4.5, contrast(c.onGradientHeaderTitle, effective), "$name 見出しタイトル（$stop ＋面）")
-                assertAtLeast(4.5, contrast(c.onGradientHeaderSubtitle, effective), "$name 見出し副題（$stop ＋面）")
-            }
-        }
-    }
-
-    /**
-     * ライトは霞ませる、ダークは何もしない。**明暗で解き方が反転している**ことを固定する。
-     * 片方の値をもう片方へコピーする事故は、この形でしか検出できない。
-     */
-    @Test
-    fun `見出しの解き方は明暗で反転している`() {
-        // ライト: 面を敷いて、その上に濃い文字
-        assertTrue(
-            "ライトの見出しは面を敷くこと",
-            LightAppColors.gradientHeaderScrim.alpha > 0f
-        )
-        assertTrue(
-            "ライトの見出し文字は面より濃いこと",
-            relativeLuminance(LightAppColors.onGradientHeaderTitle) <
-                relativeLuminance(LightAppColors.gradientHeaderScrim)
-        )
-        // ダーク: 何も敷かず、白い文字
-        assertEquals("ダークの見出しは面を敷かないこと", 0f, DarkAppColors.gradientHeaderScrim.alpha, 0.001f)
-        DarkAppColors.readingGradientStops.forEach { stop ->
-            assertTrue(
-                "ダークの見出し文字は停止色より明るいこと",
-                relativeLuminance(DarkAppColors.onGradientHeaderTitle) > relativeLuminance(stop)
-            )
-        }
     }
 
     /**

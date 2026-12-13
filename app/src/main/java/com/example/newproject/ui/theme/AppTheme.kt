@@ -224,11 +224,8 @@ internal class AppColorScheme(
     val barGlass: Color,
     val barGlassRim: Color,
     val barHairline: Color,
-    // グラデーション見出し。ライトは白のヘイズ＋濃色の文字、ダークは何も敷かず白文字。
-    // 明暗で**反転する**ので、面と文字を必ず3つ揃いで持つ。
-    val gradientHeaderScrim: Color,
-    val onGradientHeaderTitle: Color,
-    val onGradientHeaderSubtitle: Color,
+    // 机の帯を呼ぶつまみ。地に直に置く。
+    val deskGrip: Color,
     // 背景
     // 背景グラデーションは**停止色のリストだけ**を受け取り、`Brush` はここで組み立てる。
     // 以前は `Brush` を直接渡していたため、色を検証したいテストは同じ値を自前で
@@ -238,7 +235,7 @@ internal class AppColorScheme(
     val appGradientStops: List<Color>,
     // ノートを読む画面の地。ライトは触る画面と同じ、ダークは紙より暗い夜の紺の3色。
     val readingGroundStops: List<Color>,
-    // 起動の画面と冊子の地。外殻の色を変えてもここは変えない。
+    // 起動の画面の地。外殻の色を変えてもここは変えない。
     val readingGradientStops: List<Color>
 ) {
     val appGradient: Brush = diagonalGradient(appGradientStops)

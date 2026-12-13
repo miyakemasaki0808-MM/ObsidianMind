@@ -56,7 +56,6 @@ import com.example.newproject.model.state.WeaveBlockedReason
 import com.example.newproject.model.state.WeaveState
 import com.example.newproject.model.state.canWeave
 import com.example.newproject.model.state.showsModeToggle
-import com.example.newproject.ui.component.IconPillLook
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.model.state.visibleBundle
 import com.example.newproject.ui.component.GradientHeader
@@ -69,7 +68,7 @@ import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.noteFieldPaper
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.ReadingGradient
+import com.example.newproject.ui.theme.ReadingGround
 import kotlinx.coroutines.launch
 import com.example.newproject.ui.icon.AppIcons
 
@@ -226,15 +225,14 @@ internal fun BookletScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ReadingGradient)
+            .background(ReadingGround)
             .safeDrawingPadding()
             .screenContentPadding()
     ) {
         GradientHeader(
             title = "冊子",
             subtitle = "めくって、読みたい1枚",
-            haze = true,
-            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる", look = IconPillLook.Solid) { onExit() } }
+            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる") { onExit() } }
         )
 
         when (state) {

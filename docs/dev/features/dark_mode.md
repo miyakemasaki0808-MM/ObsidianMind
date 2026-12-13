@@ -142,8 +142,8 @@ OptionsScreen（トグル）
 | | ライト | ダーク |
 |---|---|---|
 | 触る画面（さがす・AI・オプション等） | 淡い3色（`AppGradient`） | 夜の紺1色 |
-| ノートを読む画面 | 触る画面と同じ淡い3色（`ReadingGround`） | 3色の色相を残した夜の紺（→ [note_typesetting](note_typesetting.md) §5.6） |
-| 冊子・起動の画面 | 低彩度の3色（`ReadingGradient`） | 同じ3色を明度で沈めた地 |
+| ノートを読む画面・冊子 | 触る画面と同じ淡い3色（`ReadingGround`） | 3色の色相を残した夜の紺（→ [note_typesetting](note_typesetting.md) §5.6） |
+| 起動の画面 | 低彩度の3色（`ReadingGradient`） | 同じ3色を明度で沈めた地 |
 | パネル（カード・行） | `panel` 白系 | 地より一段明るい紺。重なるほど明るくする（地 < `panel` < `panelChip`） |
 
 **読む画面と触る画面の差は、地の鮮やかさではなく紙が浮いているかどうかで見せる**
