@@ -1,18 +1,14 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -41,9 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.component.AiStatusNoticeRow
-import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.filledButtonColors
-import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.ScrollingTabScreen
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
@@ -52,20 +47,14 @@ import com.example.newproject.model.state.DistillState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.SummaryState
-import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
-import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
 import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelBlue
+import com.example.newproject.ui.theme.PanelChip
 
 // ---------------------------------------------------------------------------
 // タブ3: AI（要約・蒸留）
@@ -95,19 +84,7 @@ fun AiTab(
     // 結晶の一覧は Vault 単位。読込済みなら何もしない。
     LaunchedEffect(Unit) { onLoadCrystals() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppGradient)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .screenContentPadding()
-    ) {
-        GradientHeader(
-            title = "Reflect",
-            subtitle = "AIと一緒に、ノートを深く読み直す。"
-        )
-
+    ScrollingTabScreen(title = "Reflect", subtitle = "AIと一緒に、ノートを深く読み直す。") {
         val recoveryVisible = uiState.distillState is DistillState.RecoveryRequired
         if (recoveryVisible) {
             DistillPanel(
@@ -147,7 +124,7 @@ fun AiTab(
                     modifier = Modifier.padding(16.dp)
                 )
             }
-            return@Column
+            return@ScrollingTabScreen
         }
 
         SummaryPanel(summaryState = uiState.summaryState)
@@ -210,11 +187,11 @@ private fun DistillPanel(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text("✦ ノートを蒸留", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentText)
+            Text("ノートを蒸留", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OnSurface)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 DISTILL_PANEL_LEAD,
@@ -232,7 +209,7 @@ private fun DistillPanel(
                         Button(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                            colors = accentButtonColors()
                         ) { Text("重要な箇所を見つける") }
                     }
                 }
@@ -286,13 +263,13 @@ private fun DistillPanel(
                             onClick = { showConfirmation = true },
                             enabled = state.canSaveSelection,
                             modifier = Modifier.weight(1f),
-                            colors = filledButtonColors(ButtonAi, OnButtonAi)
+                            colors = accentButtonColors()
                         ) { Text("プレビュー") }
                     }
                 }
                 is DistillState.Saving -> ProgressRow("保存して内容を検証中…")
                 is DistillState.Saved -> {
-                    Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = AccentText)
+                    Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = OnSurface)
                     TextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Conflict -> {
@@ -323,7 +300,7 @@ private fun DistillPanel(
                     }
                 }
                 is DistillState.RecoveryResolved -> {
-                    Text(state.message, fontSize = 13.sp, color = AccentText)
+                    Text(state.message, fontSize = 13.sp, color = OnSurface)
                     TextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Error -> {
@@ -435,7 +412,7 @@ private fun DistillCandidateRow(
     onToggle: (String) -> Unit,
     onOpenRangeSheet: (String) -> Unit
 ) {
-    Surface(color = Panel.copy(alpha = 0.72f), shape = RoundedCornerShape(8.dp)) {
+    Surface(color = PanelChip, shape = RoundedCornerShape(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top) {
             // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
@@ -505,15 +482,15 @@ internal fun SummaryPanel(summaryState: SummaryState, modifier: Modifier = Modif
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "📝 AI 要約",
+                text = "AI 要約",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             when (summaryState) {

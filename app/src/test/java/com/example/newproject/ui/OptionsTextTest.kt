@@ -11,8 +11,7 @@ class OptionsTextTest {
 
     private val all: List<String?> = listOf(
         vaultOptionSubtitle(true), vaultOptionSubtitle(false),
-        notePaperOptionSubtitle(true), notePaperOptionSubtitle(false),
-        vividGroundOptionSubtitle(true), vividGroundOptionSubtitle(false)
+        notePaperOptionSubtitle(true), notePaperOptionSubtitle(false)
     )
 
     @Test
@@ -32,9 +31,7 @@ class OptionsTextTest {
     }
 
     @Test
-    fun `ダークの間は効かないことを言い、ライトの背景の行は副題を出さない`() {
+    fun `ダークの間は効かないことを言う`() {
         assertEquals(DARK_THEME_NOT_APPLIED, notePaperOptionSubtitle(true))
-        assertEquals(DARK_THEME_NOT_APPLIED, vividGroundOptionSubtitle(true))
-        assertNull(vividGroundOptionSubtitle(false))
     }
 }

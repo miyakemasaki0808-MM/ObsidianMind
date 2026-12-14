@@ -1,7 +1,7 @@
 # Explore（タイトル検索・AIピッカー・閲覧履歴）
 
 **状態:** 実装済み・稼働中
-**最終検証:** 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`。カバー横の見出しの霞は §11）
+**最終検証:** 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`）
 **関連コード:** `controller/SearchController.kt` / `domain/NoteTitleSearch.kt` / `domain/SearchPickerUseCase.kt` / `domain/SearchKeywordMatching.kt` / `domain/RelatedCandidateId.kt` / `data/NoteHistoryStore.kt` / `NoteScanCache.kt` / `ui/screen/SearchScreen.kt` / `ui/ExploreBody.kt`
 **関連テスト:** `SearchControllerTest` / `NoteTitleSearchTest` / `ExploreBodyTest` / `NoteScanCacheTest` / `SearchKeywordMatchingTest` / `SearchPickerIdContractTest` / `SearchPickerBudgetTest` / `SearchPickerExtensionTest` / `SearchPickerSameNameTest` / androidTest: `SearchTabTest`
 **正本:** この文書

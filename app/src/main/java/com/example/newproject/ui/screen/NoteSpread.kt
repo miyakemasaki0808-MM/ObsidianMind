@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.ReadingHold
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.ScrollScope
@@ -80,7 +81,6 @@ import com.example.newproject.ui.markdown.InfoRowColors
 import com.example.newproject.ui.markdown.LocalNoteLinkTaps
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
 import com.example.newproject.ui.markdown.SpreadPageSlice
-import com.example.newproject.ui.markdown.noteFolderLabel
 import com.example.newproject.ui.markdown.NoteTagRow
 import com.example.newproject.ui.markdown.noteTagRowHeightPx
 import com.example.newproject.ui.markdown.MeasuredSpreadBlock
@@ -90,7 +90,6 @@ import com.example.newproject.ui.markdown.NoteImageMeasurement
 import com.example.newproject.ui.markdown.NoteImageMeasurements
 import com.example.newproject.ui.markdown.NoteLinkTaps
 import com.example.newproject.ui.markdown.SpreadMeasureInputs
-import com.example.newproject.ui.markdown.SpreadSliceView
 import com.example.newproject.ui.markdown.firstUnmeasuredImageIndex
 import com.example.newproject.ui.markdown.imageBlockRefs
 import com.example.newproject.ui.markdown.isLeadParagraph
@@ -100,12 +99,10 @@ import com.example.newproject.ui.markdown.watchLinkPresses
 import com.example.newproject.ui.quantizeReadingFraction
 import com.example.newproject.ui.shouldReportReadingProgress
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.CodePanel
+import com.example.newproject.ui.theme.InlineCodeWash
+import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.FormBoxes
-import com.example.newproject.ui.theme.ReadingChip
-import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.ReadingSurfaceShape
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -137,6 +134,8 @@ internal fun NoteSpread(
     headingAccessory: (@Composable (blockIndex: Int) -> Unit)?,
     onLink: ((NoteLink) -> Unit)?,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit,
+    /** 書く面やキーボードが重なっている間は、めくった分だけを記録へ送る。 */
+    hold: ReadingHold? = null,
     pageWidth: Dp,
     gutter: Dp,
     leftPageTop: (@Composable () -> Unit)?,
@@ -155,7 +154,7 @@ internal fun NoteSpread(
         val parts = sectionModel.formParts
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val baseStyle = LocalTextStyle.current
-        val colors = InlineMarkdownColors(strikethrough = OnSurfaceFaint, codeBackground = ReadingChip, link = ReadingAccent)
+        val colors = InlineMarkdownColors(strikethrough = OnSurfaceSubtle, codeBackground = InlineCodeWash, link = ReadingAccent)
         // 情報カードの色。計測で作った文字を見開きがそのまま描くので、明暗を替えたら組み直す（鍵に入れる）。
         val infoColors = InfoRowColors(FormBoxes.info.title, FormBoxes.status.title, FormBoxes.status.surface)
         val currentOnLink by rememberUpdatedState(onLink)
@@ -300,9 +299,17 @@ internal fun NoteSpread(
         // 出ている見開きの読んだ位置を記録へ送る。**送るのは、止まった見開きが今の組版で読む位置の見開きで、再会カードを測り終えたときだけ。**
         // 組み直しのたびに照らし直すので、ページの番号が変わらない組み直しでも、出ている中身で送り直す。
         // 記録の最深到達点は下がらないので、確定する前の組版で先まで送ると取り消せない。
-        LaunchedEffect(pagerState, noteKey) {
-            snapshotFlow { Triple(pagerState.settledPage, pagerState.isScrollInProgress, currentShown) }
+        LaunchedEffect(pagerState, noteKey, hold) {
+            // 利用者がめくって決まった番号。重なっている間は、これが進んだときだけ送る（カードの出入りや高さの変化で組み直した分は送らない）。
+            fun turn() = position.lastRequest.takeIf { it.source == BodyPositionSource.SpreadTurn }?.request
+            var sentTurn = turn()
+            snapshotFlow { SpreadView(pagerState.settledPage, pagerState.isScrollInProgress, currentShown, hold?.held == true, turn()) }
                 .filter { (settled, moving, now) -> !moving && now.cardMeasured && settled == now.spread }
+                .filter { view ->
+                    val turned = view.turn != null && view.turn != sentTurn
+                    if (!view.held || turned) sentTurn = view.turn
+                    !view.held || turned
+                }
                 .map { (settled, _, now) ->
                     val progress = spreadProgress(now.pages, settled, now.blocks) ?: return@map null
                     val unmeasured = imageMeasurements?.let { firstUnmeasuredImageIndex(now.imageRefs, it.measuredReferences()) }
@@ -578,6 +585,9 @@ internal fun spreadTurnTargets(current: Int, available: Int): SpreadTurnTargets 
  * 送った後に位置を言えないと、払えない利用者は送れたのかが分からない。
  */
 internal fun spreadPositionDescription(spread: Int): String = "${spread + 1}番目の見開き"
+
+/** 記録へ送るかを決める、見開きの今の様子。[turn] は利用者が最後にめくって決まった番号（→ [BodyPositionRequest]）。 */
+private data class SpreadView(val settled: Int, val moving: Boolean, val shown: ShownSpread, val held: Boolean, val turn: Long?)
 
 /** 読書の記録へ送る1回分。同じ値は送り直さない。 */
 private data class ReadingReport(val blockIndex: Int, val step: Int, val model: NoteSectionModel)

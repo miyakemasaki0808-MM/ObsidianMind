@@ -88,13 +88,7 @@ class SectionBatchStatusTest {
     }
 
     @Test
-    fun `記号は生成中と作り終えた後と失敗で変わり、部分的なら押せる記号のまま数を添える`() {
-        assertEquals("💬", sectionBatchEntrySymbol(SectionBatchStatus.Idle))
-        assertEquals("⏳", sectionBatchEntrySymbol(SectionBatchStatus.Working(3, 12)))
-        assertEquals("💬", sectionBatchEntrySymbol(SectionBatchStatus.Partial(10, 12)))
-        assertEquals("✓", sectionBatchEntrySymbol(SectionBatchStatus.Ready))
-        assertEquals("!", sectionBatchEntrySymbol(SectionBatchStatus.Error))
-
+    fun `数は生成中と部分的なときだけ添える`() {
         assertEquals("3/12", sectionBatchEntryCount(SectionBatchStatus.Working(3, 12)))
         assertEquals("10/12", sectionBatchEntryCount(SectionBatchStatus.Partial(10, 12)))
         assertNull(sectionBatchEntryCount(SectionBatchStatus.Idle))
@@ -131,7 +125,7 @@ class SectionBatchStatusTest {
         assertNull(sectionBatchNote(SectionChatState()))
         assertNull(sectionBatchNote(chat(made(a), made(b), made(c))))
         assertEquals("全節を要約しています（3節中1節）", sectionBatchNote(chat(made(a), running = true)))
-        assertEquals("3節中2節を要約しました。💬 を押すと続きを作ります", sectionBatchNote(chat(made(a), made(b))))
+        assertEquals("3節中2節を要約しました。要約のボタンを押すと続きを作ります", sectionBatchNote(chat(made(a), made(b))))
         assertTrue(sectionBatchNote(chat(made(a), failed(b)))!!.contains("作り直します"))
     }
 

@@ -1,12 +1,20 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,7 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +41,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.newproject.model.state.DraftQuote
 import com.example.newproject.model.QuoteContext
 import com.example.newproject.domain.markdown.NoteSectionModel
@@ -101,11 +114,10 @@ import com.example.newproject.model.state.MarginMemoState
 import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.RebuttalSentence
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.FoldRow
+import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonPrimary
 import com.example.newproject.ui.theme.DangerAction
-import com.example.newproject.ui.theme.OnButtonPrimary
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
@@ -118,6 +130,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -125,6 +138,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.material3.Icon
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 余白メモのシートを、本文と**併存させて**出す器（→ features/margin_pane.md §5.5）。[body] は本文側。
@@ -137,6 +152,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * **置いても閉じない。** 続けて書けることがこの機能の要点。
  *
  * 戻る操作は内側から順に閉じる。キーボード（IME が先に閉じる）、画面いっぱいなら半分へ、半分なら閉じる。
+ * **下へ払うときも同じ順にする。** 書いている間はシートを払わせず、つまみを下へ引いたらキーボードだけを閉じる（→ [SheetHandle]）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -145,7 +161,8 @@ internal fun MarginMemoSheetHost(
     /** 目的のメモまで送る依頼が来ている。メモが半分の外にあることがあるので、出せるなら画面いっぱいにする。 */
     expandRequested: Boolean,
     onDismiss: () -> Unit,
-    sheet: @Composable () -> Unit,
+    /** シートの中身。器の見えている高さを [SheetFrame] で受け取る。 */
+    sheet: @Composable (SheetFrame) -> Unit,
     /** 器そのものの修飾。器は本文とシートを自分の枠で切るので、枠を広げたいときはここで広げる。 */
     modifier: Modifier = Modifier,
     /** シートの状態。テストが広げる途中に割り込むために渡す。 */
@@ -205,42 +222,210 @@ internal fun MarginMemoSheetHost(
         }
     }
 
+    val keyboard = WindowInsets.ime
+    val sheetCover = remember(keyboard) { SheetCover(keyboard) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // **閉じたシートは描かない。** 閉じたシートは本文の領域のすぐ下に置かれ、面とハンドルは中身と別に常に組まれる
         // （Material3 1.3.0）。描くと上端が下の余白へはみ出し、開いていないのに白い面とハンドルが下端に見える。
         // 出ている間と、出す・しまう動きの間だけ面とハンドルを描く。
         val sheetShown = visible || sheetState.isVisible
+        val frame = remember(sheetState) { SheetFrame { sheetOffsetOrNull(sheetState) } }
+        val restHeight = sheetRestHeight(maxHeight, with(LocalDensity.current) { frame.typingHeight.toDp() })
+        val restOffset = with(LocalDensity.current) { (maxHeight - restHeight).roundToPx() }
+        SideEffect {
+            frame.containerHeight = constraints.maxHeight
+            frame.restOffset = restOffset
+        }
+        // **領域の高さが動いている間は払わせない。** 払って半分の位置からずれている間にキーボードで領域が縮むと、
+        // Material3 は縮んだ後の止まりどころと比べて「隠す」と読み、書いているシートがキーボードの裏へ落ちる（1.3.0 の `updateAnchors`）。
+        // **高さごとに持ち直す。** 止まった高さを覚えて比べると、すぐ元の高さへ戻る途中を「止まっている」と読む。
+        var heightSettled by remember(constraints.maxHeight) { mutableStateOf(false) }
+        LaunchedEffect(constraints.maxHeight) {
+            delay(SHEET_SWIPE_RESUME_MILLIS)
+            heightSettled = true
+        }
         BottomSheetScaffold(
             scaffoldState = scaffoldState,
-            sheetPeekHeight = maxHeight / 2,
+            sheetPeekHeight = restHeight,
+            // 書いている間は止まる位置が中身（引用・行数）でも変わる。指を置いたまま変わると、離しただけで閉じる（上と同じ `updateAnchors`）。
+            sheetSwipeEnabled = heightSettled && !frame.writing,
             sheetContainerColor = if (sheetShown) Panel else Color.Transparent,
             sheetShadowElevation = if (sheetShown) BottomSheetDefaults.Elevation else 0.dp,
             sheetDragHandle = if (sheetShown) {
-                { BottomSheetDefaults.DragHandle() }
+                { SheetHandle(writing = frame.writing) }
             } else {
                 null
             },
             containerColor = Color.Transparent,
             snackbarHost = {},
             // 隠れている間は中身を組まない — 画面の外に置いたままだと、読み上げが隠れたメモへ移れてしまう。
-            sheetContent = { if (sheetShown) sheet() }
+            sheetContent = { if (sheetShown) sheet(frame) }
         ) { _ ->
             // **本文はシートが覆う分だけ低くして組む**（→ features/margin_pane.md §5.5）。この器は本文を全高で組むので、
             // そのままだと本文の末尾がシートの背後でスクロールの限界に達し、背後のブロックまで「読めた」と報告される。
             // 覆う高さはシートの位置から組むたびに求める — 払う途中も、画面いっぱいも、キーボードが出たときも同じ式で済む。
+            // 覆った分は、器が避けたキーボードの分と合わせて下の Insets から消費する。本文が下端で避けるタブバーとシステムバーは、
+            // シートとキーボードが覆えばその後ろにある。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .layout { measurable, constraints ->
                         val covered = sheetCoveredHeight(constraints.maxHeight, sheetOffsetOrNull(sheetState))
+                        // 本文を測る前に書く — 本文の中の余白は測るときにこの高さを読む。
+                        sheetCover.height = covered
                         val placeable = measurable.measure(
                             constraints.copy(minHeight = 0, maxHeight = constraints.maxHeight - covered)
                         )
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
                     }
+                    .consumeWindowInsets(sheetCover)
             ) { body() }
         }
     }
+}
+
+/**
+ * シートの中身が受け取る、器の見えている範囲。**中身はこの範囲の中でスクロールする**（→ [sheetViewport]）。
+ * シートは中身の高さいっぱいに組まれて下へはみ出すので、範囲を渡さないと、キーボードや窓の下端に隠れた操作へ送れない。
+ */
+@Stable
+internal class SheetFrame(private val offset: () -> Float?) {
+    /** シートを置く領域の高さ（px）。 */
+    var containerHeight by mutableIntStateOf(0)
+
+    /** 広げていないときのシートの上端（px）。 */
+    var restOffset by mutableIntStateOf(0)
+
+    /** 書いている間に見せたい高さ（px）。つまみから入力欄・置くボタンまで。書いていなければ0。 */
+    var typingHeight by mutableIntStateOf(0)
+
+    val writing: Boolean get() = typingHeight > 0
+
+    /** 今のシートの上端（px）。 */
+    fun top(): Int = (offset()?.roundToInt() ?: restOffset).coerceAtLeast(0)
+
+    /** 広げていない位置から、下へどれだけ隠れかけているか（px）。 */
+    fun sunk(): Int = (top() - restOffset).coerceAtLeast(0)
+
+    /** 中身を見せる窓の高さ（px）。測るたびに書く。 */
+    var windowHeight = 0
+}
+
+/**
+ * シートのつまみ。**書いている間に下へ引いたら、キーボードだけを閉じる。** 戻る操作と同じ順にし、書きかけを見失わせない。
+ * 読み上げでは引けないので、同じことを操作として渡す。シートの器は、払えない間は自分の操作（閉じる・広げる）を出さない。
+ * **中身をまとめたノードに付ける。** まとめないと、操作だけが読み上げの止まらないノードに付き、選べない。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetHandle(writing: Boolean) {
+    val focusManager = LocalFocusManager.current
+    val closeKeyboard = Modifier.pointerInput(focusManager) {
+        var pulled = 0f
+        detectVerticalDragGestures(onDragStart = { pulled = 0f }) { change, dragAmount ->
+            change.consume()
+            pulled += dragAmount
+            if (pulled > HANDLE_PULL.toPx()) focusManager.clearFocus()
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (writing) {
+                    closeKeyboard.semantics(mergeDescendants = true) {
+                        onClick(label = "キーボードを閉じる") {
+                            focusManager.clearFocus()
+                            true
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) { BottomSheetDefaults.DragHandle() }
+}
+
+/** 書いている間につまみをこれだけ下へ引いたら、キーボードを閉じる。 */
+private val HANDLE_PULL = 24.dp
+
+/**
+ * シートの中身の高さは変えずに、スクロールする範囲だけを見えている高さに合わせる。[scrollState] は直後に付ける縦のスクロールのもの。
+ * **高さを見えている分にすると、シートの止まりどころ（画面いっぱい）が消える。**
+ *
+ * 押せるシステムバー [bars] の後ろには中身を出さない。下へ引いている途中も、見えている範囲で切る。
+ * **スクロールの範囲は、引いている途中には縮めない** — 縮めると、打っている欄を見せようとして中身が動く。
+ */
+@Composable
+private fun Modifier.sheetViewport(frame: SheetFrame, scrollState: ScrollState, typing: Boolean, bars: WindowInsets): Modifier =
+    this
+        .layout { measurable, constraints ->
+            val shown = (constraints.maxHeight - frame.top()).coerceAtLeast(0)
+            val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = shown))
+            // 直後のスクロールが測った中身の全高と、その下で避けたシステムバーの分。
+            val whole = scrollState.viewportSize + scrollState.maxValue + (placeable.height - frame.windowHeight)
+            // 領域の高さと中身の上限の差が、中身の上にあるつまみの高さ。
+            val handle = (frame.containerHeight - constraints.maxHeight).coerceAtLeast(0)
+            frame.typingHeight = if (typing) handle + whole - SHEET_BOTTOM_PADDING.roundToPx() else 0
+            layout(placeable.width, whole.coerceAtMost(constraints.maxHeight)) { placeable.place(0, 0) }
+        }
+        .windowInsetsPadding(bars)
+        .clipToBounds()
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(maxHeight = constraints.maxHeight + frame.sunk()))
+            val height = placeable.height.coerceAtMost(constraints.maxHeight)
+            frame.windowHeight = height
+            layout(placeable.width, height) { placeable.place(0, 0) }
+        }
+
+/**
+ * 書いている間に、シートの中身を送る位置（px）。引用が届く・行が増えるなどで並びが変わるたびに求め直す。
+ * 入力欄から「置く」までが入る高さなら両方を、入力欄だけなら欄を、欄も入らなければカーソルの行 [caret] を見せる。いまの位置で見えていれば動かさない。
+ */
+internal fun typingScroll(current: Int, field: IntRange, caret: IntRange, actionsBottom: Int, viewport: Int): Int {
+    val shown = when {
+        actionsBottom - field.first <= viewport -> field.first..actionsBottom
+        field.last - field.first <= viewport -> field
+        else -> caret
+    }
+    return current.coerceAtMost(shown.first).coerceAtLeast(shown.last - viewport).coerceAtLeast(0)
+}
+
+private data class TypingPlacement(val field: IntRange, val caret: IntRange, val actionsBottom: Int, val viewport: Int)
+
+/**
+ * 広げていないシートの高さ。ふだんは領域の半分。書いている間は、入力欄と置くボタンが入る [typing] まで上げる。
+ * 上げるのは本文の数行（[SHEET_BODY_MIN]）を残せるところまで。**低い窓では入力を優先し**、本文を残すより入力欄を見せる。
+ */
+internal fun sheetRestHeight(container: Dp, typing: Dp): Dp {
+    val room = maxOf(container - SHEET_BODY_MIN, minOf(container, SHEET_INPUT_MIN))
+    return maxOf(container / 2, minOf(typing, room))
+}
+
+/** 書いている間に本文へ残す高さ。およそ3行が読める（紙の上下の余白と、下端で字が溶ける分を含む）。 */
+internal val SHEET_BODY_MIN = 140.dp
+
+/** 低い窓でも、書いている間のシートに渡す高さ。 */
+internal val SHEET_INPUT_MIN = 220.dp
+
+private val SHEET_BOTTOM_PADDING = 28.dp
+
+/** 領域の高さが止まってから、シートをまた払えるようにするまでの間。 */
+private const val SHEET_SWIPE_RESUME_MILLIS = 100L
+
+/**
+ * シートが本文の下端を覆う高さ（px）。**窓の下端から測る範囲としては、シートの下にあるキーボード [keyboard] の分を足す** —
+ * Insets の消費は足し算ではなく大きい方を取るので、シートの高さだけを渡すと、キーボードと同時に動く間は避けた分を少なく数える。
+ */
+@Stable
+private class SheetCover(private val keyboard: WindowInsets) : WindowInsets {
+    var height by mutableIntStateOf(0)
+
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getTop(density: Density) = 0
+    override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+    override fun getBottom(density: Density) = height + keyboard.getBottom(density)
 }
 
 /**
@@ -310,6 +495,8 @@ internal fun MarginMemoSheetContent(
      * ペインは本文の横にあり高さが足りるので畳まない。
      */
     asSheet: Boolean = false,
+    /** シートの見えている範囲（→ [SheetFrame]）。器の中に置くときだけ渡す。 */
+    sheetFrame: SheetFrame? = null,
     /** 閉じるボタン。下へ払うほかに閉じる手段を置く（読み上げで払えないため）。null なら出さない。 */
     onClose: (() -> Unit)? = null,
     /**
@@ -442,14 +629,46 @@ internal fun MarginMemoSheetContent(
         }
     }
 
+    // 書いている間は、引用や行数が変わっても入力欄と「置く」を見せておく。**並びが変わったときだけ動かす** —
+    // 引用を読み返すために利用者が送った位置は、打つまで戻さない。
+    var inputTop by remember { mutableIntStateOf(0) }
+    var inputBottom by remember { mutableIntStateOf(0) }
+    var actionsBottom by remember { mutableIntStateOf(0) }
+    // カーソルの行（入力欄の中の位置）。
+    var caretLine by remember { mutableStateOf(0..0) }
+    LaunchedEffect(compact && sheetFrame != null, scrollState) {
+        if (!compact || sheetFrame == null) return@LaunchedEffect
+        snapshotFlow {
+            val viewport = scrollState.viewportSize
+            // 欄が入る高さでは、カーソルが動いただけで送り直さない。
+            val caret = if (inputBottom - inputTop > viewport) inputTop + caretLine.first..inputTop + caretLine.last else inputTop..inputBottom
+            TypingPlacement(inputTop..inputBottom, caret, actionsBottom, viewport)
+        }.collect { (field, caret, actions, viewport) ->
+            val target = typingScroll(scrollState.value, field, caret, actions, viewport)
+            // 利用者が送っている最中でも取り消されない口で動かす（`scrollTo` は取り消されると、この見張りごと止まる）。
+            scrollState.dispatchRawDelta((target - scrollState.value).toFloat())
+        }
+    }
+
     val ready = state as? MarginMemoState.Ready
     val action = draft.sendAction()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // **押せるシステムバー（3ボタン）の後ろには中身を流さない。** 入力欄と置くボタンが重ならない。
+            // ジェスチャーの細い線の後ろには流し、末尾だけが避ける。
+            .then(
+                if (sheetFrame != null) {
+                    Modifier.sheetViewport(sheetFrame, scrollState, typing = compact, bars = WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
+                } else {
+                    Modifier
+                }
+            )
             .verticalScroll(scrollState)
-            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp)
+            // シートは窓の下端から出るので、末尾の操作が下のシステムバーに重ならないようにする。
+            .then(if (asSheet) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)
+            .padding(start = 20.dp, end = 20.dp, bottom = SHEET_BOTTOM_PADDING)
     ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // **面の節は本文の節に常についていく**（書いている間も動く → features/margin_pane.md §5.3）。
@@ -504,10 +723,15 @@ internal fun MarginMemoSheetContent(
                 field = memoField ?: remember { MemoField(draft.text) },
                 draftText = draft.text,
                 onEdit = onEdit,
+                onCaretLine = { caretLine = it },
                 // 引用だけでは置けない（→ features/margin_quote.md 判断2）。引用があって言葉が空なら、添えることを促す。
                 placeholder = memoInputPlaceholder(draft),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned {
+                        inputTop = it.positionInParent().y.roundToInt()
+                        inputBottom = inputTop + it.size.height
+                    }
                     .focusRequester(focusRequester)
                     .onFocusChanged { focus ->
                         if (focus.isFocused) onFocusIntentChange(true) else if (inputFocused) blurPending = true
@@ -528,7 +752,10 @@ internal fun MarginMemoSheetContent(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { actionsBottom = it.positionInParent().y.roundToInt() + it.size.height }
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -546,7 +773,7 @@ internal fun MarginMemoSheetContent(
                     enabled = ready != null &&
                         ready.status != MemoSaveStatus.Saving &&
                         action != MemoSendAction.None,
-                    colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
+                    colors = accentButtonColors(),
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(if (action == MemoSendAction.Verify) "保存を確かめる" else "置く")
@@ -640,7 +867,8 @@ internal fun MarginMemoSheetContent(
                 }) { Text("削除", color = DangerAction) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("キャンセル") }
+                // 消す側が赤いので、やめる側にアクセントを使わない。目立つのは消す側だけにする。
+                TextButton(onClick = { pendingDelete = null }) { Text("キャンセル", color = OnSurface) }
             }
         )
     }
@@ -695,17 +923,7 @@ private fun PaneRelatedNotes(inputs: PaneRelatedInputs, onPlaced: (Int) -> Unit)
     if (!candidates.isNullOrEmpty()) {
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider()
-        TextButton(
-            onClick = inputs.onToggle,
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-            modifier = placed
-        ) {
-            Text(
-                text = "${if (inputs.expanded) "▾" else "▸"} このノートの関連 ${candidates.size}件",
-                color = OnSurfaceMuted,
-                fontSize = 13.sp
-            )
-        }
+        FoldRow("このノートの関連 ${candidates.size}件", expanded = inputs.expanded, onToggle = inputs.onToggle, modifier = placed)
         if (inputs.expanded) {
             candidates.forEach { note -> RelatedNoteItem(note = note, onClick = { inputs.onOpen(note) }) }
         }
@@ -731,17 +949,12 @@ private fun PaneBacklinks(inputs: PaneBacklinksInputs, modifier: Modifier) {
         )
         BacklinksSection.Unavailable, is BacklinksSection.Rows -> {
             val count = (section as? BacklinksSection.Rows)?.rows?.size
-            TextButton(
-                onClick = inputs.onToggle,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            FoldRow(
+                label = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
+                expanded = inputs.expanded,
+                onToggle = inputs.onToggle,
                 modifier = modifier
-            ) {
-                Text(
-                    text = "${if (inputs.expanded) "▾" else "▸"} $BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
-                    color = OnSurfaceMuted,
-                    fontSize = 13.sp
-                )
-            }
+            )
             if (inputs.expanded) {
                 if (section is BacklinksSection.Rows) {
                     BacklinkRowList(rows = section.rows, more = inputs.more, divided = false, onOpen = inputs.onOpen)
@@ -805,7 +1018,7 @@ internal fun WriteTargetLine(
         } else {
             Text(
                 text = "「${sectionLabel(notice, hasHeadings)}」へ書き込み中",
-                color = AccentText,
+                color = OnSurface,
                 style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -909,16 +1122,7 @@ private fun OtherSectionMemos(
 ) {
     // **出すかは、ほかの組があるかで決める。** 件数で決めると、今の節と共通のメモだけを持つ同名の候補が選べなくなる。
     if (arranged.others.isEmpty()) return
-    TextButton(
-        onClick = onToggle,
-        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = "${if (expanded) "▾" else "▸"} ほかの節のメモ ${arranged.otherCount}件",
-            color = OnSurfaceMuted,
-            fontSize = 13.sp
-        )
-    }
+    FoldRow("ほかの節のメモ ${arranged.otherCount}件", expanded = expanded, onToggle = onToggle)
     if (!expanded) return
     arranged.others.forEach { group ->
         val section = group.section
@@ -1118,7 +1322,7 @@ private fun DraftQuoteField(quote: DraftQuote?, quoting: Boolean, hasHeadings: B
                 IconButton(
                     onClick = actions.onDetach,
                     modifier = Modifier.semantics { contentDescription = "引用を外す" }
-                ) { Text("✕", color = OnSurfaceMuted, fontSize = 14.sp) }
+                ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp)) }
             }
             Text(DRAFT_QUOTE_DESTINATION, color = OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 12.dp))
             if (quote != null && quote.choosing && finder != null) {

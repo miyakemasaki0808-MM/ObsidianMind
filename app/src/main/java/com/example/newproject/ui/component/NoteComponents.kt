@@ -1,10 +1,22 @@
 package com.example.newproject.ui.component
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.example.newproject.model.ReadingTrace
 import com.example.newproject.ui.quantizeReadingFraction
 import com.example.newproject.ui.READING_FRACTION_STEPS
 import com.example.newproject.ui.screen.FullscreenNoteScreen
 import com.example.newproject.ui.screen.NoteReaderTab
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.Panel
+import com.example.newproject.ui.theme.ReadingSurfaceOpenEndShape
 import com.example.newproject.ui.visibleFractionOfBlock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +62,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.drawBehind
 import com.example.newproject.ui.theme.ReadingPlateLight
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.state.NoteState
@@ -75,6 +86,8 @@ import com.example.newproject.ui.theme.ReadingSurfaceShape
 import com.example.newproject.ui.theme.notePaperColor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 
 // ---------------------------------------------------------------------------
 // ノート表示の共用部品。
@@ -100,6 +113,8 @@ internal fun ReadingProgressReporter(
     // 寸法未確定の画像がある間は、その後ろを報告しない（→ shouldReportReadingProgress）。
     // null なら抑止しない（画像を持たない文脈で使い回すため）。
     imageMeasurements: NoteImageMeasurements?,
+    // 書く面やキーボードが重なっている間は、利用者が送った分だけを報告する。null なら重なりを見ない。
+    hold: ReadingHold? = null,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit
 ) {
     // 長寿命ブロックから外部のラムダを呼ぶので rememberUpdatedState を通す
@@ -107,10 +122,11 @@ internal fun ReadingProgressReporter(
     val report by rememberUpdatedState(onReadingProgress)
     // 画像の位置はモデルが変わらない限り動かない。**毎フレーム本文を走査しない。**
     val imageBlocks = remember(sectionModel) { imageBlockRefs(sectionModel?.blocks.orEmpty()) }
-    LaunchedEffect(sectionModel, imageBlocks) {
+    LaunchedEffect(sectionModel, imageBlocks, hold) {
         val model = sectionModel ?: return@LaunchedEffect
         // 本文の無いノートは報告しない。共有の一覧に前のノートの配置が残っていても、架空のブロックを報告しない。
         if (model.blocks.isEmpty()) return@LaunchedEffect
+        val reader = ReaderScroll()
         snapshotFlow {
             val layout = listState.layoutInfo
             val last = layout.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
@@ -133,9 +149,14 @@ internal fun ReadingProgressReporter(
             )
             // 割合はスクロール中ずっと変わり続けるので、粗い段階へ落としてから
             // distinctUntilChanged に掛け、報告を必要な回数だけに絞る。
-            last.index to quantizeReadingFraction(fraction)
+            SeenBlock(last.index, quantizeReadingFraction(fraction), hold?.held == true, listState.placement())
         }
             .filterNotNull()
+            .filter { seen ->
+                val byReader = reader.moved(seen.placement)
+                !seen.held || byReader
+            }
+            .map { it.index to it.step }
             .distinctUntilChanged()
             .collect { (index, step) ->
                 report(
@@ -148,18 +169,27 @@ internal fun ReadingProgressReporter(
     }
 }
 
+private data class SeenBlock(val index: Int, val step: Int, val held: Boolean, val placement: ListPlacement)
+
+/** 丸いアイコンボタンの色。どちらも不透明な面を自分で持ち、記号が下地の明るさで読めなくならないようにする。 */
+internal enum class IconPillLook {
+    /** 面の色の丸にアクセントの線画。見出しの操作に使う。 */
+    Quiet,
+
+    /** 濃い丸に白い線画。**下に紙が来る画面**（全画面）で使う。 */
+    Solid
+}
+
 /**
- * 丸いアイコンボタン（material-icons 依存を避けるため絵文字/記号を使用）。
- * 既定色はグラデーション背景に置く前提。明色パネルの上に置く場合は
- * containerColor で暗めの下地を指定しないと視認できない。
+ * 丸いアイコンボタン。記号は線画（→ `AppIcons`）。**見える丸（[ICON_PILL_SIZE]）より押せる範囲（[ICON_PILL_TOUCH_SIZE]）が広い**ので、
+ * 並べるときは間を空けなくてよい。
  */
 @Composable
 internal fun IconPill(
-    symbol: String,
+    icon: ImageVector,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = AccentGlass,
-    symbolSize: TextUnit = 18.sp,
+    look: IconPillLook = IconPillLook.Quiet,
     /** 記号に添える短い文字（進み具合など）。**渡すと丸が文字の幅まで伸びる。** 右寄せの並びでは左へ伸び、隣の丸を動かさない。 */
     label: String? = null,
     /**
@@ -170,49 +200,78 @@ internal fun IconPill(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    // contentDescription を実際にSemanticsへ設定し、絵文字記号は読み上げ対象から外す。
+    // contentDescription は面へ設定し、記号と添えた文字は読み上げ対象から外す。
     val description = contentDescription
-    Surface(
+    val tint = if (look == IconPillLook.Quiet) AccentText else OnVibrant
+    Box(
         modifier = modifier
-            .then(
-                if (label == null) Modifier.size(ICON_PILL_SIZE)
-                else Modifier.height(ICON_PILL_SIZE).widthIn(min = ICON_PILL_SIZE)
-            )
+            .height(ICON_PILL_TOUCH_SIZE)
+            .widthIn(min = ICON_PILL_TOUCH_SIZE)
+            .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
                 role = Role.Button
-            },
-        shape = CircleShape,
-        color = containerColor
+            }
+            .padding((ICON_PILL_TOUCH_SIZE - ICON_PILL_SIZE) / 2)
     ) {
         Box(
-            modifier = Modifier.clearAndSetSemantics {},
+            modifier = Modifier
+                .height(ICON_PILL_SIZE)
+                .widthIn(min = ICON_PILL_SIZE)
+                .background(if (look == IconPillLook.Quiet) Panel else AccentGlass, CircleShape)
+                .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {
             if (label == null) {
-                Text(symbol, color = OnVibrant, fontSize = symbolSize, fontWeight = FontWeight.Bold)
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
             } else {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(symbol, color = OnVibrant, fontSize = symbolSize, fontWeight = FontWeight.Bold)
-                    Text(label, color = OnVibrant, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
+                    Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
     }
 }
 
-/** [IconPill] の直径。見出しの題名の行はこの高さを最初から持つ（→ [GradientHeader]）。 */
+/** [IconPill] の見える丸の直径。 */
 internal val ICON_PILL_SIZE = 40.dp
+
+/** [IconPill] の押せる範囲。見出しの題名の行はこの高さを最初から持つ（→ [GradientHeader]）。 */
+internal val ICON_PILL_TOUCH_SIZE = 48.dp
+
+/** [IconPill] の中の記号の大きさ。 */
+private val ICON_PILL_ICON_SIZE = 20.dp
 
 /** プレートの中の余白（→ features/note_typesetting.md §5.1）。 */
 private val PLATE_PADDING_TOP = 26.dp
 private val PLATE_PADDING_HORIZONTAL = 22.dp
 private val PLATE_PADDING_BOTTOM = 30.dp
+
+/** 紙の下の余白。窓の下端まで続く紙は、浮かぶタブバーとシステムバーの分も空ける。 */
+@Composable
+private fun Modifier.platePaddingBottom(openEnd: Boolean): Modifier =
+    if (openEnd) windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
+
+/** 本文がまだ続くとき、一覧の下端で字を紙の色へ溶かす。**末尾まで送ったら溶かさない**（最後の行が薄くならない）。 */
+private fun Modifier.fadeListEnd(listState: LazyListState, paper: Color): Modifier = drawWithContent {
+    drawContent()
+    if (listState.canScrollForward) {
+        val top = size.height - LIST_END_FADE.toPx()
+        drawRect(
+            brush = Brush.verticalGradient(listOf(paper.copy(alpha = 0f), paper), startY = top, endY = size.height),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, size.height - top)
+        )
+    }
+}
+
+private val LIST_END_FADE = 28.dp
 
 /** 上端の光が消えるまでの深さ。 */
 private val PLATE_LIGHT_DEPTH = 240.dp
@@ -241,6 +300,8 @@ internal fun ReadingPlate(
     color: Color,
     modifier: Modifier = Modifier,
     look: ReadingPlateLook = readingPlateLook(floating = true),
+    /** 紙が窓の下端まで続くか（→ [NoteContentPanel] の openEnd）。 */
+    openEnd: Boolean = false,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -248,7 +309,7 @@ internal fun ReadingPlate(
         color = color,
         // **形は「読む面」の役割から引く。** 値を直に書くと、冊子との区別が
         // 「揃えたほうが綺麗」の一言で消える（→ system/bearing_channels.md §6）。
-        shape = if (look.rounded) ReadingSurfaceShape else RectangleShape,
+        shape = if (!look.rounded) RectangleShape else if (openEnd) ReadingSurfaceOpenEndShape else ReadingSurfaceShape,
         shadowElevation = if (look.shadow) READING_PLATE_ELEVATION else 0.dp,
         border = if (look.rim) BorderStroke(1.dp, ReadingPlateRim) else null
     ) {
@@ -292,23 +353,25 @@ internal fun NoteContentPanel(
      * （影と縁を付けると、紙と同じ色の地の上に紙の輪郭だけが見える）。
      */
     floating: Boolean = true,
+    /**
+     * 紙を窓の下端まで続けて置くか（→ docs/dev/system/theme_and_ui_refactor.md 判断8）。下に浮かぶタブバーのある窓で真にし、呼び手は紙を窓の下端まで伸ばす。
+     * **本文の一覧はバーの手前で終える** — 後ろまで伸ばすと、隠れた段落まで「読めた」と報告される。
+     */
+    openEnd: Boolean = false,
     /** 本文の末尾に並べるタグの札。本文の解析結果から渡す（→ [NoteTagRow]）。 */
     tags: List<String> = emptyList(),
     /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
     formParts: List<FormPart> = emptyList()
 ) {
-    // 紙の地色は放置期間で決まる。演出が無効なら現行の `Panel` と同値が返る。
-    ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating)) {
+    // 紙の地色は放置期間で決まる。演出が無効なら最も新しい段階の紙が返る。
+    ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating), openEnd = openEnd) {
         BoxWithConstraints {
             // 本文の列を最大幅で中央に置く。題も同じ余白で本文の頭にそろえる。
             val inset = MarkdownBodyStyle.columnInset(maxWidth - PLATE_PADDING_HORIZONTAL * 2)
             Column(
-                modifier = Modifier.padding(
-                    start = PLATE_PADDING_HORIZONTAL,
-                    end = PLATE_PADDING_HORIZONTAL,
-                    top = PLATE_PADDING_TOP,
-                    bottom = PLATE_PADDING_BOTTOM
-                )
+                modifier = Modifier
+                    .padding(start = PLATE_PADDING_HORIZONTAL, end = PLATE_PADDING_HORIZONTAL, top = PLATE_PADDING_TOP)
+                    .platePaddingBottom(openEnd)
             ) {
                 val state = uiState.noteState
                 if (state !is NoteState.Success) {
@@ -322,7 +385,7 @@ internal fun NoteContentPanel(
                         if (listState != null) {
                             MarkdownNoteContent(
                                 content = state.content,
-                                modifier = Modifier.weight(1f),
+                                modifier = if (openEnd) Modifier.weight(1f).fadeListEnd(listState, notePaperColor(uiState.notePaperTone)) else Modifier.weight(1f),
                                 listState = listState,
                                 precomputedBlocks = precomputedBlocks,
                                 imageLoader = imageLoader,
@@ -401,8 +464,8 @@ internal fun EmptyPlaceSentence(text: String, modifier: Modifier = Modifier) {
  * 呼び手は本文の紙と同じ位置・大きさ（伸ばした高さ）で置く。
  */
 @Composable
-internal fun EmptyPlacePanel(text: String?, modifier: Modifier = Modifier) {
-    ReadingPlate(color = notePaperColor(NotePaperTone.Fresh), modifier = modifier.fillMaxWidth()) {
+internal fun EmptyPlacePanel(text: String?, modifier: Modifier = Modifier, openEnd: Boolean = false) {
+    ReadingPlate(color = notePaperColor(NotePaperTone.Fresh), modifier = modifier.fillMaxWidth(), openEnd = openEnd) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // 本文の紙と同じ列の左端にそろえる。広い紙で左端に置くと、1枚目を引いた瞬間に文が横へ跳ぶ。
             val inset = MarkdownBodyStyle.columnInset(maxWidth - PLATE_PADDING_HORIZONTAL * 2)

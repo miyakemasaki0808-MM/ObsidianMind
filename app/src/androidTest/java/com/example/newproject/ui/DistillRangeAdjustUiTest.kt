@@ -3,6 +3,8 @@ package com.example.newproject.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
@@ -165,8 +167,8 @@ class DistillRangeAdjustUiTest {
         assertEquals(0, emphasized.single().first)
         assertEquals(BOLD_TEXT.length, emphasized.single().second)
         // 存在する段だけが出て、いまの段には印が付く。
-        composeRule.onNodeWithText("✓ 意味節").assertIsDisplayed()
-        composeRule.onNodeWithText("文全体").assertIsDisplayed()
+        composeRule.onNodeWithText("意味節").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("文全体").assertIsDisplayed().assertIsNotSelected()
         composeRule.onNodeWithText("語句").assertDoesNotExist()
         composeRule.onNodeWithText("最初の範囲に戻す").assertDoesNotExist()
     }

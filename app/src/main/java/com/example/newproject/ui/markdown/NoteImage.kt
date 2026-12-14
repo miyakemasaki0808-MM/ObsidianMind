@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -170,7 +171,7 @@ private fun NoteImageFailurePanel(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 記号は色に頼らない識別手段。読み上げでは理由の文が読まれるので装飾扱いにする。
-            Text(text = "⚠", color = OnSurfaceSubtle, fontSize = 16.sp)
+            Box(modifier = Modifier.size(16.dp)) { CalloutIcon(CalloutFace.Caution, OnSurfaceSubtle) }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = noteImageFailureText(reason, noteImageDisplayName(block)),

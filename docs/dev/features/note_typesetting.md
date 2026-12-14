@@ -2,7 +2,7 @@
 
 **状態:** 区切り1と区切り2（技術書の意味の部品）を実装し、実機検証まで終えた。区切り3（読書ノートの意味の部品）は全6段を実装し、実機検証まで終えた（§5.10・判断21〜24。8件中7件成功。残りの1件は、文字の倍率を上げた要点カードで見開きの計測と描画の高さが合わないこと）。ページより高い表の行の手前に空白ができる見開きの割り方は未解決（区切り2より前からある）。題の欄を紙から外し、タグの札を本文の末尾へ移した（§5.3・判断8。2026-11-29 に実機検証まで終えた）
 **最終検証:** 2026-11-29 / `bd8a5c85`（区切り3の実機検証。Pixel 10 Pro Fold の通し版で8件中7件成功、失敗の1件は倍率を上げた要点カードの画面テスト）
-**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）・読書ノートの部品は `domain/ReadingNoteParts.kt`（`placeReadingNoteParts`・`infoSplitOf`・`headingNumberOf`）、箱と用語集と読書ノートの部品は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`・`MarkdownInfoRows`・`ListLook`・`OwnWords`・`MarkdownIntroBand`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`・`infoRowText`・`headingNumberText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、場の強さの設定は `data/AppPreferences.kt`（`vividReadingGround`）・`ui/screen/OptionsScreen.kt`、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。本文への適用は `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
+**関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）・読書ノートの部品は `domain/ReadingNoteParts.kt`（`placeReadingNoteParts`・`infoSplitOf`・`headingNumberOf`）、箱と用語集と読書ノートの部品は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`・`MarkdownInfoRows`・`ListLook`・`OwnWords`・`MarkdownIntroBand`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`・`infoRowText`・`headingNumberText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。本文への適用は `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
 **関連テスト:** `NoteFormJudgeTest`・`FormPartsTest`・`SpreadBoxEdgesTest`・`FormPartTextTest`・`MarkdownBodyStyleTest`・`AppColorContrastTest`・`NoteTitleBlockTest`・`CodeTokensTest`・`CalloutFaceTest`・`EmptyPlaceTextTest`・`EndSpaceTest`・`SpreadPageSizeTest`・`ReadingPlateLookTest`、画面テストは `TypesetRoundingUiTest`・`FormPartsUiTest`・`SpreadPageWidthUiTest`・`CalloutHeaderUiTest`・`EndSpaceUiTest`
 **正本:** この文書（読む面の紙面の組み方と、ノートの型の決め方）。チャネルの割り当ては [bearing_channels](../system/bearing_channels.md) §11、見開きの割り方は [note_spread](note_spread.md)、Markdown の解析は [markdown_rendering](../system/markdown_rendering.md)
 
@@ -55,7 +55,7 @@
 - **型を選ばせる設定を作らない。** 型は本文から決まる（→ 判断1）。明示したいときは Obsidian 標準の `cssclasses` に書く
 - **型で地の色・プレートの形を変えない。** 地の色は年代、プレートの形は面の役割が持つ（→ 判断2）
 - **紙の配色を選ばせない。** 年代の紙の案（地を生成りにする3案）は採らない。年代の紙は今のオプション（既定オフ）のまま、プレートの地に載せる。
-  選べるのは、何も表さない読む画面の背景の強さだけにする（→ 5.1）
+  読む画面の背景も選ばせない（→ 判断17）
 - **ノートの分野（AI の判定）で型を決めない。** 判定は開いた後に届く（→ 判断1）
 - **書体を同梱しない（区切り1）。** 本文も等幅も端末の書体で組む。等幅は実機で読み比べ、足りなければ区切り1の中で決め直す
 - **コードの色分けのためにライブラリを足さない。** 自前の小さな切り分けで、3つの言語の4種だけを色分けする（→ 判断15）
@@ -82,7 +82,6 @@
 | 1行の長さの上限 | 広い窓でも本文の1行が約32字を超えない | 本文の列が 520dp より広いとき |
 | ダークの夜の紺 | ダークで、読む画面の場と紙が深い紺になる。紙の上端にごく淡い光が当たる | ダークのとき |
 | 年代の紙 | オンにすると、プレートの地に年代の色が載る | 今のオプション（既定オフ）・ライトのとき |
-| 背景の強さ | 読む画面の背景は既定で3色を淡くした地になる。オンにすると今の鮮やかなグラデーションに戻る | オプション（既定オフ）・ライトのとき |
 | 最初の1枚を引く前の場 | ノートを引く前は、本文と同じ紙に、次の操作を1文で添えて静かに待つ | ノートが出ていないとき |
 | 全画面の末尾の余白 | 全画面を出入りした後も、末尾へ送ると最後の段落が見える | 見出しから開いたノートで全画面を出入りしたとき |
 | 目的の箱（区切り2） | 「目的」の節が藍の淡い箱になり、見出しが箱の頭の小さな言葉に、本文がリード文の大きさになる | 技術書のノート |
@@ -120,14 +119,13 @@
 | 紙の色 | ライトは今の `panel`。年代の紙がオンなら年代の色（今の `notePaperColor` の口のまま）。ダークは夜の紺（→ 5.6） |
 
 - **通常表示は、読む画面の場（背景のグラデーション）の上にプレートを浮かせる**（→ 判断9）
-- **場は既定で、今の3色を淡くした地にする。** オプションの「読む画面の背景を鮮やかにする」（既定オフ）をオンにすると、今のグラデーションに戻る（2026-11-28、オーナー判断 → 判断17）
+- **場はブランドの3色を淡くした地にする。** 触る画面と同じ地で、切り替えは持たない（→ 判断17）
   - 淡い3色は、今の3色（`MutedIndigo`・`MutedAqua`・`MutedCoral`）の色相を保ち、OKLch で明度 0.94・彩度 0.025 にそろえる**規則で作る**（冊子の分野色と同じ作り方）。値は `#E8E9FC`・`#DAEFF7`・`#FBE5E8`。
     モックの手で選んだ値は色相が最大11度ずれていたので使わない。検査は OKLch の色相の差（3度未満）で見る
-  - **ライトだけで効く。** ダークは設定によらず夜の紺（→ 5.6）。年代の紙と同じ扱い
-  - **場の3色と強さは設定から引く形にする。** 背景の3色を選ぶ機能は、区切り1の後に別の機能として足す（このとき作り直しが要らないように、色の組と強さを分けて持つ）
-  - 机の上端の帯は今どおり読む画面の場と同じ色を引くので、強さの切り替えに付いてくる
-  - **起動の画面と冊子の地は今のまま**（低彩度の3色）。設定はノートを読む画面（`ReadingGround`）だけに効く
-  - 場は何も表さない（→ [bearing_channels](../system/bearing_channels.md)）。強さを選ばせても、年代・型の見え方は変わらない
+  - **ライトだけで使う。** ダークは夜の紺（→ 5.6）
+  - 机の上端の帯は、読む画面の場と同じ色を引く
+  - **冊子も同じ地を引く。起動の画面の地だけは前のまま**（低彩度の3色）
+  - 場は何も表さない（→ [bearing_channels](../system/bearing_channels.md)）
 - **全画面は、プレートを浮かせず画面全体を紙にする。** 今の全ブリードのまま、本文の列だけを 5.5 の上限で絞る
   **角・影・縁・上端の光も付けない**（`readingPlateLook`）。紙は安全領域の内側から始まるので、角や光を残すとステータスバーの下から別の面が始まって見える（ダークで紙の輪郭と色の段差になる）
 - **見開きの左右のページは、プレートと同じ形・色・縁・上端の光・影を、同じ部品（`ReadingPlate`）から引く。** 組み上がる前の2枚も同じ。1つずつ持つと、ダークで片方だけが背景に沈む。影だけはめくりに合わせて出し分ける（→ [note_spread](note_spread.md) 判断7）。版面の非対称は扱わない（→ §2）
@@ -145,7 +143,8 @@
 | 字間 | Material の本文の既定（0.5sp）を引き継ぐ | **0**（和文をベタで組む） |
 | 太字 | 太字 | 太字のまま。マーカーを敷かない |
 | 箇条の点 | 本文の色 | **藍** |
-| 本文のリンク | 青（`linkText`） | **藍**・細い下線 |
+| 本文のリンク | 青 | **藍**・細い下線 |
+| 選んだ範囲 | 選んだアクセントの濃い色 | ライトは**ごく淡い水色**、ダークは**薄い藍**（`ReadingSelection`）。暗いコードの窓だけ専用の青。取っ手は藍。アクセントを替えても変わらない |
 | ブロックの間 | 一律 8dp | 一律 **14dp** |
 | 見出しの上の余白 | H1・H2 8dp / H3 以下 4dp | H1・H2 **18dp** / H3 以下 **10dp** |
 | 改行の規則 | `LineBreak.Simple` | 変えない（→ 判断4） |
@@ -220,7 +219,7 @@
 
 #### インラインのコード
 
-- 等幅・本文の 0.85 倍の大きさ・淡い面（タグの札と同じ面。ライト `#F1F3F6`、ダーク `#1B2640`）。字は本文の色
+- 等幅・本文の 0.85 倍の大きさ・淡い面（半透明の `InlineCodeWash`。白い紙の上では、タグの札よりわずかに淡い）。字は本文の色
 - **文字の背景として描き、角丸と前後の余白は付けない**（→ 判断16）
 
 #### 引用
@@ -248,8 +247,8 @@
 
 - **読む画面の場と紙を、起動のオープニングと結晶の展示室と同じ LogoNavy 系の深い紺にする**（今の紙は `#2A2D45`）。
   紙の上端からごく淡い光を重ねる。**光はどのノートでも同じで、何も表さない**
-- **載る面は読む画面だけにする**（2026-11-27、オーナー判断 → 判断10）。ほかのタブの面は今の色のまま。読む画面がほかの画面より静かという関係（→ [dark_mode](dark_mode.md) 判断3）を深める側に動く
-- **読む画面の上に乗る部品の明るさの段を、夜の紺に合わせて組み直す。** 今は `panelBlue`（`#22273F`）と `panelRow`（`#262A40`）が紙（`#2A2D45`）より暗い。
+- **外殻の面も夜の紺にそろえた**（2026-12-12、オーナー判断 → [ui_design_principles](../system/ui_design_principles.md) §0.5）。触る画面の地は1色の紺、読む画面の場は3色の気配を残した紺
+- **読む画面の上に乗る部品の明るさは段でそろえる。**
   場 < 紙 < 紙の上の部品、の順にそろえる。**コードの枠だけはこの順の外**で、紙より暗い窓にする（→ 判断14）
 - **値は次のとおり（2026-11-28、オーナー判断でモックの推奨を採った）:**
 
@@ -408,7 +407,6 @@
 ## 6. 状態とデータ
 
 - **`NoteUiState` に欄を足さない。** 契約2箇所（`cancelNoteScopedJobs()`・`withNoteScopedReset()`）への登録も無い
-- **設定を1つ足す。** 読む画面の背景を鮮やかにするか（`AppPreferences`・既定オフ）。年代の紙と同じく `NoteUiState` の外に置き、`AppTheme` が色へ写す（→ [architecture](../system/architecture.md) の「状態が `NoteUiState` の外に出るもの」の設定の行）
 - **解析結果が持つものが増える**（`NoteUiState` の外 → [architecture](../system/architecture.md) の「状態が `NoteUiState` の外に出るもの」）。
   - 区切り1: コードのブロックの言語の札（`MarkdownBlock.CodeBlock` に欄を足す）・色分けの切れ目・frontmatter のタグ
   - 区切り2: 型と、ブロックごとの部品の役（`NoteSectionModel.form`・`formParts`）
@@ -453,7 +451,7 @@
 1. **型の判定。** `model` の列挙と `domain` の純関数、JVM テスト。画面には配線しない
 2. **紙面の書式。** 題・見出し・リード文・行の高さ・字間・斜体・余白・藍の色の役割。見開きの定数を組で変える
 3. **プレートと1行の長さ。** 角・中の余白・浮き・全画面の列
-4. **場の強さ。** 淡い3色の規則・オプションの切り替え・設定から3色と強さを引く形
+4. **場の色。** 淡い3色の規則
 5. **題の欄。** 道筋とタグと罫
 6. **コードの枠。** 解析で言語を残す → 暗い窓と言語の札 → 色分け
 7. **コールアウトの面。** 種類ごとの面と記号の線画
@@ -543,16 +541,16 @@ Material の本文の既定（0.5sp）は欧文のための字間で、和文で
 
 ### 判断9: 通常表示は場の上にプレートを浮かせ、全画面は画面全体を紙にする
 
-読む画面の場（背景のグラデーション）は「読む画面は触る画面より静か」という関係を持つ（→ [dark_mode](dark_mode.md) 判断3・[note_age_paper](note_age_paper.md) 判断3）。
-場は残し、プレートをその上に浮かせる。**場の色を3色のまま淡くしても、この関係は保てる**（触る画面の鮮やかなグラデーションより静かになる）。強さは判断17。
+読む画面の場（背景のグラデーション）の上に、本文の紙を影で浮かせる。**触る画面とは同じ地で、違いは紙が浮いているかどうか**で見せる
+（2026-12-12 に、地の鮮やかさの差で分ける形から改めた → [ui_design_principles](../system/ui_design_principles.md) §0.5）。
 **灰色の無地にはしない。** モックの灰色の地は見本の台で、ブランドの3色が読む画面から消え、事務的に見える。
 全画面はそのノートに深く集中する入口（→ [note_fullscreen](note_fullscreen.md)）で、画面全体が紙になっている今の形がプレートの行き着く先に当たる。
 
-### 判断10: ダークの夜の紺は、読む画面の場と紙に限る（2026-11-27、オーナー判断）
+### 判断10: ダークの夜の紺は、読む画面から始めて外殻へ広げた（2026-11-27・2026-12-12、オーナー判断）
 
-アプリ全体のダークの面を夜の紺にすると、冊子の分野色（ダークの紙の床を `panel` に置いている）とほかの全画面のコントラストを組み直すことになり、読む面の変更の外へ広がる。
-**読む画面だけを深くすると、読む画面が触る画面より静かという今の関係を強める側に動く。** ほかのタブとの差は場のグラデーションで既にある。
-読む画面の上に乗る部品（再会カード・要約の行など）は、夜の紺に合わせて段を組み直す。
+初めは読む画面の場と紙だけに載せた。アプリ全体へ広げると、冊子の分野色とほかの全画面のコントラストを組み直すことになるからである。
+外殻を iOS 標準へ寄せるときに全画面へ広げた。**冊子の紙と分野色は今の値を保つ** — 色の付かない紙の値を外殻の面（`panel`）から切り離した（→ [note_field_color](note_field_color.md)）。
+読む画面の上に乗る部品（再会カード・要約の行など）は、夜の紺に合わせた段のまま。
 
 ### 判断11: 案内の文は1か所に置き、題を出さない
 
@@ -588,11 +586,12 @@ Vault のコードはほぼ Python で、ほかは Kotlin とシェルが主な�
 角丸と前後の余白を付けるには、字の幅を変える置き換えが要る。**字の幅が変わると、見開きが割った段落の残りを組み直したときに行の切れ目がずれる**（→ 判断4）。
 淡い面と等幅の字で、インラインのコードは本文から見分けられる。
 
-### 判断17: 背景は既定で淡くし、オプションで今のグラデーションに戻せる（2026-11-28、オーナー判断）
+**字の背景は半透明にする。** 選んだ範囲の色は字の背景より下に描かれるので、不透明だとそこだけ選んでいないように見える。ステータスの札も同じ。
 
-区切り1では、紙の上にコールアウトの色の面や暗いコードの枠が載る。**背景まで鮮やかだと、それらと色が張り合う。** 既定は淡くする。
-一方で、今のグラデーションは読む画面の気分を作っていて、気分で戻したいときがある。場は何も表さないので、強さを選ばせても割り当ての表（→ [bearing_channels](../system/bearing_channels.md)）に触れない。
-**色の組と強さを分けて持つ**のは、背景の3色を選ぶ機能を後で足すときに、強さの切り替えを作り直さないため。
+### 判断17: 背景は淡い3色だけにする（2026-11-28・2026-12-12、オーナー判断）
+
+紙の上にコールアウトの色の面や暗いコードの枠が載る。**背景まで鮮やかだと、それらと色が張り合う**ので淡くする。
+鮮やかなグラデーションへ戻すオプションは、2026-12-12 にやめた。地を全画面で1つにそろえたので、読む画面だけ戻すと外殻から浮く。
 
 ### 判断18: 層3はブロックを並べ替えず、ブロックごとの役で組む（2026-11-29）
 
@@ -663,11 +662,11 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
 ## 9. 品質要件
 
 - **コントラスト:** 紙の上の文字はすべて 4.5:1（→ [ui_design_principles](../system/ui_design_principles.md) §1）。`AppColorContrastTest` で強制する:
-  - 藍のリンクを、年代の紙の4段すべてとダークの夜の紙の上で
+  - 藍のリンクを、年代の紙の4段すべてとダークの夜の紙の上で。**長押しで選んだ範囲の色を重ねた状態でも**（コールアウト・型の部品の箱・要点カード・コードの窓を含む）
   - コールアウトの頭の色と中身の字を、それぞれの面の上で
   - コードの字と色分けの4色を、暗い窓の上で
   - インラインのコードの字を淡い面の上で、番号の札の字を札の上で
-  - 見出しの帯の文字とボタンの輪郭を、淡い3色の場と今のグラデーションの両方の上で（今のグラデーションは今の検査が持つ）
+  - 見出しの帯の文字を、淡い3色の場と夜の紺の上で
   - 見出しの線と箇条の点は装飾で、見出しは大きさと太さでも見分けられる
 - **色だけで伝えない:** コールアウトの種類は言葉で伝え、色と記号は補助。色分けは補助で、色が無くてもコードは読める。最初の1枚を引く前の場の失敗は言葉で伝える（→ [ui_design_principles](../system/ui_design_principles.md) §1 の 1.4.1）
 - **文字の倍率:** 1行の上限は dp で決め、倍率を上げた人の字数を減らす（→ 判断6）。見開きの入る条件は今のまま
@@ -687,7 +686,7 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - 形: 読む面の角が眺める面より大きい（`BearingChannelTest` は今のまま通る）
   - 案内の文: `「」` で指す名前が、画面にあるボタンの文字として実在する（ソース走査）
   - 末尾の余白: 窓を替えて戻すと、余白が戻った窓で要る分を超えない（`EndSpaceTest`）
-  - 場の強さ: 淡い3色が今の3色の色相を保ち、今のグラデーションより明るい／ダークでは設定によらず夜の紺
+  - 場の色: 淡い3色が今の3色の色相と並びを保ち、今のグラデーションより明るい
   - 部品の役（区切り2）: 技術書でないノートは全部「役なし」／役の数はブロックの数と同じ／目的の節に段落以外があれば箱にしない／
     注意点の箱は節の末尾のリンクだけの段落を含めない／用語集は1つでも形の違う項目があれば当てない／レベルは長い段落を札にしない／
     題の採番は数字を含む組だけを数える（`VSCode_` を数えない）／`cssclasses` で型を変えると役も変わる／部品の文字は字を変えない
@@ -702,7 +701,6 @@ Obsidian の表示の順とも変わる。部品はどれもブロックを足�
   - コードの枠（色分けする言語・しない言語・札の無い枠）・4つのコールアウト・番号付きの箇条・インラインのコード・引用・表を持つノートで、それぞれの形が出る
   - 見開きでコードの枠・コールアウト・引用がページをまたぐとき、片ごとに描かれる（コードの枠の札はどの片にも、コールアウトの頭と引用符は最初の片だけに出る）
   - 年代の紙をオンにしてプレートの地に色が載る／ダークでは載らない
-  - 背景を鮮やかにするオプションの切り替えで、読む画面と机の上端の帯が淡い3色と今のグラデーションの間を行き来する
   - 文字の倍率 1.3 で、1行の上限と見開きの入る条件がどちらも効く
   - 最初の1枚を引く前の場（Vault を選ぶ前・選んだ後・空の Vault）と、全画面でリンクを開いて読み込む間に古い案内が出ないこと
   - 末尾に近い見出しから開いて全画面を出入りし、末尾へ送って最後の段落が見えること

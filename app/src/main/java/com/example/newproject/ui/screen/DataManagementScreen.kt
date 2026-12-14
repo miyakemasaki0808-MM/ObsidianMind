@@ -1,6 +1,5 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,8 @@ import com.example.newproject.ui.backupProgressText
 import com.example.newproject.ui.backupProtectedDataText
 import com.example.newproject.ui.backupStepLabel
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.OptionRow
@@ -42,17 +42,14 @@ import com.example.newproject.ui.importResultSummary
 import com.example.newproject.ui.revisedPlanNotice
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.AppGradient
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.DangerAction
-import com.example.newproject.ui.theme.OnButtonPrimary
-import com.example.newproject.ui.theme.OnButtonSecondary
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.unreadableTraceLocation
 import com.example.newproject.ui.withheldImportText
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * データ管理。**アプリが管理している非表示データを人間が扱えるようにする**画面。
@@ -87,7 +84,7 @@ fun DataManagementScreen(
             title = "データ管理",
             titleSize = 24.sp,
             leading = {
-                IconPill(symbol = "‹", contentDescription = "戻る", symbolSize = 22.sp, onClick = onBack)
+                IconPill(icon = AppIcons.Back, contentDescription = "戻る", onClick = onBack)
             }
         )
 
@@ -99,7 +96,7 @@ fun DataManagementScreen(
             // **文面は `ReadingTraceBackupText` が持つ。** 画面へ直書きすると、
             // 保護対象が変わったときに食い違いを検査できない。
             text = backupProtectedDataText(),
-            color = OnSurfaceFaint,
+            color = OnSurfaceMuted,
             fontSize = 13.sp
         )
 
@@ -114,7 +111,7 @@ fun DataManagementScreen(
         if (!vaultSelected) {
             Text(
                 text = "Vault を選ぶと使えます",
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -124,8 +121,7 @@ fun DataManagementScreen(
                 onClick = onExport,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-                border = BorderStroke(1.dp, ButtonOutlineOnGradient),
+                colors = accentButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("書き出す") }
 
@@ -133,8 +129,7 @@ fun DataManagementScreen(
                 onClick = onImport,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
-                border = BorderStroke(1.dp, ButtonOutlineOnGradient),
+                colors = tintButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("読み戻す") }
         }
@@ -152,7 +147,7 @@ fun DataManagementScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         OptionRow(
-            emoji = "🧹",
+            icon = AppIcons.Sweep,
             title = "読書痕跡を整理",
             subtitle = "無くなったノートの読書痕跡を確認",
             onClick = onManageReadingTraces

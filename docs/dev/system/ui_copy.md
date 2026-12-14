@@ -31,7 +31,7 @@
 まだ書き戻していないこと、取り消せない書き換え。
 
 **規則 2 の例外:** ほかに手がかりの無い場面で、次の行動の入口を名指す1文は残す（2026-11-29、オーナー判断）。
-最初の1枚を引く前の場の文（→ [note_typesetting](../features/note_typesetting.md) §5.7）・冊子の「冊子を開き直すと編めます」（→ [booklet_mode](../features/booklet_mode.md)）・節の要約の「💬 を押すと続きを作ります」がこれに当たる。
+最初の1枚を引く前の場の文（→ [note_typesetting](../features/note_typesetting.md) §5.7）・冊子の「冊子を開き直すと編めます」（→ [booklet_mode](../features/booklet_mode.md)）・節の要約の「要約のボタンを押すと続きを作ります」がこれに当たる。
 
 **平文の退避の注意は画面に出さない**（2026-11-29、オーナー判断。説明的すぎるため）。
 守り方は既定の保存先を Vault の外にすることが持つ（→ [reading_trace_backup](../features/reading_trace_backup.md) 判断2）。

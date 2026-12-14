@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -38,11 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -56,11 +60,10 @@ import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
 import com.example.newproject.model.state.DistillRangePreset
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonAi
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.OnButtonAi
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.PanelChip
@@ -80,8 +83,8 @@ internal fun DistillRangeEdgeMove.label(): String = when (this) {
     DistillRangeEdgeMove.ExpandEnd -> "終点を後ろへ広げる"
 }
 
-private fun DistillRangeEdgeMove.arrow(): String =
-    if (this == DistillRangeEdgeMove.ExpandStart || this == DistillRangeEdgeMove.ShrinkEnd) "◀" else "▶"
+private fun DistillRangeEdgeMove.arrow(): ImageVector =
+    if (this == DistillRangeEdgeMove.ExpandStart || this == DistillRangeEdgeMove.ShrinkEnd) AppIcons.Back else AppIcons.ChevronRight
 
 /**
  * 太字にする範囲を調整するシート。
@@ -147,8 +150,8 @@ internal fun DistillRangeSheetContent(
     ) {
         Surface(color = PanelChip, shape = RoundedCornerShape(999.dp)) {
             Text(
-                text = "✦ 太字にする範囲",
-                color = AccentText,
+                text = "太字にする範囲",
+                color = OnSurface,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -168,13 +171,18 @@ internal fun DistillRangeSheetContent(
                 if (isCurrent) {
                     Button(
                         onClick = { onSelectPreset(preset) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = filledButtonColors(ButtonAi, OnButtonAi)
-                    ) { Text("✓ ${preset.label()}") }
+                        // 選んでいることは記号と塗りで見せ、読み上げには名前と分けて状態として渡す。
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { selected = true },
+                        colors = accentButtonColors()
+                    ) {
+                        Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(preset.label())
+                    }
                 } else {
                     OutlinedButton(
                         onClick = { onSelectPreset(preset) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { selected = false }
                     ) { Text(preset.label()) }
                 }
             }
@@ -334,7 +342,7 @@ private fun NudgeButton(
             .heightIn(min = 48.dp)
             .widthIn(min = 48.dp)
             .semantics { contentDescription = move.label() }
-    ) { Text(move.arrow(), fontSize = 16.sp) }
+    ) { Icon(move.arrow(), contentDescription = null, modifier = Modifier.size(20.dp)) }
 }
 
 /**

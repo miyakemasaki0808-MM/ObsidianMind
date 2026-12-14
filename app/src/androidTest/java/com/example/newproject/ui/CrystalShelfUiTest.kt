@@ -76,8 +76,8 @@ class CrystalShelfUiTest {
         setShelf(onOpenSource = { opened += it })
 
         gem(TWO_FIELDS, listOf(NoteField.Technical, NoteField.Reflection)).performClick()
-        composeRule.onNodeWithText(crystalSourcesLine(TWO_FIELDS) + "  ▾").performClick()
-        composeRule.onNodeWithText("設計メモ（技術・開発） ›").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(crystalSourcesLine(TWO_FIELDS)).performClick()
+        composeRule.onNodeWithText("設計メモ（技術・開発）").assertIsDisplayed().performClick()
 
         assertEquals(listOf("tech/設計メモ.md"), opened)
     }
@@ -99,7 +99,7 @@ class CrystalShelfUiTest {
         }
         composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
         composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
-        composeRule.onNodeWithText(crystalListEntryLabel(2) + " ›").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(crystalListEntryLabel(2)).assertIsDisplayed().performClick()
 
         assertEquals(1, opened)
     }

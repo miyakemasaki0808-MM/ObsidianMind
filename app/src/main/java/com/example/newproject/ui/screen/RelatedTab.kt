@@ -1,22 +1,17 @@
 package com.example.newproject.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -30,28 +25,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.NoteLoadId
+import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.relatedReasonLabel
-import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.RelatedNotesState
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.model.state.RebuttalSentence
 import com.example.newproject.model.state.BacklinkRow
-import com.example.newproject.ui.theme.OnAccentSurface
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.AiHeading
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMetaBlue
 import com.example.newproject.ui.theme.OnSurfaceMuted
+import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.PanelDividerStrong
 import com.example.newproject.ui.theme.RelatedHeading
-import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
-import com.example.newproject.ui.theme.PanelBlue
 import com.example.newproject.ui.theme.PanelDivider
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -68,43 +58,31 @@ fun RelatedTab(
     /** バックナンバーの行を、今のノートとしてリンクのある節の見出しから開く（→ features/backlinks.md §3）。 */
     onOpenBacklink: (BacklinkRow) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppGradient)
-            .safeDrawingPadding()
-            .screenContentPadding()
-    ) {
-        GradientHeader(
-            title = "Connect",
-            subtitle = "いま読んでいるノートと、つながる思考。"
-        )
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            if (uiState.relatedNotesState is RelatedNotesState.Idle) {
-                Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        text = "ノートを開くと、リンクとAIの関連がここに集まります。",
-                        color = OnSurfaceFaint,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            } else {
-                RelatedNotesPanel(
-                    state = uiState.relatedNotesState,
-                    onNoteClick = onOpenNote
+    ScrollingTabScreen(title = "Connect", subtitle = "いま読んでいるノートと、つながる思考。") {
+        if (uiState.relatedNotesState is RelatedNotesState.Idle) {
+            Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
+                Text(
+                    text = "ノートを開くと、リンクとAIの関連がここに集まります。",
+                    color = OnSurfaceFaint,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
-            // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
-            uiState.rebuttalSentence?.let { sentence ->
-                Spacer(modifier = Modifier.height(12.dp))
-                RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote)
-            }
-            val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
-            if (backlinks != BacklinksSection.Hidden) {
-                Spacer(modifier = Modifier.height(12.dp))
-                BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
-            }
+        } else {
+            RelatedNotesPanel(
+                state = uiState.relatedNotesState,
+                onNoteClick = onOpenNote
+            )
+        }
+        // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
+        uiState.rebuttalSentence?.let { sentence ->
+            Spacer(modifier = Modifier.height(12.dp))
+            RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote)
+        }
+        val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
+        if (backlinks != BacklinksSection.Hidden) {
+            Spacer(modifier = Modifier.height(12.dp))
+            BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
         }
     }
 }
@@ -123,7 +101,7 @@ internal fun BacklinksPanel(
     val more = rememberBacklinksExpansion(noteLoadId)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -132,7 +110,7 @@ internal fun BacklinksPanel(
                 text = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText,
+                color = OnSurface,
                 modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -158,7 +136,7 @@ internal fun RebuttalPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -166,7 +144,7 @@ internal fun RebuttalPanel(
                 text = REBUTTAL_HEADING,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText,
+                color = OnSurface,
                 modifier = Modifier.semantics { heading() }
             )
             RebuttalSentenceBody(sentence = sentence, onOpenSource = onOpenSource)
@@ -210,15 +188,15 @@ internal fun RelatedNotesPanel(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PanelBlue,
+        color = Panel,
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Text(
-                text = "🔗 関連ノート",
+                text = "関連ノート",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             when (state) {
@@ -326,12 +304,12 @@ internal fun RelatedNoteItem(note: RelatedNote, onClick: () -> Unit, detail: Str
         }
         if (note.isWikilinked) {
             Surface(
-                color = AccentText,
+                color = PanelChip,
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
                     text = "linked",
-                    color = OnAccentSurface,
+                    color = OnSurfaceMuted,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )

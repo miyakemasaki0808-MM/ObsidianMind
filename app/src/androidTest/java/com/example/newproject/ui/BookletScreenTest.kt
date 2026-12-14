@@ -375,7 +375,7 @@ class BookletScreenTest {
             )
         )
 
-        assertAround("関連するノートが見つかりませんでした。", hasText("関連するノートが見つかりませんでした。"), chip)
+        assertAround("関連するノートが見つかりませんでした。", hasText("関連するノートが見つかりませんでした。"), panel)
     }
 
     /** 読み込みの輪も同じ。輪の中は抜けているので、下の面の色が見える。 */
@@ -387,7 +387,6 @@ class BookletScreenTest {
         assertAround("読み込みの輪", SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), panel)
     }
 
-    private val chip = Color(0xFFEEF0FF)
     private val panel = Color(0xFFFDFEFF)
 
     /** [matcher] の部品の左右の、2dp 外側の画素が [expected] か。 */

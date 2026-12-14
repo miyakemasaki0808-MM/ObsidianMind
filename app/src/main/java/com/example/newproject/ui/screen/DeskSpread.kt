@@ -15,7 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -23,7 +27,10 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
@@ -178,8 +185,8 @@ internal fun DeskFaces(
             { Box(modifier = if (mainHidden) Modifier.clearAndSetSemantics {} else Modifier) { main() } },
             { Box(modifier = if (supportingHidden) Modifier.clearAndSetSemantics {} else Modifier) { supporting() } }
         ),
-        // 外へ滑った面を描かない。
-        modifier = modifier.clipToBounds()
+        // 外へ滑った面を描かず、指も渡さない。紙の影の分だけ外まで残す — 枠ちょうどで切ると、影が四角く止まる。
+        modifier = modifier.clip(DeskFacesClip)
     ) { (mainMeasurables, supportingMeasurables), constraints ->
         val placement = deskFacePlacement(position.value, constraints.maxWidth.toFloat(), mainWidth.toPx(), gutter.toPx())
         val height = constraints.maxHeight
@@ -191,6 +198,16 @@ internal fun DeskFaces(
         }
     }
 }
+
+/** 面の枠より影の分だけ広い四角。溝より狭いので、外へ滑った面の縁は入らない。 */
+private val DeskFacesClip = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val room = with(density) { DESK_SHADOW_ROOM.toPx() }
+        return Outline.Rectangle(Rect(-room, -room, size.width + room, size.height + room))
+    }
+}
+
+private val DESK_SHADOW_ROOM = 10.dp
 
 /**
  * 片側を1画面に広げて戻すときの、広がる面の読む位置の覚え（→ features/margin_pane.md §5.1）。[wide] はこの面が1画面になる広げ方。

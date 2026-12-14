@@ -77,10 +77,10 @@ class BacklinksUiTest {
         val opened = mutableListOf<BacklinkRow>()
         showPane(BacklinksSection.Rows(listOf(ROW)), onOpen = { opened += it })
 
-        composeRule.onNodeWithText("▸ このノートのバックナンバー 1件").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(folded("このノートのバックナンバー 1件")).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(ROW.sentence).assertDoesNotExist()
 
-        composeRule.onNodeWithText("▸ このノートのバックナンバー 1件").performClick()
+        composeRule.onNode(folded("このノートのバックナンバー 1件")).performClick()
         composeRule.onNodeWithText(ROW.sentence).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(SOURCE.title).performClick()
 
@@ -92,7 +92,7 @@ class BacklinksUiTest {
     fun ペインでは3件の下にほかN件を出し_押すと残りが出て_メモを書いた行に印が付く() {
         val rows = (1..4).map { ROW.copy(note = SOURCE.copy(title = "出どころ$it", ref = DocumentRef("content://vault/s$it.md")), hasMemo = it == 1) }
         showPane(BacklinksSection.Rows(rows))
-        composeRule.onNodeWithText("▸ このノートのバックナンバー 4件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートのバックナンバー 4件")).performScrollTo().performClick()
 
         composeRule.onNodeWithText("出どころ3").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("出どころ4").assertDoesNotExist()
@@ -113,7 +113,7 @@ class BacklinksUiTest {
         val rows = (1..4).map { ROW.copy(note = SOURCE.copy(title = "出どころ$it", ref = DocumentRef("content://vault/s$it.md"))) }
         var shown by mutableStateOf(true)
         showPane(BacklinksSection.Rows(rows), shown = { shown })
-        composeRule.onNodeWithText("▸ このノートのバックナンバー 4件").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートのバックナンバー 4件")).performScrollTo().performClick()
         composeRule.onNodeWithText("ほか 1 件").performScrollTo().performClick()
         composeRule.onNodeWithText("出どころ4").performScrollTo().assertIsDisplayed()
 
@@ -144,7 +144,7 @@ class BacklinksUiTest {
     fun ペインでは数えられなかったら件数を出さず_開くとそう書く() {
         showPane(BacklinksSection.Unavailable)
 
-        composeRule.onNodeWithText("▸ このノートのバックナンバー").performScrollTo().performClick()
+        composeRule.onNode(folded("このノートのバックナンバー")).performScrollTo().performClick()
 
         composeRule.onNodeWithText("このノートのバックナンバーを数えられませんでした").performScrollTo().assertIsDisplayed()
     }

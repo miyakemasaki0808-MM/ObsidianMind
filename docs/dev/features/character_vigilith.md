@@ -65,7 +65,7 @@ Vigilithはアプリの北極星（過去の自分の思考と再会し、もう
 | 面の縁・リム | Indigo | `#4D3DFF` |
 | 背面発光（ハロー） | LogoPurple | `#9A5CE6` |
 | 嘴（暖色差し色） | Coral | `#FF6B8A` |
-| ハイライト | White / OnVibrantMuted | `#FFFFFF` / `#EAF7FF` |
+| ハイライト | 白と淡い水色 | `#FFFFFF` / `#EAF7FF` |
 
 背面のハローは起動OP（[opening_animation](opening_animation.md)）の発光（Aqua→Indigo→Purple）と同一設計。Vigilithは既存の視覚言語の中に自然に立つ。
 

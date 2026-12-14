@@ -58,6 +58,12 @@ internal class BodyPosition(
         requests.record(block, BodyPositionSource.External)
     }
 
+    /**
+     * 書く面やキーボードで一覧の高さが替わり、動いてしまった位置を元へ戻す（→ ReadingHold）。
+     * 利用者の送りではないので、余白も残し、番号も進めない。
+     */
+    fun returnTo(block: Int, offset: Int) = listState.requestScrollToItem(block, offset)
+
     /** [from] の一覧（全画面）の今の位置と、その一覧の余白 [space] を引き継ぐ。 */
     fun takeOver(from: LazyListState, space: EndSpace) =
         takeOver(from.firstVisibleItemIndex, from.firstVisibleItemScrollOffset, space.snapshot(from))

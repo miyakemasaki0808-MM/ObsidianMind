@@ -3,6 +3,7 @@ package com.example.newproject
 import com.example.newproject.domain.FailureScene
 import com.example.newproject.domain.failureText
 import com.example.newproject.domain.resolveBesideNote
+import com.example.newproject.model.AppAccent
 import com.example.newproject.model.BesideNote
 import com.example.newproject.controller.NoteSessionCoordinator
 import com.example.newproject.controller.ReadingPauseReason
@@ -12,7 +13,6 @@ import com.example.newproject.ui.markdown.NoteImageLoader
 import com.example.newproject.data.InvalidNoteEncodingException
 import com.example.newproject.model.BookletEntry
 import com.example.newproject.model.NoteFile
-import com.example.newproject.model.NotePaperTone
 import com.example.newproject.data.NoteFileTooLargeException
 import com.example.newproject.model.NoteFolder
 import com.example.newproject.model.state.SideFace
@@ -166,9 +166,8 @@ class NoteViewModel internal constructor(
 
     private val mutableNotePaperAging = MutableStateFlow(preferences.notePaperAging)
     val notePaperAging: StateFlow<Boolean> = mutableNotePaperAging.asStateFlow()
-
-    private val mutableVividReadingGround = MutableStateFlow(preferences.vividReadingGround)
-    val vividReadingGround: StateFlow<Boolean> = mutableVividReadingGround.asStateFlow()
+    private val mutableAccent = MutableStateFlow(preferences.accent)
+    val accent: StateFlow<AppAccent> = mutableAccent.asStateFlow()
 
     private val mutableMarginPaneOpen = MutableStateFlow(false)
     val marginPaneOpen: StateFlow<Boolean> = mutableMarginPaneOpen.asStateFlow()
@@ -237,11 +236,11 @@ class NoteViewModel internal constructor(
         mutableNotePaperAging.value = enabled
     }
 
-    /** 読む画面の背景の強さを切り替える。テーマ側の窓口が色へ写すので、開いているノートは読み直さない。 */
-    fun setVividReadingGround(enabled: Boolean) {
-        if (mutableVividReadingGround.value == enabled) return
-        preferences.vividReadingGround = enabled
-        mutableVividReadingGround.value = enabled
+    /** アクセントの色を替える。テーマの切り替えと同じく、端末に残すのはこの値だけ。 */
+    fun setAccent(accent: AppAccent) {
+        if (mutableAccent.value == accent) return
+        preferences.accent = accent
+        mutableAccent.value = accent
     }
 
     /**

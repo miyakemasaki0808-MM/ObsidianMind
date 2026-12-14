@@ -20,7 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +69,8 @@ import com.example.newproject.domain.markdown.QuoteContent
 import com.example.newproject.domain.markdown.renderedRows
 import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.domain.markdown.sourceText
+import com.example.newproject.ui.theme.CodeWindowSelection
+import com.example.newproject.ui.theme.InlineCodeWash
 import com.example.newproject.ui.theme.ReadingAccent
 import com.example.newproject.ui.theme.PointCard
 import com.example.newproject.ui.theme.OnPointBadge
@@ -73,10 +78,8 @@ import com.example.newproject.ui.theme.IntroBand
 import com.example.newproject.ui.theme.OnIntroBand
 import com.example.newproject.ui.theme.ReadingChip
 import com.example.newproject.ui.theme.ContentDivider
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
-import com.example.newproject.ui.theme.CodePanel
 import com.example.newproject.ui.theme.ChatDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.drawText
@@ -279,7 +282,7 @@ private fun MarkdownBlockBody(
                         val text = rememberInline(block.text)
                         val role = part.role as FormRole.HeadingNumber
                         val accent = ReadingAccent
-                        val faint = OnSurfaceFaint
+                        val faint = OnSurfaceSubtle
                         MarkdownHeadingText(
                             block.level,
                             remember(text, role, accent, faint) { headingNumberText(text, role, accent, faint) },
@@ -325,8 +328,8 @@ private fun MarkdownBlockBody(
 private fun rememberInline(text: String): AnnotatedString {
     // 色はテーマ由来なので、非Composableな remember ブロックの外で読んでキーに含める。
     val colors = InlineMarkdownColors(
-        strikethrough = OnSurfaceFaint,
-        codeBackground = ReadingChip,
+        strikethrough = OnSurfaceSubtle,
+        codeBackground = InlineCodeWash,
         link = ReadingAccent
     )
     val linkTaps = LocalNoteLinkTaps.current
@@ -969,6 +972,12 @@ internal fun MarkdownListRows(
                     Checkbox(
                         checked = checked,
                         onCheckedChange = null,
+                        // 紙の上の色は、選んだアクセントに付いて動かさない。
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = ReadingAccent,
+                            uncheckedColor = OnSurfaceMuted,
+                            checkmarkColor = OnPointBadge
+                        ),
                         modifier = markerAlpha
                             .width(MarkdownBodyStyle.CheckboxSize)
                             .height(MarkdownBodyStyle.CheckboxSize)
@@ -977,7 +986,8 @@ internal fun MarkdownListRows(
                 Spacer(modifier = Modifier.width(MarkdownBodyStyle.ListMarkerGap))
                 Text(
                     text = row.text,
-                    color = if (checked == true) OnSurfaceFaint else textColor,
+                    // 中のコードは字の背景を持ち、選ぶとその上に選択の色も重なる。これより薄い字はそこで読めなくなる。
+                    color = if (checked == true) OnSurfaceSubtle else textColor,
                     style = style,
                     textDecoration = if (checked == true) TextDecoration.LineThrough else TextDecoration.None,
                     modifier = Modifier.weight(1f)
@@ -1129,7 +1139,10 @@ internal fun MarkdownCodeBlock(text: AnnotatedString, language: String?) {
                 HorizontalDivider(thickness = MarkdownBodyStyle.CodeHeaderRule, color = CodeWindowRule)
                 Spacer(modifier = Modifier.height(MarkdownBodyStyle.CodeHeaderGap))
             }
-            Text(text = text, color = OnCodeWindow, style = LocalTextStyle.current.merge(MarkdownBodyStyle.Code))
+            val selection = TextSelectionColors(handleColor = LocalTextSelectionColors.current.handleColor, backgroundColor = CodeWindowSelection)
+            CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+                Text(text = text, color = OnCodeWindow, style = LocalTextStyle.current.merge(MarkdownBodyStyle.Code))
+            }
         }
     }
 }

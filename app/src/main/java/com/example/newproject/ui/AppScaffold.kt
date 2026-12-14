@@ -3,10 +3,25 @@ package com.example.newproject.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.example.newproject.ui.component.BottomBarCover
+import com.example.newproject.ui.component.BottomBarTab
+import com.example.newproject.ui.component.FloatingBottomBar
+import com.example.newproject.ui.component.LocalBottomBarCover
 import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.steadyInsets
 import com.example.newproject.ui.screen.DESK_BAR_HIDE_MILLIS
 import com.example.newproject.ui.screen.DESK_MOTION_MILLIS
 import com.example.newproject.ui.screen.ReaderChoice
@@ -14,18 +29,10 @@ import com.example.newproject.ui.screen.ReaderRegion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -57,19 +64,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.example.newproject.ui.theme.OnVibrantMuted
-import com.example.newproject.ui.theme.Aqua
-import com.example.newproject.ui.theme.NavBar
-import com.example.newproject.ui.theme.NavIndicator
-import com.example.newproject.ui.theme.OnVibrant
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.AccentTint
+import com.example.newproject.ui.theme.AppGradient
+import com.example.newproject.ui.theme.BarGlass
+import com.example.newproject.ui.theme.BarHairline
+import com.example.newproject.ui.theme.OnSurfaceMuted
+import androidx.compose.material3.Icon
+import com.example.newproject.ui.icon.AppIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlin.math.roundToInt
 
 /** トップレベルのタブ。route は NavHost のルート名と一致させる。**行き先の単一の定義元**で、見開きはここに足さない（→ [RailItem]）。 */
-enum class AppDestination(val route: String, val label: String, val emoji: String) {
-    Note("note", "ノート", "📄"),
-    Search("search", "さがす", "🔎"),
-    Related("related", "関連", "🔗"),
-    Ai("ai", "AI", "✨"),
-    Options("options", "オプション", "⚙️")
+enum class AppDestination(val route: String, val label: String) {
+    Note("note", "ノート"),
+    Search("search", "さがす"),
+    Related("related", "関連"),
+    Ai("ai", "AI"),
+    Options("options", "オプション")
 }
 
 /**
@@ -81,9 +93,8 @@ internal sealed interface RailItem {
     data object Spread : RailItem
 }
 
-/** 見開きのタブの名前と記号。冊子のボタンは 📚 を使う（→ features/note_spread.md §5「見開きのタブ」）。 */
+/** 見開きのタブの名前。記号は開いた本で、冊子のボタンの重ねた本と分ける（→ features/note_spread.md §5「見開きのタブ」）。 */
 internal const val SPREAD_TAB_LABEL = "見開き"
-internal const val SPREAD_TAB_EMOJI = "📖"
 
 /** レールの並び。**見開きは「ノート」のすぐ下で、見開きのタブを出す窓だけ**（→ `canShowSpreadTab`）。下のバーは行き先の5つのまま。 */
 internal fun railItems(spreadTab: Boolean): List<RailItem> = AppDestination.entries.flatMap { dest ->
@@ -111,7 +122,7 @@ internal fun readerChoiceAfterRailTap(choice: ReaderChoice, spread: Boolean, fro
 
 /**
  * 画面幅に応じてタブUIを切り替えるアプリの外殻。
- * Expanded（Fold展開など）は左サイドの NavigationRail、それ以外は下部の NavigationBar。
+ * Expanded（Fold展開など）は左サイドの NavigationRail、それ以外は下に浮かぶタブバー（→ [FloatingBottomBar]）。
  * タブ以外のルート（全画面・冊子など）ではバー/レールを出さない。
  * ノートタブで机の形（余白ペイン・本文の見開き）が出ている間はレールを畳み、帯が出ている間だけ重ねて出す（→ [showsRail]・[overlaysRail]）。
  * 縦の折り目のある開いた窓のレールには、ノートのすぐ下に見開きのタブを足す（→ [railItems]）。本文領域を測る見えない箱も置き、
@@ -125,7 +136,8 @@ internal fun readerChoiceAfterRailTap(choice: ReaderChoice, spread: Boolean, fro
  *
  * Scaffold を使わず手動レイアウトにしているのは、各タブが `safeDrawingPadding()` で
  * インセットを処理するため、Scaffold の contentPadding と二重付与になるのを避ける狙い。
- * バー/レール自身は既定の windowInsets でシステムバーを避ける。レールを出している間は、レールが覆う幅だけ始まりの側の Insets を外殻が消費する（→ [RailCover]）。
+ * **下のタブバーは本文の高さを取らない。** 本文は窓の下端まで組み、バーが覆う高さ（[BottomBarCover]）は各画面が末尾の余白で空ける。
+ * バー/レール自身はシステムバーを避ける。レールを出している間は、レールが覆う幅だけ始まりの側の Insets を外殻が消費する（→ [RailCover]）。
  */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -147,6 +159,8 @@ internal fun AppScaffold(
     onSelectReading: (spread: Boolean, fromNoteRoute: Boolean) -> Unit = { _, _ -> },
     /** 本文領域を測った（→ [ReaderRegion]）。ペインを出せる窓と見開きのタブを出す窓は、外殻がこれで決める。 */
     onReaderRegion: (ReaderRegion) -> Unit = {},
+    /** ノートタブの余白メモのシートが出ているか。出ている間は下のタブバーを退かせる（→ [showsBottomBar]）。 */
+    memoSheetShown: Boolean = false,
     content: @Composable (Modifier) -> Unit
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -173,10 +187,28 @@ internal fun AppScaffold(
     // レールが覆う幅。各タブの `safeDrawingPadding()` がレールの下の切り欠きをレールの右にもう一度空けないよう、本文と測る箱で消費する（→ RailCover）。
     val bodyCover = remember { RailCover() }
     val probeCover = remember { RailCover() }
+    val bottomCover = remember { BottomBarCover() }
+    val bottomBarShown = showsBottomBar(isTabRoute, useRail, currentRoute, memoSheetShown)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // 1で出ている、0で窓の下へ退いている。
+    val bottomBarPresence = animateFloatAsState(
+        targetValue = if (bottomBarShown) 1f else 0f,
+        animationSpec = if (bottomBarShown) {
+            tween(DESK_MOTION_MILLIS, easing = FastOutSlowInEasing)
+        } else {
+            tween(DESK_BAR_HIDE_MILLIS, easing = FastOutLinearInEasing)
+        },
+        label = "bottomBar"
+    )
+
+    // 半透明のタブバーとレールの後ろに、タブの画面と同じ地を敷く。
+    Box(modifier = Modifier.fillMaxSize().background(AppGradient)) {
         ScaffoldLayout(
-            body = { content(Modifier.fillMaxSize().consumeWindowInsets(bodyCover)) },
+            body = {
+                CompositionLocalProvider(LocalBottomBarCover provides bottomCover.takeIf { !useRail }) {
+                    content(Modifier.fillMaxSize().consumeWindowInsets(bodyCover))
+                }
+            },
             rail = if (railShown) {
                 { TabRail(items, currentRoute, spreadChosen, selectRailItem) }
             } else null,
@@ -201,27 +233,22 @@ internal fun AppScaffold(
                     }
                 }
             } else null,
-            bottomBar = if (isTabRoute && !useRail) {
+            // 退かせている間も組んだままにし、高さを測り続ける（→ BottomBarCover.barHeight）。読み上げには出さない。
+            bottomBar = if (!useRail) {
                 {
-                    NavigationBar(containerColor = NavBar) {
-                        AppDestination.entries.forEach { dest ->
-                            NavigationBarItem(
-                                selected = currentRoute == dest.route,
-                                onClick = { navController.navigateToTab(dest) },
-                                icon = { TabIcon(dest.emoji) },
-                                label = { TabLabel(dest.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = OnVibrant,
-                                    selectedTextColor = OnVibrant,
-                                    unselectedIconColor = OnVibrantMuted,
-                                    unselectedTextColor = OnVibrantMuted,
-                                    indicatorColor = NavIndicator
-                                )
-                            )
-                        }
+                    Box(modifier = if (bottomBarShown) Modifier else Modifier.clearAndSetSemantics {}) {
+                        FloatingBottomBar(
+                            tabs = AppDestination.entries.map { dest ->
+                                val selected = currentRoute == dest.route
+                                BottomBarTab(dest.label, tabIcon(RailItem.Tab(dest), selected), selected) { navController.navigateToTab(dest) }
+                            },
+                            enabled = bottomBarShown
+                        )
                     }
                 }
             } else null,
+            bottomBarShown = bottomBarShown,
+            bottomBarPresence = { bottomBarPresence.value },
             // レールを出していない間（机・見開き・タブ以外のルート）も、出したときと同じ項目のレールを見えないまま組んで幅だけ測る。
             // 定数の80dpでは足りない — レールは最小80dpで、ラベルの幅（文字の倍率）や左の Insets で広がる（→ features/margin_pane.md §5.4）。
             railMeasure = if (useRail) {
@@ -234,7 +261,7 @@ internal fun AppScaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .consumeWindowInsets(probeCover)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                        .windowInsetsPadding(steadyInsets().union(bottomCover.reserved))
                         .screenContentPadding()
                         .onGloballyPositioned { coordinates ->
                             with(density) {
@@ -250,14 +277,17 @@ internal fun AppScaffold(
                 )
             },
             bodyCover = bodyCover,
-            probeCover = probeCover
+            probeCover = probeCover,
+            bottomCover = bottomCover
         )
 
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (isTabRoute && !useRail) 84.dp else 16.dp)
+                // タブバーの無い画面とレールの窓では、システムバーを避ける。
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).union(bottomCover))
+                .padding(bottom = 16.dp)
         )
     }
 }
@@ -278,21 +308,39 @@ internal fun showsRail(isTabRoute: Boolean, useRail: Boolean, currentRoute: Stri
 internal fun overlaysRail(isTabRoute: Boolean, useRail: Boolean, currentRoute: String?, notePaneVisible: Boolean, noteBarShown: Boolean): Boolean =
     isTabRoute && useRail && currentRoute == AppDestination.Note.route && notePaneVisible && noteBarShown
 
+/**
+ * 下に浮かぶタブバーを出すか。**ノートタブで余白メモのシートが出ている間は退かせる** — シートは窓の下端から出るので、
+ * 出したままだと入力欄と重なる。シートを閉じると戻る。レールの窓にはバーが無い。
+ */
+internal fun showsBottomBar(isTabRoute: Boolean, useRail: Boolean, currentRoute: String?, memoSheetShown: Boolean): Boolean =
+    isTabRoute && !useRail && !(currentRoute == AppDestination.Note.route && memoSheetShown)
+
 @Composable
 private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: Boolean, onSelect: (RailItem) -> Unit) {
-    NavigationRail(containerColor = NavBar) {
+    val hairline = BarHairline
+    NavigationRail(
+        containerColor = BarGlass,
+        // 本文との境は、右の縁の細い線だけで示す。
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val line = 0.5.dp.toPx().coerceAtLeast(1f)
+            val x = if (layoutDirection == LayoutDirection.Ltr) size.width - line else 0f
+            drawRect(hairline, topLeft = Offset(x, 0f), size = Size(line, size.height))
+        }
+    ) {
         items.forEach { item ->
+            val selected = railItemSelected(item, currentRoute, spreadChosen)
             NavigationRailItem(
-                selected = railItemSelected(item, currentRoute, spreadChosen),
+                selected = selected,
                 onClick = { onSelect(item) },
-                icon = { TabIcon(if (item is RailItem.Tab) item.destination.emoji else SPREAD_TAB_EMOJI) },
+                icon = { TabIcon(item, selected) },
                 label = { TabLabel(if (item is RailItem.Tab) item.destination.label else SPREAD_TAB_LABEL) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = OnVibrant,
-                    selectedTextColor = OnVibrant,
-                    unselectedIconColor = OnVibrantMuted,
-                    unselectedTextColor = OnVibrantMuted,
-                    indicatorColor = NavIndicator
+                    selectedIconColor = AccentText,
+                    selectedTextColor = AccentText,
+                    unselectedIconColor = OnSurfaceMuted,
+                    unselectedTextColor = OnSurfaceMuted,
+                    indicatorColor = AccentTint
                 )
             )
         }
@@ -300,7 +348,7 @@ private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: 
 }
 
 /**
- * 左にレール、下にバー、残りに本文を置く。**組み立ての順は本文が先**で、並べる位置だけをここで決める
+ * 左にレール、残りに本文、その下端に重ねてバーを置く。**組み立ての順は本文が先**で、並べる位置だけをここで決める
  * （→ [AppScaffold]）。レールとバーはどちらか一方か、どちらも無い。
  * 重ねるレール（[overlayRail]）は本文の幅を取らず、本文の上の左端に置く。
  * [probe] は本文領域を測る見えない箱で、**レールの有無によらずレールがある状態の位置と幅**に置く。レールを出していない間は
@@ -312,10 +360,13 @@ private fun ScaffoldLayout(
     rail: (@Composable () -> Unit)?,
     overlayRail: (@Composable () -> Unit)?,
     bottomBar: (@Composable () -> Unit)?,
+    bottomBarShown: Boolean,
+    bottomBarPresence: () -> Float,
     railMeasure: (@Composable () -> Unit)?,
     probe: @Composable () -> Unit,
     bodyCover: RailCover,
-    probeCover: RailCover
+    probeCover: RailCover,
+    bottomCover: BottomBarCover
 ) {
     Layout(
         content = {
@@ -338,11 +389,13 @@ private fun ScaffoldLayout(
         val barPlaceable = measurables.firstOrNull { it.layoutId == SLOT_BAR }
             ?.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = height))
         val railWidth = railPlaceable?.width ?: 0
-        val barHeight = barPlaceable?.height ?: 0
-        // 本文を測る前に書く — 本文の中の `safeDrawingPadding()` は測るときにこの幅を読む。
+        // 本文を測る前に書く — 本文の中の余白は測るときにこの幅と高さを読む。
         bodyCover.width = railWidth
+        // 覆う高さは、退く動きを待たずに0へ落とす。
+        bottomCover.barHeight = barPlaceable?.height ?: 0
+        bottomCover.shown = bottomBarShown
         val contentPlaceable = measurables.first { it.layoutId == SLOT_CONTENT }
-            .measure(Constraints.fixed((width - railWidth).coerceAtLeast(0), (height - barHeight).coerceAtLeast(0)))
+            .measure(Constraints.fixed((width - railWidth).coerceAtLeast(0), height))
         val overlayPlaceable = measurables.firstOrNull { it.layoutId == SLOT_OVERLAY_RAIL }
             ?.measure(Constraints(maxWidth = width, minHeight = height, maxHeight = height))
         // レールがある状態の幅。出しているレールがあればその幅、無ければ見えないまま組んだレールの幅（どちらも同じ項目）。
@@ -352,12 +405,14 @@ private fun ScaffoldLayout(
             ?: 0
         probeCover.width = probeRail
         val probePlaceable = measurables.first { it.layoutId == SLOT_PROBE }
-            .measure(Constraints.fixed((width - probeRail).coerceAtLeast(0), (height - barHeight).coerceAtLeast(0)))
+            .measure(Constraints.fixed((width - probeRail).coerceAtLeast(0), height))
         layout(width, height) {
             probePlaceable.placeRelative(probeRail, 0)
             railPlaceable?.placeRelative(0, 0)
             contentPlaceable.placeRelative(railWidth, 0)
-            barPlaceable?.placeRelative(0, height - barHeight)
+            val barPresence = bottomBarPresence()
+            // 退ききったら置かない（描かず、指も受けない）。
+            if (barPlaceable != null && barPresence > 0f) barPlaceable.placeRelative(0, height - (barPlaceable.height * barPresence).roundToInt())
             // 本文より後に置く — 後に置いたものが上に描かれる。
             overlayPlaceable?.placeRelative(0, 0)
         }
@@ -387,10 +442,21 @@ internal class RailCover : WindowInsets {
     override fun getBottom(density: Density) = 0
 }
 
-/** AIタブの意味は常に✨のまま保つ。 */
+/** タブの記号。選んでいる間は塗りの絵にする。名前はラベルが読み上げるので、記号は読み上げに出さない。 */
 @Composable
-private fun TabIcon(emoji: String) {
-    Text(emoji, fontSize = 20.sp)
+private fun TabIcon(item: RailItem, selected: Boolean) {
+    Icon(imageVector = tabIcon(item, selected), contentDescription = null, modifier = Modifier.size(24.dp))
+}
+
+private fun tabIcon(item: RailItem, selected: Boolean): ImageVector = when (item) {
+    RailItem.Spread -> if (selected) AppIcons.SpreadSelected else AppIcons.Spread
+    is RailItem.Tab -> when (item.destination) {
+        AppDestination.Note -> if (selected) AppIcons.NoteSelected else AppIcons.Note
+        AppDestination.Search -> if (selected) AppIcons.SearchSelected else AppIcons.Search
+        AppDestination.Related -> if (selected) AppIcons.RelatedSelected else AppIcons.Related
+        AppDestination.Ai -> if (selected) AppIcons.AiSelected else AppIcons.Ai
+        AppDestination.Options -> if (selected) AppIcons.OptionsSelected else AppIcons.Options
+    }
 }
 
 @Composable

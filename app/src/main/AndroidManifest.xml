@@ -30,9 +30,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Vigilith">
+        <!-- キーボードの分は画面の側で避ける。指定しないと OS も窓ごと押し上げることがあり、二重に避けて中身が画面の外へ出る。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Vigilith.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

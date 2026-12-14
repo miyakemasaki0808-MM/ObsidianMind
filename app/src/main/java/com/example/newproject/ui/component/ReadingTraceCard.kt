@@ -9,7 +9,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import com.example.newproject.model.BesideNote
-import com.example.newproject.ui.theme.LinkText
+import com.example.newproject.ui.theme.ReadingAccent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -32,7 +32,6 @@ import com.example.newproject.model.ReunionKind
 import com.example.newproject.model.isReadToEnd
 import com.example.newproject.model.state.ReadingTraceCard
 import com.example.newproject.ui.theme.OnSurfaceFaint
-import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.ReadingCard
 import com.example.newproject.ui.theme.ReadingPlateRim
@@ -71,10 +70,10 @@ internal fun ReadingTraceCardPanel(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "✦ 前回のあなた",
+                text = "前回のあなた",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = AccentText
+                color = OnSurface
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -204,7 +203,7 @@ private fun ReunionBesideLine(line: ReunionBesideLineText, onOpen: (() -> Unit)?
     val text = buildAnnotatedString {
         append(line.before)
         if (onOpen != null) {
-            withStyle(SpanStyle(color = LinkText, textDecoration = TextDecoration.Underline)) { append(line.title) }
+            withStyle(SpanStyle(color = ReadingAccent, textDecoration = TextDecoration.Underline)) { append(line.title) }
         } else {
             append(line.title)
         }

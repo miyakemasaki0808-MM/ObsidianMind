@@ -1,5 +1,13 @@
 package com.example.newproject.ui.screen
 
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -114,7 +122,9 @@ internal fun MemoInputField(
     draftText: String,
     onEdit: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** カーソルの行の上下（px、この部品の上端から）。行が替わるたび、欄の中を送るたびに渡す。 */
+    onCaretLine: (IntRange) -> Unit = {}
 ) {
     val currentOnEdit by rememberUpdatedState(onEdit)
     // 利用者の編集は変換の口で同期して渡す。次の描画を待つと、その間に押した「置く」や前の送信の受理が前の文字で判定する。
@@ -130,6 +140,22 @@ internal fun MemoInputField(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val colors = OutlinedTextFieldDefaults.colors()
+    val contentPadding = OutlinedTextFieldDefaults.contentPadding()
+    val textTop = with(LocalDensity.current) { contentPadding.calculateTopPadding().roundToPx() }
+    val textScroll = rememberScrollState()
+    var textLayout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
+    val currentOnCaretLine by rememberUpdatedState(onCaretLine)
+    LaunchedEffect(field, textTop) {
+        snapshotFlow {
+            val layout = textLayout?.invoke()
+            val caret = field.state.selection.end
+            // 打った直後は、文字の並びがまだ前の文字のもののことがある。
+            if (layout == null || caret > layout.layoutInput.text.length) return@snapshotFlow null
+            val line = layout.getCursorRect(caret)
+            val top = textTop - textScroll.value
+            (top + line.top.toInt())..(top + line.bottom.toInt())
+        }.filterNotNull().collect { currentOnCaretLine(it) }
+    }
     val textColor = if (focused) colors.focusedTextColor else colors.unfocusedTextColor
     CompositionLocalProvider(LocalTextSelectionColors provides colors.textSelectionColors) {
         BasicTextField(
@@ -148,6 +174,8 @@ internal fun MemoInputField(
             textStyle = LocalTextStyle.current.merge(TextStyle(color = textColor)),
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 6),
             interactionSource = interactionSource,
+            scrollState = textScroll,
+            onTextLayout = { result -> textLayout = result },
             cursorBrush = SolidColor(colors.cursorColor),
             decorator = { innerTextField ->
                 OutlinedTextFieldDefaults.DecorationBox(
@@ -158,7 +186,8 @@ internal fun MemoInputField(
                     visualTransformation = VisualTransformation.None,
                     interactionSource = interactionSource,
                     placeholder = { Text(placeholder, color = OnSurfaceFaint) },
-                    colors = colors
+                    colors = colors,
+                    contentPadding = contentPadding
                 )
             }
         )

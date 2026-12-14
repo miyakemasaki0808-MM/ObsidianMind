@@ -1,7 +1,6 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,11 +41,12 @@ import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.DangerAction
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnDangerAction
 import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.withheldLocation
 import com.example.newproject.ui.withheldReasonText
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 読書痕跡の整理。
@@ -84,7 +84,7 @@ fun ReadingTraceCleanupScreen(
             title = "読書痕跡の整理",
             titleSize = 24.sp,
             leading = {
-                IconPill(symbol = "‹", contentDescription = "戻る", symbolSize = 22.sp, onClick = onBack)
+                IconPill(icon = AppIcons.Back, contentDescription = "戻る", onClick = onBack)
             }
         )
 
@@ -160,7 +160,7 @@ private fun LoadingBody() {
     ) {
         CircularProgressIndicator(color = AccentText)
         Spacer(modifier = Modifier.height(12.dp))
-        Text(text = "Vault を調べています…", color = OnSurfaceFaint, fontSize = 14.sp)
+        Text(text = "Vault を調べています…", color = OnSurfaceMuted, fontSize = 14.sp)
     }
 }
 
@@ -198,7 +198,7 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = noCandidateText(state.withheld.size),
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 14.sp
             )
         } else {
@@ -218,7 +218,7 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "ノートが見つからなくても、読み取りに失敗しただけの可能性がある分です。",
-                color = OnSurfaceFaint,
+                color = OnSurfaceMuted,
                 fontSize = 13.sp
             )
             state.withheld.forEach { group ->
@@ -265,13 +265,12 @@ private fun CandidateRow(
         }
             // 削除中は押せない。**始まった削除は取り消せない**ので、二度押しを画面側で止める。
             IconPill(
-                symbol = if (deleting) "…" else "×",
+                icon = if (deleting) AppIcons.More else AppIcons.Close,
                 contentDescription = if (deleting) {
                     "${candidate.noteTitle} の読書痕跡を削除しています"
                 } else {
                     "${candidate.noteTitle} の読書痕跡を削除"
                 },
-                symbolSize = 18.sp,
                 enabled = !deleting,
                 onClick = onDelete
             )

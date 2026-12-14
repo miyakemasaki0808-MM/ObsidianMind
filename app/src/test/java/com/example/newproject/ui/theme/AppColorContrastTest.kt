@@ -1,13 +1,18 @@
 package com.example.newproject.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import com.example.newproject.model.AppAccent
+import com.example.newproject.model.NotePaperTone
+import kotlin.math.abs
+import kotlin.math.atan2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -46,13 +51,17 @@ class AppColorContrastTest {
         )
     }
 
-    private val schemes = listOf("ライト" to LightAppColors, "ダーク" to DarkAppColors)
+    /** 明暗とアクセントの全部の組。どれを選んでも読めることを見る。 */
+    private val schemes = listOf(false, true).flatMap { dark ->
+        AppAccent.entries.map { accent -> "${if (dark) "ダーク" else "ライト"}・$accent" to appColors(dark, accent) }
+    }
 
     // 停止色は `AppColorScheme` から読む。以前はここに同じ値を書き写しており、
     // 実装だけ変えるとテストが古い色を測ったまま全緑になる状態だった。
     private fun AppColorScheme.gradients(): Map<String, List<Color>> = mapOf(
-        "AppGradient" to appGradientStops,
-        "ReadingGradient" to readingGradientStops
+        "触る画面の地" to appGradientStops,
+        "読む画面と冊子の地" to readingGroundStops,
+        "起動の画面の地" to readingGradientStops
     )
 
     /** 半透明の面を下地へ重ねた実効色。`Color.copy(alpha = …)` の見え方に対応する。 */
@@ -70,114 +79,105 @@ class AppColorContrastTest {
         "onSurfaceMetaBlue" -> onSurfaceMetaBlue
         "relatedHeading" -> relatedHeading
         "aiHeading" -> aiHeading
-        "linkText" -> linkText
+        "accentText" -> accentText
         "readingAccent" -> readingAccent
         "errorText" -> errorText
         "dangerAction" -> dangerAction
         else -> error("未知の文字トークン: $name")
     }
 
-    // -- ボタン3役 -----------------------------------------------------------
-    // ラベルは 4.5:1（文字）、塗りは 3:1（非文字＝ボタンの輪郭が見つかること）。
+    // -- 操作部品 -------------------------------------------------------------
 
     @Test
-    fun `塗りボタンのラベルは明暗どちらでもAA基準を満たす`() {
+    fun `ボタンの字は塗りと淡い面の上でAA基準を満たす`() {
         schemes.forEach { (name, c) ->
-            assertAtLeast(4.5, contrast(c.onButtonPrimary, c.buttonPrimary), "$name ButtonPrimary のラベル")
-            assertAtLeast(4.5, contrast(c.onButtonSecondary, c.buttonSecondary), "$name ButtonSecondary のラベル")
-            assertAtLeast(4.5, contrast(c.onButtonAi, c.buttonAi), "$name ButtonAi のラベル")
+            assertAtLeast(4.5, contrast(c.onAccentSurface, c.accentSurface), "$name 塗りのボタンの字")
+            assertAtLeast(4.5, contrast(c.accentText, c.accentTint), "$name 淡いボタンの字")
         }
     }
 
-    /**
-     * パネルの上に載るボタン（DistillPanel など）は、塗り自身で境界を出す。
-     * グラデーション直上のボタンは条件が違うので、下の別テストで扱う。
-     */
+    /** 本文を長押しで選ぶと、字の下に選択の色が重なる。濃すぎると、リンクや済んだタスクのような弱い字から読めなくなる。 */
     @Test
-    fun `パネル上の塗りボタンは輪郭が判別できる`() {
+    fun `選んだ範囲の中でも本文の字が読める`() {
         schemes.forEach { (name, c) ->
-            listOf("panel" to c.panel, "panelBlue" to c.panelBlue).forEach { (sn, surface) ->
-                assertAtLeast(3.0, contrast(c.buttonPrimary, surface), "$name ButtonPrimary の塗り（$sn 上）")
-                assertAtLeast(3.0, contrast(c.buttonSecondary, surface), "$name ButtonSecondary の塗り（$sn 上）")
-                assertAtLeast(3.0, contrast(c.buttonAi, surface), "$name ButtonAi の塗り（$sn 上）")
+            val faces = NotePaperTone.entries.map { "紙 $it" to c.notePaper.color(it) } +
+                c.calloutFaces.all.mapIndexed { i, tone -> "コールアウト$i" to tone.surface } +
+                c.formBoxes.all.mapIndexed { i, tone -> "型の部品の箱$i" to tone.surface } +
+                listOf("要点カード" to c.pointCard, "表の見出し・関連の札" to c.readingChip)
+            faces.forEach { (face, surface) ->
+                val selected = c.readingSelection.compositeOver(surface)
+                assertAtLeast(4.5, contrast(c.readingAccent, selected), "$name 選んだリンク（$face）")
+                assertAtLeast(4.5, contrast(c.onSurfaceSubtle, selected), "$name 選んだ済みのタスク（$face）")
+                // インラインのコードは字の背景を持ち、選んだ範囲の色の上に重なる。
+                val code = c.inlineCodeWash.compositeOver(selected)
+                // 済みのタスクと取り消し線の中のコードは、薄い字のまま背景が付く。
+                listOf(c.onSurface, c.readingAccent, c.onSurfaceSubtle).forEach {
+                    assertAtLeast(4.5, contrast(it, code), "$name 選んだコードの字（$face・$it）")
+                    assertAtLeast(4.5, contrast(it, c.inlineCodeWash.compositeOver(surface)), "$name コードの字（$face・$it）")
+                }
+                assertTrue("$name 選んでもコードの地が変わらない（$face）", code != c.inlineCodeWash.compositeOver(surface))
             }
+            assertAtLeast(4.5, contrast(c.readingAccent, c.readingSelection.compositeOver(c.readingBadge)), "$name 選んだ番号の札")
+            val status = c.formBoxes.status
+            listOf(c.formBoxes.info.surface, c.readingSelection.compositeOver(c.formBoxes.info.surface))
+                .forEach { assertAtLeast(4.5, contrast(status.title, status.surface.compositeOver(it)), "$name ステータスの札") }
+            val band = c.readingSelection.compositeOver(c.introBand)
+            assertAtLeast(4.5, contrast(c.onIntroBand, band), "$name 選んだ紹介文の帯")
+            assertAtLeast(4.5, contrast(c.onIntroBand, c.inlineCodeWash.compositeOver(c.introBand)), "$name 紹介文の帯の中のコード")
+            val window = CodeWindowSelection.compositeOver(c.codeWindow)
+            listOf(c.onCodeWindow, CodeKeyword, CodeString, CodeComment, CodeNumber)
+                .forEach { assertAtLeast(4.5, contrast(it, window), "$name 選んだコード（$it）") }
+        }
+    }
+
+    /** チェック・スイッチ・入力欄の枠は言葉を持たないので、形だけで見つけられる必要がある。 */
+    @Test
+    fun `言葉の無い操作部品は面から見つけられる`() {
+        schemes.forEach { (name, c) ->
+            listOf("panel" to c.panel, "panelChip" to c.panelChip).forEach { (surfaceName, surface) ->
+                assertAtLeast(3.0, contrast(c.accentSurface, surface), "$name 選んだ部品（$surfaceName 上）")
+                assertAtLeast(3.0, contrast(c.controlOff, surface), "$name 選んでいない部品（$surfaceName 上）")
+            }
+            assertAtLeast(3.0, contrast(Color.White, c.controlOff), "$name スイッチのオフのつまみ")
         }
     }
 
     /**
-     * グラデーション直上のボタンは、**塗りの色をどう選んでも境界を出せない**。
-     *
-     * 停止色の相対輝度が広く散っているため、全停止色に3:1を満たす塗りは
-     * 「ほぼ黒」しか存在しない（明るい側は輝度1.0を超える値が必要で不可能）。
-     * この事実を固定しておかないと、「もっと良い緑を探す」方向へ何度でも戻る。
+     * 色を渡していない M3 の部品も、選んだアクセントと面の色で出る。渡し忘れた役には既定の紫が出て、
+     * アクセントを選んでもそこだけ変わらない。
      */
     @Test
-    fun `ライトのグラデーション上では塗りだけで境界を出せない`() {
-        val c = LightAppColors
-        val roles = mapOf("Primary" to c.buttonPrimary, "Secondary" to c.buttonSecondary, "Ai" to c.buttonAi)
-        LightAppColors.gradients().forEach { (gradient, stops) ->
-            roles.forEach { (role, fill) ->
-                val worst = stops.minOf { contrast(fill, it) }
-                assertTrue(
-                    "$gradient 上の Button$role の塗りが3:1を満たすようになった" +
-                        "（実測 ${"%.2f".format(worst)}）。輪郭線が不要になったなら、" +
-                        "このテストと buttonOutlineOnGradient を見直すこと",
-                    worst < 3.0
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `ライトの輪郭線はどの停止色の上でも境界として見える`() {
-        LightAppColors.gradients().forEach { (gradient, stops) ->
-            stops.forEach { stop ->
-                assertAtLeast(
-                    3.0,
-                    contrast(LightAppColors.buttonOutlineOnGradient, stop),
-                    "$gradient の停止色に対する輪郭線"
-                )
-            }
-        }
-    }
-
-    /**
-     * ダークは輪郭線を置かない。**足りているから置かない**のであって、
-     * 忘れているのではないことをここで示す。
-     */
-    @Test
-    fun `ダークは塗りだけでグラデーションから浮くので輪郭線を持たない`() {
-        val c = DarkAppColors
-        assertEquals("ダークの輪郭線は透明であること", Color.Transparent, c.buttonOutlineOnGradient)
-        val roles = mapOf("Primary" to c.buttonPrimary, "Secondary" to c.buttonSecondary, "Ai" to c.buttonAi)
-        DarkAppColors.gradients().forEach { (gradient, stops) ->
-            roles.forEach { (role, fill) ->
-                assertAtLeast(
-                    3.0,
-                    stops.minOf { contrast(fill, it) },
-                    "$gradient 上の Button$role の塗り（輪郭線なしで成立すること）"
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `AIボタンはダークで明るい版に差し替わっている`() {
-        // 元のIndigo(#4D3DFF)は暗面で2.83しかなく、塗りとしても文字としても使えない。
-        // 色相・彩度を保ったまま明度だけ上げた別値になっていることを固定する。
-        assertNotEquals(LightAppColors.buttonAi, DarkAppColors.buttonAi)
-        assertTrue(
-            "ダークのButtonAiが元のIndigoのままなら暗面で基準を割る",
-            contrast(LightAppColors.buttonAi, DarkAppColors.panel) < 3.0
+    fun `M3の部品が使う役に既定の色を残さない`() {
+        fun roles(c: ColorScheme): Map<String, Color> = mapOf(
+            "primary" to c.primary, "primaryContainer" to c.primaryContainer, "onPrimaryContainer" to c.onPrimaryContainer,
+            "inversePrimary" to c.inversePrimary, "secondary" to c.secondary, "secondaryContainer" to c.secondaryContainer,
+            "onSecondaryContainer" to c.onSecondaryContainer, "tertiary" to c.tertiary, "tertiaryContainer" to c.tertiaryContainer,
+            "onTertiaryContainer" to c.onTertiaryContainer, "background" to c.background, "onBackground" to c.onBackground,
+            "surface" to c.surface, "onSurface" to c.onSurface, "surfaceVariant" to c.surfaceVariant, "onSurfaceVariant" to c.onSurfaceVariant,
+            "surfaceTint" to c.surfaceTint, "inverseSurface" to c.inverseSurface, "inverseOnSurface" to c.inverseOnSurface,
+            "outline" to c.outline, "outlineVariant" to c.outlineVariant, "surfaceBright" to c.surfaceBright, "surfaceDim" to c.surfaceDim,
+            "surfaceContainerLowest" to c.surfaceContainerLowest, "surfaceContainerLow" to c.surfaceContainerLow,
+            "surfaceContainer" to c.surfaceContainer, "surfaceContainerHigh" to c.surfaceContainerHigh,
+            "surfaceContainerHighest" to c.surfaceContainerHighest
         )
-    }
-
-    @Test
-    fun `白ラベルはライトのIndigo以外では基準を満たさない`() {
-        // 「白で統一したくなる」誘惑への歯止め。ここが緩むと元の不具合に戻る。
-        assertTrue(contrast(Color.White, LightAppColors.buttonPrimary) < 4.5)
-        assertTrue(contrast(Color.White, LightAppColors.buttonSecondary) < 4.5)
-        assertTrue(contrast(Color.White, LightAppColors.buttonAi) >= 4.5)
+        listOf(false, true).forEach { dark ->
+            val defaults = roles(if (dark) darkColorScheme() else lightColorScheme())
+            AppAccent.entries.forEach { accent ->
+                val colors = appColors(dark, accent)
+                val material = materialColors(colors, dark, accent)
+                roles(material).forEach { (role, color) -> assertNotEquals("${if (dark) "ダーク" else "ライト"}・$accent の $role", defaults[role], color) }
+                assertEquals(accentTones(accent, dark).accent, material.primary)
+                assertEquals(colors.onAccentSurface, material.onPrimary)
+                // 塗りの上の字とチェックの印。蒸留の保存の確認は、色を渡していない塗りのボタンで出る。
+                listOf(
+                    "塗り" to (material.onPrimary to material.primary), "塗り2" to (material.onSecondary to material.secondary),
+                    "塗り3" to (material.onTertiary to material.tertiary), "淡い面" to (material.onPrimaryContainer to material.primaryContainer),
+                    "失敗" to (material.onError to material.error)
+                ).forEach { (role, pair) -> assertAtLeast(4.5, contrast(pair.first, pair.second), "M3 の${role}の字（$accent・dark=$dark）") }
+                assertAtLeast(4.5, contrast(material.inversePrimary, material.inverseSurface), "お知らせの押せる言葉（$accent）")
+                assertAtLeast(4.5, contrast(material.onSurfaceVariant, material.surfaceContainerHigh), "確認の窓の本文（$accent）")
+            }
+        }
     }
 
     // -- 面の上の文字 ---------------------------------------------------------
@@ -186,7 +186,7 @@ class AppColorContrastTest {
      * 文字トークンを、**実際に載る面**との組み合わせで検証する。
      *
      * 以前はすべて `panel` の上で測っていたが、`panel` に載る文字はごく一部で、
-     * 見出しや更新日時は `panelBlue`、チャットシートは M3 標準面の上にある。
+     * 蒸留の候補は `panelChip`、下から出るシートは M3 標準面の上にある。
      * 「一番明るい面で測って全部通った」と言えてしまうのが、この検証の壊れ方だった。
      *
      * 下の対応表はコードを追って作ったもの。**トークンの使用箇所を増やすときは、
@@ -195,39 +195,33 @@ class AppColorContrastTest {
     private fun AppColorScheme.surfacesOf(token: String): List<Pair<String, Color>> {
         // 面の実体（明暗で差し替わる）
         val panelS = "panel" to panel
-        val tinted = "panelTinted" to panelTinted
-        val blue = "panelBlue" to panelBlue
         val chip = "panelChip" to panelChip
         val row = "panelRow" to panelRow
-        val bubble = "panelBubble" to panelBubble
         val code = "codePanel" to codePanel
-        // ModalBottomSheet / Snackbar など M3 が自前で描く面。ライトは既定の
-        // lightColorScheme（`AppTheme` はライトで colorScheme を差し替えない）。
-        val sheet = "M3既定面" to if (panel == LightAppColors.panel) Color(0xFFFFFBFE) else panel
-        // ノート本文の紙。放置期間で `panel` から生成り側へ寄るので、**本文に載る文字は
-        // 全段階の上で測る**。Fresh は panel と同値なので panelS が兼ねる。
-        // ダークは uniform（全段階 panel）なので、ここは panel の再測定になるだけ。
+        // ノート本文の紙。ライトは放置期間で `panel` から生成り側へ寄り、ダークは全段階が夜の紺なので、
+        // **本文に載る文字は全段階の上で測る**。
         val paper = listOf(
+            "notePaper(Fresh)" to notePaper.fresh,
             "notePaper(Settling)" to notePaper.settling,
             "notePaper(Aged)" to notePaper.aged,
             "notePaper(Weathered)" to notePaper.weathered
         )
         return when (token) {
             // 本文Markdown（NoteComponents と FullscreenNoteScreen は**紙の地色**＝全段階）＋各パネルの本文
-            "onSurface" -> listOf(panelS, tinted, blue, chip, row, bubble, code, sheet, "readingChip" to readingChip) + paper // インラインのコードの字
-            // Markdown の h5以深＋RelatedTab／AiTab／SearchScreen の状態表示（PanelBlue）
-            "onSurfaceMuted" -> listOf(panelS, tinted, blue, "readingChip" to readingChip) + paper // 題の欄のタグの札も
-            // Markdown の引用＋DistillCandidateRow
-            "onSurfaceSubtle" -> listOf(panelS, tinted, blue, sheet) + paper
-            // 打ち消し線・完了タスク（本文）／空状態・注記（PanelBlue）／「この部分」のシート
-            "onSurfaceFaint" -> listOf(panelS, tinted, blue, sheet) + paper
-            "onSurfaceMetaBlue" -> listOf(blue)          // RelatedTab の更新日時のみ
-            "relatedHeading" -> listOf(blue)             // RelatedTab の見出しのみ
-            "aiHeading" -> listOf(blue)                  // RelatedTab の見出しのみ
-            "linkText" -> listOf(panelS, tinted) + paper // Markdown のリンク（本文の外）
-            "readingAccent" -> listOf(panelS, tinted, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
-            "errorText" -> listOf(panelS, blue, sheet)
-            "dangerAction" -> listOf(panelS, blue)
+            "onSurface" -> listOf(panelS, chip, row, code, "readingChip" to readingChip) + paper // インラインのコードの字
+            // Markdown の h5以深＋RelatedTab／AiTab／SearchScreen の状態表示
+            "onSurfaceMuted" -> listOf(panelS, chip, "readingChip" to readingChip) + paper // 題の欄のタグの札も
+            // Markdown の引用・打ち消し線・完了タスク＋蒸留の候補の行（panelChip）
+            "onSurfaceSubtle" -> listOf(panelS, chip) + paper
+            // 空状態・注記／「この部分」のシート
+            "onSurfaceFaint" -> listOf(panelS, chip) + paper
+            "onSurfaceMetaBlue" -> listOf(panelS)        // RelatedTab の更新日時のみ
+            "relatedHeading" -> listOf(panelS)           // RelatedTab の見出しのみ
+            "aiHeading" -> listOf(panelS)                // RelatedTab の見出しのみ
+            "accentText" -> listOf(panelS, chip, "accentTint" to accentTint, "readingCard" to readingCard) // 押せる言葉・設定の行の記号・選択中の面・再会カード
+            "readingAccent" -> listOf(panelS, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
+            "errorText" -> listOf(panelS)
+            "dangerAction" -> listOf(panelS)
             else -> error("面の対応表に $token がない。使用箇所を確認して追加すること")
         }
     }
@@ -266,7 +260,7 @@ class AppColorContrastTest {
 
     /**
      * **Fresh は `panel` と完全に同値**。オプションでオフのときと見た目を一致させるための要で、
-     * `notePaperColor` が無効時に `panel` を返すことと対になっている。
+     * `notePaperColor` が無効時に最も新しい段階を返すことと対になっている（ライトだけの関係で、ダークの紙はパネルより沈んだ夜の紺）。
      *
      * **同時に、これは「最も新しい四分位ではトグルが視覚的に無反応になる」ことを意味する。**
      * 仕様として正しいが、動作確認のときに「トグルが壊れている」と誤診する原因になるので
@@ -342,7 +336,7 @@ class AppColorContrastTest {
     fun `文字トークンは実際に載る面すべてでAA基準を満たす`() {
         val tokens = listOf(
             "onSurface", "onSurfaceMuted", "onSurfaceSubtle", "onSurfaceFaint",
-            "onSurfaceMetaBlue", "relatedHeading", "aiHeading", "linkText", "readingAccent",
+            "onSurfaceMetaBlue", "relatedHeading", "aiHeading", "accentText", "readingAccent",
             "errorText", "dangerAction"
         )
         schemes.forEach { (schemeName, c) ->
@@ -359,24 +353,42 @@ class AppColorContrastTest {
         }
     }
 
-    /** 引用の札を運ぶ間の案内「今のノートの余白へ」は、札と同じ面の上に強調色で出す（→ features/margin_quote.md §5.1）。 */
-    @Test
-    fun `引用の落とし先の案内は面の上で読める`() {
-        schemes.forEach { (schemeName, c) -> assertAtLeast(4.5, contrast(c.accentText, c.panelChip), "$schemeName 落とし先の案内") }
-    }
-
     /**
-     * 半透明の面は、下地が透けるぶん実効的な背景が変わる。
-     * `DistillCandidateRow` は `Panel` を72%で `PanelBlue` の上に重ねている。
+     * 淡い3色は、ブランドの3色を同じ並びのまま淡くしたもの（→ docs/dev/features/note_typesetting.md §5.1）。
+     * 作る規則が OKLch なので、色相も同じ色空間で測る。
      */
     @Test
-    fun `半透明パネルの上の文字も実効的な背景で基準を満たす`() {
+    fun `ライトの淡い地は元の3色の色相と並びを保つ`() {
+        val c = LightAppColors
+        assertEquals(c.appGradientStops, c.readingGroundStops)
+        assertEquals(c.readingGradientStops.size, c.appGradientStops.size)
+        c.readingGradientStops.zip(c.appGradientStops).forEach { (vivid, pale) ->
+            val diff = abs(oklchHue(pale) - oklchHue(vivid)).let { minOf(it, 360 - it) }
+            assertTrue("$pale の色相が $vivid から ${"%.1f".format(diff)} 度ずれた", diff < 3.0)
+            assertTrue("$pale は $vivid より明るい", relativeLuminance(pale) > relativeLuminance(vivid))
+        }
+    }
+
+    /** OKLch の色相（度）。 */
+    private fun oklchHue(color: Color): Double {
+        fun lin(c: Float): Double = if (c <= 0.04045f) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        val r = lin(color.red); val g = lin(color.green); val b = lin(color.blue)
+        val l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        val m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        val s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        val a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+        val bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        return Math.toDegrees(atan2(bb, a)).mod(360.0)
+    }
+
+    /** 面に載せず、地に直に置く文字（データ管理・痕跡の整理・並べ読みの切り替え）と、読み込みの輪。 */
+    @Test
+    fun `地に直に置く文字は触る画面と読む画面の地の上で読める`() {
         schemes.forEach { (name, c) ->
-            val effective = blend(c.panel, c.panelBlue, 0.72f)
-            listOf("onSurface" to c.onSurface, "onSurfaceSubtle" to c.onSurfaceSubtle, "onSurfaceFaint" to c.onSurfaceFaint)
-                .forEach { (token, color) ->
-                    assertAtLeast(4.5, contrast(color, effective), "$name $token（DistillCandidateRow の実効面）")
-                }
+            (c.appGradientStops + c.readingGroundStops).forEach { stop ->
+                listOf("onSurface" to c.onSurface, "onSurfaceMuted" to c.onSurfaceMuted, "accentText" to c.accentText)
+                    .forEach { (token, color) -> assertAtLeast(4.5, contrast(color, stop), "$name $token（地 $stop 上）") }
+            }
         }
     }
 
@@ -413,79 +425,7 @@ class AppColorContrastTest {
     }
 
     /**
-     * **バッジの塗りは下部ナビ帯の上では基準を満たしていない**（既知・未修正）。
-     *
-     * パネル上の塗りと違い、バッジはブランド色そのものの帯（ライト=Indigo／ダーク=`navBar`）
-     * に載る。ライトのIndigoは彩度が高く相対輝度も中位なので、その上で3:1を取れる塗りが
-     * ほとんど無い。中の記号は対の前景で読めるようにしてあるため、状態の判別は記号が担う。
-     *
-     * 直すには塗りの明度を上げるか輪郭線を足すかで、どちらもナビ帯の見た目に踏み込む。
-     * ここは実測値を固定するだけに留め、判断は別途行う。
-     */
-    @Test
-    fun `ナビ帯の上のバッジ塗りが基準未達であることを記録する`() {
-        val onLightNav = mapOf(
-            "Successバッジ（緑）" to contrast(LightAppColors.buttonSecondary, LightAppColors.navBar),
-            "Errorバッジ（赤）" to contrast(LightAppColors.errorSurface, LightAppColors.navBar)
-        )
-        onLightNav.forEach { (label, actual) ->
-            assertTrue(
-                "$label がライトのナビ帯で3:1を満たすようになった（実測 ${"%.2f".format(actual)}）。" +
-                    "修正が入ったならこのテストを消し、上の基準テストへ移すこと",
-                actual < 3.0
-            )
-        }
-    }
-
-    /**
-     * バッジの中の記号は**読む文字ではなく状態を示す記号**なので、基準は
-     * WCAG 1.4.11（非テキスト）の 3:1。1.4.3 の 4.5:1 は当てない
-     * （→ [system/ui_design_principles.md]）。
-     *
-     * **同じ塗りに載るのに、ボタンのラベルとは別トークンになる。** `buttonSecondary` は
-     * ボタンの塗りでもバッジの塗りでもあるが、ラベルは読む文字なので 4.5:1 が要り、
-     * 記号は 3:1 でよい。この非対称を消すと、どちらかが不必要に制約される。
-     */
-    @Test
-    fun `ステータスバッジの記号は非テキスト基準を満たす`() {
-        schemes.forEach { (name, c) ->
-            assertAtLeast(3.0, contrast(c.onStatusBadge, c.buttonSecondary), "$name Successバッジの「✓」")
-            assertAtLeast(3.0, contrast(c.onStatusBadge, c.errorSurface), "$name Errorバッジの「!」")
-        }
-    }
-
-    /**
-     * 記号の色は明暗で反転する。ライトは塗りが暗いので白、ダークは塗りが明るいので黒。
-     * 片方の値をもう片方へコピーする事故は、この形でしか検出できない
-     * （`gradientHeaderScrim` の3つ揃いと同じ理由）。
-     */
-    @Test
-    fun `バッジ記号の色は明暗で反転している`() {
-        assertTrue(
-            "ライトのバッジ記号は塗りより明るいこと",
-            relativeLuminance(LightAppColors.onStatusBadge) >
-                relativeLuminance(LightAppColors.buttonSecondary)
-        )
-        assertTrue(
-            "ダークのバッジ記号は塗りより暗いこと",
-            relativeLuminance(DarkAppColors.onStatusBadge) <
-                relativeLuminance(DarkAppColors.buttonSecondary)
-        )
-        // ダークで白へ戻すと 2.49／2.78 で 3:1 すら割る。逆転を禁じる根拠として固定する。
-        assertTrue(
-            "ダークの塗りは明るいので、白の記号では非テキスト基準に届かない",
-            contrast(Color.White, DarkAppColors.buttonSecondary) < 3.0
-        )
-    }
-
-    /**
      * グラデーション直上の文字は、**全ての停止色**の上で読めなければならない。
-     *
-     * 以前のこのテストは「最も明るい停止色との比で見る（ライトはAqua）」とコメントしながら、
-     * 実際には `Indigo` を渡していた。Indigo はライトで**最も暗い**停止色なので、
-     * 白文字にとって最も有利な条件だけを測っていたことになる。
-     * `onVibrantMuted` に至っては、停止色ですらない `LogoNavy` と比べていた。
-     *
      * どの停止色が最悪かは色を変えれば入れ替わるので、代表を選ばずに総当たりする。
      */
     @Test
@@ -494,41 +434,8 @@ class AppColorContrastTest {
         c.gradients().forEach { (gradient, stops) ->
             stops.forEach { stop ->
                 assertAtLeast(4.5, contrast(c.onVibrant, stop), "ダーク onVibrant（$gradient $stop 上）")
-                assertAtLeast(4.5, contrast(c.onVibrantMuted, stop), "ダーク onVibrantMuted（$gradient $stop 上）")
             }
         }
-    }
-
-    /**
-     * OKLch の色相（度）。淡い値は鮮やかな値と同じ色相で作る規則なので、規則と同じ色空間で測る
-     * （HSV の色相では、OKLch で8度ずれた値も1度差に見えて見逃す）。
-     */
-    private fun oklchHue(color: Color): Double {
-        fun lin(c: Float): Double = if (c <= 0.04045f) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
-        val r = lin(color.red); val g = lin(color.green); val b = lin(color.blue)
-        val l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-        val m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-        val s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-        val a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
-        val bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
-        return Math.toDegrees(atan2(bb, a)).mod(360.0)
-    }
-
-    /**
-     * 読む画面の場は既定で淡い（→ features/note_typesetting.md 判断17）。淡い値は鮮やかな値の**色相を保ったまま明るくした**もので、
-     * 色相がずれると、背景の3色が別の色の組に見える。
-     */
-    @Test
-    fun `淡い場は鮮やかな場の色相を保ち、明るい`() {
-        DefaultReadingGround.forEach { color ->
-            assertTrue("淡い値 ${color.pale} が鮮やかな値 ${color.vivid} より明るい", relativeLuminance(color.pale) > relativeLuminance(color.vivid))
-            val diff = abs(oklchHue(color.pale) - oklchHue(color.vivid)).let { minOf(it, 360 - it) }
-            assertTrue("淡い値 ${color.pale} の色相が ${"%.1f".format(diff)} 度ずれている", diff < 3.0)
-        }
-        assertEquals(DefaultReadingGround.map { it.vivid }, LightAppColors.readingGradientStops)
-        assertEquals(DefaultReadingGround.map { it.pale }, LightAppColors.readingGroundPaleStops)
-        assertEquals(DefaultReadingGround.map { it.vivid }, LightAppColors.readingGroundVividStops)
-        assertEquals("ダークは強さの設定が効かない", DarkAppColors.readingGroundVividStops, DarkAppColors.readingGroundPaleStops)
     }
 
     /** コードの枠は、テーマに関わらず暗い窓（→ features/note_typesetting.md 判断14）。字と言語の札は窓の上で読める。 */
@@ -596,89 +503,18 @@ class AppColorContrastTest {
     fun `ダークの読む画面は場より紙が、紙より部品が明るい`() {
         val c = DarkAppColors
         val paper = relativeLuminance(c.notePaper.fresh)
-        c.readingGroundPaleStops.forEach { assertTrue("場 $it は紙より暗い", relativeLuminance(it) < paper) }
+        c.readingGroundStops.forEach { assertTrue("場 $it は紙より暗い", relativeLuminance(it) < paper) }
         val parts = listOf("再会カード" to c.readingCard, "タグの札" to c.readingChip, "番号の札" to c.readingBadge) +
             c.calloutFaces.all.mapIndexed { i, tone -> "コールアウトの面$i" to tone.surface } +
             c.formBoxes.all.mapIndexed { i, tone -> "型の部品の箱$i" to tone.surface } + ("要点カード" to c.pointCard)
         parts.forEach { (name, color) -> assertTrue("$name は紙より明るい", relativeLuminance(color) > paper) }
-        assertTrue("起動の画面と冊子の地は変えない", c.readingGradientStops != c.readingGroundPaleStops)
     }
 
     @Test
-    fun `ダークの読む画面の場と再会カードの上の文字が読める`() {
+    fun `ダークの再会カードの上の文字が読める`() {
         val c = DarkAppColors
-        c.readingGroundPaleStops.forEach { stop ->
-            assertAtLeast(4.5, contrast(c.onGradientHeaderTitle, stop), "見出しタイトル（夜の紺 $stop）")
-            assertAtLeast(4.5, contrast(c.onGradientHeaderSubtitle, stop), "見出し副題（夜の紺 $stop）")
-            listOf(c.buttonPrimary, c.buttonSecondary).forEach { assertAtLeast(3.0, contrast(it, stop), "ボタンの塗り（夜の紺 $stop）") }
-        }
-        listOf("onSurface" to c.onSurface, "onSurfaceFaint" to c.onSurfaceFaint, "accentText" to c.accentText, "linkText" to c.linkText)
+        listOf("onSurface" to c.onSurface, "onSurfaceFaint" to c.onSurfaceFaint, "readingAccent" to c.readingAccent)
             .forEach { (name, color) -> assertAtLeast(4.5, contrast(color, c.readingCard), "再会カードの $name") }
-    }
-
-    @Test
-    fun `淡い場の上でも見出しの文字とボタンの輪郭が読める`() {
-        val c = LightAppColors
-        c.readingGroundPaleStops.forEach { stop ->
-            val effective = blend(c.gradientHeaderScrim, stop, c.gradientHeaderScrim.alpha)
-            assertAtLeast(4.5, contrast(c.onGradientHeaderTitle, effective), "見出しタイトル（淡い場 $stop ＋面）")
-            assertAtLeast(4.5, contrast(c.onGradientHeaderSubtitle, effective), "見出し副題（淡い場 $stop ＋面）")
-            assertAtLeast(3.0, contrast(c.buttonOutlineOnGradient, stop), "ボタンの輪郭線（淡い場 $stop）")
-        }
-    }
-
-    /**
-     * 見出しは、面を敷いた**実効的な背景**で基準を満たす。
-     *
-     * ライトは白のヘイズで停止色を持ち上げ、そこへ濃い文字を置く。
-     * ダークは何も敷かないので実効背景＝停止色そのもの（白文字が元から通る）。
-     * **明暗で面と文字が反転するため、どちらも同じ式で測れる形にしてある。**
-     */
-    @Test
-    fun `見出しは実効的な背景で基準を満たす`() {
-        schemes.forEach { (name, c) ->
-            c.gradients().forEach { (gradient, stops) ->
-                stops.forEach { stop ->
-                    val effective = blend(c.gradientHeaderScrim, stop, c.gradientHeaderScrim.alpha)
-                    assertAtLeast(
-                        4.5,
-                        contrast(c.onGradientHeaderTitle, effective),
-                        "$name 見出しタイトル（$gradient $stop ＋面）"
-                    )
-                    assertAtLeast(
-                        4.5,
-                        contrast(c.onGradientHeaderSubtitle, effective),
-                        "$name 見出し副題（$gradient $stop ＋面）"
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * ライトは霞ませる、ダークは何もしない。**明暗で解き方が反転している**ことを固定する。
-     * 片方の値をもう片方へコピーする事故は、この形でしか検出できない。
-     */
-    @Test
-    fun `見出しの解き方は明暗で反転している`() {
-        // ライト: 面を敷いて、その上に濃い文字
-        assertTrue(
-            "ライトの見出しは面を敷くこと",
-            LightAppColors.gradientHeaderScrim.alpha > 0f
-        )
-        assertTrue(
-            "ライトの見出し文字は面より濃いこと",
-            relativeLuminance(LightAppColors.onGradientHeaderTitle) <
-                relativeLuminance(LightAppColors.gradientHeaderScrim)
-        )
-        // ダーク: 何も敷かず、白い文字
-        assertEquals("ダークの見出しは面を敷かないこと", 0f, DarkAppColors.gradientHeaderScrim.alpha, 0.001f)
-        DarkAppColors.gradients().values.flatten().forEach { stop ->
-            assertTrue(
-                "ダークの見出し文字は停止色より明るいこと",
-                relativeLuminance(DarkAppColors.onGradientHeaderTitle) > relativeLuminance(stop)
-            )
-        }
     }
 
     /**
@@ -692,56 +528,34 @@ class AppColorContrastTest {
         schemes.forEach { (name, c) ->
             // 全画面FAB・Vigilithのラベル（accentGlass を直接背景に敷く）
             assertAtLeast(4.5, contrast(c.onVibrant, c.accentGlass), "$name onVibrant（accentGlass 上）")
-            // 下部ナビ／レール
-            assertAtLeast(4.5, contrast(c.onVibrant, c.navBar), "$name onVibrant（navBar 上）")
-            assertAtLeast(4.5, contrast(c.onVibrantMuted, c.navBar), "$name onVibrantMuted（navBar 上・未選択）")
         }
         // 起動アニメの専用面。テーマに追従しない固定値。
         assertAtLeast(4.5, contrast(LightAppColors.onVibrant, VigilithSlate), "onVibrant（VigilithSlate 上）")
     }
 
-    // -- 塗りの上に載る文字（バッジ・チップ） -----------------------------------
-
+    /** 半透明の帯は、後ろを何が通ってもタブの字が読める。後ろに来うるいちばん暗い面（コードの窓）といちばん明るい面まで見る。 */
     @Test
-    fun `塗りとして使う色は前景トークンと対で基準を満たす`() {
-        // レビュー指摘の再発防止。`errorText` や `dangerAction` を Badge の containerColor へ
-        // 流用したうえで白文字を固定していたため、暗所で「明るい赤に白文字」（2.52〜2.78）
-        // という読めない組み合わせが生まれていた。塗りには必ず対の前景を使う。
+    fun `浮かぶタブバーとレールの字は後ろに何が来ても読める`() {
         schemes.forEach { (name, c) ->
-            assertAtLeast(4.5, contrast(c.onErrorSurface, c.errorSurface), "$name エラーバッジの文字")
-            assertAtLeast(4.5, contrast(c.onDangerAction, c.dangerAction), "$name 削除チップの文字")
-            assertAtLeast(4.5, contrast(c.onAccentSurface, c.accentSurface), "$name アクセント塗りの文字")
+            val behind = c.gradients().values.flatten() + c.panel + c.codeWindow + NotePaperTone.entries.map { c.notePaper.color(it) }
+            behind.forEach { under ->
+                val bar = blend(c.barGlass, under, c.barGlass.alpha)
+                assertAtLeast(4.5, contrast(c.accentText, bar), "$name 選んだタブ（$under の上）")
+                assertAtLeast(4.5, contrast(c.onSurfaceMuted, bar), "$name ほかのタブ（$under の上）")
+            }
+            assertAtLeast(3.0, contrast(c.accentText, c.accentTint), "$name レールの選んだ記号")
         }
-    }
-
-    @Test
-    fun `Vigilithの状態バッジは暗い背景から見つけられる`() {
-        // Readyバッジは `Indigo` 固定のままだと暗背景で 2.20 しかなく、輪郭が出ない。
-        // 非文字コントラストの3:1を満たす塗りを使う。
-        assertAtLeast(3.0, contrast(DarkAppColors.accentSurface, DarkAppColors.panel), "Readyバッジの塗り")
-        assertAtLeast(3.0, contrast(DarkAppColors.errorSurface, DarkAppColors.navBar), "Errorバッジの塗り")
-        assertTrue(
-            "Indigoをそのままバッジに使うと暗背景で基準を割る（この前提が変わったら見直す）",
-            contrast(Indigo, DarkAppColors.panel) < 3.0
-        )
     }
 
     // -- 面どうしの分離 -------------------------------------------------------
 
+    /** 暗い面は影で浮かせられないので、重なる順に明るくする。逆転すると、カードが地に空いた穴に見える。 */
     @Test
-    fun `ダークではパネルが背景から浮いている`() {
-        // 暗面どうしは輝度差が小さいので比では測りにくい。ここでは「同じ色ではない」
-        // ことと、パネルが背景より明るい側にあることだけを固定する。
-        assertNotEquals(DarkAppColors.panel, DarkAppColors.codePanel)
-        assertTrue(
-            "ダークのcodePanelはpanelより沈んでいること（コードブロックが浮くと本文より目立つ）",
-            relativeLuminance(DarkAppColors.codePanel) < relativeLuminance(DarkAppColors.panel)
-        )
-        assertTrue(
-            "ダークのskeletonHighlightはskeletonBaseより明るいこと（走る光が見えない）",
-            relativeLuminance(DarkAppColors.skeletonHighlight) >
-                relativeLuminance(DarkAppColors.skeletonBase)
-        )
+    fun `ダークの面は地、パネル、その上の面の順に明るい`() {
+        val c = DarkAppColors
+        val steps = listOf("地" to c.appGradientStops.maxOf { relativeLuminance(it) }, "panel" to relativeLuminance(c.panel), "panelChip" to relativeLuminance(c.panelChip))
+        steps.zipWithNext().forEach { (below, above) -> assertTrue("${above.first} は${below.first}より明るい", above.second > below.second) }
+        assertTrue("読み込み中の走る光が見える", relativeLuminance(c.skeletonHighlight) > relativeLuminance(c.skeletonBase))
     }
 
     @Test
@@ -760,29 +574,17 @@ class AppColorContrastTest {
     @Test
     fun `ライトとダークで全トークンが別の値を持つか意図的に共有している`() {
         // 片方だけ定義し忘れる事故を防ぐ。共有してよいのは、明暗どちらでも成立すると
-        // 判断した色（白文字・ピンク/緑の塗り・誤答）だけ。
-        val intentionallyShared = setOf(
-            "onVibrant",          // 白。暗面でも明面（グラデーション）でも文字として成立する
-            "buttonPrimary",      // ピンク。明暗どちらでも塗りとして基準を満たす
-            "onButtonPrimary",    // 黒ラベル
-            "onButtonSecondary",  // 黒ラベル
-            "failureMark"         // 誤答の赤。明暗どちらでも区別できる
-        )
+        // 判断した色（白文字）だけ。
+        val intentionallyShared = setOf("onVibrant")
         val pairs = mapOf(
             "panel" to (LightAppColors.panel to DarkAppColors.panel),
             "onSurface" to (LightAppColors.onSurface to DarkAppColors.onSurface),
             "onVibrant" to (LightAppColors.onVibrant to DarkAppColors.onVibrant),
-            "linkText" to (LightAppColors.linkText to DarkAppColors.linkText),
             "readingAccent" to (LightAppColors.readingAccent to DarkAppColors.readingAccent),
             "errorText" to (LightAppColors.errorText to DarkAppColors.errorText),
-            "buttonPrimary" to (LightAppColors.buttonPrimary to DarkAppColors.buttonPrimary),
-            "buttonSecondary" to (LightAppColors.buttonSecondary to DarkAppColors.buttonSecondary),
-            "buttonAi" to (LightAppColors.buttonAi to DarkAppColors.buttonAi),
-            "onButtonPrimary" to (LightAppColors.onButtonPrimary to DarkAppColors.onButtonPrimary),
-            "onButtonSecondary" to (LightAppColors.onButtonSecondary to DarkAppColors.onButtonSecondary),
-            "onButtonAi" to (LightAppColors.onButtonAi to DarkAppColors.onButtonAi),
-            "failureMark" to (LightAppColors.failureMark to DarkAppColors.failureMark),
-            "successMark" to (LightAppColors.successMark to DarkAppColors.successMark)
+            "accentText" to (LightAppColors.accentText to DarkAppColors.accentText),
+            "accentTint" to (LightAppColors.accentTint to DarkAppColors.accentTint),
+            "onAccentSurface" to (LightAppColors.onAccentSurface to DarkAppColors.onAccentSurface)
         )
         pairs.forEach { (name, pair) ->
             val (light, dark) = pair

@@ -59,22 +59,18 @@ import com.example.newproject.model.state.showsModeToggle
 import com.example.newproject.ui.component.ModeToggleChip
 import com.example.newproject.model.state.visibleBundle
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.ButtonSecondary
 import com.example.newproject.ui.theme.ErrorText
-import com.example.newproject.ui.theme.OnButtonPrimary
-import com.example.newproject.ui.theme.OnButtonSecondary
 import com.example.newproject.ui.theme.noteFieldPaper
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelChip
-import com.example.newproject.ui.theme.ReadingGradient
+import com.example.newproject.ui.theme.ReadingGround
 import kotlinx.coroutines.launch
+import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 冊子から本文へ渡す境界。**先頭から開くことをここで保証する。**
@@ -229,14 +225,14 @@ internal fun BookletScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ReadingGradient)
+            .background(ReadingGround)
             .safeDrawingPadding()
             .screenContentPadding()
     ) {
         GradientHeader(
             title = "冊子",
             subtitle = "めくって、読みたい1枚",
-            trailing = { IconPill(symbol = "✕", contentDescription = "冊子を閉じる") { onExit() } }
+            trailing = { IconPill(icon = AppIcons.Close, contentDescription = "冊子を閉じる") { onExit() } }
         )
 
         when (state) {
@@ -447,9 +443,7 @@ private fun ColumnScope.BookletPager(
  * 種はあるが編めないときは**出すが押せない**うえで、理由を1行添える —
  * 出さないと「なぜ押せないのか」がどこにも無い。
  *
- * **グラデーション直上なので輪郭線を必ず描く**（→ NoteActionButtons と同じ理由）。
- * **塗りに `ButtonPrimary` を使わない** — 紙の上の「これを読む」が主なので、
- * ここが同じ色を取ると主役が2つになる。
+ * **アクセントで塗らない** — 紙の上の「これを読む」が主なので、ここが同じ色を取ると主役が2つになる。
  */
 @Composable
 private fun BookletModeToggle(
@@ -483,7 +477,7 @@ private fun BookletModeToggle(
         if (weave is WeaveState.Blocked) {
             // 地に直に置くと、ライトで文字が 1.6:1 まで落ちる。
             Surface(
-                color = PanelChip,
+                color = noteFieldPaper(null),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
@@ -583,7 +577,7 @@ private fun BookletPage(
                     // ページャは隣のページも同時に持つので、**同名のボタンが複数存在する**
                     // （テストが表示中の1件を選べなかったのもこれ）。
                     .semantics { contentDescription = "「${entry.title}」を読む" },
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
+                colors = accentButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("これを読む") }
         }
@@ -636,7 +630,7 @@ private fun DrawAgainPage(
             Button(
                 onClick = onDrawAgain,
                 modifier = Modifier.height(48.dp),
-                colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
+                colors = tintButtonColors(),
                 shape = RoundedCornerShape(24.dp)
             ) { Text("もう10枚引く") }
         }
@@ -705,7 +699,7 @@ internal fun bookletPagePosition(page: Int, total: Int): String =
 private fun BookletLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // 輪の藍は地の藍と同じ色相なので、地に直に置くと見えない。ノートの読み込みの輪と同じ面に載せる。
-        Surface(color = Panel, shape = CircleShape) {
+        Surface(color = noteFieldPaper(null), shape = CircleShape) {
             CircularProgressIndicator(color = AccentText, modifier = Modifier.padding(12.dp))
         }
     }
@@ -714,7 +708,7 @@ private fun BookletLoading() {
 @Composable
 private fun BookletNotice(message: String, isError: Boolean = false) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+        Surface(color = noteFieldPaper(null), shape = RoundedCornerShape(12.dp)) {
             Text(
                 text = message,
                 color = if (isError) ErrorText else OnSurface,

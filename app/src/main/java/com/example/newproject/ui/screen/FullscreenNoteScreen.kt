@@ -2,6 +2,7 @@ package com.example.newproject.ui.screen
 
 import com.example.newproject.ui.AppScaffold
 import com.example.newproject.ui.component.IconPill
+import com.example.newproject.ui.component.IconPillLook
 import com.example.newproject.ui.component.NoteContentPanel
 import com.example.newproject.ui.markdown.QuoteSelection
 import com.example.newproject.ui.markdown.EndSpace
@@ -33,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -53,10 +53,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.newproject.domain.isQuotable
@@ -71,11 +69,13 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.ui.theme.AccentGlass
-import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.notePaperColor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import com.example.newproject.ui.component.rememberReadingHold
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
 
 // ---------------------------------------------------------------------------
 // 全画面ノート（独立ルート note_fullscreen）
@@ -163,9 +163,6 @@ internal fun FullscreenNoteScreen(
     // システムバックでもスクロール位置を書き戻してから閉じる。シートが出ている間はシートの側が先に受ける。
     BackHandler { leaveWith(onExit) }
 
-    // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
-    // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
-    ReadingProgressReporter(sectionModel, listState, imageMeasurements, onReadingProgress)
     // 通常表示で依頼された「飛び越した画像」の測定を、全画面でも引き継いで測る（→ NoteImageMeasurements）。
     SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
 
@@ -200,9 +197,21 @@ internal fun FullscreenNoteScreen(
         }
     }
     val sheetShown = uiState.isMarginMemoSheetVisible && !leaving
+    val density = LocalDensity.current
+    val keyboardInsets = WindowInsets.ime
+    val readingHold = rememberReadingHold(
+        listState = listState,
+        covered = sheetShown,
+        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
+        request = { position.lastRequest.request },
+        onReturn = position::returnTo
+    )
+    // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
+    // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
+    ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
     // ✎ を指で動かした位置。キーボードの間は隠すだけなので、外で持って忘れない。
     var memoButtonOffset by remember { mutableStateOf(Offset.Zero) }
-    val keyboardShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboardShown = keyboardInsets.getBottom(density) > 0
     val dismissSheet: () -> Unit = {
         onMemoFocusIntentChange(false)
         onDismissMarginMemo()
@@ -228,7 +237,7 @@ internal fun FullscreenNoteScreen(
             visible = sheetShown,
             expandRequested = false,
             onDismiss = dismissSheet,
-            sheet = {
+            sheet = { frame ->
                 MarginMemoSheetContent(
                     state = uiState.marginMemoState,
                     draft = memoDraft,
@@ -243,6 +252,7 @@ internal fun FullscreenNoteScreen(
                     onSubmit = { onSubmitMarginMemo(face.bodySection) },
                     onDelete = onDeleteMarginMemo,
                     asSheet = true,
+                    sheetFrame = frame,
                     // 上端の「閉じる」は出さない。✎ が同じ位置でしまう口を兼ねる。
                     focusIntent = memoFocusIntent,
                     onFocusIntentChange = onMemoFocusIntentChange,
@@ -271,11 +281,11 @@ internal fun FullscreenNoteScreen(
                     formParts = sectionModel?.formParts.orEmpty()
                 )
                 IconPill(
-                    symbol = "✕",
+                    icon = AppIcons.Close,
                     contentDescription = "全画面表示を閉じる",
-                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
-                    // 既定の不透明な下地をそのまま使う。半透明にすると、下のノートパネルが
-                    // 透けて記号のコントラストが下地の明るさで変わる（白の「✕」で 2.5 前後）。
+                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(4.dp),
+                    // 紙の上に浮くので、紙と同じ明るさの面にしない。
+                    look = IconPillLook.Solid
                 ) { leaveWith(onExit) }
             }
         }
@@ -284,7 +294,7 @@ internal fun FullscreenNoteScreen(
         // キーボードの間は隠す。真上に浮くと入力欄や「置く」に重なる。
         if (!keyboardShown) {
             FullscreenMemoButton(
-                symbol = fullscreenMemoSymbol(sheetShown),
+                icon = fullscreenMemoIcon(sheetShown),
                 description = fullscreenMemoDescription(sheetShown),
                 offset = memoButtonOffset,
                 onDrag = { dragAmount -> memoButtonOffset += dragAmount },
@@ -300,7 +310,7 @@ internal fun FullscreenNoteScreen(
  */
 @Composable
 private fun BoxScope.FullscreenMemoButton(
-    symbol: String,
+    icon: ImageVector,
     description: String,
     offset: Offset,
     onDrag: (Offset) -> Unit,
@@ -334,7 +344,7 @@ private fun BoxScope.FullscreenMemoButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, color = OnVibrant, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Icon(icon, contentDescription = null, tint = OnVibrant, modifier = Modifier.size(22.dp))
     }
 }
 

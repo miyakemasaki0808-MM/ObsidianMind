@@ -114,7 +114,7 @@
   再試行のボタンを持たない準備待ちの説明は、面の入口を押し直すと確かめ直す（`isShownAsIsOnRequest`）
 - **入口:** 見出しの要約ボタンは全節を頼む。**✎ とは分ける** — ✎ は書く入口、💬 は AI の入口。
   どの面に出すか（面が無ければ始めるだけ）は `summaryEntryFor` が決める（→ [この部分](margin_pane.md) §5.4）。
-  読み上げ名は「全節」を核にする（記号と読み上げ名は `sectionBatchEntrySymbol` / `sectionBatchEntryCount` / `sectionBatchEntryDescription` の純関数）
+  読み上げ名は「全節」を核にする（数と読み上げ名は `sectionBatchEntryCount` / `sectionBatchEntryDescription` の純関数、記号は画面が状態から引く）
 - **記号と押した結果:** `sectionBatchStatus` が全節の状態から導く。**進み具合の数は持たず、対象の節と要約から数える。**
 
   | 状態 | 記号 | 押すと |

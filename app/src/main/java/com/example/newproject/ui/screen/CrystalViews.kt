@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +45,7 @@ import com.example.newproject.ui.CrystalGemOutline
 import com.example.newproject.ui.crystalListEntryLabel
 import com.example.newproject.ui.crystalSourceLabel
 import com.example.newproject.ui.crystalSourcesLine
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.CrystalNightLink
 import com.example.newproject.ui.theme.CrystalNightSentence
@@ -50,7 +53,7 @@ import com.example.newproject.ui.theme.CrystalNightText
 import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.PanelBlue
+import com.example.newproject.ui.theme.Panel
 
 /** 結晶のカードの文字の色。✨タブはテーマの色、一覧の額は夜の地の固定の色（→ crystal_gallery §5.5）。 */
 internal class CrystalCardColors(val sentence: Color, val muted: Color, val link: Color, val sourceTitle: Color)
@@ -70,8 +73,8 @@ internal val NightCrystalCardColors = CrystalCardColors(
  *
  * **見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行は見出しと同じ
- * `AccentText` に `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
+ * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行だけを
+ * `AccentText` にして `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
  */
 @Composable
 internal fun CrystalPanel(
@@ -82,22 +85,19 @@ internal fun CrystalPanel(
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
 
-    Surface(modifier = modifier.fillMaxWidth(), color = PanelBlue, shape = RoundedCornerShape(8.dp)) {
+    Surface(modifier = modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CrystalTitleMark(color = AccentText)
-                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentText)
+                CrystalTitleMark(color = OnSurface)
+                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnSurface)
             }
-            Text(
-                text = crystalListEntryLabel(crystals.size) + " ›",
+            MarkedRow(
+                text = crystalListEntryLabel(crystals.size),
+                mark = AppIcons.ChevronRight,
                 fontSize = 13.sp,
                 color = AccentText,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable(role = Role.Button, onClick = onOpenList)
-                    .padding(vertical = 14.dp)
+                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenList)
             )
         }
     }
@@ -119,6 +119,35 @@ private fun CrystalTitleMark(color: Color, modifier: Modifier = Modifier) {
         }
         drawPath(path(CrystalGemOutline), color)
         drawPath(path(listOf(10f to 4f, 34f to 4f, 42f to 14f, 2f to 14f)), Color.White.copy(alpha = 0.28f))
+    }
+}
+
+/** 文字のすぐ後ろに記号を添えた、押せる行。記号は読み上げに出さない。[modifier] は押す動作と状態を持つ。 */
+@Composable
+private fun MarkedRow(
+    text: String,
+    mark: ImageVector,
+    fontSize: TextUnit,
+    color: Color,
+    modifier: Modifier,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = Int.MAX_VALUE
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            color = color,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Icon(mark, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -145,37 +174,32 @@ internal fun CrystalCard(
             Text(text = caption, fontSize = 12.sp, color = colors.muted)
         }
         Text(text = crystal.sentence, fontSize = sentenceSize, lineHeight = sentenceSize * 1.6f, color = colors.sentence)
-        Text(
-            text = crystalSourcesLine(crystal) + if (expanded) "  ▴" else "  ▾",
+        MarkedRow(
+            text = crystalSourcesLine(crystal),
+            mark = if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown,
             fontSize = 12.sp,
             color = colors.muted,
             maxLines = if (expanded) Int.MAX_VALUE else 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
                 .semantics { stateDescription = if (expanded) "根拠を開いています" else "根拠を閉じています" }
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(vertical = 14.dp)
         )
         if (expanded) {
             crystal.sources.forEach { source ->
                 val openable = onOpenSource != null && canOpen(source.vaultRelativePath)
-                Text(
-                    text = crystalSourceLabel(source.noteTitle, sourceField(source.vaultRelativePath)) + if (openable) " ›" else "",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (openable) colors.link else colors.sourceTitle,
-                    modifier = if (openable) {
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clickable(role = Role.Button) { onOpenSource?.invoke(source.vaultRelativePath) }
-                            .padding(vertical = 14.dp)
-                    } else {
-                        Modifier.padding(top = 6.dp)
-                    }
-                )
+                val label = crystalSourceLabel(source.noteTitle, sourceField(source.vaultRelativePath))
+                if (openable) {
+                    MarkedRow(
+                        text = label,
+                        mark = AppIcons.ChevronRight,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.link,
+                        modifier = Modifier.clickable(role = Role.Button) { onOpenSource?.invoke(source.vaultRelativePath) }
+                    )
+                } else {
+                    Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.sourceTitle, modifier = Modifier.padding(top = 6.dp))
+                }
                 Text(text = source.fragment, fontSize = 12.sp, lineHeight = 18.sp, color = colors.muted)
             }
         }

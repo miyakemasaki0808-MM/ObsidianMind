@@ -1,6 +1,26 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.rememberReadingHold
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import com.example.newproject.ui.component.HeaderActions
+import com.example.newproject.ui.component.LocalBottomBarCover
+import com.example.newproject.ui.component.SCREEN_BOTTOM_PADDING
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.fadeBehindBottomBar
+import com.example.newproject.ui.component.readerEndInsets
 import com.example.newproject.ui.component.filledButtonColors
+import com.example.newproject.ui.component.steadyInsets
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.theme.PanelChip
 import com.example.newproject.ui.theme.OnSurface
 import androidx.compose.ui.layout.boundsInRoot
@@ -37,7 +57,6 @@ import com.example.newproject.domain.isBatchRunning
 import com.example.newproject.domain.isQueued
 import com.example.newproject.domain.sectionBatchEntryCount
 import com.example.newproject.domain.sectionBatchEntryDescription
-import com.example.newproject.domain.sectionBatchEntrySymbol
 import com.example.newproject.domain.sectionBatchNote
 import com.example.newproject.domain.sectionBatchStatus
 import com.example.newproject.domain.showsResultOnPress
@@ -45,7 +64,6 @@ import com.example.newproject.domain.summaryOf
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +81,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.clickable
@@ -72,10 +91,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,7 +124,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.BesideNote
@@ -130,15 +146,13 @@ import com.example.newproject.domain.NoteLinkResolution
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.reunionSlot
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.example.newproject.ui.theme.OnButtonPrimary
-import com.example.newproject.ui.theme.OnButtonSecondary
-import com.example.newproject.ui.theme.ButtonOutlineOnGradient
-import com.example.newproject.ui.theme.ButtonPrimary
-import com.example.newproject.ui.theme.ButtonSecondary
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.OnVibrantMuted
 import com.example.newproject.ui.theme.ReadingGround
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.newproject.ui.icon.AppIcons
+import com.example.newproject.domain.SectionBatchStatus
 
 // ---------------------------------------------------------------------------
 // タブ1: ノート（本文リーダー）
@@ -410,18 +424,13 @@ internal fun NoteReaderTab(
 
     // 並べ方ごとに置き場所だけを変える。**中身は1か所で組み立てる**（2列と縦積みと机の画面の帯で食い違わせない）。
     // afterAction はどのボタンを押した後にも呼ぶ。机の画面の帯は、押したら帯をしまう。
-    // place は置き場所。机の画面の帯の中では見出しの霞の下のフェードを描かない（→ DeskBar）。
-    // 左右2列の左の列では、霞を右の溝へ広げない（右は画面の端ではなく列の間）。
     val controls: @Composable ColumnScope.(
         memoToggle: MarginToggle,
         onSummaryEntry: () -> Unit,
-        place: ControlsPlace,
         afterAction: () -> Unit
-    ) -> Unit = { memoToggle, onSummaryEntry, place, afterAction ->
+    ) -> Unit = { memoToggle, onSummaryEntry, afterAction ->
         // 未選択時はVault案内、通常時はコンセプト文を出す。
         GradientHeader(
-            fade = place != ControlsPlace.DeskBar,
-            bleedEnd = place != ControlsPlace.SideColumn,
             title = "Rediscover",
             subtitle = if (!uiState.vaultSelected) "Vaultフォルダが未選択です"
             else "過去のノートから、思考をひとつ。",
@@ -430,24 +439,24 @@ internal fun NoteReaderTab(
             // （→ features/reflect_margin_memo.md 判断7）。ペインを出せる窓では、✎ がペインの開閉を兼ねる。
             trailing = if (hasNote) {
                 {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeaderActions {
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。
                         IconPill(
-                            symbol = sectionBatchEntrySymbol(batchStatus),
+                            icon = sectionBatchEntryIcon(batchStatus),
                             label = sectionBatchEntryCount(batchStatus),
                             contentDescription = sectionBatchEntryDescription(batchStatus)
                         ) {
                             onSummaryEntry()
                             afterAction()
                         }
-                        IconPill(symbol = "✎", contentDescription = marginToggleDescription(memoToggle)) {
+                        IconPill(icon = AppIcons.Memo, contentDescription = marginToggleDescription(memoToggle)) {
                             onMemoToggle(memoToggle)
                             afterAction()
                         }
                         // **出ていたシートはしまってから入る。** 全画面は本文だけで始める面である
                         // （→ features/note_fullscreen.md）。
-                        IconPill(symbol = "⛶", contentDescription = "全画面表示") {
+                        IconPill(icon = AppIcons.Fullscreen, contentDescription = "全画面表示") {
                             dismissMemoSheet()
                             onEnterFullscreen()
                             afterAction()
@@ -492,10 +501,11 @@ internal fun NoteReaderTab(
     }
     // 最初の1枚を引く前の場（→ features/note_typesetting.md §5.7）。**本文の紙と同じ位置・大きさのプレートを伸ばして置く** —
     // 1枚目を引いたとき、紙面が動かずに中身だけが入れ替わる。案内の文は [emptyPlaceText] の1か所から読む。
-    val emptyNote: @Composable (Modifier) -> Unit = { modifier ->
+    val emptyNote: @Composable (Modifier, openEnd: Boolean) -> Unit = { modifier, openEnd ->
         EmptyPlacePanel(
             text = emptyPlaceText(uiState.noteState, uiState.vaultSelected),
-            modifier = modifier.padding(top = 20.dp)
+            modifier = modifier.padding(top = 20.dp),
+            openEnd = openEnd
         )
     }
     // 「前回のあなた」カード。NoteContentPanel の外側に置くので全画面には出ない
@@ -542,7 +552,7 @@ internal fun NoteReaderTab(
     var deskMainBounds by remember { mutableStateOf<Rect?>(null) }
     var deskSupportingBounds by remember { mutableStateOf<Rect?>(null) }
     var deskPaneBounds by remember { mutableStateOf<Rect?>(null) }
-    val notePanel: @Composable (Modifier, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, headingMark, onLink, onQuote, quoteOffers ->
+    val notePanel: @Composable (Modifier, openEnd: Boolean, (@Composable (Int) -> Unit)?, (NoteLink) -> Unit, ((QuoteSelection) -> Unit)?, QuoteOffers?) -> Unit = { modifier, openEnd, headingMark, onLink, onQuote, quoteOffers ->
         NoteContentPanel(
             uiState = uiState,
             modifier = modifier
@@ -561,6 +571,7 @@ internal fun NoteReaderTab(
             onQuote = onQuote,
             quoteOffers = quoteOffers,
             endSpace = bodyPosition.endSpace,
+            openEnd = openEnd,
             // 今のノートの相対パスは、結晶の絞り込みと同じくノートを開いて確定した値を読む（ノート単位で消える）。
             tags = sectionModel?.tags.orEmpty(),
             formParts = sectionModel?.formParts.orEmpty()
@@ -570,6 +581,11 @@ internal fun NoteReaderTab(
     // 見開きに入れるかの、本文の側の入力（巨大なブロックが無いか → spreadAllowed）。解析結果から1回だけ数える。
     val spreadBlockChars = remember(sectionModel) { sectionModel?.let { maxBlockChars(it.blocks) } }
 
+    // 下に浮かぶタブバーのある窓では、画面を窓の下端まで組み、本文の紙をバーの後ろまで続ける（→ system/theme_and_ui_refactor.md 判断8）。
+    // レールの窓は今までどおり下の余白で終える。
+    val bottomCover = LocalBottomBarCover.current
+    val openEnd = bottomCover != null
+    val outerInsets = steadyInsets()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -577,18 +593,37 @@ internal fun NoteReaderTab(
             .reportDeskBackdrop(deskBackdrop)
             .background(ReadingGround)
             // **並べ方はキーボードを含めない大きさで決める**（→ readerLayoutFor）。キーボードの分は内側で避ける。
-            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
-            .screenContentPadding()
+            .windowInsetsPadding(if (openEnd) outerInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top) else outerInsets)
+            // 下の余白は並べ方ごとに内側で取る（→ clearBottom）。シートの器は中身を自分の枠で切るので、外で取ると紙の影が切れる。
+            .screenContentPadding(bottom = 0.dp)
             .onGloballyPositioned { coordinates ->
                 regionStartDp = with(density) { coordinates.positionInWindow().x.toDp().value }
                 regionTopDp = with(density) { coordinates.positionInWindow().y.toDp().value }
             }
     ) {
         val sideColumnWidth = sideColumnWidthDp(maxWidth.value).dp
+        // 並べ方を決める高さ。外殻が測る本文領域（→ ReaderRegion）と同じく、タブバーとシステムバーと下の余白を除く。
+        // **px で引いてから dp に直す** — 外殻は組んだ箱の px を測るので、dp のまま引くと丸めの差で境い目の判定が食い違う。
+        val regionHeight = with(density) {
+            val covered = bottomCover?.reserved?.union(outerInsets)?.getBottom(this) ?: 0
+            (constraints.maxHeight - covered - SCREEN_BOTTOM_PADDING.roundToPx()).toDp()
+        }
+        // 窓の下端まで続けない中身が、下に空ける余白。
+        val clearBottom = Modifier
+            .then(if (openEnd) Modifier.windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)) else Modifier)
+            .padding(bottom = SCREEN_BOTTOM_PADDING)
+        // 机のペインはシートに覆われず、キーボードのすぐ上で書く。下の余白をキーボードの高さに足さず、重ねて数える —
+        // 足すと、ペインとキーボードの間に何も無い帯が残る。**ほかの並べ方には使わない**（本文の一覧がその分だけ伸び縮みする）。
+        val clearDeskBottom = Modifier.windowInsetsPadding(
+            (bottomCover?.reserved?.union(outerInsets) ?: outerInsets)
+                .add(WindowInsets(bottom = SCREEN_BOTTOM_PADDING))
+                .only(WindowInsetsSides.Bottom)
+        )
+        val paperBottom = if (openEnd) Modifier else clearBottom
         val sharedWindow = readerWindow?.takeIf { it.known }
         val canShowPane = sharedWindow?.canShowPane ?: canShowMarginPane(
             widthDp = maxWidth.value,
-            heightDp = maxHeight.value,
+            heightDp = regionHeight.value,
             expandedWidth = expandedWidth,
             fold = foldInfo.fold,
             regionStartDp = regionStartDp ?: 0f
@@ -596,7 +631,7 @@ internal fun NoteReaderTab(
         val spreadFit = spreadFitFor(spreadSelected, hasNote, spreadBlockChars, density.fontScale)
         val layout = readerLayoutFor(
             widthDp = maxWidth.value,
-            heightDp = maxHeight.value,
+            heightDp = regionHeight.value,
             // ノートが無いときはペインに置くものが無い。読み込み中は枠を保ち、ノートを引くたびに並びを揺らさない。
             paneOpen = marginPaneOpen && (hasNote || isLoading),
             expandedWidth = expandedWidth,
@@ -606,7 +641,7 @@ internal fun NoteReaderTab(
         )
         // 見開きを選んでいるのに、本文の側の条件を欠いて縦の流しにしたとき、その理由（→ features/note_spread.md §5「見開きにできないノート」）。
         val spreadRefusal = if (layout == ReaderLayout.Stacked) {
-            spreadRefusalFor(maxWidth.value, maxHeight.value, foldInfo.fold, regionStartDp ?: 0f, spreadFit)
+            spreadRefusalFor(maxWidth.value, regionHeight.value, foldInfo.fold, regionStartDp ?: 0f, spreadFit)
         } else {
             null
         }
@@ -616,9 +651,6 @@ internal fun NoteReaderTab(
         SideEffect { spreadShown = spreadVisible }
         // 見開きの間は本文の一覧が組まれない。縦の流しで走っていた送りは取り消す（遅れて終わって新しい位置を上書きしない）。
         LaunchedEffect(spreadVisible) { if (spreadVisible) bodyPosition.cancelAnimation() }
-        // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
-        // 見開きは自分で記録を送る（→ NoteSpread）。
-        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, onReadingProgress)
         // 本文領域の幅。つまみと帯を折り目の右の面いっぱいに置くのに使う。
         val regionWidth = maxWidth
         // 机の画面の操作の帯と広げ方（→ DeskSpread）。**しまった状態と2面から始める** — ペインを出し直したときも、ノートを替えたときも。
@@ -751,14 +783,33 @@ internal fun NoteReaderTab(
             currentOnBesideShownChange(besideShown)
             onDispose { currentOnBesideShownChange(null) }
         }
+        @OptIn(ExperimentalMaterial3Api::class)
+        val memoSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
         val memoToggle = marginToggleFor(canShowPane, marginPaneOpen, uiState.isMarginMemoSheetVisible)
         // 書いている間は、本文の列の上の操作を隠して本文に高さを回す（→ features/margin_pane.md §5.5）。
         // キーボードが出ると、残る高さを操作と再会カードが使い切って本文が消える。キーボードを閉じるか置けば戻る。
+        @OptIn(ExperimentalMaterial3Api::class)
         val hideControls = hidesReaderControls(
             layout = layout,
             sheetVisible = uiState.isMarginMemoSheetVisible,
-            writingWithKeyboard = memoFocusIntent && WindowInsets.ime.getBottom(density) > 0
+            writingWithKeyboard = memoFocusIntent && keyboardSettledForWriting(
+                sheetState = memoSheetState.takeIf { uiState.isMarginMemoSheetVisible && !paneVisible }
+            )
         )
+        val keyboardInsets = WindowInsets.ime
+        @OptIn(ExperimentalMaterial3Api::class)
+        val readingHold = rememberReadingHold(
+            listState = listState,
+            covered = hideControls || uiState.isMarginMemoSheetVisible,
+            coveredNow = remember(memoSheetState, keyboardInsets, density) {
+                { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
+            },
+            request = { bodyPosition.lastRequest.request },
+            onReturn = bodyPosition::returnTo
+        )
+        // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
+        // 見開きは自分で記録を送る（→ NoteSpread）。
+        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、
         // シートではキーボードでメモが畳まれて、行き先のメモが見えない。
@@ -897,15 +948,16 @@ internal fun NoteReaderTab(
             @OptIn(ExperimentalMaterial3Api::class)
             MarginMemoSheetHost(
                 // **器を画面の端まで広げ、中身は同じ幅だけ戻す。** 器（Material3 のシート）は中身を自分の枠で切るので、
-                // 余白の内側に置いたままだと見出しの霞が本文の列の幅で止まり、題名が霞の左端に付く。シートも幅の上限（640dp）までは端まで広がる。
+                // 余白の内側に置いたままだと紙の影が紙の縁で四角く切れる。シートも幅の上限（640dp）までは端まで広がる。
                 modifier = Modifier.bleedScreenPadding(),
+                sheetState = memoSheetState,
                 // **ペインが出ている間はシートを出さない**（ペインとシートを同時に出さない → §5.4）。
                 // Fold を開いた直後は窓の切り替わりの判定より先にペインが組まれるので、その間もシートを重ねない。
                 visible = uiState.isMarginMemoSheetVisible && !paneVisible,
                 // ペインへ送る依頼をシートに残さない。残すと、後でシートを出したときに古い依頼で広がる。
                 expandRequested = memoReveal != null && !paneVisible,
                 onDismiss = dismissMemoSheet,
-                sheet = {
+                sheet = { frame ->
                     // **書いた場所は書き始めた時点の本文の節**（紐づけではなく当時の記録 → reflect_margin_memo 判断2）。
                     MarginMemoSheetContent(
                         state = uiState.marginMemoState,
@@ -924,6 +976,7 @@ internal fun NoteReaderTab(
                         onSubmit = onSubmitMemo,
                         onDelete = onDeleteMarginMemo,
                         asSheet = true,
+                        sheetFrame = frame,
                         onClose = dismissMemoSheet,
                         focusIntent = memoFocusIntent,
                         onFocusIntentChange = onMemoFocusIntentChange,
@@ -937,11 +990,11 @@ internal fun NoteReaderTab(
             ) {
                 Box(modifier = Modifier.fillMaxSize().screenHorizontalPadding()) {
                     when (layout) {
-                        ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize()) {
-                            if (!hideControls) controls(memoToggle, openSummary, ControlsPlace.Top) {}
+                        ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
+                            if (!hideControls) controls(memoToggle, openSummary) {}
                             if (spreadRefusal != null) SpreadRefusalLine(spreadRefusal)
                             if (!hasNote) {
-                                emptyNote(Modifier.weight(1f))
+                                emptyNote(Modifier.weight(1f), openEnd)
                             } else {
                                 if (!hideControls) traceCard(Modifier.padding(top = 20.dp), openMemosFromCard, openBesideFromCard)
                                 notePanel(
@@ -954,6 +1007,7 @@ internal fun NoteReaderTab(
                                                 else -> 20.dp
                                             }
                                         ),
+                                    openEnd,
                                     headingMark,
                                     openLink,
                                     quoteFromBody,
@@ -967,23 +1021,26 @@ internal fun NoteReaderTab(
                                 modifier = Modifier
                                     .width(sideColumnWidth)
                                     .fillMaxHeight()
+                                    // 紙は窓の下端まで続くが、こちらは地に直に載るので、ほかのタブと同じくタブバーの後ろで溶かす。
+                                    .then(if (bottomCover != null) Modifier.fadeBehindBottomBar(bottomCover) else Modifier)
                                     .verticalScroll(rememberScrollState())
+                                    .then(clearBottom)
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.SideColumn) {}
+                                controls(memoToggle, openSummary) {}
                                 traceCard(Modifier.padding(top = 16.dp), openMemosFromCard, openBesideFromCard)
                             }
                             Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight().then(paperBottom)) {
                                 if (!hasNote) {
-                                    emptyNote(Modifier.weight(1f))
+                                    emptyNote(Modifier.weight(1f), openEnd)
                                 } else {
-                                    notePanel(Modifier.weight(1f), headingMark, openLink, quoteFromBody, null)
+                                    notePanel(Modifier.weight(1f), openEnd, headingMark, openLink, quoteFromBody, null)
                                 }
                             }
                         }
                         // 本文の見開き（→ features/note_spread.md）。本文を左右2ページに組み、横に払ってめくる。
                         // 操作は机と同じく、右ページの上のつまみで呼ぶ帯に入れる（→ 同 §8 判断3）。
-                        is ReaderLayout.Spread -> Box(modifier = Modifier.fillMaxSize()) {
+                        is ReaderLayout.Spread -> Box(modifier = Modifier.fillMaxSize().then(clearBottom)) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 DeskGripStrip(
                                     loading = isLoading,
@@ -1003,6 +1060,7 @@ internal fun NoteReaderTab(
                                         headingAccessory = headingMark,
                                         onLink = openLink,
                                         onReadingProgress = onReadingProgress,
+                                        hold = readingHold,
                                         pageWidth = layout.pageWidthDp.dp,
                                         gutter = layout.gutterDp.dp,
                                         leftPageTop = if (visibleTraceCard != null && !hideControls) {
@@ -1022,14 +1080,14 @@ internal fun NoteReaderTab(
                                 start = layout.gripStartDp.dp,
                                 width = layout.pageWidthDp.dp
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.DeskBar) { deskBarShown = false }
+                                controls(memoToggle, openSummary) { deskBarShown = false }
                             }
                         }
                         // 机の画面（→ features/margin_pane.md §5.1）。本文とペインを**同じ大きさ**で並べ、見出しと操作の行は出さない。
                         // 上に同じ高さの余白を両方へ置き（右の余白の上につまみを重ねる）、操作はつまみで呼ぶ帯に入れる。帯の出し入れで大きさは変えない。
                         // **溝に折り目が入る**ので、文字と操作が折り目に重ならない。横に払うと片側を1画面にする（→ DeskFaces）。
                         // 札の層は面の上に重ねる兄弟 — 札から始まった指は、面の中の横の払いと本文のスクロールに届かない（→ QuoteChipLayer）。
-                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize()) {
+                        is ReaderLayout.MarginPane -> Box(modifier = Modifier.fillMaxSize().then(clearDeskBottom)) {
                             DeskFaces(
                                 spread = deskSpread,
                                 mainWidth = layout.bodyWidthDp.dp,
@@ -1047,12 +1105,12 @@ internal fun NoteReaderTab(
                                         Column(modifier = Modifier.fillMaxSize()) {
                                             Spacer(modifier = Modifier.height(DeskStripHeight))
                                             if (!hasNote) {
-                                                emptyNote(Modifier.weight(1f))
+                                                emptyNote(Modifier.weight(1f), false)
                                             } else {
                                                 // 再会カードは引いた直後だけ出る。閉じるまで左右の大きさが少しずれるのは受け入れる（一時的なため）。
                                                 val cardShown = !hideControls && visibleTraceCard != null
                                                 if (cardShown) traceCard(Modifier, openMemosFromCard, openBesideFromCard)
-                                                notePanel(Modifier.weight(1f).padding(top = if (cardShown) 8.dp else 0.dp), headingMark, openLink, quoteFromBody, quoteOffers)
+                                                notePanel(Modifier.weight(1f).padding(top = if (cardShown) 8.dp else 0.dp), false, headingMark, openLink, quoteFromBody, quoteOffers)
                                             }
                                         }
                                     }
@@ -1171,7 +1229,7 @@ internal fun NoteReaderTab(
                                 start = gripStart,
                                 width = gripWidth
                             ) {
-                                controls(memoToggle, openSummary, ControlsPlace.DeskBar) { deskBarShown = false }
+                                controls(memoToggle, openSummary) { deskBarShown = false }
                             }
                         }
                     }
@@ -1281,14 +1339,14 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Surface(color = PanelChip, shape = RoundedCornerShape(10.dp)) {
-            Text(
-                text = "✎$count",
-                color = AccentText,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .clearAndSetSemantics {}
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp).clearAndSetSemantics {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(AppIcons.Memo, contentDescription = null, tint = AccentText, modifier = Modifier.size(13.dp))
+                Text(text = "$count", color = AccentText, fontSize = 12.sp)
+            }
         }
     }
 }
@@ -1305,15 +1363,15 @@ private fun MarginPanePanel(modifier: Modifier, content: @Composable () -> Unit)
     }
 }
 
+/** 見出しの下の操作のボタンの形。 */
+private val ActionButtonShape = RoundedCornerShape(14.dp)
+
 /**
  * ノート画面の操作ボタン。
  *
  * **Vault未選択のときは「Vaultを選択」が主役になる。** その状態で唯一意味のある操作が
  * これで、「別のノートをひらく」は押しても開くノートが無い（無効にする）。
- * 以前は逆で、目立つピンクが機能しないほうに付いていた。
- *
- * このボタンは常にグラデーション直上に置かれるので、輪郭線を必ず描く。
- * 塗りの色をどう選んでも停止色との3:1は満たせない（→ ButtonOutlineOnGradient）。
+ * アクセントで塗るのは「Vaultを選択」だけにする。読んでいる間ずっと見えるボタンは淡い面に留める。
  */
 @Composable
 private fun NoteActionButtons(
@@ -1324,49 +1382,52 @@ private fun NoteActionButtons(
     onOpenBooklet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val outline = BorderStroke(1.dp, ButtonOutlineOnGradient)
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Vault切替はオプションへ移動。初回セットアップ時だけここにも出す。
         if (!vaultSelected) {
             Button(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-                border = outline,
-                shape = RoundedCornerShape(24.dp)
+                colors = accentButtonColors(),
+                shape = ActionButtonShape
             ) { Text(SELECT_VAULT_LABEL) }
         }
         Button(
             onClick = onRandomNote,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            colors = filledButtonColors(ButtonPrimary, OnButtonPrimary),
-            border = outline,
-            shape = RoundedCornerShape(24.dp)
+            colors = tintButtonColors(),
+            shape = ActionButtonShape
         ) {
             Text(DRAW_NOTE_LABEL)
         }
         // 副。**幅を weight で分けない** — 3つ並ぶ初回セットアップ時に主が痩せる。
-        // 同格（どちらもピンク）に並べないのは、「同色ボタンが並ぶと区別できない」という
-        // 実機フィードバックの形そのものになるため（→ features/booklet_mode.md §8 の落とし穴）。
+        // 面の色を隣と変える。同じ色で並ぶと区別できない（→ features/booklet_mode.md §8 の落とし穴）。
         Button(
             onClick = onOpenBooklet,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier
-                .width(64.dp)
+                .width(52.dp)
                 .height(48.dp)
                 .semantics { contentDescription = "冊子をひらく" },
             contentPadding = PaddingValues(0.dp),
-            colors = filledButtonColors(ButtonSecondary, OnButtonSecondary),
-            border = outline,
-            shape = RoundedCornerShape(24.dp)
+            colors = filledButtonColors(Panel, AccentText),
+            shape = ActionButtonShape
         ) {
-            Text("📚", fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {})
+            Icon(AppIcons.Booklet, contentDescription = null, modifier = Modifier.size(22.dp))
         }
     }
+}
+
+/** 見出しの要約ボタンの記号。状態はボタンの上で静かに示し、浮く通知は作らない。 */
+private fun sectionBatchEntryIcon(status: SectionBatchStatus): ImageVector = when (status) {
+    SectionBatchStatus.Idle, is SectionBatchStatus.Partial -> AppIcons.Summary
+    is SectionBatchStatus.Working -> AppIcons.Working
+    SectionBatchStatus.Ready -> AppIcons.Check
+    SectionBatchStatus.Error -> AppIcons.Alert
 }
 
 /**
@@ -1390,5 +1451,33 @@ private fun SpreadRefusalLine(refusal: SpreadRefusal) {
     }
 }
 
-/** ノート画面の見出しと操作の置き場所。縦積みの上・左右2列の左の列・机の画面の帯。 */
-private enum class ControlsPlace { Top, SideColumn, DeskBar }
+/**
+ * 書くためのキーボードが出ていて、本文の上の操作を隠してよいか。**キーボードとシート [sheetState]（出していなければ null）が
+ * 出終わるまでは隠さない** — どちらもまだ低いうちに操作を隠すと、その高さだけ本文の一覧が広がり、
+ * 見ていない末尾が読了と記録され、末尾近くの読む位置も手前へ縮む。
+ * 一度隠したら、シートを払って動かしても出し直さない。キーボードは、しまい始めた時点で無いものと数える。
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun keyboardSettledForWriting(sheetState: SheetState?): Boolean {
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    val target = WindowInsets.imeAnimationTarget
+    val shown by remember(keyboard, target, density) {
+        derivedStateOf { keyboard.getBottom(density) > 0 && target.getBottom(density) > 0 }
+    }
+    var settled by remember { mutableStateOf(false) }
+    // 書いたまま面がシートとペインの間で替わっても、出し直さない。鍵にすると、替わるたびに操作が1度出る。
+    val currentSheet by rememberUpdatedState(sheetState)
+    LaunchedEffect(shown, keyboard, target, density) {
+        settled = false
+        if (!shown) return@LaunchedEffect
+        snapshotFlow {
+            val sheet = currentSheet
+            keyboard.getBottom(density) >= target.getBottom(density) &&
+                (sheet == null || (sheet.currentValue != SheetValue.Hidden && sheet.currentValue == sheet.targetValue))
+        }.first { it }
+        settled = true
+    }
+    return shown && settled
+}

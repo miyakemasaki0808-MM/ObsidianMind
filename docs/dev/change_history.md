@@ -17,6 +17,22 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-15 | 外殻の刷新の区切り1・2の実機検証を記録し、実機待ちの課題30件を閉じた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
+| 2026-12-15 | 文字 1.1倍の実機で落ちていた余白メモの画面テスト3件を、つまみそのものの位置から引く形に直した | [instrumentation_testing](system/instrumentation_testing.md) 判断5 |
+| 2026-12-14 | 余白メモを書いている間、キーボードを閉じる操作を読み上げで選べるようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 入力欄も入らない低い窓で、余白メモの打っている行が上へ隠れないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 余白メモを開いたまま本文を送っている最中に窓が広がっても、広がって見えた分を読んだと記録しないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 余白メモのつまみの「キーボードを閉じる」を、端末の読み上げが実際に止まる所に付けた | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 余白メモを書いている間に窓の大きさが変わっても、自分で送った分だけを読んだと記録し、閉じたら元の位置へ戻すようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-14 | 低い窓で余白メモを書き始めただけで、見ていない末尾が読了と記録されないようにした | [margin_pane](features/margin_pane.md) §11 |
+| 2026-12-14 | 冊子の地・見出し・閉じるボタンを、ほかの画面と同じ新しい見た目にそろえた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
+| 2026-12-14 | 余白メモを書いている間、引用や行が増えても「置く」が隠れず、つまみを引くとキーボードだけが閉じるようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-13 | アクセントの2色目を、警告に見えたローズからプラムに替えた | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断3 |
+| 2026-12-13 | 余白メモを書いている間、入力欄と「置く」がキーボードや3ボタンの裏に隠れず、払っても落ちないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-13 | 外殻の刷新の実機検証ケースを、見た目・キーボード・読んだ記録・端末の設定の4つの趣旨で書いた | [app_chrome](../review/device_validation/app_chrome.md) |
+| 2026-12-13 | 外殻の刷新の区切り2として、下のタブバーを半透明で浮かせ、見出しの白い霞をやめ、操作ボタンを静かな面にした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断8 |
+| 2026-12-13 | 外殻の刷新の区切り1として、地を淡い3色と夜の紺に、強い色をアクセント1色（藍・ローズを選べる）に、記号を自前の線画にした | [ui_design_principles](system/ui_design_principles.md) §0.5 |
+| 2026-12-13 | ロードマップの Now で、外殻の iOS 標準化を余白メモの保護より先に進める順へ替えた | [roadmap](../_wip/roadmap.md) |
 | 2026-12-13 | 結晶の展示室の区切り3と見た目の修正を実機で確かめ、実機待ちの課題9件を閉じて画面テストの揺れ1件を起票した | [レビュー一覧](../review/README.md) |
 | 2026-12-13 | できた瞬間の欠片を宝石と同じ質感の左右の半分にし、途切れずに宝石になって最後に光の筋が通るようにした | [crystal_gallery](features/crystal_gallery.md) §5.8・判断11 |
 | 2026-12-13 | できたばかりの宝石で額が自動で開かないことと、無効中に見せた宝石が有効に戻しても動かないことを画面テストに足した | [crystal_gallery](features/crystal_gallery.md) §5.8 |

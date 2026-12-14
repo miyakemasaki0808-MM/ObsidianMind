@@ -5,11 +5,9 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -32,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.newproject.ui.component.steadyInsets
 import kotlin.math.roundToInt
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -130,7 +129,7 @@ class ReaderWindowShellTest {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                                        .windowInsetsPadding(steadyInsets())
                                         .screenContentPadding()
                                         .onGloballyPositioned { body = it.region() }
                                 )
@@ -166,8 +165,8 @@ class ReaderWindowShellTest {
 
     /**
      * **レールを出している間、始まりの側の切り欠きはレールが覆う幅まで消費する。** 本文と外殻の測る箱は、窓の始まりから
-     * `max(レールの幅, 切り欠き)` に画面の余白を足した位置で始まる — 浅い切り欠きはレールの右に重ねて空けず（カバー画面の横で、
-     * 見出しの霞がレールから離れていた）、レールより深い切り欠きの残りは本文が避ける（既定のレールはシステムバーしか避けない）。
+     * `max(レールの幅, 切り欠き)` に画面の余白を足した位置で始まる — 浅い切り欠きはレールの右に重ねて空けず（空けると、カバー画面の横で
+     * 見出しがレールから離れる）、レールより深い切り欠きの残りは本文が避ける（既定のレールはシステムバーしか避けない）。
      * レールを畳んだ間（机・見開き）は本文が窓の端から始まるので切り欠きを避け、重ねたレールの出入りで本文は動かない
      * （→ features/margin_pane.md §5.4）。右から左の並びでも、始まりの側（右）で同じになる。
      *
@@ -183,6 +182,48 @@ class ReaderWindowShellTest {
     @Test
     fun 右から左の並びでも_切り欠きはレールが覆う幅まで消費する() {
         cutoutRoundTrip(LayoutDirection.Rtl)
+    }
+
+    /**
+     * **キーボードが出ても、外殻が測る本文領域の高さは変わらない。** 変わると、入力中だけ「余白ペインを出せる」と読み違え、
+     * 本文のリンクや引用を、出ていない右の面へ送って何も起きないように見える。
+     */
+    @Test
+    fun キーボードの高さを変えても_外殻が測る本文領域の高さは変わらない() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        var probe: ReaderRegion? = null
+        var observedImePx = -1
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            observedImePx = WindowInsets.ime.getBottom(LocalDensity.current)
+            Box(modifier = Modifier.requiredSize(width = 400.dp, height = 700.dp)) {
+                AppScaffold(
+                    windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 700.dp)),
+                    navController = rememberNavController(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    notePaneVisible = false,
+                    onReaderRegion = { probe = it }
+                ) { }
+            }
+        }
+        val heights = listOf(0, 40, 260).map { imeDp ->
+            val density = view.resources.displayMetrics.density
+            val imePx = (imeDp * density).roundToInt()
+            composeRule.runOnUiThread {
+                val insets = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (24 * density).roundToInt()))
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imePx))
+                    .build()
+                ViewCompat.dispatchApplyWindowInsets(view, insets)
+            }
+            composeRule.waitForIdle()
+            composeRule.runOnIdle {
+                assertEquals("配ったキーボードの高さを Compose が読んでいない", imePx, observedImePx)
+                requireNotNull(probe).heightDp
+            }
+        }
+        assertEquals("キーボードが出ると本文領域の高さが変わった", listOf(heights[0], heights[0], heights[0]), heights)
     }
 
     private fun cutoutRoundTrip(direction: LayoutDirection) {
@@ -229,7 +270,7 @@ class ReaderWindowShellTest {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                                        .windowInsetsPadding(steadyInsets())
                                         .screenContentPadding()
                                         .onGloballyPositioned { body = it.region() }
                                 )

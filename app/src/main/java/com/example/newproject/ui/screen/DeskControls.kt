@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.OnGradientHeaderSubtitle
+import com.example.newproject.ui.theme.DeskGrip
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.ReadingGround
 import com.example.newproject.ui.theme.ReadingGroundStops
@@ -207,8 +207,7 @@ internal fun DeskGripReach(reachAbove: Dp, start: Dp, width: Dp, onShow: () -> U
  * **地は画面の地と同じグラデーションを、画面の中のこの帯の位置から描く**（[backdrop]・[deskBackdropInBar]）。
  * 端点を地の箱の角に置いて渡す — 端点を描く大きさに任せると、藍から珊瑚色までの全部が帯の中へ縮まり、後ろの背景とつながらない。
  * 降りる途中も地は画面に留まり、背景が降りてくるように見える。
- * 見出しの霞はフェードを付けない — 帯の中ほどで横縞に見える。下端には薄い影を落とし、本文との境目にする。
- * **はみ出しを切る** — 見出しの霞は左右の余白へ広げて描くので、切らないと溝とペインの上へかかる。
+ * 下端には薄い影を落とし、本文との境目にする。**中身は帯の枠で切る** — 溝とペインの上へかけない。
  * 影は帯の外へ落ちるので、その分だけ下に余白を取る（帯を出し入れする器は、上の縁で切るために自分の外を切る）。
  */
 @Composable
@@ -327,8 +326,7 @@ internal fun DeskTouchCatcher(onTouch: () -> Unit, modifier: Modifier = Modifier
 }
 
 /**
- * つまみの見た目。地はグラデーションのままなので、**どの色の上でも 3:1 を割らない色**を使う（→ ui_design_principles §1、操作要素）。
- * 見出しの副題の色はライトで濃く、ダークで明るい。ライトで明るい色を使うと、水色と珊瑚色の上で 2:1 余りまで落ちる。
+ * つまみの見た目。地に直に置くので、**地のどの色の上でも 3:1 を割らない色**を使う（→ ui_design_principles §1、操作要素）。
  */
 @Composable
 private fun GripPill() {
@@ -336,7 +334,7 @@ private fun GripPill() {
         modifier = Modifier
             .width(36.dp)
             .height(5.dp)
-            .background(OnGradientHeaderSubtitle, RoundedCornerShape(3.dp))
+            .background(DeskGrip, RoundedCornerShape(3.dp))
     )
 }
 
