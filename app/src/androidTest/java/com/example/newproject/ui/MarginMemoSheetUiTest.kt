@@ -1,8 +1,8 @@
 package com.example.newproject.ui
 
+import androidx.test.platform.app.InstrumentationRegistry
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.LocalOverscrollConfiguration
@@ -1301,8 +1301,19 @@ class MarginMemoSheetUiTest {
         input.performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(keyboard.focusIntent) }
-        composeRule.onNode(SemanticsMatcher("キーボードを閉じる操作") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "キーボードを閉じる" })
-            .performSemanticsAction(SemanticsActions.OnClick)
+        // **端末の読み上げが受け取る木で見る。** Compose の中では、読み上げの止まらないノードに付いていても呼べてしまう。
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun withAction(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+            (if (node.actionList.any { it.label == "キーボードを閉じる" }) listOf(node) else emptyList()) +
+                (0 until node.childCount).mapNotNull { node.getChild(it) }.flatMap { withAction(it) }
+        var handles = emptyList<AccessibilityNodeInfo>()
+        composeRule.waitUntil(5_000) {
+            handles = automation.rootInActiveWindow?.let { withAction(it) }.orEmpty()
+            handles.isNotEmpty()
+        }
+        assertTrue("読み上げがつまみに止まらない", handles.single().isScreenReaderFocusable)
+        handles.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        composeRule.waitForIdle()
         composeRule.runOnIdle {
             assertFalse("読み上げの操作でキーボードが閉じない", keyboard.focusIntent)
             assertEquals("読み上げの操作でシートまで閉じた", 0, keyboard.dismissed)
