@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-15 | 外殻の刷新の区切り1・2の実機検証を記録し、実機待ちの課題30件を閉じた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
 | 2026-12-15 | 文字 1.1倍の実機で落ちていた余白メモの画面テスト3件を、つまみそのものの位置から引く形に直した | [instrumentation_testing](system/instrumentation_testing.md) 判断5 |
 | 2026-12-14 | 余白メモを書いている間、キーボードを閉じる操作を読み上げで選べるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-14 | 入力欄も入らない低い窓で、余白メモの打っている行が上へ隠れないようにした | [margin_pane](features/margin_pane.md) §5.5 |
