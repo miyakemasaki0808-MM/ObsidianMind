@@ -51,6 +51,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -3128,16 +3129,17 @@ class NoteReadingFlowTest {
         listOf<Pair<String, () -> Unit>>(
             // 題名の行を引いても動かない。つまみを引くと、先にキーボードだけが閉じる。もう一度引くとシートが閉じる。
             "払って" to {
-                listOf(0.dp, (-36).dp, (-36).dp).forEachIndexed { pull, fromTitle ->
-                    val bounds = composeRule.onNodeWithText("閉じる").fetchSemanticsNode().boundsInRoot
+                listOf(false, true, true).forEachIndexed { pull, fromHandle ->
+                    // 低い窓や大きい文字では題名の行が隠れるので、つまみそのものの位置から引く。
+                    val handle = composeRule.onNode(isSheetHandle()).fetchSemanticsNode().boundsInRoot
                     val root = composeRule.onRoot()
-                    // つまみは「閉じる」の行のすぐ上にある。
-                    root.performTouchInput { down(Offset(width / 2f, bounds.top + fromTitle.toPx())) }
+                    root.performTouchInput { down(Offset(handle.center.x, if (fromHandle) handle.center.y else handle.bottom + 8.dp.toPx())) }
                     repeat(15) {
                         root.performTouchInput { moveBy(Offset(0f, 16.dp.toPx())) }
                         composeRule.mainClock.advanceTimeByFrame()
                     }
                     root.performTouchInput { up() }
+                    if (pull == 1) composeRule.onNode(hasSetTextAction()).assertIsNotFocused()
                     repeat(60) {
                         if (pull > 0) keyboard(maxOf(keyboardDp - 20, 0))
                         composeRule.mainClock.advanceTimeByFrame()
@@ -3191,6 +3193,12 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex, 10_000) } }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals("末尾まで送ったのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
+    }
+
+    /** シートのつまみ。書いている間はキーボードを閉じる操作を、ほかのときは器がシートを閉じる操作を持つ。 */
+    private fun isSheetHandle() = SemanticsMatcher("シートのつまみ") { node ->
+        SemanticsActions.Dismiss in node.config ||
+            (SemanticsActions.OnClick in node.config && node.config[SemanticsActions.OnClick].label == "キーボードを閉じる")
     }
 
     /** 本文に指を置いたまま（慣性の途中でも同じ）窓が広がっても、広がって見えた分は送って読んだ分ではない。 */

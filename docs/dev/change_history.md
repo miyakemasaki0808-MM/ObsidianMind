@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-15 | 文字 1.1倍の実機で落ちていた余白メモの画面テスト3件を、つまみそのものの位置から引く形に直した | [instrumentation_testing](system/instrumentation_testing.md) 判断5 |
 | 2026-12-14 | 余白メモを書いている間、キーボードを閉じる操作を読み上げで選べるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-14 | 入力欄も入らない低い窓で、余白メモの打っている行が上へ隠れないようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-14 | 余白メモを開いたまま本文を送っている最中に窓が広がっても、広がって見えた分を読んだと記録しないようにした | [margin_pane](features/margin_pane.md) §5.5 |

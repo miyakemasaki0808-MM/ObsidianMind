@@ -1298,6 +1298,8 @@ class MarginMemoSheetUiTest {
         composeRule.runOnIdle { assertFalse("はっきり引いても書いているまま", keyboard.focusIntent) }
 
         // 読み上げでは引けないので、同じことを操作として選べる。
+        // 大きい文字では、半分の高さへ戻ったシートの下に欄が隠れる。
+        input.performScrollTo()
         input.performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(keyboard.focusIntent) }
