@@ -58,22 +58,17 @@ internal class ReadingHold(private var block: Int, private var offset: Int) {
                 }
             }
         }
-        var wasScrolling = false
+        val reader = ReaderScroll()
         var lastRequest = request()
-        snapshotFlow {
-            Placement(held, listState.isScrollInProgress, request(), listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-        }.collect { now ->
-            // 送り終わりは、最後の1画素と同じときに届くことがある。
-            if (!now.held || now.scrolling || wasScrolling || now.request != lastRequest) {
+        snapshotFlow { Triple(held, request(), listState.placement()) }.collect { (held, request, now) ->
+            val byReader = reader.moved(now)
+            if (!held || byReader || request != lastRequest) {
                 block = now.block
                 offset = now.offset
             }
-            wasScrolling = now.scrolling
-            lastRequest = now.request
+            lastRequest = request
         }
     }
-
-    private data class Placement(val held: Boolean, val scrolling: Boolean, val request: Long, val block: Int, val offset: Int)
 
     companion object {
         private const val SETTLE_FRAMES = 2
@@ -82,6 +77,29 @@ internal class ReadingHold(private var block: Int, private var offset: Int) {
             save = { intArrayOf(it.block, it.offset) },
             restore = { ReadingHold(it[0], it[1]) }
         )
+    }
+}
+
+/** 本文の一覧の今の置かれ方。[viewport] は一覧の高さ（px）。 */
+internal data class ListPlacement(val block: Int, val offset: Int, val viewport: Int, val scrolling: Boolean)
+
+internal fun LazyListState.placement() =
+    ListPlacement(firstVisibleItemIndex, firstVisibleItemScrollOffset, layoutInfo.viewportSize.height, isScrollInProgress)
+
+/**
+ * 利用者が自分で送って位置が動いたかを、続けて届く置かれ方から見分ける。
+ * **送っている最中かだけでは見分けない** — 指を置いたまま、または慣性の途中で一覧の高さが替わると、広がって見えた分まで送ったことになる。
+ * 高さが替わった回は、動いていても数えない（末尾の近くでは、高くなっただけで位置が縮む）。
+ */
+internal class ReaderScroll {
+    private var last: ListPlacement? = null
+
+    fun moved(now: ListPlacement): Boolean {
+        val before = last
+        last = now
+        // 送り終わりは、最後の1画素と同じときに届くことがある。
+        return before != null && (now.scrolling || before.scrolling) && now.viewport == before.viewport &&
+            (now.block != before.block || now.offset != before.offset)
     }
 }
 

@@ -1,5 +1,8 @@
 package com.example.newproject.ui
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -3188,6 +3191,57 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex, 10_000) } }
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals("末尾まで送ったのに読了にならない", model.blocks.size.toFloat(), deepest, 0.01f) }
+    }
+
+    /** 本文に指を置いたまま（慣性の途中でも同じ）窓が広がっても、広がって見えた分は送って読んだ分ではない。 */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    @Test
+    fun 本文を送っている最中に窓が広がっても_見ていない末尾は読了にならない() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        val state = loadedNote(SPREAD_BODY).withMemos().copy(isMarginMemoSheetVisible = true)
+        var heightDp by mutableIntStateOf(480)
+        var deepest = 0f
+        lateinit var scope: CoroutineScope
+        lateinit var finger: Job
+        composeRule.setContent {
+            scope = rememberCoroutineScope()
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
+                    ReaderTab(state, model, listState, onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) })
+                }
+            }
+        }
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex - 1) } }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            deepest = 0f
+            // 送ったところで止め、送りを終わらせない。
+            finger = scope.launch {
+                listState.scroll(MutatePriority.UserInput) {
+                    scrollBy(8f)
+                    awaitCancellation()
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val read = composeRule.runOnIdle {
+            assertTrue("前提: 送っている最中", listState.isScrollInProgress)
+            assertTrue("前提: 送った分は記録され、末尾は見えていない（$deepest）", deepest > 0f && deepest < model.blocks.size)
+            heightDp = 800
+            deepest
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertFalse("前提: 広がって末尾まで見えている（${listState.layoutInfo.visibleItemsInfo.map { it.index }}・$read）", listState.canScrollForward)
+            assertEquals("窓が広がっただけで記録が進んだ", read, deepest, 0.01f)
+            finger.cancel()
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertFalse("前提: 指を離した", listState.isScrollInProgress)
+            assertEquals("動かさずに指を離しただけで記録が進んだ", read, deepest, 0.01f)
+        }
     }
 
     /** シートを出したまま本文を自分で送って読んだ分は、記録に残り、閉じても元の位置へ引き戻されない。 */

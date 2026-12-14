@@ -126,7 +126,7 @@ internal fun ReadingProgressReporter(
         val model = sectionModel ?: return@LaunchedEffect
         // 本文の無いノートは報告しない。共有の一覧に前のノートの配置が残っていても、架空のブロックを報告しない。
         if (model.blocks.isEmpty()) return@LaunchedEffect
-        var wasScrolling = false
+        val reader = ReaderScroll()
         snapshotFlow {
             val layout = listState.layoutInfo
             val last = layout.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
@@ -149,13 +149,11 @@ internal fun ReadingProgressReporter(
             )
             // 割合はスクロール中ずっと変わり続けるので、粗い段階へ落としてから
             // distinctUntilChanged に掛け、報告を必要な回数だけに絞る。
-            SeenBlock(last.index, quantizeReadingFraction(fraction), hold?.held == true, listState.isScrollInProgress)
+            SeenBlock(last.index, quantizeReadingFraction(fraction), hold?.held == true, listState.placement())
         }
             .filterNotNull()
             .filter { seen ->
-                // 送り終わりは、最後の1画素と同じときに届くことがある。
-                val byReader = seen.scrolling || wasScrolling
-                wasScrolling = seen.scrolling
+                val byReader = reader.moved(seen.placement)
                 !seen.held || byReader
             }
             .map { it.index to it.step }
@@ -171,7 +169,7 @@ internal fun ReadingProgressReporter(
     }
 }
 
-private data class SeenBlock(val index: Int, val step: Int, val held: Boolean, val scrolling: Boolean)
+private data class SeenBlock(val index: Int, val step: Int, val held: Boolean, val placement: ListPlacement)
 
 /** 丸いアイコンボタンの色。どちらも不透明な面を自分で持ち、記号が下地の明るさで読めなくならないようにする。 */
 internal enum class IconPillLook {
