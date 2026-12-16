@@ -128,11 +128,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideStatusBar()
-        paintWindowGround(viewModel.darkTheme.value)
+        applyThemeToWindow(viewModel.darkTheme.value)
         setContent {
             // テーマ判定に必要な1値だけをAppThemeの外で購読する。
             val darkTheme by viewModel.darkTheme.collectAsStateWithLifecycle()
-            LaunchedEffect(darkTheme) { rememberSplashTheme(darkTheme) }
             val notePaperAging by viewModel.notePaperAging.collectAsStateWithLifecycle()
             val accent by viewModel.accent.collectAsStateWithLifecycle()
             AppTheme(darkTheme = darkTheme, notePaperAging = notePaperAging, accent = accent) {
@@ -484,7 +483,10 @@ class MainActivity : ComponentActivity() {
                                 accent = accent,
                                 onSelectVault = { openVault.launch(null) },
                                 onManageData = { navController.navigate("data_management") },
-                                onToggleDarkTheme = { enabled -> viewModel.setDarkTheme(enabled) },
+                                onToggleDarkTheme = { enabled ->
+                                    applyThemeToWindow(enabled)
+                                    viewModel.setDarkTheme(enabled)
+                                },
                                 onSelectAccent = viewModel::setAccent,
                                 onToggleNotePaperAging = { enabled ->
                                     viewModel.setNotePaperAging(enabled)
@@ -549,15 +551,24 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * 窓の地と、次の起動の1枚の明暗をそろえる。開くときと、明暗を替える操作の中で呼ぶ。
+     * 再コンポーズを待って渡すと、渡す前にプロセスが終わったとき次の起動の1枚だけが前の明暗になる。
+     */
+    private fun applyThemeToWindow(dark: Boolean) {
+        rememberSplashTheme(dark)
+        paintWindowGround(dark)
+    }
+
+    /**
      * 次の起動で端末が出す1枚の明暗を、アプリの設定に合わせて前もって渡す。端末はアプリが設定を読む前に1枚を出すため。
-     * 渡したテーマは端末が覚えるので、開くたびと明暗を替えるたびに渡し直す。Android 11 以前には仕組みが無く、いつもライトになる。
+     * 渡したテーマは端末が覚える。Android 11 以前には仕組みが無く、いつもライトになる。
      */
     private fun rememberSplashTheme(dark: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Vigilith_Starting_Night else R.style.Theme_Vigilith_Starting)
     }
 
-    /** 窓の地。テーマの XML はライトの1色しか持てないので、ダークのときはここで塗り替える。Compose が描く前の一瞬に出る。 */
+    /** 窓の地。テーマの XML はライトの1色しか持てないので、ダークのときはここで塗り替える。Compose が描く前の一瞬と、窓を広げる途中に出る。 */
     private fun paintWindowGround(dark: Boolean) {
         val color = getColor(if (dark) R.color.splash_ground_dark else R.color.splash_ground_light)
         window.setBackgroundDrawable(color.toDrawable())
