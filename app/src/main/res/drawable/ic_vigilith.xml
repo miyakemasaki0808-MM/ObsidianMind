@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Vigilith（黒曜の梟オートマトン）のマーク。
-  design/character_vigilith.md §8「顔＝二つのレンズ＋耳シャード」の縮約。
-  ハローはAdaptive Iconの背景レイヤー（ic_vigilith_background）へ分離している。
-
-  座標系は Adaptive Icon の 108x108。造形はすべて中央66dpのセーフゾーン
-  （中心 54,54 から半径33）に収め、円形マスクでも耳シャードが欠けないようにしている。
-
-  ランチャーの最小48pxでも「二つのアクアの目」が判別できることを優先し、
-  レンズを大きく取って頭部のファセットは輪郭＋稜線だけに留めた
-  （面を描き込むと小サイズで黒い塊に潰れる）。
+  Vigilith の梟（本を抱く）。アプリアイコンの前景・起動の1枚・起動の画面が、この1枚を引く。
+  座標は Adaptive Icon の 108x108。梟の輪郭はすべて中心 54,54 から半径33の内側にあり、どの形に切り抜かれても欠けない。
+  起動の1枚と起動の画面で同じ位置・同じ大きさに置くので、余白の比を変えると切り替わりで梟が跳ねる。
+  正本 → docs/dev/features/character_vigilith.md
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -17,102 +11,43 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- 耳（羽角）＝黒曜石のシャード。梟性と鉱物性を同時に担う要素。 -->
-    <path
-        android:pathData="M40,40 L34,27 L51,35 Z"
-        android:strokeColor="#4D3DFF"
-        android:strokeWidth="0.9"
-        android:strokeLineJoin="round">
+    <path android:pathData="M 35.52,28.66 C 35.24,26.7 37.2,26.14 38.6,27.26 C 42.8,30.9 47.84,33.14 54,33.14 C 60.16,33.14 65.2,30.9 69.4,27.26 C 70.8,26.14 72.76,26.7 72.48,28.66 C 74.16,35.94 74.72,43.78 73.88,51.06 C 77.52,66.74 70.24,86.34 54,86.34 C 37.76,86.34 30.48,66.74 34.12,51.06 C 33.28,43.78 33.84,35.94 35.52,28.66Z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="42.5" android:startY="27"
-                android:endX="42.5" android:endY="40">
-                <item android:offset="0" android:color="#FF33456E" />
-                <item android:offset="1" android:color="#FF0A1428" />
+                android:startX="54" android:startY="26.7"
+                android:endX="54" android:endY="86.34">
+                <item android:offset="0" android:color="#FF4A5B96" />
+                <item android:offset="1" android:color="#FF1D2850" />
             </gradient>
         </aapt:attr>
     </path>
     <path
-        android:pathData="M68,40 L74,27 L57,35 Z"
-        android:strokeColor="#4D3DFF"
-        android:strokeWidth="0.9"
-        android:strokeLineJoin="round">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="65.5" android:startY="27"
-                android:endX="65.5" android:endY="40">
-                <item android:offset="0" android:color="#FF33456E" />
-                <item android:offset="1" android:color="#FF0A1428" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 頭部。低ポリにカットした黒曜石。 -->
+        android:fillColor="#FFE9EDFB"
+        android:pathData="M 54,67.86 C 50.08,64.5 43.36,63.38 37.2,64.5 C 37.76,71.78 40,76.82 43.64,80.18 C 47.84,79.06 51.48,79.62 54,81.3Z" />
     <path
-        android:pathData="M54,32 L36,39 L31,56 L39,72 L54,78 L69,72 L77,56 L72,39 Z"
-        android:strokeColor="#4D3DFF"
-        android:strokeWidth="1.1"
-        android:strokeLineJoin="round">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="40.2" android:startY="32"
-                android:endX="63.2" android:endY="78">
-                <item android:offset="0" android:color="#FF1A2A48" />
-                <item android:offset="0.5" android:color="#FF0C1730" />
-                <item android:offset="1" android:color="#FF050E1D" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 稜線（ファセットの示唆）。面を塗り分けず線だけで鉱物感を出す。 -->
+        android:fillColor="#FFE9EDFB"
+        android:fillAlpha="0.82"
+        android:pathData="M 54,67.86 C 57.92,64.5 64.64,63.38 70.8,64.5 C 70.24,71.78 68,76.82 64.36,80.18 C 60.16,79.06 56.52,79.62 54,81.3Z" />
     <path
-        android:pathData="M54,32 L54,42"
-        android:strokeColor="#4D3DFF" android:strokeWidth="0.7" android:strokeAlpha="0.55" />
+        android:fillColor="#FF141C3A"
+        android:pathData="M37.48,48.26 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0Z" />
     <path
-        android:pathData="M36,39 L54,42 L72,39"
-        android:strokeColor="#4D3DFF" android:strokeWidth="0.7" android:strokeAlpha="0.55" />
+        android:fillColor="#FF4FD0F5"
+        android:pathData="M39.3,48.26 a5.18,5.18 0 1,0 10.36,0 a5.18,5.18 0 1,0 -10.36,0Z" />
     <path
-        android:pathData="M39,72 L54,78 L69,72"
-        android:strokeColor="#4D3DFF" android:strokeWidth="0.7" android:strokeAlpha="0.55" />
-
-    <!-- 読書レンズ。添付デザインに合わせ、明るい機械枠・Aquaの虹彩・濃色の瞳孔で構成。 -->
-    <path android:fillColor="#FFD5E5EE"
-        android:pathData="M32,56 a12,12 0,1 0,24 0 a12,12 0,1 0,-24 0" />
-    <path android:fillColor="#FF71899E"
-        android:pathData="M34,56 a10,10 0,1 0,20 0 a10,10 0,1 0,-20 0" />
-    <path android:fillColor="#FF071326"
-        android:pathData="M35.5,56 a8.5,8.5 0,1 0,17 0 a8.5,8.5 0,1 0,-17 0" />
-    <path android:fillColor="#FF35D6F2"
-        android:pathData="M37,56 a7,7 0,1 0,14 0 a7,7 0,1 0,-14 0" />
-    <path android:fillColor="#FF26394B"
-        android:pathData="M40.5,56 a3.5,3.5 0,1 0,7 0 a3.5,3.5 0,1 0,-7 0" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M39.2,51.5 a1.6,1.6 0,1 0,3.2 0 a1.6,1.6 0,1 0,-3.2 0" />
-
-    <path android:fillColor="#FFD5E5EE"
-        android:pathData="M52,56 a12,12 0,1 0,24 0 a12,12 0,1 0,-24 0" />
-    <path android:fillColor="#FF71899E"
-        android:pathData="M54,56 a10,10 0,1 0,20 0 a10,10 0,1 0,-20 0" />
-    <path android:fillColor="#FF071326"
-        android:pathData="M55.5,56 a8.5,8.5 0,1 0,17 0 a8.5,8.5 0,1 0,-17 0" />
-    <path android:fillColor="#FF35D6F2"
-        android:pathData="M57,56 a7,7 0,1 0,14 0 a7,7 0,1 0,-14 0" />
-    <path android:fillColor="#FF26394B"
-        android:pathData="M60.5,56 a3.5,3.5 0,1 0,7 0 a3.5,3.5 0,1 0,-7 0" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M59.2,51.5 a1.6,1.6 0,1 0,3.2 0 a1.6,1.6 0,1 0,-3.2 0" />
+        android:fillColor="#FF141C3A"
+        android:pathData="M41.96,48.26 a2.52,2.52 0 1,0 5.04,0 a2.52,2.52 0 1,0 -5.04,0Z" />
     <path
-        android:fillColor="#00000000"
-        android:pathData="M44,44 L44,46 M32,56 L35,56 M44,66 L44,68 M56,56 L53,56 M64,44 L64,46 M52,56 L55,56 M64,66 L64,68 M76,56 L73,56"
-        android:strokeColor="#FF9FB7C8"
-        android:strokeWidth="1.1" />
-
-    <!-- 嘴。唯一の暖色差し色（AppGradient第3色のCoralと呼応）。 -->
+        android:fillColor="#FF141C3A"
+        android:pathData="M56.52,48.26 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0Z" />
     <path
-        android:pathData="M50,67 L58,67 L54,76 Z"
-        android:fillColor="#FFFF6B8A" />
+        android:fillColor="#FF4FD0F5"
+        android:pathData="M58.34,48.26 a5.18,5.18 0 1,0 10.36,0 a5.18,5.18 0 1,0 -10.36,0Z" />
+    <path
+        android:fillColor="#FF141C3A"
+        android:pathData="M61,48.26 a2.52,2.52 0 1,0 5.04,0 a2.52,2.52 0 1,0 -5.04,0Z" />
+    <path
+        android:fillColor="#FFF2A0B0"
+        android:pathData="M 52.04,52.74 Q 54,51.62 55.96,52.74 Q 55.4,56.1 54,57.22 Q 52.6,56.1 52.04,52.74Z" />
 </vector>
