@@ -17,10 +17,9 @@ internal val Indigo = Color(0xFF4D3DFF)
 internal val Aqua = Color(0xFF00C2FF)
 internal val Coral = Color(0xFFFF6B8A)
 internal val LogoNavy = Color(0xFF050E1D)
-internal val VigilithSlate = Color(0xFF314158) // アイコン／起動面。黒曜石を背景から分離する月光色
-internal val LogoPurple = Color(0xFF9A5CE6)   // 起動OPの背面発光（Aqua/Indigoと3色で使う）
+internal val LogoPurple = Color(0xFF9A5CE6)
 
-// 起動の画面の地に使う低彩度版（Indigo/Aqua/Coralの彩度を3〜4割落としたもの）。
+// Indigo/Aqua/Coral の彩度を3〜4割落とした3色。淡い地（PaleGround）を作る規則の元の色。
 internal val MutedIndigo = Color(0xFF6E63E3)
 internal val MutedAqua = Color(0xFF54B5D4)
 internal val MutedCoral = Color(0xFFE28D9F)
@@ -212,7 +211,7 @@ internal val CrystalNightHeading = Color(0xFFD4DCEC)
 internal val CrystalNightSentence = Color(0xFFEEF2F9)
 /** 額の中の押せる根拠のノート名。 */
 internal val CrystalNightLink = Color(0xFF9FD8FF)
-/** 地の上端と下端ににじむ光。起動のオープニングの3色から取る。 */
+/** 地の上端と下端ににじむ光。ブランドの3色から取る。 */
 internal val CrystalNightGlowTop = Indigo.copy(alpha = 0.24f)
 internal val CrystalNightGlowBottom = Aqua.copy(alpha = 0.10f)
 /** ガラスのケースの面（上から下へ）と縁・映り込み。縁は月光の銀（金は学習の宝石の色に当たる → 判断5）。 */
@@ -315,8 +314,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     barHairline = Color(0xFF3C3C43).copy(alpha = 0.18f),
     deskGrip = Color(0xFF202124),
     appGradientStops = PaleGround,
-    readingGroundStops = PaleGround,
-    readingGradientStops = listOf(MutedIndigo, MutedAqua, MutedCoral)
+    readingGroundStops = PaleGround
 )
 
 /**
@@ -393,9 +391,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     barHairline = Color.White.copy(alpha = 0.12f),
     deskGrip = Color(0xFFC6D3E6),
     appGradientStops = listOf(NightGround, NightGround),
-    readingGroundStops = NightReadingGround,
-    // 起動の画面の地。3色の色相を残したまま明度で沈める。
-    readingGradientStops = listOf(Color(0xFF1C1B33), Color(0xFF151E2C), Color(0xFF261B24))
+    readingGroundStops = NightReadingGround
 )
 
 // ---------------------------------------------------------------------------
@@ -488,11 +484,8 @@ internal val DeskGrip: Color @Composable @ReadOnlyComposable get() = current.des
 /** 触る画面（さがす・関連・AI・オプション・データ管理）の地。ライトは淡い3色、ダークは夜の紺1色。 */
 internal val AppGradient: Brush @Composable @ReadOnlyComposable get() = current.appGradient
 
-/** ノートを読む画面（本文の紙と机の帯）と冊子の地。ライトは [AppGradient] と同じで、ダークは3色の色相を残した夜の紺（→ docs/dev/features/note_typesetting.md §5.6）。 */
+/** ノートを読む画面（本文の紙と机の帯）・冊子・起動の画面の地。ライトは [AppGradient] と同じで、ダークは3色の色相を残した夜の紺（→ docs/dev/features/note_typesetting.md §5.6）。 */
 internal val ReadingGround: Brush @Composable @ReadOnlyComposable get() = current.readingGround
 
 /** [ReadingGround] の停止色。地の上に重なる部品を、地の続きとして塗るときに使う（→ [diagonalGradientOver]）。 */
 internal val ReadingGroundStops: List<Color> @Composable @ReadOnlyComposable get() = current.readingGroundStops
-
-/** 起動の画面の地（低彩度の3色）。外殻の色とは別に持つ。 */
-internal val ReadingGradient: Brush @Composable @ReadOnlyComposable get() = current.readingGradient

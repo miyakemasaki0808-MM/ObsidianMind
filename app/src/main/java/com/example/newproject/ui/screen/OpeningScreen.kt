@@ -5,18 +5,14 @@ import com.example.newproject.ui.vigilith.vigilithOpeningMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,29 +24,23 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.R
-import com.example.newproject.ui.theme.Aqua
-import com.example.newproject.ui.theme.Indigo
-import com.example.newproject.ui.theme.LogoPurple
-import com.example.newproject.ui.theme.OnVibrant
-import com.example.newproject.ui.theme.ReadingGradient
-import com.example.newproject.ui.theme.VigilithSlate
+import com.example.newproject.ui.theme.OnSurface
+import com.example.newproject.ui.theme.ReadingGround
+import com.example.newproject.ui.theme.ReadingGroundStops
 
 private const val OpeningDurationMillis = 2_000
 
 /**
- * 起動時に一度だけ表示するブランドOP。
+ * 起動時に一度だけ表示する起動の画面。地はノートの画面と同じで、梟は端末が出す起動の1枚と同じ位置・同じ大きさに置く。
  *
  * 進行を単一の [Animatable] から導出することで、固定delayを使わず、端末の
  * Animator duration scale（0倍を含む）へCompose標準の挙動で追従する。
@@ -82,10 +72,13 @@ fun OpeningScreen(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val timeline = progress.value
+    val motion = vigilithOpeningMotion(timeline)
+    val groundStops = ReadingGroundStops
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ReadingGradient)
+            .background(ReadingGround)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -96,102 +89,79 @@ fun OpeningScreen(
             // が供給するため、ここで contentDescription を重ねると二重読み上げになる。
             .semantics(mergeDescendants = true) {}
     ) {
-        val timeline = progress.value
-        val motion = vigilithOpeningMotion(timeline)
+        // 起動の1枚の地（3色の真ん中の1色）。これが消えるにつれて、ノートの画面と同じ3色が隅から出る。
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(VigilithSlate.copy(alpha = motion.backdropAlpha))
+                .background(groundStops[groundStops.size / 2].copy(alpha = motion.flatGroundAlpha))
         )
-
-        OpeningBrand(
-            motion = motion,
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-        )
+        OpeningBrand(motion = motion, modifier = Modifier.fillMaxSize())
     }
 }
 
+/**
+ * 梟は**窓全体の中央**に置く。起動の1枚が窓全体の中央に描くので、システムバーを避けて置くと切り替わりで梟が跳ねる。
+ * 名前は梟の下に重ね、梟の位置を押し上げない。
+ */
 @Composable
 private fun OpeningBrand(
     motion: VigilithOpeningMotion,
     modifier: Modifier = Modifier
 ) {
     val titleTranslation = with(LocalDensity.current) {
-        (12.dp * motion.titleLiftFraction).toPx()
-    }
-    val bodyTranslation = with(LocalDensity.current) {
-        (8.dp * motion.bodyLiftFraction).toPx()
+        (8.dp * motion.titleLiftFraction).toPx()
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val iconSize = minOf(240.dp, maxWidth * 0.48f, maxHeight * 0.52f)
+        val owlBox = openingOwlBoxSize(maxWidth, maxHeight)
         val titleSize = if (maxWidth < 360.dp) 24.sp else 28.sp
 
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier.size(iconSize * 1.24f),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = motion.haloAlpha
-                            scaleX = motion.haloScale
-                            scaleY = scaleX
-                        }
-                ) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                // Adaptive Icon背景と同じ実効アルファ。
-                                Aqua.copy(alpha = 0.16f),
-                                Indigo.copy(alpha = 0.14f),
-                                LogoPurple.copy(alpha = 0.10f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            radius = size.minDimension / 2f
-                        ),
-                        radius = size.minDimension / 2f
-                    )
-                }
+        Image(
+            painter = painterResource(R.drawable.ic_vigilith),
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(owlBox)
+                .graphicsLayer { alpha = motion.owlAlpha }
+        )
 
-                Image(
-                    painter = painterResource(R.drawable.vigilith_idle_rich),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(iconSize)
-                        .graphicsLayer {
-                            alpha = motion.bodyAlpha
-                            scaleX = motion.bodyScale
-                            scaleY = motion.bodyScale
-                            translationY = bodyTranslation
-                        }
-                )
-
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Text(
-                text = "Vigilith AI",
-                color = OnVibrant,
-                fontSize = titleSize,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 1.2.sp,
-                maxLines = 1,
-                modifier = Modifier.graphicsLayer {
+        Text(
+            text = "Vigilith AI",
+            color = OnSurface,
+            fontSize = titleSize,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.2.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = maxHeight / 2 + openingOwlBottomFromCenter(owlBox) + OpeningTitleGap)
+                .graphicsLayer {
                     alpha = motion.titleAlpha
                     translationY = titleTranslation
                 }
-            )
-        }
+        )
     }
+}
+
+/** 起動の1枚が梟の絵を描く大きさ（アイコンを地の円なしで置くときの、端末の決まった大きさ）。 */
+internal val SplashIconBox = 288.dp
+
+/** 梟の絵の中で、中心から梟の下端までの割合（ic_vigilith.xml の 108 のうち 32.34）。 */
+private const val OwlBottomFraction = 32.34f / 108f
+
+internal val OpeningTitleGap = 16.dp
+
+/** 名前に要る高さ（28sp の1行）。これが入らない低い窓では梟を縮める。 */
+internal val OpeningTitleRoom = 40.dp
+
+internal fun openingOwlBottomFromCenter(owlBox: Dp): Dp = owlBox * OwlBottomFraction
+
+/**
+ * 梟の絵の大きさ。ふつうの窓では起動の1枚と同じ [SplashIconBox] にして、切り替わりで跳ねさせない。
+ * 名前が入らない低い窓（分割画面など）と狭い窓でだけ縮める。そのときだけ切り替わりで大きさが変わる。
+ */
+internal fun openingOwlBoxSize(maxWidth: Dp, maxHeight: Dp): Dp {
+    val roomBelowCenter = maxHeight / 2 - OpeningTitleGap - OpeningTitleRoom
+    val byHeight = SplashIconBox * ((roomBelowCenter / openingOwlBottomFromCenter(SplashIconBox)).coerceAtLeast(0f))
+    return minOf(SplashIconBox, maxWidth, byHeight)
 }

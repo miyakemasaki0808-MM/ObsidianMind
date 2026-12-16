@@ -13,7 +13,7 @@ class DiagonalGradientTest {
     @Test
     fun `画面の地は、端点を描く大きさに任せて左下から右上へ流れる`() {
         listOf(LightAppColors, DarkAppColors).forEach { colors ->
-            assertEquals(diagonal(colors.readingGradientStops, Offset(0f, INF), Offset(INF, 0f)), colors.readingGradient)
+            assertEquals(diagonal(colors.readingGroundStops, Offset(0f, INF), Offset(INF, 0f)), colors.readingGround)
             assertEquals(diagonal(colors.appGradientStops, Offset(0f, INF), Offset(INF, 0f)), colors.appGradient)
         }
     }
@@ -21,7 +21,7 @@ class DiagonalGradientTest {
     /** 有限の矩形を渡せば、その左下から右上へ流れる。画面の地と同じ向き。 */
     @Test
     fun `有限の矩形を渡すと、その左下から右上へ流れる`() {
-        val stops = LightAppColors.readingGradientStops
+        val stops = LightAppColors.readingGroundStops
         assertEquals(
             diagonal(stops, Offset(-54f, 696f), Offset(906f, -24f)),
             diagonalGradientOver(stops, Rect(left = -54f, top = -24f, right = 906f, bottom = 696f))

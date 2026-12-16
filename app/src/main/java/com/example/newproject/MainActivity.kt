@@ -20,6 +20,8 @@ import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
 import android.content.Intent
 import android.widget.Toast
+import androidx.core.graphics.drawable.toDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -126,9 +128,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideStatusBar()
+        paintWindowGround(viewModel.darkTheme.value)
         setContent {
             // テーマ判定に必要な1値だけをAppThemeの外で購読する。
             val darkTheme by viewModel.darkTheme.collectAsStateWithLifecycle()
+            LaunchedEffect(darkTheme) { rememberSplashTheme(darkTheme) }
             val notePaperAging by viewModel.notePaperAging.collectAsStateWithLifecycle()
             val accent by viewModel.accent.collectAsStateWithLifecycle()
             AppTheme(darkTheme = darkTheme, notePaperAging = notePaperAging, accent = accent) {
@@ -142,7 +146,7 @@ class MainActivity : ComponentActivity() {
                 // savedInstanceStateが非nullになるため、OPを再生し直さない。
                 var showOpening by remember { mutableStateOf(savedInstanceState == null) }
                 if (showOpening) {
-                    NavigationBarIcons(darkNavigationBarIcons(darkTheme, route = null, opening = true))
+                    NavigationBarIcons(darkNavigationBarIcons(darkTheme, route = null))
                     OpeningScreen(onFinished = { showOpening = false })
                     return@AppTheme
                 }
@@ -542,6 +546,21 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         viewModel.pauseReadingTrace(ReadingPauseReason.AppBackground)
+    }
+
+    /**
+     * 次の起動で端末が出す1枚の明暗を、アプリの設定に合わせて前もって渡す。端末はアプリが設定を読む前に1枚を出すため。
+     * 渡したテーマは端末が覚えるので、開くたびと明暗を替えるたびに渡し直す。Android 11 以前には仕組みが無く、いつもライトになる。
+     */
+    private fun rememberSplashTheme(dark: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Vigilith_Starting_Night else R.style.Theme_Vigilith_Starting)
+    }
+
+    /** 窓の地。テーマの XML はライトの1色しか持てないので、ダークのときはここで塗り替える。Compose が描く前の一瞬に出る。 */
+    private fun paintWindowGround(dark: Boolean) {
+        val color = getColor(if (dark) R.color.splash_ground_dark else R.color.splash_ground_light)
+        window.setBackgroundDrawable(color.toDrawable())
     }
 
     private fun hideStatusBar() {

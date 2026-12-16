@@ -5,81 +5,44 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** 起動の画面の順番。梟が最初から居ないと、起動の1枚から切り替わった瞬間に梟が一度消えて見える。 */
 class VigilithOpeningMotionTest {
 
     @Test
-    fun `opening starts in darkness with every brand element hidden`() {
+    fun `始まりは起動の1枚と同じ見え方で、梟がもう居て名前はまだ無い`() {
         val motion = vigilithOpeningMotion(0f)
-
-        assertEquals(1f, motion.backdropAlpha, 0f)
-        assertEquals(0f, motion.bodyAlpha, 0f)
-        assertEquals(0f, motion.haloAlpha, 0f)
-        assertEquals(0f, motion.titleAlpha, 0f)
+        assertEquals(1f, motion.flatGroundAlpha)
+        assertEquals(1f, motion.owlAlpha)
+        assertEquals(0f, motion.titleAlpha)
     }
 
     @Test
-    fun `halo appears before the obsidian body`() {
-        val motion = vigilithOpeningMotion(0.12f)
-
-        assertTrue(motion.haloAlpha > 0f)
-        assertEquals(0f, motion.bodyAlpha, 0f)
-        assertEquals(0f, motion.titleAlpha, 0f)
-    }
-
-    @Test
-    fun `body settles before the title completes`() {
-        val motion = vigilithOpeningMotion(0.50f)
-
-        assertEquals(1f, motion.bodyAlpha, 0f)
-        assertEquals(1f, motion.bodyScale, 0f)
-        assertEquals(0f, motion.bodyLiftFraction, 0f)
-        assertEquals(1f, motion.haloAlpha, 0f)
-        assertTrue(motion.titleAlpha > 0f)
-        assertTrue(motion.titleAlpha < 1f)
-    }
-
-    @Test
-    fun `halo expands while the body appears`() {
+    fun `地が広がり始めてから名前が出て、中ほどでは地は3色で梟と名前がそろう`() {
         val early = vigilithOpeningMotion(0.10f)
-        val settled = vigilithOpeningMotion(0.38f)
+        assertTrue(early.flatGroundAlpha < 1f)
+        assertEquals(0f, early.titleAlpha)
 
-        assertTrue(early.haloScale < settled.haloScale)
-        assertEquals(1f, settled.haloScale, 0.0001f)
+        val middle = vigilithOpeningMotion(0.50f)
+        assertEquals(0f, middle.flatGroundAlpha)
+        assertEquals(1f, middle.owlAlpha)
+        assertEquals(1f, middle.titleAlpha)
+        assertEquals(0f, middle.titleLiftFraction)
     }
 
     @Test
-    fun `body remains settled during the hold interval`() {
-        val middle = vigilithOpeningMotion(0.55f)
-        val late = vigilithOpeningMotion(0.75f)
-
-        assertEquals(1f, middle.bodyAlpha, 0f)
-        assertEquals(1f, late.bodyAlpha, 0f)
-        assertEquals(1f, middle.bodyScale, 0f)
-        assertEquals(0f, middle.bodyLiftFraction, 0f)
-    }
-
-    @Test
-    fun `body halo and title fade during exit`() {
-        val before = vigilithOpeningMotion(0.78f)
+    fun `終わりは梟も名前も消えてノートの画面と同じ地だけが残る`() {
         val during = vigilithOpeningMotion(0.87f)
+        assertTrue(during.owlAlpha in 0.01f..0.99f)
+        assertEquals(during.owlAlpha, during.titleAlpha)
 
-        assertTrue(during.bodyAlpha < before.bodyAlpha)
-        assertTrue(during.haloAlpha < before.haloAlpha)
-        assertTrue(during.titleAlpha < before.titleAlpha)
+        val end = vigilithOpeningMotion(1f)
+        assertEquals(0f, end.flatGroundAlpha)
+        assertEquals(0f, end.owlAlpha)
+        assertEquals(0f, end.titleAlpha)
     }
 
     @Test
-    fun `brand and navy background are gone at the end`() {
-        val motion = vigilithOpeningMotion(1f)
-
-        assertEquals(0f, motion.backdropAlpha, 0f)
-        assertEquals(0f, motion.bodyAlpha, 0f)
-        assertEquals(0f, motion.haloAlpha, 0f)
-        assertEquals(0f, motion.titleAlpha, 0f)
-    }
-
-    @Test
-    fun `timeline is clamped outside its range`() {
+    fun `範囲の外は端の値に丸める`() {
         assertEquals(vigilithOpeningMotion(0f), vigilithOpeningMotion(-1f))
         assertEquals(vigilithOpeningMotion(1f), vigilithOpeningMotion(2f))
     }

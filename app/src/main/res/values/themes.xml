@@ -1,25 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!--
       システムバーはテーマ（ライト／ダーク）で色が変わるため、XMLで色を固定しない。
       透明にして enableEdgeToEdge() に任せ、背後のCompose側の背景を透けさせる。
-      以前は @color/indigo を直指定しており、ダーク時にナビゲーションバーだけが
-      明るいIndigoで残ってしまう。
       OS設定には追従しない仕様のため values-night/ は使わない（アプリ内の切替と食い違う）。
+      窓の地はライトの値を置き、ダークのときは MainActivity が開くときに塗り替える。
     -->
     <style name="Theme.Vigilith" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">@color/vigilith_slate</item>
+        <item name="android:windowBackground">@color/splash_ground_light</item>
     </style>
 
+    <!--
+      起動の1枚。明暗はアプリの設定に合わせ、MainActivity が次の起動の分を前もって端末へ渡す
+      （Android 12 以降の setSplashScreenTheme）。Android 11 以前は端末がマニフェストの方（ライト）を使う。
+      **2つのテーマの名前を変えない。** 端末は渡されたテーマを名前で覚えるので、変えると更新の後に見つからなくなる。
+      梟は起動の画面の Compose 側と同じ ic_vigilith を、同じ位置・同じ大きさで置く（→ OpeningScreen）。
+    -->
     <style name="Theme.Vigilith.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/vigilith_slate</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenBackground">@color/splash_ground_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_vigilith</item>
         <item name="postSplashScreenTheme">@style/Theme.Vigilith</item>
-        <item name="android:navigationBarColor">@color/vigilith_slate</item>
-        <item name="android:statusBarColor">@color/vigilith_slate</item>
+        <item name="android:navigationBarColor">@color/splash_ground_light</item>
+        <item name="android:statusBarColor">@color/splash_ground_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+
+    <style name="Theme.Vigilith.Starting.Night">
+        <item name="windowSplashScreenBackground">@color/splash_ground_dark</item>
+        <item name="android:navigationBarColor">@color/splash_ground_dark</item>
+        <item name="android:statusBarColor">@color/splash_ground_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
 </resources>
