@@ -24,7 +24,7 @@
         <item name="windowSplashScreenBackground">@color/splash_ground_light</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_vigilith</item>
         <item name="postSplashScreenTheme">@style/Theme.Vigilith</item>
-        <item name="android:navigationBarColor">@color/splash_ground_light</item>
+        <item name="android:navigationBarColor">@color/splash_navigation_bar_light</item>
         <item name="android:statusBarColor">@color/splash_ground_light</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>

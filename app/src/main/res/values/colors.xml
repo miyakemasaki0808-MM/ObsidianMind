@@ -8,4 +8,9 @@
     -->
     <color name="splash_ground_light">#DAEFF7</color>
     <color name="splash_ground_dark">#071426</color>
+    <!--
+      ライトの起動の1枚の下のバー。Android 8.0 は記号を濃くする指定（API 27）を読まず白い記号のままなので、
+      淡い地では記号が見えない。8.0 だけ夜の色にし、8.1 以降は地と同じ色にする（→ values-v27）。
+    -->
+    <color name="splash_navigation_bar_light">@color/splash_ground_dark</color>
 </resources>
