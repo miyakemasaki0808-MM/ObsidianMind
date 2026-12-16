@@ -32,6 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import com.example.newproject.R
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.ReadingGround
@@ -101,46 +108,65 @@ fun OpeningScreen(
 
 /**
  * 梟は**窓全体の中央**に置く。起動の1枚が窓全体の中央に描くので、システムバーを避けて置くと切り替わりで梟が跳ねる。
- * 名前は梟の下に重ね、梟の位置を押し上げない。
+ * 名前は梟の下に重ね、梟の位置を押し上げない。名前の高さは今の文字の倍率で測り、下のバーより上に収める。
  */
 @Composable
 private fun OpeningBrand(
     motion: VigilithOpeningMotion,
     modifier: Modifier = Modifier
 ) {
-    val titleTranslation = with(LocalDensity.current) {
-        (8.dp * motion.titleLiftFraction).toPx()
-    }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val baseStyle = LocalTextStyle.current
+    val bottomInset = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+    val titleTranslation = with(density) { (OpeningTitleLift * motion.titleLiftFraction).toPx() }
 
     BoxWithConstraints(modifier = modifier) {
-        val owlBox = openingOwlBoxSize(maxWidth, maxHeight)
-        val titleSize = if (maxWidth < 360.dp) 24.sp else 28.sp
+        val titleStyle = remember(maxWidth, density, baseStyle) {
+            openingTitleStyle(baseStyle, maxWidth, density, measurer)
+        }
+        val titleHeight = remember(titleStyle, density) {
+            with(density) { measurer.measure(OpeningTitle, titleStyle, maxLines = 1).size.height.toDp() }
+        }
+        val layout = openingLayout(maxWidth, maxHeight, titleHeight, bottomInset)
 
         Image(
             painter = painterResource(R.drawable.ic_vigilith),
             contentDescription = null,
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(owlBox)
+                .size(layout.owlBox)
                 .graphicsLayer { alpha = motion.owlAlpha }
         )
 
         Text(
-            text = "Vigilith AI",
+            text = OpeningTitle,
             color = OnSurface,
-            fontSize = titleSize,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 1.2.sp,
+            style = titleStyle,
             maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = maxHeight / 2 + openingOwlBottomFromCenter(owlBox) + OpeningTitleGap)
+                .padding(top = maxHeight / 2 + openingOwlBottomFromCenter(layout.owlBox) + OpeningTitleGap)
                 .graphicsLayer {
-                    alpha = motion.titleAlpha
+                    alpha = if (layout.showTitle) motion.titleAlpha else 0f
                     translationY = titleTranslation
                 }
         )
     }
+}
+
+private const val OpeningTitle = "Vigilith AI"
+
+/** 名前の字の大きさ。狭い窓や大きい文字で窓の幅に入らないときは、入るまで縮める（1行のまま欠けさせない）。 */
+private fun openingTitleStyle(base: TextStyle, maxWidth: Dp, density: Density, measurer: TextMeasurer): TextStyle {
+    val fontSize = if (maxWidth < 360.dp) 24.sp else 28.sp
+    val style = base.merge(TextStyle(fontSize = fontSize, fontWeight = FontWeight.Medium, letterSpacing = 1.2.sp))
+    val width = measurer.measure(OpeningTitle, style, maxLines = 1, softWrap = false).size.width
+    val room = with(density) { (maxWidth - OpeningTitleSideRoom * 2).toPx() }
+    if (width <= room || width == 0) return style
+    val shrink = room.coerceAtLeast(0f) / width
+    return style.copy(fontSize = fontSize * shrink, letterSpacing = 1.2.sp * shrink, lineHeight = style.lineHeight * shrink)
 }
 
 /** 起動の1枚が梟の絵を描く大きさ（アイコンを地の円なしで置くときの、端末の決まった大きさ）。 */
@@ -151,17 +177,30 @@ private const val OwlBottomFraction = 32.34f / 108f
 
 internal val OpeningTitleGap = 16.dp
 
-/** 名前に要る高さ（28sp の1行）。これが入らない低い窓では梟を縮める。 */
-internal val OpeningTitleRoom = 40.dp
+/** 名前が浮かび上がる前に下へずれている長さ。 */
+internal val OpeningTitleLift = 8.dp
+
+private val OpeningTitleSideRoom = 16.dp
+
+/** これより小さくすると梟と分からないので、名前の方を出さない。 */
+internal val OpeningOwlMinBox = 96.dp
 
 internal fun openingOwlBottomFromCenter(owlBox: Dp): Dp = owlBox * OwlBottomFraction
 
+internal data class OpeningLayout(val owlBox: Dp, val showTitle: Boolean)
+
 /**
- * 梟の絵の大きさ。ふつうの窓では起動の1枚と同じ [SplashIconBox] にして、切り替わりで跳ねさせない。
- * 名前が入らない低い窓（分割画面など）と狭い窓でだけ縮める。そのときだけ切り替わりで大きさが変わる。
+ * 梟の絵の大きさと、名前を出すか。ふつうの窓では起動の1枚と同じ [SplashIconBox] にして、切り替わりで跳ねさせない。
+ * 名前（浮かび上がる前のずれ込み）が下のバーより上に入らない低い窓と狭い窓でだけ縮め、そのときだけ切り替わりで大きさが変わる。
+ * [OpeningOwlMinBox] まで縮めても入らなければ、名前を出さず、梟だけを下のバーより上に収める。
  */
-internal fun openingOwlBoxSize(maxWidth: Dp, maxHeight: Dp): Dp {
-    val roomBelowCenter = maxHeight / 2 - OpeningTitleGap - OpeningTitleRoom
-    val byHeight = SplashIconBox * ((roomBelowCenter / openingOwlBottomFromCenter(SplashIconBox)).coerceAtLeast(0f))
-    return minOf(SplashIconBox, maxWidth, byHeight)
+internal fun openingLayout(maxWidth: Dp, maxHeight: Dp, titleHeight: Dp, bottomInset: Dp): OpeningLayout {
+    val roomForOwl = maxHeight / 2 - bottomInset
+    val withTitle = owlBoxFor(roomForOwl - OpeningTitleGap - OpeningTitleLift - titleHeight, maxWidth)
+    if (withTitle >= OpeningOwlMinBox) return OpeningLayout(withTitle, showTitle = true)
+    return OpeningLayout(owlBoxFor(roomForOwl, maxWidth), showTitle = false)
 }
+
+/** 中心から下に [roomBelowCenter] しか無いとき、梟の下端がそこに収まる絵の大きさ。 */
+private fun owlBoxFor(roomBelowCenter: Dp, maxWidth: Dp): Dp =
+    minOf(SplashIconBox, maxWidth, SplashIconBox * (roomBelowCenter / openingOwlBottomFromCenter(SplashIconBox))).coerceAtLeast(0.dp)
