@@ -42,6 +42,14 @@ class VigilithOpeningMotionTest {
     }
 
     @Test
+    fun `梟は退場が始まる0_78まで不透明のままで、途中で消えて出直さない`() {
+        for (step in 0..78) {
+            assertEquals("進行度 ${step / 100f}", 1f, vigilithOpeningMotion(step / 100f).owlAlpha)
+        }
+        assertTrue(vigilithOpeningMotion(0.80f).owlAlpha < 1f)
+    }
+
+    @Test
     fun `範囲の外は端の値に丸める`() {
         assertEquals(vigilithOpeningMotion(0f), vigilithOpeningMotion(-1f))
         assertEquals(vigilithOpeningMotion(1f), vigilithOpeningMotion(2f))
