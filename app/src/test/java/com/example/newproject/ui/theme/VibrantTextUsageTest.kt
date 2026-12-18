@@ -28,13 +28,12 @@ class VibrantTextUsageTest {
      *
      * - `NoteComponents`(IconPill) は自前の面を描く
      * - `FullscreenNoteScreen` の全画面FABとラベルは `accentGlass` を直接背景に敷いている
-     * - `OpeningScreen` は起動アニメの専用面（`VigilithSlate`）の上にだけ文字を置く
      *
      * **増やすときは、その面に対するコントラストを [AppColorContrastTest] へ足すこと。**
      * 面を持たない画面をここへ入れると、この検証は意味を失う。
      */
     private val backgroundOwners = setOf(
-        "NoteComponents.kt", "FullscreenNoteScreen.kt", "OpeningScreen.kt"
+        "NoteComponents.kt", "FullscreenNoteScreen.kt"
     )
 
     @Test

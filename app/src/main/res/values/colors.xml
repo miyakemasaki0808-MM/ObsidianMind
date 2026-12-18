@@ -3,7 +3,14 @@
     <!--
       XMLから参照する色だけを置く。Compose側の色は AppColors.kt が持つので、
       ここへ足すと同じ色の定義が2箇所に増える。
-      indigo / logo_navy はシステムバーの直指定をやめた時点で参照が消えたため削除した。
+      起動の1枚の地は、ノートの画面の地の3色の真ん中と同じ値にする。梟のいる中央の色が切り替わりで動かず、
+      変わるのは隅だけになる。値がずれると起動のたびに色が跳ねる（→ SplashGroundTest）。
     -->
-    <color name="vigilith_slate">#314158</color>
+    <color name="splash_ground_light">#DAEFF7</color>
+    <color name="splash_ground_dark">#071426</color>
+    <!--
+      ライトの起動の1枚の下のバー。Android 8.0 は記号を濃くする指定（API 27）を読まず白い記号のままなので、
+      淡い地では記号が見えない。8.0 だけ夜の色にし、8.1 以降は地と同じ色にする（→ values-v27）。
+    -->
+    <color name="splash_navigation_bar_light">@color/splash_ground_dark</color>
 </resources>

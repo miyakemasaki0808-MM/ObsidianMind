@@ -233,14 +233,12 @@ internal class AppColorScheme(
     // （テストは最も暗い停止色だけを測っていた）。`Brush` から色は取り出せないので、
     // **単一ソースにするには色の側を持つしかない**。
     val appGradientStops: List<Color>,
-    // ノートを読む画面の地。ライトは触る画面と同じ、ダークは紙より暗い夜の紺の3色。
-    val readingGroundStops: List<Color>,
-    // 起動の画面の地。外殻の色を変えてもここは変えない。
-    val readingGradientStops: List<Color>
+    // ノートを読む画面と起動の画面の地。ライトは触る画面と同じ、ダークは紙より暗い夜の紺の3色。
+    // 真ん中の色は起動の1枚の地（res/values/colors.xml）と同じ値でなければならない（→ SplashGroundTest）。
+    val readingGroundStops: List<Color>
 ) {
     val appGradient: Brush = diagonalGradient(appGradientStops)
     val readingGround: Brush = diagonalGradient(readingGroundStops)
-    val readingGradient: Brush = diagonalGradient(readingGradientStops)
 }
 
 /** 左下から右上へ流す。全画面で向きを揃えるため、向きは [diagonalGradientOver] だけが決める。 */

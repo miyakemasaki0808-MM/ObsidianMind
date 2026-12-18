@@ -22,7 +22,7 @@
 
 ### 非ゴール
 - **システム追従をしない**（→ §8 判断1）
-- **Vigilith の素材を作り直さない。** 起動OPの1枚絵は明暗で共通
+- **Vigilith の絵を明暗で替えない。** 梟は1枚で両方の地に載せる（→ [character_vigilith](character_vigilith.md) §4）
 
 ## 3. 詳細機能一覧
 
@@ -143,7 +143,7 @@ OptionsScreen（トグル）
 |---|---|---|
 | 触る画面（さがす・AI・オプション等） | 淡い3色（`AppGradient`） | 夜の紺1色 |
 | ノートを読む画面・冊子 | 触る画面と同じ淡い3色（`ReadingGround`） | 3色の色相を残した夜の紺（→ [note_typesetting](note_typesetting.md) §5.6） |
-| 起動の画面 | 低彩度の3色（`ReadingGradient`） | 同じ3色を明度で沈めた地 |
+| 起動の画面 | ノートを読む画面と同じ地。端末が出す起動の1枚はその真ん中の1色 | 同じ（→ [opening_animation](opening_animation.md) 判断8） |
 | パネル（カード・行） | `panel` 白系 | 地より一段明るい紺。重なるほど明るくする（地 < `panel` < `panelChip`） |
 
 **読む画面と触る画面の差は、地の鮮やかさではなく紙が浮いているかどうかで見せる**

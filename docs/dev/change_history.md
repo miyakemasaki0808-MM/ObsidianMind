@@ -17,6 +17,9 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-18 | 起動の画面・梟・アイコンの実機検証を記録し、課題2件を閉じた | [opening_animation](features/opening_animation.md) §10・§11 |
+| 2026-12-16 | 起動の画面・梟・アイコンを、ノートの画面と同じ地の上で最初から梟がいる形と「本を抱く梟」へ描き直した | [opening_animation](features/opening_animation.md) 判断6・8・9 |
+| 2026-12-15 | 起動の画面・梟・アイコンを、ノートの画面と同じ地と「本を抱く梟」へ描き直す設計を書いた（未実装） | [opening_animation](features/opening_animation.md) 判断8・9 |
 | 2026-12-15 | 外殻の刷新の区切り1・2の実機検証を記録し、実機待ちの課題30件を閉じた | [ui_design_principles](system/ui_design_principles.md) §0.5 |
 | 2026-12-15 | 文字 1.1倍の実機で落ちていた余白メモの画面テスト3件を、つまみそのものの位置から引く形に直した | [instrumentation_testing](system/instrumentation_testing.md) 判断5 |
 | 2026-12-14 | 余白メモを書いている間、キーボードを閉じる操作を読み上げで選べるようにした | [margin_pane](features/margin_pane.md) §5.5 |

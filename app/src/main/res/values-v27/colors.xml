@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 8.1 以降は記号を濃くできるので、起動の1枚の下のバーを地と同じ色にする（→ values/colors.xml）。 -->
+    <color name="splash_navigation_bar_light">@color/splash_ground_light</color>
+</resources>

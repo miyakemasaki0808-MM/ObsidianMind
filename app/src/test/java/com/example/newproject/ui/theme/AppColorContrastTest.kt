@@ -60,8 +60,7 @@ class AppColorContrastTest {
     // 実装だけ変えるとテストが古い色を測ったまま全緑になる状態だった。
     private fun AppColorScheme.gradients(): Map<String, List<Color>> = mapOf(
         "触る画面の地" to appGradientStops,
-        "読む画面と冊子の地" to readingGroundStops,
-        "起動の画面の地" to readingGradientStops
+        "読む画面・冊子・起動の画面の地" to readingGroundStops
     )
 
     /** 半透明の面を下地へ重ねた実効色。`Color.copy(alpha = …)` の見え方に対応する。 */
@@ -361,8 +360,9 @@ class AppColorContrastTest {
     fun `ライトの淡い地は元の3色の色相と並びを保つ`() {
         val c = LightAppColors
         assertEquals(c.appGradientStops, c.readingGroundStops)
-        assertEquals(c.readingGradientStops.size, c.appGradientStops.size)
-        c.readingGradientStops.zip(c.appGradientStops).forEach { (vivid, pale) ->
+        val brand = listOf(MutedIndigo, MutedAqua, MutedCoral)
+        assertEquals(brand.size, c.appGradientStops.size)
+        brand.zip(c.appGradientStops).forEach { (vivid, pale) ->
             val diff = abs(oklchHue(pale) - oklchHue(vivid)).let { minOf(it, 360 - it) }
             assertTrue("$pale の色相が $vivid から ${"%.1f".format(diff)} 度ずれた", diff < 3.0)
             assertTrue("$pale は $vivid より明るい", relativeLuminance(pale) > relativeLuminance(vivid))
@@ -529,8 +529,6 @@ class AppColorContrastTest {
             // 全画面FAB・Vigilithのラベル（accentGlass を直接背景に敷く）
             assertAtLeast(4.5, contrast(c.onVibrant, c.accentGlass), "$name onVibrant（accentGlass 上）")
         }
-        // 起動アニメの専用面。テーマに追従しない固定値。
-        assertAtLeast(4.5, contrast(LightAppColors.onVibrant, VigilithSlate), "onVibrant（VigilithSlate 上）")
     }
 
     /** 半透明の帯は、後ろを何が通ってもタブの字が読める。後ろに来うるいちばん暗い面（コードの窓）といちばん明るい面まで見る。 */
