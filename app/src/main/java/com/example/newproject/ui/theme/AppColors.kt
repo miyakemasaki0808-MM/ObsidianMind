@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import com.example.newproject.model.AppAccent
 import com.example.newproject.model.NoteField
 
@@ -212,8 +211,8 @@ internal val CrystalNightHeading = Color(0xFFD4DCEC)
 internal val CrystalNightSentence = Color(0xFFEEF2F9)
 /** 額の中の押せる根拠のノート名。 */
 internal val CrystalNightLink = Color(0xFF9FD8FF)
-/** 見出しの戻る丸ボタンの面。ケースの面と同じく、夜の地に白を薄く重ねた色。 */
-internal val CrystalNightPill = Color.White.copy(alpha = 0.12f).compositeOver(CrystalNightGround)
+/** 見出しの戻る丸ボタンの面。ダークの面と同じ紺で、夜の地へ沈める。明るい面にすると、丸だけが浮いて大きく見える。 */
+internal val CrystalNightPill = Color(0xFF161B2E)
 /** 地の上端と下端ににじむ光。ブランドの3色から取る。 */
 internal val CrystalNightGlowTop = Indigo.copy(alpha = 0.24f)
 internal val CrystalNightGlowBottom = Aqua.copy(alpha = 0.10f)
