@@ -15,6 +15,8 @@ import com.example.newproject.ui.READING_FRACTION_STEPS
 import com.example.newproject.ui.screen.FullscreenNoteScreen
 import com.example.newproject.ui.screen.NoteReaderTab
 import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.CrystalNightPill
+import com.example.newproject.ui.theme.CrystalNightText
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.ReadingSurfaceOpenEndShape
 import com.example.newproject.ui.visibleFractionOfBlock
@@ -177,7 +179,10 @@ internal enum class IconPillLook {
     Quiet,
 
     /** 濃い丸に白い線画。**下に紙が来る画面**（全画面）で使う。 */
-    Solid
+    Solid,
+
+    /** 夜の面の丸に夜の文字の色の線画。**テーマで変わらない夜の地**（結晶の一覧）で使う。 */
+    Night
 }
 
 /**
@@ -202,7 +207,16 @@ internal fun IconPill(
 ) {
     // contentDescription は面へ設定し、記号と添えた文字は読み上げ対象から外す。
     val description = contentDescription
-    val tint = if (look == IconPillLook.Quiet) AccentText else OnVibrant
+    val tint = when (look) {
+        IconPillLook.Quiet -> AccentText
+        IconPillLook.Solid -> OnVibrant
+        IconPillLook.Night -> CrystalNightText
+    }
+    val plate = when (look) {
+        IconPillLook.Quiet -> Panel
+        IconPillLook.Solid -> AccentGlass
+        IconPillLook.Night -> CrystalNightPill
+    }
     Box(
         modifier = modifier
             .height(ICON_PILL_TOUCH_SIZE)
@@ -219,7 +233,7 @@ internal fun IconPill(
             modifier = Modifier
                 .height(ICON_PILL_SIZE)
                 .widthIn(min = ICON_PILL_SIZE)
-                .background(if (look == IconPillLook.Quiet) Panel else AccentGlass, CircleShape)
+                .background(plate, CircleShape)
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {
