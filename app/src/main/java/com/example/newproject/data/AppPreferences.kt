@@ -31,12 +31,10 @@ interface AppPreferences {
 
 class SharedAppPreferences(private val prefs: SharedPreferences) : AppPreferences {
 
-    // 書き終えてから次の起動の1枚の明暗を端末へ渡すので、後回しにせずその場で書く。後回しにすると、書く前に
-    // プロセスが終わったとき、設定は前の明暗のまま、起動の1枚だけが新しい明暗になる（→ MainActivity.applyThemeToWindow）。
     override var darkTheme: Boolean
         get() = prefs.getBoolean(KEY_DARK_THEME, false)
         set(value) {
-            prefs.edit(commit = true) { putBoolean(KEY_DARK_THEME, value) }
+            prefs.edit { putBoolean(KEY_DARK_THEME, value) }
         }
 
     override var notePaperAging: Boolean

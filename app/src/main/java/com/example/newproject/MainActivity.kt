@@ -484,8 +484,8 @@ class MainActivity : ComponentActivity() {
                                 onSelectVault = { openVault.launch(null) },
                                 onManageData = { navController.navigate("data_management") },
                                 onToggleDarkTheme = { enabled ->
-                                    viewModel.setDarkTheme(enabled)
                                     applyThemeToWindow(enabled)
+                                    viewModel.setDarkTheme(enabled)
                                 },
                                 onSelectAccent = viewModel::setAccent,
                                 onToggleNotePaperAging = { enabled ->
@@ -554,7 +554,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * 窓の地と、次の起動の1枚の明暗をそろえる。明暗を替える操作の中で呼ぶ（開くときは窓の地を onCreate、登録を onStart で行う）。
-     * 設定を書き終えた後、再コンポーズを待たずに渡す。待つと、渡す前にプロセスが終わったとき次の起動の1枚だけが前の明暗になる。
+     * 再コンポーズを待って渡すと、渡す前にプロセスが終わったとき次の起動の1枚だけが前の明暗になる。
      */
     private fun applyThemeToWindow(dark: Boolean) {
         rememberSplashTheme(dark)
