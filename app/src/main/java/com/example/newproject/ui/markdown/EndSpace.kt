@@ -147,23 +147,25 @@ internal fun endSpaceShortfall(
  *   送らずに待つと、一覧はまだ先へ送れるので「送りが届いていない」と見て待ち続ける
  * - **窓の高さが変わるたびに足し直せるようにする。** 全画面に入ると、システムバーが隠れる間に窓が何フレームもかけて広がり、そのたびに末尾で止まる。
  *   px と dp の換算で1px残ることがあるので、同じ窓の高さで続けて足すのは数回まで
+ * - [extension] は一覧の高さと末尾の余白が一緒に伸びている分（→ ReaderPaperEnd）。どちらからも除いて測る
  */
-internal suspend fun settleAtTop(listState: LazyListState, space: EndSpace, request: EndSpaceRequest) {
+internal suspend fun settleAtTop(listState: LazyListState, space: EndSpace, request: EndSpaceRequest, extension: () -> Int = { 0 }) {
     listState.requestScrollToItem(request.block)
     var grows = 0
     var viewport: Int? = null
     snapshotFlow {
         val layout = listState.layoutInfo
+        val viewport = layout.viewportSize.height - extension()
         SettleView(
-            viewport = layout.viewportSize.height,
+            viewport = viewport,
             scrolling = listState.isScrollInProgress,
             shortfall = endSpaceShortfall(
                 targetOffset = layout.visibleItemsInfo.firstOrNull { it.index == request.block }?.offset,
                 canScrollForward = listState.canScrollForward,
-                paddingApplied = abs(layout.afterContentPadding - space.bottomPx) <= 1,
+                paddingApplied = abs(layout.afterContentPadding - extension() - space.bottomPx) <= 1,
                 freeBelowLast = layout.visibleItemsInfo.lastOrNull()
                     ?.takeIf { it.index == layout.totalItemsCount - 1 }
-                    ?.let { layout.viewportSize.height - (it.offset + it.size) },
+                    ?.let { viewport - (it.offset + it.size) },
                 bottomPx = space.bottomPx
             )
         )

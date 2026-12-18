@@ -1,5 +1,6 @@
 package com.example.newproject.ui.markdown
 
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +142,8 @@ internal fun MarkdownNoteContent(
     quoteOffers: QuoteOffers? = null,
     // 見出しを上端に置くための末尾の余白（→ EndSpace）。null なら末尾に余白を足さない。
     endSpace: EndSpace? = null,
+    // 一覧の高さと一緒に伸ばす末尾の余白（px → ReaderPaperEnd）。測るときに読む。
+    endExtension: () -> Int = NoExtension,
     // 本文の列を中央に置く左右の余白（→ MarkdownBodyStyle.columnInset）。一覧は幅いっぱいのまま内側に足す。
     columnInset: Dp = 0.dp,
     // 本文の末尾に並べるタグの札（→ NoteTagRow）。**最後のブロックと同じ項目の中に置き、一覧の項目を増やさない** —
@@ -171,9 +174,11 @@ internal fun MarkdownNoteContent(
 
     val endRequest = endSpace?.wanted
     if (endSpace != null && endRequest != null) {
-        LaunchedEffect(endSpace, endRequest) { settleAtTop(listState, endSpace, endRequest) }
+        LaunchedEffect(endSpace, endRequest, endExtension) { settleAtTop(listState, endSpace, endRequest, endExtension) }
     }
-    val endPadding = with(LocalDensity.current) { (endSpace?.bottomPx ?: 0).toDp() }
+    val density = LocalDensity.current
+    val endPx = endSpace?.bottomPx ?: 0
+    val bodyPadding = remember(density, columnInset, endPx, endExtension) { BodyPadding(density, columnInset, endPx, endExtension) }
 
     QuoteSelectionContainer(quotable = quotable, onQuote = onQuote, selectionAt = selectionAt, modifier = modifier, offers = quoteOffers) {
         CompositionLocalProvider(LocalNoteLinkTaps provides linkTaps) {
@@ -201,7 +206,7 @@ internal fun MarkdownNoteContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { quoteGeometry.listTop = it.positionInRoot().y },
-                    contentPadding = PaddingValues(start = columnInset, end = columnInset, bottom = endPadding),
+                    contentPadding = bodyPadding,
                     verticalArrangement = Arrangement.spacedBy(MarkdownBodyStyle.BlockSpacing)
                 ) {
                     items(blocks.size) { i ->
@@ -220,6 +225,16 @@ internal fun MarkdownNoteContent(
             }
         }
     }
+}
+
+private val NoExtension: () -> Int = { 0 }
+
+/** 本文の一覧の内側の余白。末尾の伸び [extension] は、組み直さずに測るときだけ読む。 */
+private class BodyPadding(private val density: Density, private val side: Dp, private val endPx: Int, private val extension: () -> Int) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = side
+    override fun calculateTopPadding() = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = side
+    override fun calculateBottomPadding() = with(density) { (endPx + extension()).toDp() }
 }
 
 /**

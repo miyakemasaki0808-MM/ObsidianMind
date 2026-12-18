@@ -82,6 +82,12 @@ internal class BottomBarCover : WindowInsets {
     /** バーの高さ。**退かせている間も持つ** — 並べ方を決める高さがバーの出入りで変わると、シートを出しただけで画面が組み替わる。 */
     var barHeight by mutableIntStateOf(0)
     var shown by mutableStateOf(false)
+
+    /** 本文を読み進めていて、バーを退かせている。ノートの画面が書き、外殻が読む（→ [retreatsBottomBar]）。 */
+    var readingAhead by mutableStateOf(false)
+
+    /** 読み進めてバーが退いた度合い（0〜1）。この分だけ本文が下へ伸びる（→ [ReaderPaperEnd]）。 */
+    var reach: () -> Float by mutableStateOf({ 0f })
     val height: Int get() = if (shown) barHeight else 0
 
     /** 退かせている間もバーの分を除く範囲。並べ方を決める領域を測るのに使う。 */

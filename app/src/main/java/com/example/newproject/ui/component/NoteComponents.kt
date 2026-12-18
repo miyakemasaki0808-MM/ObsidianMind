@@ -275,7 +275,7 @@ private val PLATE_PADDING_BOTTOM = 30.dp
 /** 紙の下の余白。窓の下端まで続く紙は、浮かぶタブバーとシステムバーの分も空ける。 */
 @Composable
 private fun Modifier.platePaddingBottom(openEnd: Boolean): Modifier =
-    if (openEnd) windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
+    if (openEnd) windowInsetsPadding(readerPaperEnd()).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
 
 /** 本文がまだ続くとき、一覧の下端で字を紙の色へ溶かす。**末尾まで送ったら溶かさない**（最後の行が薄くならない）。 */
 private fun Modifier.fadeListEnd(listState: LazyListState, paper: Color): Modifier = drawWithContent {
@@ -382,6 +382,10 @@ internal fun NoteContentPanel(
     /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
     formParts: List<FormPart> = emptyList()
 ) {
+    // タブバーが退いて一覧が下へ伸びた分（→ ReaderPaperEnd）。下端まで続かない紙では伸びない。
+    val paperEnd = readerPaperEnd()
+    val density = LocalDensity.current
+    val endExtension = remember(openEnd, paperEnd, density) { { if (openEnd) paperEnd.extended(density) else 0 } }
     // 紙の地色は放置期間で決まる。演出が無効なら最も新しい段階の紙が返る。
     ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating), openEnd = openEnd) {
         BoxWithConstraints {
@@ -416,6 +420,7 @@ internal fun NoteContentPanel(
                                 onQuote = onQuote,
                                 quoteOffers = quoteOffers,
                                 endSpace = endSpace,
+                                endExtension = endExtension,
                                 columnInset = inset,
                                 tags = tags,
                                 formParts = formParts

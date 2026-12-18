@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.retreatsBottomBar
 import com.example.newproject.ui.component.shrinkClickable
 import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.foundation.layout.add
@@ -1000,6 +1001,7 @@ internal fun NoteReaderTab(
                                 notePanel(
                                     Modifier
                                         .weight(1f)
+                                        .retreatsBottomBar(bottomCover, listState, active = !uiState.isMarginMemoSheetVisible, noteLoadId = uiState.noteLoadId)
                                         .padding(
                                             top = when {
                                                 hideControls -> 0.dp

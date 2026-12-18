@@ -1,7 +1,9 @@
 package com.example.newproject.ui
 
+import com.example.newproject.ui.component.bottomBarMotion
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.newproject.ui.component.pressShrink
+import com.example.newproject.ui.component.retreatsBottomBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -190,16 +192,12 @@ internal fun AppScaffold(
     val bodyCover = remember { RailCover() }
     val probeCover = remember { RailCover() }
     val bottomCover = remember { BottomBarCover() }
-    val bottomBarShown = showsBottomBar(isTabRoute, useRail, currentRoute, memoSheetShown)
+    val bottomBarShown = showsBottomBar(isTabRoute, useRail, currentRoute, memoSheetShown, bottomCover.readingAhead)
 
     // 1で出ている、0で窓の下へ退いている。
     val bottomBarPresence = animateFloatAsState(
         targetValue = if (bottomBarShown) 1f else 0f,
-        animationSpec = if (bottomBarShown) {
-            tween(DESK_MOTION_MILLIS, easing = FastOutSlowInEasing)
-        } else {
-            tween(DESK_BAR_HIDE_MILLIS, easing = FastOutLinearInEasing)
-        },
+        animationSpec = bottomBarMotion(bottomBarShown),
         label = "bottomBar"
     )
 
@@ -312,10 +310,10 @@ internal fun overlaysRail(isTabRoute: Boolean, useRail: Boolean, currentRoute: S
 
 /**
  * 下に浮かぶタブバーを出すか。**ノートタブで余白メモのシートが出ている間は退かせる** — シートは窓の下端から出るので、
- * 出したままだと入力欄と重なる。シートを閉じると戻る。レールの窓にはバーが無い。
+ * 出したままだと入力欄と重なる。シートを閉じると戻る。本文を読み進めている間（[readingAhead]）も退かせる（→ [retreatsBottomBar]）。レールの窓にはバーが無い。
  */
-internal fun showsBottomBar(isTabRoute: Boolean, useRail: Boolean, currentRoute: String?, memoSheetShown: Boolean): Boolean =
-    isTabRoute && !useRail && !(currentRoute == AppDestination.Note.route && memoSheetShown)
+internal fun showsBottomBar(isTabRoute: Boolean, useRail: Boolean, currentRoute: String?, memoSheetShown: Boolean, readingAhead: Boolean): Boolean =
+    isTabRoute && !useRail && !(currentRoute == AppDestination.Note.route && (memoSheetShown || readingAhead))
 
 @Composable
 private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: Boolean, onSelect: (RailItem) -> Unit) {
