@@ -7,18 +7,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.model.AppAccent
+import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.screen.OptionsScreen
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -62,21 +66,21 @@ class OptionsScreenUiTest {
         listOf(DARK, PAPER).forEach { name ->
             calls.clear()
             val row = composeRule.onNode(isSwitch and hasText(name)).performScrollTo()
-            row.assertIsOff().clickAt(0.3f)
-            row.assertIsOn().clickAt(0.93f)
             row.assertIsOff()
+            composeRule.onNodeWithText(name, useUnmergedTree = true).performTouchInput { click() }
+            row.assertIsOn()
+            // スイッチの絵は行の右端の余白のすぐ内側にある。その真ん中を押す。
+            row.performTouchInput { click(Offset(width - (GROUP_INSET + SWITCH_WIDTH / 2).toPx(), height / 2f)) }
+            row.assertIsOff()
+            composeRule.onAllNodes(hasClickAction() and hasAnyAncestor(isSwitch and hasText(name)), useUnmergedTree = true).assertCountEquals(0)
             assertEquals(listOf(name to true, name to false), calls)
         }
-    }
-
-    private fun SemanticsNodeInteraction.clickAt(horizontal: Float) {
-        performTouchInput { click(Offset(width * horizontal, height / 2f)) }
-        composeRule.waitForIdle()
     }
 
     private companion object {
         const val DARK = "ダークモード"
         const val PAPER = "ノートの紙色"
+        val SWITCH_WIDTH = 51.dp
         val isSwitch = isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
     }
 }

@@ -6,12 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.model.state.RelatedNotesState
 import com.example.newproject.ui.screen.RelatedNotesPanel
 import com.example.newproject.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +44,9 @@ class RelatedNotesPanelUiTest {
     private fun shows(next: RelatedNotesState, vararg expected: String) {
         composeRule.runOnIdle { state = next }
         ALL.forEach { text -> composeRule.onAllNodesWithText(text).assertCountEquals(if (text in expected) 1 else 0) }
+        // 行がもう片方の見出しの下に入っても件数は変わらないので、上からの順も見る。
+        val tops = expected.map { composeRule.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
     }
 
     private companion object {
