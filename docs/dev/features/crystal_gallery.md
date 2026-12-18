@@ -2,7 +2,7 @@
 
 **状態:** 区切り1（静止した展示室）は実装済み・実機確認済み。区切り2（常時の動き＋宝石のクリスタル光沢）は実装済み・実機確認済み（カバー画面の画面テストの揺れが2件残る → §11）。区切り3（結晶ができた瞬間、展示室で見せる → 判断9・判断11）は実装済み・実機確認済み。データ・AI・並べ方は変えない
 **最終検証:** 2026-12-13 / `c29d7bc9`（区切り3の実機検証。Pixel 10 Pro Fold のカバー・内側。`GAL-19` は一部確認、ほかは成功）
-**関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalTitleMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3は `ui/CrystalFormation.kt`（`crystalFormationFrame`・`crystalFormationsToStart`・`crystalGemSpans`・`CrystalFormationPlayer`・`CrystalFormationStage`）・`ui/screen/CrystalFormationViews.kt`（`rememberCrystalFormationStage`・`crystalFormationBackdrop`・`crystalFormationGem`）・`controller/CrystalController.kt`（`reflect`・`markFormationShown`）・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
+**関連コード:** 区切り1・2は `ui/screen/CrystalListScreen.kt`（夜の地・見出し・`rememberCrystalGalleryClock`・額・魔法陣・光の粒と星屑）・`ui/screen/CrystalShelfViews.kt`（`CrystalGem`・`drawGemGlow`・`CrystalShelfLegend`・`CrystalMonthHeading`・`CrystalShelfRow`・`crystalCaseSegment`）・`ui/CrystalGalleryMotion.kt`（`CrystalGalleryClock`・`crystalStablePhase`・`crystalCaseSweepBand`・`crystalDetailFloatOffsetDp`・`crystalMagicCircleAngles`）・`ui/screen/CrystalViews.kt`（`CrystalPanel`・`CrystalMark`・`CrystalCard`・`CrystalCardColors`）・`ui/CrystalGemShape.kt`（`CrystalGemFacets`・`CrystalGemInnerRidges`・`CrystalGemPrimarySpecular`・`gemGlowRegions`）・`ui/CrystalCaseShape.kt`（`crystalCaseFrame`・`crystalDetailStageHeight`）・`ui/CrystalText.kt`（`crystalGalleryTitle`）・`ui/theme/AppColors.kt`（`LightCrystalGemShades`・`DarkCrystalGemShades`・`CrystalNight*`・`CrystalCase*`・`CrystalDetail*`）・`ui/theme/AppTheme.kt`（`CrystalGemShades`）。区切り3は `ui/CrystalFormation.kt`（`crystalFormationFrame`・`crystalFormationsToStart`・`crystalGemSpans`・`CrystalFormationPlayer`・`CrystalFormationStage`）・`ui/screen/CrystalFormationViews.kt`（`rememberCrystalFormationStage`・`crystalFormationBackdrop`・`crystalFormationGem`）・`controller/CrystalController.kt`（`reflect`・`markFormationShown`）・`model/NoteUiStateStore.kt`（`CrystalSlice`・`withVaultScopedReset`）・`MainActivity.kt`（`crystal_list` のルート）。並べ方の純関数（`ui/CrystalShelf.kt` の `crystalShelf`・`crystalShelfColumns`・`crystalShelfToggle`・`crystalShelfRevealFor`）と分野（`domain/CrystalFields.kt`）は変えない
 **関連テスト:** `CrystalGemShapeTest`・`CrystalGlowRegionTest`・`CrystalCaseFrameTest`・`CrystalGalleryMotionTest`・`NoteScanCacheTest`（書き換えの後も分野を引ける）・`NoteFieldPaletteTest`（面の明暗・夜の地の宝石）・`AppColorContrastTest`（夜の地の文字）・`CrystalShelfTest`・`CrystalFieldsTest`・androidTest `CrystalShelfUiTest`・`CrystalGalleryClockUiTest`。区切り3は `CrystalFormationTest`・`CrystalControllerTest`・`CrystalSaveInterleavingTest`・`NoteSessionCoordinatorTest`・androidTest `CrystalFormationUiTest`
 **正本:** この文書（結晶の一覧と✨タブの結晶の**見え方**）。結晶そのもの（材料・生成・保存・並べ方・宝石の分野）は [reflect_crystal](reflect_crystal.md) が持つ
 
@@ -45,7 +45,7 @@
 
 ### 非ゴール
 - **通貨・蓄積のゲージ・「結晶化を実行」のボタン・★や属性の名前・図鑑の空き枠を置かない。** 結晶の「読むだけで溜まる」と、北極星の「催促しない」に当たる
-- **夜の地を✨タブと読む面へ持ち込まない。** ✨タブは読む途中で目に入るので、静かなまま。結晶のカードを出さず、見出しの前に結晶の絵を1つ置いて一覧への入口を出すだけにする（→ 判断3）
+- **夜の地を✨タブと読む面へ持ち込まない。** ✨タブは読む途中で目に入るので、静かなまま。結晶のカードを出さず、見出し「結晶」の下に、結晶の絵を付けた一覧への入口を1行出すだけにする（→ 判断3）
 - **できた瞬間を通知しない。** Snackbar・バッジ・音・触覚を出さない。✨タブの入口にも印を付けない。一覧を開かなければ見ずに終わってよい
 - **新しい書体を入れない。** 書体と行間は読む面のノートの型が持つ（→ bearing_channels §11）
 - **AGSL と光の粒のライブラリを使わない。** minSdk 26 で、依存を足さない
@@ -61,7 +61,7 @@
 | ガラスのケース | 月ごとの棚が、縁の銀の線と上端の映り込みを持つ半透明のケースになる。月の見出しの右へ細い線が消えていく | 結晶が1件以上あるとき | 1 |
 | 台座と切り子 | 宝石が16面の切り子になり、下に淡い光の台座が敷かれる。2分野の宝石は左右8面ずつ | 同上 | 1 |
 | 開いた額 | 押した宝石の段の直下に、二重線と四隅の菱形の額が開く。中に大きな宝石・後光・止まった魔法陣・1文・根拠・分野と日付 | 宝石を押したとき | 1 |
-| ✨タブの結晶の欄 | 要約の下に、見出しの色1色の小さな結晶の絵と見出し「結晶」（要約の見出しの絵と同じ位置）、その下に一覧への入口だけ。結晶の1文は出さない | Vault に結晶が1件以上あるとき | 1 |
+| ✨タブの結晶の欄 | 要約の下に、見出し「結晶」と、文字の色1色の小さな結晶の絵を頭に付けた一覧への入口の1行だけ。結晶の1文は出さない | Vault に結晶が1件以上あるとき | 1 |
 | 棚をよぎる光 | ケースの上を斜めの光が11秒に一度よぎる | 一覧が出ている間 | 2 |
 | きらめきと光の筋 | 宝石の上で星が瞬き、光の筋が面を横切る。宝石ごとに時をずらす | 同上 | 2 |
 | 開いた宝石の動き | 額の中の宝石がゆっくり浮き沈みし、背後で魔法陣が回り、光の粒と星屑が昇る | 宝石を開いている間 | 2 |
@@ -137,10 +137,10 @@
 ### 5.6 ✨タブの結晶の欄（区切り1）
 
 - **見出しと一覧への入口だけを出す**（2026-11-30、オーナー判断 → 判断3）。結晶の1文・根拠・宝石は✨タブに出さず、一覧で読む
-- **見出しの前に結晶の絵を1つ置く。** 要約の見出しの前の絵と同じ位置・大きさ（幅16dp）で、見出しの文字は「結晶」。
-  絵は宝石の外形を見出しの色（`OnSurface`）1色で塗り、冠の帯にだけ白の映り込みを重ねる。**分野を表さない**ので分野の色を使わない
+- **入口の行の頭に結晶の絵を1つ置く**（幅16dp）。見出し「結晶」は面の外に文字だけで置く（→ [theme_and_ui_refactor](../system/theme_and_ui_refactor.md) 判断9）。
+  絵は宝石の外形を文字の色（`OnSurface`）1色で塗り、冠の帯にだけ白の映り込みを重ねる。**分野を表さない**ので分野の色を使わない
 - 欄は、Vault に結晶が1件以上あるときだけ出る（今と同じ）
-- 絵は読み上げを持たない（見出しの文字が持つ）
+- 絵は読み上げを持たない（行の文字が持つ）
 - **一覧の分野は走査の相対パスと参照の対応（`knownNotes`）から引き、この対応は本文の書き換えでは捨てない** — 蒸留を保存した直後に一覧を開いても、宝石が灰色にならず根拠を開ける。捨てるのは Vault 切替と、読めずに空になった走査の公開だけ
 
 ### 5.7 常時の動き（区切り2）
@@ -251,7 +251,7 @@
                 └─ 開いた額        ← 大きな宝石・魔法陣・光の粒は時計から
 
 ✨タブ
- └─ CrystalPanel               ← 見出しの前の結晶の絵（見出しの色1色）と一覧への入口だけ（区切り1）。区切り2・3で変えない
+ └─ CrystalPanel               ← 見出しと、結晶の絵（文字の色1色）を付けた一覧への入口だけ（区切り1）。区切り2・3で変えない
 
 保存の完了（CrystalController、区切り3）
  └─ 一覧へ足す（vaultGeneration が同じとき）
@@ -282,10 +282,10 @@
 一覧の地は常に暗いので、明るいテーマの宝石の色（明るいパネルの上で 3:1 に合わせた濃い色）を夜の地に置くと沈む。
 一覧はテーマに関わらず暗い色の組を使い、**夜の地の上で 3:1 を検査する。** 色相はどちらの組も冊子の紙とそろっている（`NoteFieldPaletteTest`）ので、意味は変わらない。
 
-**✨タブには見出しと一覧への入口だけを出し、見出しの前に結晶の絵を1つ置く。** 合意したモックでは、✨タブの結晶のカードに分野の色の宝石が残っていた。
+**✨タブには見出しと一覧への入口だけを出し、入口の頭に結晶の絵を1つ置く。** 合意したモックでは、✨タブの結晶のカードに分野の色の宝石が残っていた。
 いったんそれを全部のカードに広げて置いたが、オーナーの判断でカードごと外した — ✨タブは読む途中で目に入る場所で、
 今のノートの結晶の1文と色の宝石が並ぶのはにぎやかすぎた。結晶は一覧で読む。
-代わりに、要約の見出しに絵があるのと同じ形で、結晶の見出しの前に絵を置く。**絵は見出しの色1色で、分野を表さない**ので、
+代わりに、入口の行の頭に絵を置く。**絵は文字の色1色で、分野を表さない**ので、
 宝石の色（分野）が載る面は結晶の一覧だけのままである（→ bearing_channels §2）。
 
 ### 判断4: 面の明暗は OKLch の明度で作り、2分野の光は左右で重ねない（2026-11-27 の外部の壁打ち（UI と色の4者））
@@ -417,7 +417,7 @@
     欠片が宝石の位置へ寄り、輪が宝石の外へ広がる（左から右・右から左の両方の並び）／動き始めは宝石を描かず、終わった後は静止した宝石と同じ画素になる／輪が凡例・隣の月・ケースの左へ出ない／アニメーション無効では動かさずに見せたことにする
 - **実機確認:** ケースは [結晶の展示室の実機ケース](../../review/device_validation/crystal_gallery.md)（区切り1は `GAL-01`〜`GAL-11`、区切り2は `GAL-12`〜`GAL-17`、区切り3は `GAL-18`〜`GAL-23`）
   - 区切り1: ライトとダークの両方で一覧が夜の地になり、システムバーの記号が読める。戻ると✨タブは今のテーマのまま
-  - 区切り1: 1分野・2分野・分野なしの宝石が切り子で見分けられ、台座が敷かれ、開いた額が出る。✨タブは結晶の絵と見出しと一覧への入口だけ
+  - 区切り1: 1分野・2分野・分野なしの宝石が切り子で見分けられ、台座が敷かれ、開いた額が出る。✨タブは見出しと、結晶の絵を付けた一覧への入口だけ
   - 区切り1: 31個の月・空の一覧・読み込み中。スマホと開いた Fold
   - 区切り2: 動きがゆっくり続き、開いた宝石にだけ魔法陣と光の粒が出る。アニメーションを無効にすると区切り1の姿で止まる。31個の月を送って詰まらない
   - 区切り3: ノートを読んで結晶ができた後に一覧を開くと、棚の先頭で一度だけ形になり、その間は棚の動きが止まる。もう一度開くと動かない。
