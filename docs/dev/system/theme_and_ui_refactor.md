@@ -3,7 +3,7 @@
 **状態:** 実装済み・稼働中。文字4.5:1／記号と言葉の無い操作部品3:1 を `AppColorContrastTest` が強制している
 **最終検証:** 2026-09-12 / `4a1a9fc`
 **関連コード:** `ui/theme/AppColors.kt` / `ui/theme/AppTheme.kt` / `ui/component/`
-**関連テスト:** `AppColorContrastTest` / `VibrantTextUsageTest` / `GradientHeaderPaddingTest`
+**関連テスト:** `AppColorContrastTest` / `VibrantTextUsageTest` / `GradientHeaderPaddingTest` / androidTest の `ListPartsUiTest`・`OptionsScreenUiTest`・`RelatedNotesPanelUiTest`
 **正本:** この文書
 
 **対象領域:** 色トークンの設計・WCAG基準の当て方・テーマの通し方
