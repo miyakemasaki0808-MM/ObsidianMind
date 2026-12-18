@@ -17,7 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
-| 2026-12-18 | 結晶の一覧の見出しと戻るボタンを、夜の色のままほかの画面と同じ形にした | [crystal_gallery](features/crystal_gallery.md) §5.2 |
+| 2026-12-18 | 結晶の一覧の見出しと戻るボタンを、夜の色のままほかの画面と同じ形にし、オーナーの実機確認で閉じた | [crystal_gallery](features/crystal_gallery.md) §5.2 |
 | 2026-12-18 | 機能候補から実装済みの3件（展示室の動き・線画の記号・触る画面の淡い地）を消した | — |
 | 2026-12-18 | 起動の画面・梟・アイコンの実機検証を記録し、課題2件を閉じた | [opening_animation](features/opening_animation.md) §10・§11 |
 | 2026-12-16 | 起動の画面・梟・アイコンを、ノートの画面と同じ地の上で最初から梟がいる形と「本を抱く梟」へ描き直した | [opening_animation](features/opening_animation.md) 判断6・8・9 |
