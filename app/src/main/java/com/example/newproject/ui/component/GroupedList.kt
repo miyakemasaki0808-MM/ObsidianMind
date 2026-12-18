@@ -13,15 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelDivider
 
 // 触る画面のリストの形（→ docs/dev/system/theme_and_ui_refactor.md 判断9）。
-// 関連する行を1枚の面にまとめ、行の間だけを細い線で仕切る。見出しは面の外、上に置く。
+// 関連する行を1枚の面にまとめ、細い線で仕切る。見出しも面の中の1行目に置く。
 
 /** まとまりの面の角。 */
 internal val GROUP_CORNER = 14.dp
@@ -35,24 +37,31 @@ internal val GROUP_GAP = 20.dp
 /** 面の中に字や部品をそのまま置くときの余白。 */
 internal val GroupBodyPadding = PaddingValues(horizontal = GROUP_INSET, vertical = 14.dp)
 
-/** まとまりの見出し。地に直に置くので、これより弱い文字の色へ替えない。 */
+/**
+ * まとまりの面。[heading] は面の中の1行目に置く。**面の外へ出さない** — 題名の下の副題と同じ地に並ぶと、見分けがつかない。
+ *
+ * **左右の余白は持たない** — 押した印と仕切りの線が面の端まで届くように、行が自分で取る。
+ */
 @Composable
-internal fun GroupHeading(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        color = OnSurfaceMuted,
-        fontSize = 13.sp,
-        modifier = modifier
-            .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 7.dp)
-            .semantics { heading() }
-    )
-}
-
-/** まとまりの面。**左右の余白は持たない** — 押した印と仕切りの線が面の端まで届くように、行が自分で取る。 */
-@Composable
-internal fun GroupPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun GroupPanel(modifier: Modifier = Modifier, heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier = modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(GROUP_CORNER)) {
-        Column(content = content)
+        Column {
+            if (heading != null) {
+                Text(
+                    text = heading,
+                    color = OnSurfaceMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.03.em,
+                    modifier = Modifier
+                        .padding(start = GROUP_INSET, end = GROUP_INSET, top = 11.dp, bottom = 9.dp)
+                        .semantics { heading() }
+                )
+                // 行の間の線と違い、端から端まで引く。見出しが押せる行の1つに見えないようにする。
+                GroupDivider(start = 0.dp)
+            }
+            content()
+        }
     }
 }
 

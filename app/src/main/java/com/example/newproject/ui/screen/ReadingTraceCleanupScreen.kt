@@ -35,7 +35,6 @@ import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.GroupBodyPadding
 import com.example.newproject.ui.component.GroupDivider
-import com.example.newproject.ui.component.GroupHeading
 import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.screenContentPadding
@@ -195,8 +194,7 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        GroupHeading("削除候補 ${state.orphans.size}件")
-        GroupPanel {
+        GroupPanel(heading = "削除候補 ${state.orphans.size}件") {
             if (state.orphans.isEmpty()) {
                 // 「候補ゼロ」を明示する。無表示にすると保留中の状態と見分けが付かない。
                 Text(
@@ -218,8 +216,7 @@ private fun SuccessBody(
 
         if (state.withheld.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
-            GroupHeading("安全のため保留 ${state.withheld.sumOf { it.count }}件")
-            GroupPanel {
+            GroupPanel(heading = "安全のため保留 ${state.withheld.sumOf { it.count }}件") {
                 state.withheld.forEachIndexed { index, group ->
                     if (index > 0) GroupDivider()
                     WithheldRow(group)

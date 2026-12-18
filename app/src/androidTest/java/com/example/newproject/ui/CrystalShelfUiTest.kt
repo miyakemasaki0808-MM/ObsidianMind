@@ -83,11 +83,11 @@ class CrystalShelfUiTest {
     }
 
     /**
-     * **要約の下の結晶の欄は、見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
+     * **要約の下の結晶の欄は、一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
      * 今のノートを根拠に含む結晶があっても、✨タブにはその1文を出さない。
      */
     @Test
-    fun 要約の下の結晶の欄は見出しと一覧への入口だけを出す() {
+    fun 要約の下の結晶の欄は一覧への入口だけを出す() {
         var opened = 0
         composeRule.setContent {
             AppTheme(darkTheme = false) {
@@ -97,7 +97,6 @@ class CrystalShelfUiTest {
                 )
             }
         }
-        composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
         composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
         composeRule.onNodeWithText(crystalListEntryLabel(2)).assertIsDisplayed().performClick()
 

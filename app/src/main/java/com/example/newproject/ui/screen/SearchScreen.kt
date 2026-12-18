@@ -78,7 +78,6 @@ import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.GroupBodyPadding
 import com.example.newproject.ui.component.GroupDivider
-import com.example.newproject.ui.component.GroupHeading
 import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.SCREEN_HORIZONTAL_PADDING
 import com.example.newproject.ui.component.SegmentedSwitch
@@ -402,14 +401,11 @@ private fun TodayHistoryPanel(
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
-        GroupHeading("今日読んだノート")
-        GroupPanel {
-            entries.forEachIndexed { index, entry ->
-                if (index > 0) GroupDivider()
-                val note = RelatedNote(title = entry.title, ref = entry.ref, isWikilinked = false)
-                RelatedNoteItem(note = note, grouped = true, onClick = { onNoteClick(note) })
-            }
+    GroupPanel(modifier = modifier, heading = "今日読んだノート") {
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) GroupDivider()
+            val note = RelatedNote(title = entry.title, ref = entry.ref, isWikilinked = false)
+            RelatedNoteItem(note = note, grouped = true, onClick = { onNoteClick(note) })
         }
     }
 }

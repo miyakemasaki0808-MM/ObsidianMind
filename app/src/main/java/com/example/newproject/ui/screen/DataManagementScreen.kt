@@ -31,7 +31,6 @@ import com.example.newproject.ui.backupStepLabel
 import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.GroupBodyPadding
-import com.example.newproject.ui.component.GroupHeading
 import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.OptionRow
@@ -90,8 +89,7 @@ fun DataManagementScreen(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-        GroupHeading("読書痕跡の退避")
-        GroupPanel {
+        GroupPanel(heading = "読書痕跡の退避") {
             Column(modifier = Modifier.padding(GroupBodyPadding)) {
                 Text(
                     // **文面は `ReadingTraceBackupText` が持つ。** 画面へ直書きすると、
@@ -146,8 +144,7 @@ fun DataManagementScreen(
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-        GroupHeading("片付け")
-        GroupPanel {
+        GroupPanel(heading = "片付け") {
             OptionRow(
                 icon = AppIcons.Sweep,
                 title = "読書痕跡を整理",

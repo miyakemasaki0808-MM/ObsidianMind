@@ -37,10 +37,8 @@ import com.example.newproject.model.NoteField
 import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
 import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
-import com.example.newproject.ui.CRYSTAL_PANEL_TITLE
 import com.example.newproject.ui.CrystalGemOutline
 import com.example.newproject.ui.component.GROUP_INSET
-import com.example.newproject.ui.component.GroupHeading
 import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.RowChevron
 import com.example.newproject.ui.crystalListEntryLabel
@@ -71,9 +69,9 @@ internal val NightCrystalCardColors = CrystalCardColors(
 /**
  * ✨タブの要約の下に出す結晶の欄（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
  *
- * **見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
+ * **一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 入口は、設定の行と同じく右端に `›` を置いた1行にする。行の頭に結晶の絵を置く。
+ * 入口は、設定の行と同じく右端に `›` を置いた1行にする。行の頭に結晶の絵を置く。見出しは付けない — 行の言葉と同じになる。
  */
 @Composable
 internal fun CrystalPanel(
@@ -84,22 +82,19 @@ internal fun CrystalPanel(
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
 
-    Column(modifier = modifier) {
-        GroupHeading(CRYSTAL_PANEL_TITLE)
-        GroupPanel {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onOpenList)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .padding(horizontal = GROUP_INSET, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CrystalMark(color = OnSurface)
-                Text(text = crystalListEntryLabel(crystals.size), fontSize = 14.sp, color = OnSurface, modifier = Modifier.weight(1f))
-                RowChevron()
-            }
+    GroupPanel(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onOpenList)
+                .defaultMinSize(minHeight = 48.dp)
+                .padding(horizontal = GROUP_INSET, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CrystalMark(color = OnSurface)
+            Text(text = crystalListEntryLabel(crystals.size), fontSize = 14.sp, color = OnSurface, modifier = Modifier.weight(1f))
+            RowChevron()
         }
     }
 }

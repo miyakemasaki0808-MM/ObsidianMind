@@ -33,7 +33,6 @@ import com.example.newproject.ui.component.GROUP_GAP
 import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GroupBodyPadding
 import com.example.newproject.ui.component.GroupDivider
-import com.example.newproject.ui.component.GroupHeading
 import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.relatedReasonLabel
@@ -97,18 +96,15 @@ internal fun BacklinksPanel(
     modifier: Modifier = Modifier
 ) {
     val more = rememberBacklinksExpansion(noteLoadId)
-    Column(modifier = modifier) {
-        val count = (section as? BacklinksSection.Rows)?.rows?.size
-        GroupHeading("$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}")
-        GroupPanel {
-            when (section) {
-                is BacklinksSection.Rows -> BacklinkRowList(rows = section.rows, more = more, grouped = true, onOpen = onOpen)
-                is BacklinksSection.Building ->
-                    Text(backlinksProgressText(section), fontSize = 13.sp, color = OnSurfaceMuted, modifier = Modifier.padding(GroupBodyPadding))
-                BacklinksSection.Unavailable ->
-                    Text(BACKLINKS_UNAVAILABLE_TEXT, fontSize = 13.sp, color = OnSurfaceFaint, modifier = Modifier.padding(GroupBodyPadding))
-                BacklinksSection.Hidden -> Unit
-            }
+    val count = (section as? BacklinksSection.Rows)?.rows?.size
+    GroupPanel(modifier = modifier, heading = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}") {
+        when (section) {
+            is BacklinksSection.Rows -> BacklinkRowList(rows = section.rows, more = more, grouped = true, onOpen = onOpen)
+            is BacklinksSection.Building ->
+                Text(backlinksProgressText(section), fontSize = 13.sp, color = OnSurfaceMuted, modifier = Modifier.padding(GroupBodyPadding))
+            BacklinksSection.Unavailable ->
+                Text(BACKLINKS_UNAVAILABLE_TEXT, fontSize = 13.sp, color = OnSurfaceFaint, modifier = Modifier.padding(GroupBodyPadding))
+            BacklinksSection.Hidden -> Unit
         }
     }
 }
@@ -123,9 +119,8 @@ internal fun RebuttalPanel(
     onOpenSource: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
-        GroupHeading(REBUTTAL_HEADING)
-        GroupPanel { RebuttalSentenceBody(sentence = sentence, grouped = true, onOpenSource = onOpenSource) }
+    GroupPanel(modifier = modifier, heading = REBUTTAL_HEADING) {
+        RebuttalSentenceBody(sentence = sentence, grouped = true, onOpenSource = onOpenSource)
     }
 }
 
@@ -163,7 +158,7 @@ internal fun RelatedNotesPanel(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
         when (state) {
             is RelatedNotesState.Idle -> Unit
-            is RelatedNotesState.Loading -> NoteGroup(RELATED_HEADING) {
+            is RelatedNotesState.Loading -> GroupPanel(heading = RELATED_HEADING) {
                 Row(modifier = Modifier.padding(GroupBodyPadding), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
@@ -177,14 +172,14 @@ internal fun RelatedNotesPanel(
             is RelatedNotesState.Success -> {
                 val hasAi = state.aiNotes.isNotEmpty()
                 if (state.relatedNotes.isNotEmpty()) {
-                    NoteGroup(RELATED_HEADING) {
+                    GroupPanel(heading = RELATED_HEADING) {
                         state.relatedNotes.forEachIndexed { index, note ->
                             if (index > 0) GroupDivider()
                             RelatedNoteItem(note = note, grouped = true, onClick = { onNoteClick(note) })
                         }
                     }
                 } else if (!hasAi) {
-                    NoteGroup(RELATED_HEADING) {
+                    GroupPanel(heading = RELATED_HEADING) {
                         Text(
                             "関連ノートは見つかりませんでした。",
                             fontSize = 13.sp,
@@ -196,7 +191,7 @@ internal fun RelatedNotesPanel(
                 // **AI推薦が無いなら見出しごと出さない。** 自動で走る機能なので、
                 // 使えない理由も「見つかりませんでした」も画面に置かない。
                 if (hasAi) {
-                    NoteGroup("AI推薦") {
+                    GroupPanel(heading = "AI推薦") {
                         state.aiNotes.forEachIndexed { index, note ->
                             if (index > 0) GroupDivider()
                             // 近いと見た根拠を1つ、数字を使わずに添える（弱い根拠しか無ければ出さない）。
@@ -215,14 +210,6 @@ internal fun RelatedNotesPanel(
 }
 
 private const val RELATED_HEADING = "関連ノート"
-
-@Composable
-private fun NoteGroup(heading: String, content: @Composable ColumnScope.() -> Unit) {
-    Column {
-        GroupHeading(heading)
-        GroupPanel(content = content)
-    }
-}
 
 /** ノート1件の行。[grouped] は、まとまりの面（[GroupPanel]）に置くとき。左右の余白を行が持ち、押した印を面の端まで出す。 */
 @Composable
