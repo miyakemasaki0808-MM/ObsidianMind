@@ -22,9 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,13 +50,14 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                 .matchParentSize()
                 .padding(vertical = TRAY_MARGIN)
                 .background(SegmentTray, RoundedCornerShape(12.dp))
-                .padding(THUMB_MARGIN)
+                .padding(THUMB_MARGIN),
+            // 右から左へ書く並びでは左右が入れ替わる。描画だけをずらすと帯の外へ出るので、置き場所で動かす。
+            contentAlignment = BiasAlignment(horizontalBias = 2f * position / (labels.size - 1) - 1f, verticalBias = 0f)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(1f / labels.size)
-                    .graphicsLayer { translationX = size.width * position }
                     .background(SegmentThumb, RoundedCornerShape(9.dp))
             )
         }
