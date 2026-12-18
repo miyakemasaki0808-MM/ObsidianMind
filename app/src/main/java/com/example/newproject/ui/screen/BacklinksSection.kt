@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,11 +25,12 @@ import com.example.newproject.model.NoteLoadId
 import com.example.newproject.model.state.BacklinkRow
 import com.example.newproject.model.state.BacklinksState
 import com.example.newproject.model.state.KnowledgeIndexProgress
+import com.example.newproject.ui.component.GROUP_INSET
+import com.example.newproject.ui.component.GroupDivider
 import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMetaBlue
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.PanelDivider
 
 /** 「このノートのバックナンバー」の節に何を出すか（→ docs/dev/features/backlinks.md §3・§5）。余白ペインと関連タブで共有する。 */
 internal sealed interface BacklinksSection {
@@ -126,13 +126,13 @@ internal fun backlinkLine(row: BacklinkRow): String {
  * **読み上げでは1つの行として読む**（押せる行は子の文を1つにまとめて読む）。✎ は「余白メモあり」と読む。
  */
 @Composable
-internal fun BacklinkItem(row: BacklinkRow, onClick: () -> Unit) {
+internal fun BacklinkItem(row: BacklinkRow, grouped: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = noteRowMinHeight(grouped))
             .clickable(onClickLabel = "開く", onClick = onClick)
-            .padding(vertical = 6.dp)
+            .padding(noteRowPadding(grouped))
     ) {
         Row {
             Text(
@@ -168,14 +168,15 @@ internal fun BacklinkItem(row: BacklinkRow, onClick: () -> Unit) {
 /**
  * 行を3件だけ並べ、残りは「ほか N 件」に畳む。押すと残りを同じ並びで出す。
  * [more] は「ほか N 件」の開閉で、**持ち主は呼び出し側**（[rememberBacklinksExpansion] でノートを替えると畳む）。
- * ここで持つと、ペインで行を右で開いて戻ったときに一覧が作り直されて畳まれ、押した行が見えなくなる。
+ * [grouped] は [RelatedNoteItem] と同じで、行の間を線で仕切る。
+ * 開閉をここで持つと、ペインで行を右で開いて戻ったときに一覧が作り直されて畳まれ、押した行が見えなくなる。
  */
 @Composable
-internal fun BacklinkRowList(rows: List<BacklinkRow>, more: BacklinksExpansion, divided: Boolean, onOpen: (BacklinkRow) -> Unit) {
+internal fun BacklinkRowList(rows: List<BacklinkRow>, more: BacklinksExpansion, grouped: Boolean, onOpen: (BacklinkRow) -> Unit) {
     val (shown, rest) = backlinkRowsShown(rows, showAll = more.expanded)
     shown.forEachIndexed { index, row ->
-        BacklinkItem(row = row, onClick = { onOpen(row) })
-        if (divided && (index < shown.lastIndex || rest > 0)) HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
+        BacklinkItem(row = row, grouped = grouped, onClick = { onOpen(row) })
+        if (grouped && (index < shown.lastIndex || rest > 0)) GroupDivider()
     }
     if (rest > 0) {
         Text(
@@ -184,9 +185,9 @@ internal fun BacklinkRowList(rows: List<BacklinkRow>, more: BacklinksExpansion, 
             color = OnSurfaceMetaBlue,
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 44.dp)
+                .defaultMinSize(minHeight = noteRowMinHeight(grouped))
                 .clickable(onClickLabel = "残りを出す", onClick = more.toggle)
-                .padding(vertical = 12.dp)
+                .padding(horizontal = if (grouped) GROUP_INSET else 0.dp, vertical = 12.dp)
         )
     }
 }

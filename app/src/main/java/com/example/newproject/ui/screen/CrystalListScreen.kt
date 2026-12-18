@@ -4,14 +4,12 @@ import android.animation.ValueAnimator
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,11 +49,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +72,11 @@ import com.example.newproject.ui.CrystalShelfItem
 import com.example.newproject.ui.CrystalShelfReveal
 import com.example.newproject.ui.CrystalStageMotes
 import com.example.newproject.ui.CrystalStageStardust
+import com.example.newproject.ui.component.GradientHeader
+import com.example.newproject.ui.component.ICON_PILL_SIZE
+import com.example.newproject.ui.component.ICON_PILL_TOUCH_SIZE
+import com.example.newproject.ui.component.IconPill
+import com.example.newproject.ui.component.IconPillLook
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.crystalDetailCaption
 import com.example.newproject.ui.crystalDetailFloatOffsetDp
@@ -94,6 +94,7 @@ import com.example.newproject.ui.crystalShelfRevealFor
 import com.example.newproject.ui.crystalShelfRowIndex
 import com.example.newproject.ui.crystalShelfToggle
 import com.example.newproject.ui.crystalStardustIntensity
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.Aqua
 import com.example.newproject.ui.theme.CrystalDetailBottom
 import com.example.newproject.ui.theme.CrystalDetailDiamond
@@ -170,7 +171,6 @@ internal fun CrystalListScreenContent(
             .screenContentPadding()
     ) {
         CrystalGalleryHeader(count = (state as? CrystalLogState.Loaded)?.crystals?.size, onBack = onBack)
-        Spacer(modifier = Modifier.height(12.dp))
 
         when (state) {
             CrystalLogState.NotLoaded,
@@ -314,31 +314,24 @@ private fun DrawScope.drawNightGlow() {
     glow(CrystalNightGlowBottom, centerY = 1.08f * size.height, radiusX = 0.9f * size.width, radiusY = 0.45f * size.height, stop = 0.6f)
 }
 
-/** 見出し。「‹」・「結晶の一覧」・右端に「N個」。グラデーションの帯は使わない（夜の地と2つの場が重なる）。 */
+/**
+ * 見出し。戻る丸ボタンと題名はほかの下位の画面と同じ形で、右端に「N個」を添える。
+ * **色だけは夜の組を渡す** — テーマのトークンのままだと、ライトで黒い字と白い丸が夜の地に乗る。
+ */
 @Composable
 private fun CrystalGalleryHeader(count: Int?, onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .semantics { contentDescription = "戻る" }
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = "‹", fontSize = 26.sp, color = CrystalNightText, modifier = Modifier.clearAndSetSemantics {})
-        }
-        Text(
-            text = crystalGalleryTitle(),
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.76.sp,
-            color = CrystalNightText,
-            modifier = Modifier.weight(1f)
-        )
-        if (count != null && count > 0) {
-            Text(text = crystalGalleryCount(count), fontSize = 13.sp, color = CrystalNightTextMuted, modifier = Modifier.padding(end = 8.dp))
-        }
-    }
+    GradientHeader(
+        title = crystalGalleryTitle(),
+        titleSize = 24.sp,
+        titleColor = CrystalNightText,
+        leading = {
+            IconPill(icon = AppIcons.Back, contentDescription = "戻る", look = IconPillLook.Night, onClick = onBack)
+        },
+        trailing = if (count != null && count > 0) {
+            // 見出しは右の部品を、丸ボタンの押せる範囲の分だけ外へ寄せる。文字はその分を戻して、棚の右端にそろえる。
+            { Text(text = crystalGalleryCount(count), fontSize = 13.sp, color = CrystalNightTextMuted, modifier = Modifier.padding(end = (ICON_PILL_TOUCH_SIZE - ICON_PILL_SIZE) / 2)) }
+        } else null
+    )
 }
 
 /**

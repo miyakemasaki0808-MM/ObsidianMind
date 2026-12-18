@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +36,8 @@ internal fun GradientHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     titleSize: TextUnit = LARGE_TITLE_SIZE,
+    /** 題名の色。**地がテーマに従わない画面（結晶の一覧の夜の地）だけが渡す。** */
+    titleColor: Color = OnSurface,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
@@ -44,7 +47,7 @@ internal fun GradientHeader(
             leading = leading,
             trailing = trailing
         ) {
-            Text(text = title, color = OnSurface, fontSize = titleSize, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em)
+            Text(text = title, color = titleColor, fontSize = titleSize, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em)
         }
         if (subtitle != null) {
             Text(text = subtitle, color = OnSurfaceMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))

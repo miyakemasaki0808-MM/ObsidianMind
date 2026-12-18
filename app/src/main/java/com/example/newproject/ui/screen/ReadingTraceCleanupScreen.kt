@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,11 +30,16 @@ import androidx.compose.ui.unit.sp
 import com.example.newproject.model.OrphanCandidate
 import com.example.newproject.model.WithheldOrphans
 import com.example.newproject.model.state.ReadingTraceCleanupState
-import com.example.newproject.ui.noCandidateText
 import com.example.newproject.ui.blockedExplanation
+import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.GroupBodyPadding
+import com.example.newproject.ui.component.GroupDivider
+import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.IconPill
+import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.icon.AppIcons
+import com.example.newproject.ui.noCandidateText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.AppGradient
 import com.example.newproject.ui.theme.DangerAction
@@ -46,7 +49,6 @@ import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.withheldLocation
 import com.example.newproject.ui.withheldReasonText
-import com.example.newproject.ui.icon.AppIcons
 
 /**
  * 読書痕跡の整理。
@@ -88,7 +90,7 @@ fun ReadingTraceCleanupScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         when (state) {
             is ReadingTraceCleanupState.Idle,
@@ -192,18 +194,18 @@ private fun SuccessBody(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        SectionTitle("削除候補 ${state.orphans.size}件")
-        if (state.orphans.isEmpty()) {
-            // 「候補ゼロ」を明示する。無表示にすると保留中の状態と見分けが付かない。
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = noCandidateText(state.withheld.size),
-                color = OnSurfaceMuted,
-                fontSize = 14.sp
-            )
-        } else {
-            state.orphans.forEach { candidate ->
-                Spacer(modifier = Modifier.height(8.dp))
+        GroupPanel(heading = "削除候補 ${state.orphans.size}件") {
+            if (state.orphans.isEmpty()) {
+                // 「候補ゼロ」を明示する。無表示にすると保留中の状態と見分けが付かない。
+                Text(
+                    text = noCandidateText(state.withheld.size),
+                    color = OnSurface,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(GroupBodyPadding)
+                )
+            }
+            state.orphans.forEachIndexed { index, candidate ->
+                if (index > 0) GroupDivider()
                 CandidateRow(
                     candidate = candidate,
                     deleting = candidate.key in state.deletingKeys,
@@ -213,27 +215,23 @@ private fun SuccessBody(
         }
 
         if (state.withheld.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(20.dp))
-            SectionTitle("安全のため保留 ${state.withheld.sumOf { it.count }}件")
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+            GroupPanel(heading = "安全のため保留 ${state.withheld.sumOf { it.count }}件") {
+                state.withheld.forEachIndexed { index, group ->
+                    if (index > 0) GroupDivider()
+                    WithheldRow(group)
+                }
+            }
             Text(
                 text = "ノートが見つからなくても、読み取りに失敗しただけの可能性がある分です。",
                 color = OnSurfaceMuted,
-                fontSize = 13.sp
+                fontSize = 13.sp,
+                modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 7.dp)
             )
-            state.withheld.forEach { group ->
-                Spacer(modifier = Modifier.height(8.dp))
-                WithheldRow(group)
-            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text = text, color = OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -242,67 +240,48 @@ private fun CandidateRow(
     deleting: Boolean,
     onDelete: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Row(
+        modifier = Modifier.padding(start = GROUP_INSET, end = 8.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = candidate.noteTitle,
-                color = OnSurface,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = candidate.noteTitle, color = OnSurface, fontSize = 15.sp)
+            Spacer(modifier = Modifier.height(2.dp))
             Text(text = candidate.vaultRelativePath, color = OnSurfaceFaint, fontSize = 12.sp)
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "これまで${candidate.totalVisitCount}回開いています",
                 color = OnSurfaceFaint,
                 fontSize = 12.sp
             )
         }
-            // 削除中は押せない。**始まった削除は取り消せない**ので、二度押しを画面側で止める。
-            IconPill(
-                icon = if (deleting) AppIcons.More else AppIcons.Close,
-                contentDescription = if (deleting) {
-                    "${candidate.noteTitle} の読書痕跡を削除しています"
-                } else {
-                    "${candidate.noteTitle} の読書痕跡を削除"
-                },
-                enabled = !deleting,
-                onClick = onDelete
-            )
-        }
+        // 削除中は押せない。**始まった削除は取り消せない**ので、二度押しを画面側で止める。
+        IconPill(
+            icon = if (deleting) AppIcons.More else AppIcons.Close,
+            contentDescription = if (deleting) {
+                "${candidate.noteTitle} の読書痕跡を削除しています"
+            } else {
+                "${candidate.noteTitle} の読書痕跡を削除"
+            },
+            enabled = !deleting,
+            onClick = onDelete
+        )
     }
 }
 
 @Composable
 private fun WithheldRow(group: WithheldOrphans) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = withheldLocation(group),
-                    color = OnSurface,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = withheldReasonText(group), color = OnSurfaceFaint, fontSize = 12.sp)
-            }
-        }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 11.dp)) {
+        Text(text = withheldLocation(group), color = OnSurface, fontSize = 15.sp)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(text = withheldReasonText(group), color = OnSurfaceFaint, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun NoticeCard(title: String, body: String, emphasis: Boolean = false) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    GroupPanel {
+        Column(modifier = Modifier.padding(GROUP_INSET)) {
             Text(
                 text = title,
                 color = if (emphasis) DangerAction else OnSurface,

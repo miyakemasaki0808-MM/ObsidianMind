@@ -5,15 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -26,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +37,10 @@ import com.example.newproject.model.NoteField
 import com.example.newproject.model.state.CrystalLogState
 import com.example.newproject.ui.CRYSTAL_GEM_HEIGHT
 import com.example.newproject.ui.CRYSTAL_GEM_WIDTH
-import com.example.newproject.ui.CRYSTAL_PANEL_TITLE
 import com.example.newproject.ui.CrystalGemOutline
+import com.example.newproject.ui.component.GROUP_INSET
+import com.example.newproject.ui.component.GroupPanel
+import com.example.newproject.ui.component.RowChevron
 import com.example.newproject.ui.crystalListEntryLabel
 import com.example.newproject.ui.crystalSourceLabel
 import com.example.newproject.ui.crystalSourcesLine
@@ -53,7 +52,6 @@ import com.example.newproject.ui.theme.CrystalNightText
 import com.example.newproject.ui.theme.CrystalNightTextMuted
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.Panel
 
 /** 結晶のカードの文字の色。✨タブはテーマの色、一覧の額は夜の地の固定の色（→ crystal_gallery §5.5）。 */
 internal class CrystalCardColors(val sentence: Color, val muted: Color, val link: Color, val sourceTitle: Color)
@@ -71,10 +69,9 @@ internal val NightCrystalCardColors = CrystalCardColors(
 /**
  * ✨タブの要約の下に出す結晶の欄（→ `docs/dev/features/reflect_crystal.md` §3・§5「表示」）。
  *
- * **見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
+ * **一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ crystal_gallery §5.6）。
  * Vault に結晶が1件も無ければ何も出さない。生成中・失敗の表示は持たない（判断8）。
- * 面は要約と同じパネルを使い、見出しの前に結晶の絵を置く（要約の見出しの絵と同じ位置）。押せる行だけを
- * `AccentText` にして `›` を添え、色だけで押せることを伝えない（→ ui_design_principles §1 の 1.4.1）。
+ * 入口は、設定の行と同じく右端に `›` を置いた1行にする。行の頭に結晶の絵を置く。見出しは付けない — 行の言葉と同じになる。
  */
 @Composable
 internal fun CrystalPanel(
@@ -85,31 +82,30 @@ internal fun CrystalPanel(
     val crystals = (crystalLog as? CrystalLogState.Loaded)?.crystals ?: return
     if (crystals.isEmpty()) return
 
-    Surface(modifier = modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CrystalTitleMark(color = OnSurface)
-                Text(text = CRYSTAL_PANEL_TITLE, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnSurface)
-            }
-            MarkedRow(
-                text = crystalListEntryLabel(crystals.size),
-                mark = AppIcons.ChevronRight,
-                fontSize = 13.sp,
-                color = AccentText,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenList)
-            )
+    GroupPanel(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onOpenList)
+                .defaultMinSize(minHeight = 48.dp)
+                .padding(horizontal = GROUP_INSET, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CrystalMark(color = OnSurface)
+            Text(text = crystalListEntryLabel(crystals.size), fontSize = 14.sp, color = OnSurface, modifier = Modifier.weight(1f))
+            RowChevron()
         }
     }
 }
 
 /**
- * 見出しの前の結晶の絵。宝石の外形を見出しの色1色で塗り、冠の帯にだけ白の映り込みを重ねる。
+ * 一覧への入口の頭の結晶の絵。宝石の外形を行の字の色1色で塗り、冠の帯にだけ白の映り込みを重ねる。
  * **分野を表さない** — 分野の色を使うと、どの分野の結晶かを示しているように読める（宝石の色は一覧だけが持つ）。
- * 読み上げは持たない（見出しの文字が持つ）。
+ * 読み上げは持たない（行の文字が持つ）。
  */
 @Composable
-private fun CrystalTitleMark(color: Color, modifier: Modifier = Modifier) {
+private fun CrystalMark(color: Color, modifier: Modifier = Modifier) {
     val width = 16.dp
     Canvas(modifier = modifier.size(width = width, height = width * CRYSTAL_GEM_HEIGHT / CRYSTAL_GEM_WIDTH).clearAndSetSemantics {}) {
         val unit = size.width / CRYSTAL_GEM_WIDTH

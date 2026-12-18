@@ -3,6 +3,8 @@ package com.example.newproject.ui.screen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -13,36 +15,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.NoteLoadId
+import com.example.newproject.model.NoteUiState
+import com.example.newproject.model.RelatedNote
+import com.example.newproject.model.state.BacklinkRow
+import com.example.newproject.model.state.RebuttalSentence
+import com.example.newproject.model.state.RelatedNotesState
+import com.example.newproject.ui.component.GROUP_GAP
+import com.example.newproject.ui.component.GROUP_INSET
+import com.example.newproject.ui.component.GroupBodyPadding
+import com.example.newproject.ui.component.GroupDivider
+import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.relatedReasonLabel
-import com.example.newproject.model.NoteUiState
-import com.example.newproject.model.state.RelatedNotesState
-import com.example.newproject.model.RelatedNote
-import com.example.newproject.model.state.RebuttalSentence
-import com.example.newproject.model.state.BacklinkRow
-import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.AiHeading
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMetaBlue
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.PanelChip
-import com.example.newproject.ui.theme.PanelDividerStrong
-import com.example.newproject.ui.theme.RelatedHeading
-import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.PanelDivider
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,30 +58,28 @@ fun RelatedTab(
     onOpenBacklink: (BacklinkRow) -> Unit
 ) {
     ScrollingTabScreen(title = "Connect", subtitle = "いま読んでいるノートと、つながる思考。") {
-        if (uiState.relatedNotesState is RelatedNotesState.Idle) {
-            Surface(color = Panel, shape = RoundedCornerShape(8.dp)) {
-                Text(
-                    text = "ノートを開くと、リンクとAIの関連がここに集まります。",
-                    color = OnSurfaceFaint,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(12.dp)
+        Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+            if (uiState.relatedNotesState is RelatedNotesState.Idle) {
+                GroupPanel {
+                    Text(
+                        text = "ノートを開くと、リンクとAIの関連がここに集まります。",
+                        color = OnSurfaceFaint,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(GroupBodyPadding)
+                    )
+                }
+            } else {
+                RelatedNotesPanel(
+                    state = uiState.relatedNotesState,
+                    onNoteClick = onOpenNote
                 )
             }
-        } else {
-            RelatedNotesPanel(
-                state = uiState.relatedNotesState,
-                onNoteClick = onOpenNote
-            )
-        }
-        // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
-        uiState.rebuttalSentence?.let { sentence ->
-            Spacer(modifier = Modifier.height(12.dp))
-            RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote)
-        }
-        val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
-        if (backlinks != BacklinksSection.Hidden) {
-            Spacer(modifier = Modifier.height(12.dp))
-            BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
+            // 選べたときだけ出す。探している途中も、見つからなかったことも出さない（自動で走る機能）。
+            uiState.rebuttalSentence?.let { sentence -> RebuttalPanel(sentence = sentence, onOpenSource = onOpenNote) }
+            val backlinks = backlinksSectionFor(uiState.backlinks, uiState.knowledgeIndexProgress)
+            if (backlinks != BacklinksSection.Hidden) {
+                BacklinksPanel(section = backlinks, noteLoadId = uiState.noteLoadId, onOpen = onOpenBacklink)
+            }
         }
     }
 }
@@ -99,27 +96,15 @@ internal fun BacklinksPanel(
     modifier: Modifier = Modifier
 ) {
     val more = rememberBacklinksExpansion(noteLoadId)
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            val count = (section as? BacklinksSection.Rows)?.rows?.size
-            Text(
-                text = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            when (section) {
-                is BacklinksSection.Rows -> BacklinkRowList(rows = section.rows, more = more, divided = true, onOpen = onOpen)
-                is BacklinksSection.Building -> Text(backlinksProgressText(section), fontSize = 13.sp, color = OnSurfaceMuted)
-                BacklinksSection.Unavailable -> Text(BACKLINKS_UNAVAILABLE_TEXT, fontSize = 13.sp, color = OnSurfaceFaint)
-                BacklinksSection.Hidden -> Unit
-            }
+    val count = (section as? BacklinksSection.Rows)?.rows?.size
+    GroupPanel(modifier = modifier, heading = "$BACKLINKS_HEADING${count?.let { " ${it}件" }.orEmpty()}") {
+        when (section) {
+            is BacklinksSection.Rows -> BacklinkRowList(rows = section.rows, more = more, grouped = true, onOpen = onOpen)
+            is BacklinksSection.Building ->
+                Text(backlinksProgressText(section), fontSize = 13.sp, color = OnSurfaceMuted, modifier = Modifier.padding(GroupBodyPadding))
+            BacklinksSection.Unavailable ->
+                Text(BACKLINKS_UNAVAILABLE_TEXT, fontSize = 13.sp, color = OnSurfaceFaint, modifier = Modifier.padding(GroupBodyPadding))
+            BacklinksSection.Hidden -> Unit
         }
     }
 }
@@ -134,21 +119,8 @@ internal fun RebuttalPanel(
     onOpenSource: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-                text = REBUTTAL_HEADING,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface,
-                modifier = Modifier.semantics { heading() }
-            )
-            RebuttalSentenceBody(sentence = sentence, onOpenSource = onOpenSource)
-        }
+    GroupPanel(modifier = modifier, heading = REBUTTAL_HEADING) {
+        RebuttalSentenceBody(sentence = sentence, grouped = true, onOpenSource = onOpenSource)
     }
 }
 
@@ -157,124 +129,97 @@ internal fun RebuttalPanel(
  *
  * **出どころは関連ノートの行をそのまま使う**（→ features/rebuttal_sentence.md 判断6）。
  * 同じ意味の行が2つの見た目で並ばないように、タップの先・linked・更新日を関連ノートと揃える。
+ * [grouped] は [RelatedNoteItem] と同じ。
  */
 @Composable
-internal fun RebuttalSentenceBody(sentence: RebuttalSentence, onOpenSource: (RelatedNote) -> Unit) {
+internal fun RebuttalSentenceBody(sentence: RebuttalSentence, grouped: Boolean = false, onOpenSource: (RelatedNote) -> Unit) {
     // 見出しの下に定義の文を添えない（→ system/ui_copy.md §2 の2）。何の一文かは見出しと出どころの行が言う。
     Text(
         text = sentence.text,
         fontSize = 14.sp,
         lineHeight = 19.sp,
-        color = OnSurface
+        color = OnSurface,
+        modifier = if (grouped) Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 12.dp) else Modifier
     )
-    Spacer(modifier = Modifier.height(8.dp))
-    HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
-    RelatedNoteItem(note = sentence.source, onClick = { onOpenSource(sentence.source) })
+    Spacer(modifier = Modifier.height(if (grouped) 12.dp else 8.dp))
+    GroupDivider(start = if (grouped) GROUP_INSET else 0.dp)
+    RelatedNoteItem(note = sentence.source, grouped = grouped, onClick = { onOpenSource(sentence.source) })
 }
 
 internal const val REBUTTAL_HEADING = "反証の一文"
 
+/** 関連ノートとAI推薦。**別々のまとまりにする** — 選ばれ方が違い、どちらで出たのかは見出しだけが言う。 */
 @Composable
 internal fun RelatedNotesPanel(
     state: RelatedNotesState,
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when (state) {
-        is RelatedNotesState.Idle -> return
-        is RelatedNotesState.Loading,
-        is RelatedNotesState.Success -> Unit
-    }
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-                text = "関連ノート",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            when (state) {
-                is RelatedNotesState.Loading -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = AccentText
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+        when (state) {
+            is RelatedNotesState.Idle -> Unit
+            is RelatedNotesState.Loading -> GroupPanel(heading = RELATED_HEADING) {
+                Row(modifier = Modifier.padding(GroupBodyPadding), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = AccentText
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("関連ノートを検索中…", fontSize = 13.sp, color = OnSurfaceMuted)
+                }
+            }
+            is RelatedNotesState.Success -> {
+                val hasAi = state.aiNotes.isNotEmpty()
+                if (state.relatedNotes.isNotEmpty()) {
+                    GroupPanel(heading = RELATED_HEADING) {
+                        state.relatedNotes.forEachIndexed { index, note ->
+                            if (index > 0) GroupDivider()
+                            RelatedNoteItem(note = note, grouped = true, onClick = { onNoteClick(note) })
+                        }
+                    }
+                } else if (!hasAi) {
+                    GroupPanel(heading = RELATED_HEADING) {
+                        Text(
+                            "関連ノートは見つかりませんでした。",
+                            fontSize = 13.sp,
+                            color = OnSurfaceFaint,
+                            modifier = Modifier.padding(GroupBodyPadding)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("関連ノートを検索中…", fontSize = 13.sp, color = OnSurfaceMuted)
                     }
                 }
-                is RelatedNotesState.Success -> {
-                    val hasRelated = state.relatedNotes.isNotEmpty()
-                    val hasAi = state.aiNotes.isNotEmpty()
-                    if (!hasRelated && !hasAi) {
-                        Text("関連ノートは見つかりませんでした。", fontSize = 13.sp, color = OnSurfaceFaint)
-                    } else {
-                        if (hasRelated) {
-                            Text(
-                                text = "関連ノート",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = RelatedHeading
+                // **AI推薦が無いなら見出しごと出さない。** 自動で走る機能なので、
+                // 使えない理由も「見つかりませんでした」も画面に置かない。
+                if (hasAi) {
+                    GroupPanel(heading = "AI推薦") {
+                        state.aiNotes.forEachIndexed { index, note ->
+                            if (index > 0) GroupDivider()
+                            // 近いと見た根拠を1つ、数字を使わずに添える（弱い根拠しか無ければ出さない）。
+                            RelatedNoteItem(
+                                note = note,
+                                detail = note.reason?.let(::relatedReasonLabel),
+                                grouped = true,
+                                onClick = { onNoteClick(note) }
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            state.relatedNotes.forEachIndexed { index, note ->
-                                RelatedNoteItem(note = note, onClick = { onNoteClick(note) })
-                                if (index < state.relatedNotes.lastIndex) {
-                                    HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                        // **AI推薦が無いなら見出しごと出さない。** 自動で走る機能なので、
-                        // 使えない理由も「見つかりませんでした」も画面に置かない。
-                        if (hasAi) {
-                            if (hasRelated) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                HorizontalDivider(color = PanelDividerStrong, thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            Text(
-                                text = "AI推薦",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AiHeading
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            state.aiNotes.forEachIndexed { index, note ->
-                                // 近いと見た根拠を1つ、数字を使わずに添える（弱い根拠しか無ければ出さない）。
-                                RelatedNoteItem(
-                                    note = note,
-                                    detail = note.reason?.let(::relatedReasonLabel),
-                                    onClick = { onNoteClick(note) }
-                                )
-                                if (index < state.aiNotes.lastIndex) {
-                                    HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
-                                }
-                            }
                         }
                     }
                 }
-                else -> {}
             }
         }
     }
 }
 
+private const val RELATED_HEADING = "関連ノート"
+
+/** ノート1件の行。[grouped] は、まとまりの面（[GroupPanel]）に置くとき。左右の余白を行が持ち、押した印を面の端まで出す。 */
 @Composable
-internal fun RelatedNoteItem(note: RelatedNote, onClick: () -> Unit, detail: String? = null) {
+internal fun RelatedNoteItem(note: RelatedNote, onClick: () -> Unit, detail: String? = null, grouped: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = noteRowMinHeight(grouped))
             .clickable(onClickLabel = "開く", onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(noteRowPadding(grouped)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -317,6 +262,12 @@ internal fun RelatedNoteItem(note: RelatedNote, onClick: () -> Unit, detail: Str
         }
     }
 }
+
+/** 押せる行の余白と高さの下限。まとまりの面の中と、余白ペインの中で違う。 */
+internal fun noteRowPadding(grouped: Boolean): PaddingValues =
+    if (grouped) PaddingValues(horizontal = GROUP_INSET, vertical = 9.dp) else PaddingValues(vertical = 6.dp)
+
+internal fun noteRowMinHeight(grouped: Boolean): Dp = if (grouped) 48.dp else 44.dp
 
 // UIスレッドからのみ呼ぶ前提（SimpleDateFormatはスレッドセーフでないため）
 private val noteDateFormat = SimpleDateFormat("yyyy/MM/dd", Locale.JAPAN)

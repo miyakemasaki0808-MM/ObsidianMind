@@ -211,6 +211,8 @@ internal val CrystalNightHeading = Color(0xFFD4DCEC)
 internal val CrystalNightSentence = Color(0xFFEEF2F9)
 /** 額の中の押せる根拠のノート名。 */
 internal val CrystalNightLink = Color(0xFF9FD8FF)
+/** 見出しの戻る丸ボタンの面。ダークの面と同じ紺で、夜の地へ沈める。明るい面にすると、丸だけが浮いて大きく見える。 */
+internal val CrystalNightPill = Color(0xFF161B2E)
 /** 地の上端と下端ににじむ光。ブランドの3色から取る。 */
 internal val CrystalNightGlowTop = Indigo.copy(alpha = 0.24f)
 internal val CrystalNightGlowBottom = Aqua.copy(alpha = 0.10f)
@@ -257,6 +259,8 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     contentDivider = Color(0xFFCCCCCC),
     checkboxOutline = Color(0xFFAAAAAA),
     controlOff = Color(0xFF767680),
+    segmentTray = Color(0xFFE0E1E6),
+    segmentThumb = LightPanel,
     onSurface = Color(0xFF202124),
     // 弱い文字の基準面は `panel` ではなく **`panelChip`**（文字を載せる面のうち
     // 最も暗い）。`panel` で測ると、同じトークンが別の面へ載った瞬間に基準を割る。
@@ -298,11 +302,6 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onIntroBand = Color(0xFFFFFFFF),
     errorText = Color(0xFFCC0000),
     dangerAction = Color(0xFFD32F2F),
-    // 見出し2色は 11sp Bold なのでAAの大文字例外に入らず、4.5:1 が要る。
-    // 実際に載るのは `panel`（RelatedTab のカード）。下の比は基準面 panelChip の値。
-    // どちらも色相を1度も動かさずに済ませた（見分けの根拠が色相の差だけのため）。
-    relatedHeading = Color(0xFF6054DE), // 色相245を保ち彩度100→68・明度72→60。4.80
-    aiHeading = Color(0xFF0C796C),      // 色相173を保ち明度40→26。彩度は据え置き。4.62
     accentText = accent.accent,
     accentSurface = accent.accent,
     onAccentSurface = accent.onAccent,
@@ -339,6 +338,8 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     contentDivider = Color(0xFF444A66),
     checkboxOutline = Color(0xFF6E7699),
     controlOff = Color(0xFF6E748A),
+    segmentTray = Color(0xFF161B2E),
+    segmentThumb = Color(0xFF2E3448),
     onSurface = Color(0xFFE6EAF2),
     onSurfaceMuted = Color(0xFFC3C9DA),
     onSurfaceSubtle = Color(0xFFB4BACD),
@@ -379,8 +380,6 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onIntroBand = Color(0xFFFFFFFF),
     errorText = Color(0xFFFF6B6B),
     dangerAction = Color(0xFFFF7A7A),
-    relatedHeading = Color(0xFFA79EFF),
-    aiHeading = Color(0xFF3FD9C6),
     accentText = accent.accent,
     accentSurface = accent.accent,
     onAccentSurface = accent.onAccent,
@@ -431,6 +430,8 @@ internal val CheckboxOutline: Color @Composable @ReadOnlyComposable get() = curr
 
 /** 選んでいない操作部品の色（スイッチのオフの溝・入力欄の枠）。パネルとその上の面の上で 3:1。 */
 internal val ControlOff: Color @Composable @ReadOnlyComposable get() = current.controlOff
+internal val SegmentTray: Color @Composable @ReadOnlyComposable get() = current.segmentTray
+internal val SegmentThumb: Color @Composable @ReadOnlyComposable get() = current.segmentThumb
 
 // -- 文字 --
 // 地に直に置けるのは OnSurface と OnSurfaceMuted だけ。これより弱い文字は、淡い地の上で 4.5:1 を割るので面に載せる。
@@ -464,8 +465,6 @@ internal val OnIntroBand: Color @Composable @ReadOnlyComposable get() = current.
 // -- 意味色 --
 internal val ErrorText: Color @Composable @ReadOnlyComposable get() = current.errorText
 internal val DangerAction: Color @Composable @ReadOnlyComposable get() = current.dangerAction
-internal val RelatedHeading: Color @Composable @ReadOnlyComposable get() = current.relatedHeading
-internal val AiHeading: Color @Composable @ReadOnlyComposable get() = current.aiHeading
 internal val AccentText: Color @Composable @ReadOnlyComposable get() = current.accentText
 internal val AccentSurface: Color @Composable @ReadOnlyComposable get() = current.accentSurface
 internal val OnAccentSurface: Color @Composable @ReadOnlyComposable get() = current.onAccentSurface

@@ -8,11 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -83,11 +85,11 @@ class CrystalShelfUiTest {
     }
 
     /**
-     * **要約の下の結晶の欄は、見出しと一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
+     * **要約の下の結晶の欄は、一覧への入口だけを出す。** 結晶の1文は一覧で読む（→ features/crystal_gallery.md §5.6）。
      * 今のノートを根拠に含む結晶があっても、✨タブにはその1文を出さない。
      */
     @Test
-    fun 要約の下の結晶の欄は見出しと一覧への入口だけを出す() {
+    fun 要約の下の結晶の欄は一覧への入口だけを出す() {
         var opened = 0
         composeRule.setContent {
             AppTheme(darkTheme = false) {
@@ -97,8 +99,9 @@ class CrystalShelfUiTest {
                 )
             }
         }
-        composeRule.onNodeWithText(CRYSTAL_PANEL_TITLE).assertIsDisplayed()
         composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
+        composeRule.onNodeWithText("結晶").assertDoesNotExist()
+        composeRule.onAllNodes(isHeading()).assertCountEquals(0)
         composeRule.onNodeWithText(crystalListEntryLabel(2)).assertIsDisplayed().performClick()
 
         assertEquals(1, opened)

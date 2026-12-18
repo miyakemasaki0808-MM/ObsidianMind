@@ -76,8 +76,6 @@ class AppColorContrastTest {
         "onSurfaceSubtle" -> onSurfaceSubtle
         "onSurfaceFaint" -> onSurfaceFaint
         "onSurfaceMetaBlue" -> onSurfaceMetaBlue
-        "relatedHeading" -> relatedHeading
-        "aiHeading" -> aiHeading
         "accentText" -> accentText
         "readingAccent" -> readingAccent
         "errorText" -> errorText
@@ -126,6 +124,14 @@ class AppColorContrastTest {
             val window = CodeWindowSelection.compositeOver(c.codeWindow)
             listOf(c.onCodeWindow, CodeKeyword, CodeString, CodeComment, CodeNumber)
                 .forEach { assertAtLeast(4.5, contrast(it, window), "$name 選んだコード（$it）") }
+        }
+    }
+
+    @Test
+    fun `切り替えの帯の字は選んだ側も選んでいない側も読める`() {
+        schemes.forEach { (name, c) ->
+            assertAtLeast(4.5, contrast(c.onSurface, c.segmentThumb), "$name 選んだ側の字")
+            assertAtLeast(4.5, contrast(c.onSurfaceMuted, c.segmentTray), "$name 選んでいない側の字")
         }
     }
 
@@ -215,8 +221,6 @@ class AppColorContrastTest {
             // 空状態・注記／「この部分」のシート
             "onSurfaceFaint" -> listOf(panelS, chip) + paper
             "onSurfaceMetaBlue" -> listOf(panelS)        // RelatedTab の更新日時のみ
-            "relatedHeading" -> listOf(panelS)           // RelatedTab の見出しのみ
-            "aiHeading" -> listOf(panelS)                // RelatedTab の見出しのみ
             "accentText" -> listOf(panelS, chip, "accentTint" to accentTint, "readingCard" to readingCard) // 押せる言葉・設定の行の記号・選択中の面・再会カード
             "readingAccent" -> listOf(panelS, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
             "errorText" -> listOf(panelS)
@@ -327,15 +331,12 @@ class AppColorContrastTest {
         }
     }
 
-    /**
-     * 見出し2色は 11sp Bold で、AAの大文字例外（18pt相当／Bold 14pt相当）に**入らない**。
-     * 小さい文字ほど基準が要るので、装飾的な色でも4.5:1から降りない。
-     */
+    /** 小さい文字は、AAの大文字例外（18pt相当／Bold 14pt相当）に**入らない**。装飾的な色でも4.5:1から降りない。 */
     @Test
     fun `文字トークンは実際に載る面すべてでAA基準を満たす`() {
         val tokens = listOf(
             "onSurface", "onSurfaceMuted", "onSurfaceSubtle", "onSurfaceFaint",
-            "onSurfaceMetaBlue", "relatedHeading", "aiHeading", "accentText", "readingAccent",
+            "onSurfaceMetaBlue", "accentText", "readingAccent",
             "errorText", "dangerAction"
         )
         schemes.forEach { (schemeName, c) ->

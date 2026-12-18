@@ -12,9 +12,6 @@ import java.time.format.DateTimeFormatter
 // 文言は候補で、実機で見て決め直してよい。UIに条件を書かないため純関数に切り出す。
 // ---------------------------------------------------------------------------
 
-/** ✨タブの見出し。 */
-internal const val CRYSTAL_PANEL_TITLE = "結晶"
-
 /** ノート名から拡張子を落とした表示名。 */
 internal fun crystalNoteLabel(noteTitle: String): String = noteTitle.removeSuffix(".md")
 

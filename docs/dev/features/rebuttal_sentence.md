@@ -163,7 +163,7 @@ score(claim) = diceCoefficient(textBigrams(今のノートの抜粋), textBigram
 
 ### 画面
 
-- **関連タブ:** 関連ノートの枠の下に、同じ面（`Panel`）で1枠。見出し「反証の一文」（`OnSurface`・13sp・Bold）、
+- **関連タブ:** 関連ノートと AI推薦の面の下に、別の1枚の面で置く。見出し「反証の一文」は面の中の1行目（→ [theme_and_ui_refactor](../system/theme_and_ui_refactor.md) 判断9）、
   本文の一文（`OnSurface`・14sp）、
   区切りの下に出どころのノート行（関連ノートの行をそのまま使う）
 - **余白ペイン（開いた Fold）:** 「このノートの関連」の直下に、**関連の一覧を畳んでいても出す。**

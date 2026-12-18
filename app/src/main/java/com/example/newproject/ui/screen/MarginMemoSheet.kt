@@ -957,7 +957,7 @@ private fun PaneBacklinks(inputs: PaneBacklinksInputs, modifier: Modifier) {
             )
             if (inputs.expanded) {
                 if (section is BacklinksSection.Rows) {
-                    BacklinkRowList(rows = section.rows, more = inputs.more, divided = false, onOpen = inputs.onOpen)
+                    BacklinkRowList(rows = section.rows, more = inputs.more, grouped = false, onOpen = inputs.onOpen)
                 } else {
                     Text(text = BACKLINKS_UNAVAILABLE_TEXT, color = OnSurfaceFaint, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                 }
