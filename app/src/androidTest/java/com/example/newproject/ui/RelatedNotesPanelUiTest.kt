@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +46,8 @@ class RelatedNotesPanelUiTest {
     private fun shows(next: RelatedNotesState, vararg expected: String) {
         composeRule.runOnIdle { state = next }
         ALL.forEach { text -> composeRule.onAllNodesWithText(text).assertCountEquals(if (text in expected) 1 else 0) }
+        // 見出しの役割が外れても画面は変わらず、読み上げの見出し移動だけが効かなくなる。
+        HEADINGS.forEach { text -> composeRule.onAllNodes(isHeading() and hasText(text)).assertCountEquals(if (text in expected) 1 else 0) }
         // 行がもう片方の見出しの下に入っても件数は変わらないので、上からの順も見る。
         val tops = expected.map { composeRule.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
@@ -56,6 +60,7 @@ class RelatedNotesPanelUiTest {
         const val AI = "AI推薦"
         const val LOADING = "関連ノートを検索中…"
         const val NONE = "関連ノートは見つかりませんでした。"
+        val HEADINGS = listOf(RELATED, AI)
         val ALL = listOf(RELATED, AI, LOADING, NONE, LINKED.title, PICKED.title)
     }
 }

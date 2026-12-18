@@ -8,11 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -98,6 +100,8 @@ class CrystalShelfUiTest {
             }
         }
         composeRule.onNodeWithText(TWO_FIELDS.sentence).assertDoesNotExist()
+        composeRule.onNodeWithText("結晶").assertDoesNotExist()
+        composeRule.onAllNodes(isHeading()).assertCountEquals(0)
         composeRule.onNodeWithText(crystalListEntryLabel(2)).assertIsDisplayed().performClick()
 
         assertEquals(1, opened)
