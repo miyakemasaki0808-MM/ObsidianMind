@@ -240,7 +240,7 @@ MainActivity
   `LauncherEntryTest`（重複起動の判定の真理値表と、`launchMode` を持たない前提）
 - **instrumentation:** `ActivityRecreationTest`（同一プロセス内の再生成でOPを再生し直さない）。
   **演出そのものは自動化していない** — 実端末の目視が主である。
-- **実機:** [app_launch](../../review/device_validation/app_launch.md) の `LAUNCH-01`〜`LAUNCH-09`。
+- **実機:** [app_launch](../../review/device_validation/app_launch.md) の `LAUNCH-01`〜`LAUNCH-10`。
   回転・Fold開閉（`LAUNCH-05`）は [app_launch_recreation](../../review/device_validation/app_launch_recreation.md) で、
   操作はユーザーの手で行い、アプリと同じプロセスの一時テストが画面の文字を100msおきに採取して観測する
   （2秒のOPは画面の取得では間に合わず、出ていても見逃す）。
@@ -248,6 +248,7 @@ MainActivity
 
 - **保証していないこと:**
   - **見た目の印象は自動検証していない。** 純関数が返す数値の順序と、色の値の一致だけを固定している
+  - **プロセスだけが終わった後の開き直しの起動の1枚は、アプリの明暗に合うことを保証しない**（→ §11）
   - **起動の1枚の梟の位置は端末が決める。** そろっていることは機種ごとの目視でしか確かめられない
   - **2秒という長さの妥当性は測っていない**（繰り返し起動では長く感じ得る）
 
@@ -257,6 +258,7 @@ MainActivity
 |---|---|
 | OP時間（2秒）が繰り返し起動では長く感じ得る | 短縮は**プロダクト判断**。`OpeningDurationMillis` の1行で調整できる |
 | Android 8〜11 には `setSplashScreenTheme` が無い | ダークでも起動の1枚だけは淡い。ダークで使っている人は、この仕組みが入った更新の後の最初の1回も淡い |
+| タスクを残したままプロセスだけが終わった後の開き直しでは、端末が覚えた起動の1枚を使わない | ダークでも、そのときだけ起動の1枚が淡い（端末の作り。OPは流れず、前の画面へ戻る）。**仕様とする**（2026-12-18、オーナー判断）。明暗の仕組みをアプリ単位の夜間モード（`UiModeManager.setApplicationNightMode`）へ移せば避けられるが、明暗を替えるたびに画面が作り直され、`values-night` を使わない判断（→ [dark_mode](dark_mode.md) 判断1）も見直しになる。実機で目立つと分かったら考え直す |
 | Android 8.0 は下のバーの記号を濃くできない | ライトでも、起動の1枚の下のバーだけ夜の色にする（白い記号を見せるため）。8.1 以降は地と同じ色 |
 | ダークでは梟の体の下が地へ沈む | 形が読めないと見えたら、ダーク用に明るい体の組を足す（→ [character_vigilith](character_vigilith.md) §4） |
 
