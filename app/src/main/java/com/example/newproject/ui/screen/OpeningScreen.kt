@@ -118,6 +118,7 @@ private fun OpeningBrand(
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val baseStyle = LocalTextStyle.current
+    val topInset = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val bottomInset = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
     val titleTranslation = with(density) { (OpeningTitleLift * motion.titleLiftFraction).toPx() }
 
@@ -128,7 +129,7 @@ private fun OpeningBrand(
         val titleHeight = remember(titleStyle, density) {
             with(density) { measurer.measure(OpeningTitle, titleStyle, maxLines = 1).size.height.toDp() }
         }
-        val layout = openingLayout(maxWidth, maxHeight, titleHeight, bottomInset)
+        val layout = openingLayout(maxWidth, maxHeight, titleHeight, topInset, bottomInset)
 
         Image(
             painter = painterResource(R.drawable.ic_vigilith),
@@ -175,6 +176,9 @@ internal val SplashIconBox = 288.dp
 /** 梟の絵の中で、中心から梟の下端までの割合（ic_vigilith.xml の 108 のうち 32.34）。 */
 private const val OwlBottomFraction = 32.34f / 108f
 
+/** 中心から耳の先までの割合（108 のうち 27.86。体の輪郭の最上の点）。 */
+private const val OwlTopFraction = 27.86f / 108f
+
 internal val OpeningTitleGap = 16.dp
 
 /** 名前が浮かび上がる前に下へずれている長さ。 */
@@ -187,20 +191,26 @@ internal val OpeningOwlMinBox = 96.dp
 
 internal fun openingOwlBottomFromCenter(owlBox: Dp): Dp = owlBox * OwlBottomFraction
 
+internal fun openingOwlTopFromCenter(owlBox: Dp): Dp = owlBox * OwlTopFraction
+
 internal data class OpeningLayout(val owlBox: Dp, val showTitle: Boolean)
 
 /**
  * 梟の絵の大きさと、名前を出すか。ふつうの窓では起動の1枚と同じ [SplashIconBox] にして、切り替わりで跳ねさせない。
- * 名前（浮かび上がる前のずれ込み）が下のバーより上に入らない低い窓と狭い窓でだけ縮め、そのときだけ切り替わりで大きさが変わる。
- * [OpeningOwlMinBox] まで縮めても入らなければ、名前を出さず、梟だけを下のバーより上に収める。
+ * 名前（浮かび上がる前のずれ込み）が下のバーより上に入らない窓、梟が上下の余白に食い込む窓、狭い窓でだけ縮め、そのときだけ切り替わりで大きさが変わる。
+ * [OpeningOwlMinBox] まで縮めても入らなければ、名前を出さず、梟だけを上下の余白の内側に収める。
  */
-internal fun openingLayout(maxWidth: Dp, maxHeight: Dp, titleHeight: Dp, bottomInset: Dp): OpeningLayout {
-    val roomForOwl = maxHeight / 2 - bottomInset
-    val withTitle = owlBoxFor(roomForOwl - OpeningTitleGap - OpeningTitleLift - titleHeight, maxWidth)
+internal fun openingLayout(maxWidth: Dp, maxHeight: Dp, titleHeight: Dp, topInset: Dp, bottomInset: Dp): OpeningLayout {
+    val roomAbove = maxHeight / 2 - topInset
+    val roomBelow = maxHeight / 2 - bottomInset
+    val withTitle = owlBoxFor(roomAbove, roomBelow - OpeningTitleGap - OpeningTitleLift - titleHeight, maxWidth)
     if (withTitle >= OpeningOwlMinBox) return OpeningLayout(withTitle, showTitle = true)
-    return OpeningLayout(owlBoxFor(roomForOwl, maxWidth), showTitle = false)
+    return OpeningLayout(owlBoxFor(roomAbove, roomBelow, maxWidth), showTitle = false)
 }
 
-/** 中心から下に [roomBelowCenter] しか無いとき、梟の下端がそこに収まる絵の大きさ。 */
-private fun owlBoxFor(roomBelowCenter: Dp, maxWidth: Dp): Dp =
-    minOf(SplashIconBox, maxWidth, SplashIconBox * (roomBelowCenter / openingOwlBottomFromCenter(SplashIconBox))).coerceAtLeast(0.dp)
+/** 中心から上に [roomAbove]、下に [roomBelow] しか無いとき、耳の先と体の下端がそこに収まる絵の大きさ。 */
+private fun owlBoxFor(roomAbove: Dp, roomBelow: Dp, maxWidth: Dp): Dp = minOf(
+    minOf(SplashIconBox, maxWidth),
+    SplashIconBox * (roomAbove / openingOwlTopFromCenter(SplashIconBox)),
+    SplashIconBox * (roomBelow / openingOwlBottomFromCenter(SplashIconBox))
+).coerceAtLeast(0.dp)
