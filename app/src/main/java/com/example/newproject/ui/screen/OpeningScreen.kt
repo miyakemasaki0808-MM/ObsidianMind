@@ -93,7 +93,7 @@ fun OpeningScreen(
                 onClick = ::finishOnce
             )
             // OP全体を1つの読み上げ要素に束ねる。名称は可視の Text("Vigilith AI")
-            // が供給するため、ここで contentDescription を重ねると二重読み上げになる。
+            // が供給するため、ここで contentDescription を重ねると二重読み上げになる。名称を出さない低い窓では読み上げにも出さない。
             .semantics(mergeDescendants = true) {}
     ) {
         // 起動の1枚の地（3色の真ん中の1色）。これが消えるにつれて、ノートの画面と同じ3色が隅から出る。
@@ -140,20 +140,23 @@ private fun OpeningBrand(
                 .graphicsLayer { alpha = motion.owlAlpha }
         )
 
-        Text(
-            text = OpeningTitle,
-            color = OnSurface,
-            style = titleStyle,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = maxHeight / 2 + openingOwlBottomFromCenter(layout.owlBox) + OpeningTitleGap)
-                .graphicsLayer {
-                    alpha = if (layout.showTitle) motion.titleAlpha else 0f
-                    translationY = titleTranslation
-                }
-        )
+        // 名前を出さない窓では Text ごと置かない。透明にして残すと、読み上げには名前が残る。
+        if (layout.showTitle) {
+            Text(
+                text = OpeningTitle,
+                color = OnSurface,
+                style = titleStyle,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = maxHeight / 2 + openingOwlBottomFromCenter(layout.owlBox) + OpeningTitleGap)
+                    .graphicsLayer {
+                        alpha = motion.titleAlpha
+                        translationY = titleTranslation
+                    }
+            )
+        }
     }
 }
 
