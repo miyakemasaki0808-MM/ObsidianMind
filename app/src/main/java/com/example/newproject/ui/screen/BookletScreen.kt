@@ -22,7 +22,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -564,7 +564,7 @@ private fun BookletPage(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-            Button(
+            AppButton(
                 onClick = { onRead(entry) },
                 // **読めた扉のときだけ押せる。** Loading のまま押せると、
                 // まだ開けるか分からないノートへ先に遷移し、ページ内に留めるはずの
@@ -627,7 +627,7 @@ private fun DrawAgainPage(
                 )
             }
             Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            AppButton(
                 onClick = onDrawAgain,
                 modifier = Modifier.height(48.dp),
                 colors = tintButtonColors(),

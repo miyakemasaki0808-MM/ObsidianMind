@@ -1,5 +1,10 @@
 package com.example.newproject.ui.theme
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
+import com.example.newproject.ui.component.PressTint
+import com.example.newproject.ui.component.QuietRipple
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -335,6 +340,7 @@ internal fun materialColors(colors: AppColorScheme, darkTheme: Boolean, accent: 
  * OS設定に自動で引きずられると、ユーザーの意図しないタイミングで画面が別物になる。
  * 切り替えの主導権はオプション画面に置く。アクセントの色も同じ。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppTheme(
     darkTheme: Boolean,
@@ -352,6 +358,9 @@ internal fun AppTheme(
         LocalAppColors provides colors,
         LocalNotePaperAging provides (notePaperAging && !darkTheme)
     ) {
-        MaterialTheme(colorScheme = material, content = content)
+        MaterialTheme(colorScheme = material) {
+            // M3 のテーマが波紋を配り直すので、その内側で差し替える。
+            CompositionLocalProvider(LocalIndication provides PressTint, LocalRippleConfiguration provides QuietRipple, content = content)
+        }
     }
 }

@@ -1,5 +1,9 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.SheetGrip
+import com.example.newproject.ui.component.SheetTopShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -37,7 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -56,7 +60,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
@@ -247,6 +251,7 @@ internal fun MarginMemoSheetHost(
         BottomSheetScaffold(
             scaffoldState = scaffoldState,
             sheetPeekHeight = restHeight,
+            sheetShape = SheetTopShape,
             // 書いている間は止まる位置が中身（引用・行数）でも変わる。指を置いたまま変わると、離しただけで閉じる（上と同じ `updateAnchors`）。
             sheetSwipeEnabled = heightSettled && !frame.writing,
             sheetContainerColor = if (sheetShown) Panel else Color.Transparent,
@@ -344,7 +349,7 @@ private fun SheetHandle(writing: Boolean) {
                 }
             ),
         contentAlignment = Alignment.Center
-    ) { BottomSheetDefaults.DragHandle() }
+    ) { SheetGrip() }
 }
 
 /** 書いている間につまみをこれだけ下へ引いたら、キーボードを閉じる。 */
@@ -683,7 +688,7 @@ internal fun MarginMemoSheetContent(
                     modifier = Modifier.weight(1f)
                 )
                 if (onClose != null) {
-                    TextButton(onClick = onClose) { Text("閉じる", color = OnSurfaceMuted, fontSize = 13.sp) }
+                    AppTextButton(onClick = onClose) { Text("閉じる", color = OnSurfaceMuted, fontSize = 13.sp) }
                 }
             }
             PreviousReadingLine(previousRow)
@@ -761,7 +766,7 @@ internal fun MarginMemoSheetContent(
             ) {
                 StatusText(state)
                 Spacer(modifier = Modifier.height(0.dp))
-                Button(
+                AppButton(
                     onClick = {
                         onSubmit()
                         // シートでは置いたらキーボードを閉じ、畳んだ要約とメモを戻す（→ features/margin_pane.md §5.5）。
@@ -861,14 +866,14 @@ internal fun MarginMemoSheetContent(
             title = { Text("このメモを消しますか？") },
             text = { Text("消したメモは戻せません。") },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     onDelete(target)
                     pendingDelete = null
                 }) { Text("削除", color = DangerAction) }
             },
             dismissButton = {
                 // 消す側が赤いので、やめる側にアクセントを使わない。目立つのは消す側だけにする。
-                TextButton(onClick = { pendingDelete = null }) { Text("キャンセル", color = OnSurface) }
+                AppTextButton(onClick = { pendingDelete = null }) { Text("キャンセル", color = OnSurface) }
             }
         )
     }
@@ -1025,7 +1030,7 @@ internal fun WriteTargetLine(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Text(" · ", color = OnSurfaceFaint, fontSize = 12.sp)
-            TextButton(
+            AppTextButton(
                 onClick = { onJumpToSection(notice) },
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
             ) { Text("本文を戻す", fontSize = 12.sp, color = AccentText) }
@@ -1134,7 +1139,7 @@ private fun OtherSectionMemos(
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
             )
         } else {
-            TextButton(
+            AppTextButton(
                 onClick = { onJumpToSection(section) },
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
                 modifier = Modifier
@@ -1206,12 +1211,12 @@ private fun MemoRow(
                 )
                 // **書いた頃の位置は手掛かりで、書いた対象ではない**（→ features/margin_quote.md 判断5）。語と読み上げを引用と分ける。
                 if (located != null && memo.passage is MemoPassage.Seen) {
-                    TextButton(
+                    AppTextButton(
                         onClick = { onJumpToBlock(located.block) },
                         modifier = Modifier.semantics { contentDescription = "メモを書いた頃に読んでいた位置へ本文を送る" }
                     ) { Text("書いた頃の位置へ", color = AccentText, fontSize = 12.sp) }
                 }
-                TextButton(onClick = onDelete) { Text("消す", color = OnSurfaceMuted, fontSize = 12.sp) }
+                AppTextButton(onClick = onDelete) { Text("消す", color = OnSurfaceMuted, fontSize = 12.sp) }
             }
         }
     }
@@ -1319,17 +1324,19 @@ private fun DraftQuoteField(quote: DraftQuote?, quoting: Boolean, hasHeadings: B
                         )
                     }
                 }
+                val source = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = actions.onDetach,
+                    interactionSource = source,
                     modifier = Modifier.semantics { contentDescription = "引用を外す" }
-                ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(18.dp)) }
+                ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.pressShrink(source).size(18.dp)) }
             }
             Text(DRAFT_QUOTE_DESTINATION, color = OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 12.dp))
             if (quote != null && quote.choosing && finder != null) {
                 QuoteCandidateList(quote.passage, finder.candidatesFor(quote.passage, savedQuote = false), hasHeadings) { candidate, model ->
                     actions.onChoose(quote.passage, candidate.block, model)
                 }
-                TextButton(onClick = actions.onDismissChoice) { Text("選ばずに閉じる", color = OnSurfaceMuted, fontSize = 12.sp) }
+                AppTextButton(onClick = actions.onDismissChoice) { Text("選ばずに閉じる", color = OnSurfaceMuted, fontSize = 12.sp) }
             }
         }
     }

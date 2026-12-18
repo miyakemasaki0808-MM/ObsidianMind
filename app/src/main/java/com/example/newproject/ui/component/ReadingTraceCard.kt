@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -125,14 +124,14 @@ internal fun ReadingTraceCardPanel(
             ) {
                 // 送り先があるのは途中まで読んだノートだけ。AIを使わないので、枠が出なくても出す。
                 if (card.resumeBlockIndex != null) {
-                    TextButton(onClick = onResume) { Text("続きから読む") }
+                    AppTextButton(onClick = onResume) { Text("続きから読む") }
                 }
                 // メモの中身はここへ出さない。**在ることだけ**を示してシートへ渡す
                 // （並べるとカードが重くなり、1文で伝える役目が壊れる）。
                 if (card.hasMemos) {
-                    TextButton(onClick = onOpenMemos) { Text("前回のメモを見る") }
+                    AppTextButton(onClick = onOpenMemos) { Text("前回のメモを見る") }
                 }
-                TextButton(onClick = onDismiss) { Text("読んだ") }
+                AppTextButton(onClick = onDismiss) { Text("読んだ") }
             }
         }
     }

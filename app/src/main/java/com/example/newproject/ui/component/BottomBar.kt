@@ -182,18 +182,20 @@ private fun tabLabelSize(labels: List<String>, tabWidth: Dp): TextUnit {
 @Composable
 private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUnit, modifier: Modifier) {
     val tint = if (tab.selected) AccentText else OnSurfaceMuted
+    val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            // 押した印は切り抜かずに円で描く。丸く切り抜くと、幅いっぱいの名前の両端が欠ける。
+            // フォーカスの印は切り抜かずに円で描く。丸く切り抜くと、幅いっぱいの名前の両端が欠ける。
             .selectable(
                 selected = tab.selected,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = source,
                 indication = ripple(bounded = false, radius = 32.dp),
                 enabled = enabled,
                 role = Role.Tab,
                 onClick = tab.onClick
             )
             .heightIn(min = 50.dp)
+            .pressShrink(source)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

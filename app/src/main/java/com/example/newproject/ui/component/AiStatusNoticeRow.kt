@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -47,10 +45,10 @@ fun AiStatusNoticeRow(
             Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 primary?.let { (label, onClick) ->
-                    Button(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
+                    AppButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
                 }
                 onDismiss?.let {
-                    TextButton(onClick = it, modifier = Modifier.weight(1f)) { Text("閉じる") }
+                    AppTextButton(onClick = it, modifier = Modifier.weight(1f)) { Text("閉じる") }
                 }
             }
         }

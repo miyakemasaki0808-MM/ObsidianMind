@@ -36,7 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +45,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,7 +175,7 @@ fun SearchTab(
                 ExploreMode.Ai -> {
                     item(key = "scope") { ScopeChips(uiState = uiState, onSelectFolder = onSelectFolder) }
                     item(key = "search") {
-                        Button(
+                        AppButton(
                             onClick = { onSearch(query.text) },
                             enabled = query.text.isNotBlank() && !isLoading,
                             modifier = Modifier
@@ -262,7 +262,7 @@ private fun LazyListScope.titleResults(
         TitleBody.NoMatch -> item(key = "title-message") {
             MessagePanel {
                 Text("タイトルに見つかりませんでした。", fontSize = 13.sp, color = OnSurfaceFaint)
-                TextButton(
+                AppTextButton(
                     onClick = onSearchWithAi,
                     colors = ButtonDefaults.textButtonColors(contentColor = AccentText)
                 ) { Text("同じことばを AI でさがす") }

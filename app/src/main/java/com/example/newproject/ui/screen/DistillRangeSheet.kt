@@ -1,5 +1,7 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.SheetGrip
+import com.example.newproject.ui.component.SheetTopShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -21,14 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.example.newproject.ui.component.AppOutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,6 +112,8 @@ internal fun DistillRangeSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SheetTopShape,
+        dragHandle = { SheetGrip() },
         scrimColor = BottomSheetDefaults.ScrimColor.copy(alpha = 0.5f)
     ) {
         DistillRangeSheetContent(
@@ -169,7 +173,7 @@ internal fun DistillRangeSheetContent(
             item.availablePresets.forEach { preset ->
                 val isCurrent = preset == item.currentPreset
                 if (isCurrent) {
-                    Button(
+                    AppButton(
                         onClick = { onSelectPreset(preset) },
                         // 選んでいることは記号と塗りで見せ、読み上げには名前と分けて状態として渡す。
                         modifier = Modifier.heightIn(min = 48.dp).semantics { selected = true },
@@ -180,7 +184,7 @@ internal fun DistillRangeSheetContent(
                         Text(preset.label())
                     }
                 } else {
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { onSelectPreset(preset) },
                         modifier = Modifier.heightIn(min = 48.dp).semantics { selected = false }
                     ) { Text(preset.label()) }
@@ -334,7 +338,7 @@ private fun NudgeButton(
     item: DistillCandidateItem,
     onNudgeEdge: (DistillRangeEdgeMove) -> Unit
 ) {
-    TextButton(
+    AppTextButton(
         onClick = { onNudgeEdge(move) },
         enabled = move in item.availableEdgeMoves,
         contentPadding = PaddingValues(horizontal = 4.dp),

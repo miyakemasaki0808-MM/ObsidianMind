@@ -2,7 +2,6 @@ package com.example.newproject.ui.component
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,7 +28,7 @@ internal fun ModeToggleChip(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Button(
+    AppButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier

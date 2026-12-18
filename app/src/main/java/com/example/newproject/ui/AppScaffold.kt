@@ -1,5 +1,7 @@
 package com.example.newproject.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -330,11 +332,13 @@ private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: 
     ) {
         items.forEach { item ->
             val selected = railItemSelected(item, currentRoute, spreadChosen)
+            val source = remember { MutableInteractionSource() }
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelect(item) },
-                icon = { TabIcon(item, selected) },
-                label = { TabLabel(if (item is RailItem.Tab) item.destination.label else SPREAD_TAB_LABEL) },
+                interactionSource = source,
+                icon = { Box(modifier = Modifier.pressShrink(source)) { TabIcon(item, selected) } },
+                label = { Box(modifier = Modifier.pressShrink(source)) { TabLabel(if (item is RailItem.Tab) item.destination.label else SPREAD_TAB_LABEL) } },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = AccentText,
                     selectedTextColor = AccentText,

@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.shrinkClickable
 import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -84,7 +85,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -96,7 +96,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -1334,7 +1334,7 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .sizeIn(minWidth = HeadingAccessoryWidth, minHeight = HeadingAccessoryHeight)
-            .clickable(role = Role.Button, onClick = onClick)
+            .shrinkClickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -1388,14 +1388,14 @@ private fun NoteActionButtons(
     ) {
         // Vault切替はオプションへ移動。初回セットアップ時だけここにも出す。
         if (!vaultSelected) {
-            Button(
+            AppButton(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = accentButtonColors(),
                 shape = ActionButtonShape
             ) { Text(SELECT_VAULT_LABEL) }
         }
-        Button(
+        AppButton(
             onClick = onRandomNote,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -1406,7 +1406,7 @@ private fun NoteActionButtons(
         }
         // 副。**幅を weight で分けない** — 3つ並ぶ初回セットアップ時に主が痩せる。
         // 面の色を隣と変える。同じ色で並ぶと区別できない（→ features/booklet_mode.md §8 の落とし穴）。
-        Button(
+        AppButton(
             onClick = onOpenBooklet,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier

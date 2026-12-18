@@ -74,14 +74,15 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                         .selectable(
                             selected = selected,
                             interactionSource = interaction,
-                            // 押した印は、押せる範囲ではなく帯の中のつまみの形で出す。
+                            // フォーカスの印は、押せる範囲ではなく帯の中のつまみの形で出す。
                             indication = null,
                             role = Role.RadioButton,
                             onClick = { onSelect(index) }
                         )
                         .padding(vertical = TRAY_MARGIN + THUMB_MARGIN, horizontal = THUMB_MARGIN)
                         .clip(RoundedCornerShape(9.dp))
-                        .indication(interaction, ripple()),
+                        .indication(interaction, ripple())
+                        .pressShrink(interaction),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
