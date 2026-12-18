@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-19 | リストと部品を実機で確かめ、新しい指摘なしで課題7件を閉じた（判定は Codex） | [レビュー一覧](../review/README.md) |
 | 2026-12-19 | まとまりの見出しを面の中の1行目へ移し、題名の下の副題と見分けられるようにした（結晶だけは見出しなし） | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断9 |
 | 2026-12-18 | 設定・さがす・関連・AI の行を見出し付きの1枚の面にまとめ、スイッチ・切り替え・検索欄を iOS の形にした（実機未確認） | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断9 |
 | 2026-12-18 | 結晶の一覧の見出しと戻るボタンを、夜の色のままほかの画面と同じ形にし、オーナーの実機確認で閉じた | [crystal_gallery](features/crystal_gallery.md) §5.2 |
