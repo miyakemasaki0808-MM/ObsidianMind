@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideStatusBar()
-        applyThemeToWindow(viewModel.darkTheme.value)
+        paintWindowGround(viewModel.darkTheme.value)
         setContent {
             // テーマ判定に必要な1値だけをAppThemeの外で購読する。
             val darkTheme by viewModel.darkTheme.collectAsStateWithLifecycle()
@@ -539,6 +539,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.resumeReadingTrace(ReadingPauseReason.AppBackground)
+        // onCreate の中では端末がまだこの Activity を見つけられず、Android 12 の初版は登録を黙って捨てる。
+        rememberSplashTheme(viewModel.darkTheme.value)
     }
 
     // ノートを表示したままホームへ戻った読書を取りこぼさないため、背面に回る時点で
@@ -551,7 +553,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 窓の地と、次の起動の1枚の明暗をそろえる。開くときと、明暗を替える操作の中で呼ぶ。
+     * 窓の地と、次の起動の1枚の明暗をそろえる。明暗を替える操作の中で呼ぶ（開くときは窓の地を onCreate、登録を onStart で行う）。
      * 再コンポーズを待って渡すと、渡す前にプロセスが終わったとき次の起動の1枚だけが前の明暗になる。
      */
     private fun applyThemeToWindow(dark: Boolean) {

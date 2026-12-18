@@ -101,7 +101,8 @@ OP中に本体をコンポーズしなくても取りこぼしは起きない。
 ```
 MainActivity
  ├─ installSplashScreen()         ← super.onCreate() より前
- ├─ applyThemeToWindow(darkTheme) ← 窓の地と、次の起動の1枚の明暗（Android 12 以降）。明暗を替える操作の中でも呼ぶ
+ ├─ paintWindowGround(darkTheme)  ← 窓の地。明暗を替える操作の中でも塗る
+ ├─ onStart: rememberSplashTheme  ← 次の起動の1枚の明暗（Android 12 以降）。明暗を替える操作の中でも渡す
  └─ setContent
       └─ savedInstanceState == null なら OpeningScreen（本体は return@setContent で抑止）
            └─ Animatable 0→1
@@ -197,8 +198,8 @@ MainActivity
 端末が起動の1枚を出すのは、アプリが自分の設定を読む前である。ここで端末の明暗に従うと、アプリだけをダークにした人には、起動のたびに淡い画面が光る。
 
 **アプリが次の起動の分を前もって端末へ渡しておく。** Android 12 以降の `setSplashScreenTheme` は、渡したテーマを端末が覚え、次の起動から使う。
-渡すのは、アプリを開いたときと、オプションで明暗を替える操作の中（再コンポーズを待たない）。既定はライトで、アプリの既定と同じである。
-起動の1枚が消えてから Compose が描くまでの一瞬と、窓を広げる途中に見える窓の地も、同じ2か所で塗り替える（`applyThemeToWindow`）。
+渡すのは、アプリが前に出るたび（`onStart`）と、オプションで明暗を替える操作の中（再コンポーズを待たない）。**`onCreate` の中では渡さない** — 端末がまだ Activity を見つけられず、Android 12 の初版は黙って捨てる。既定はライトで、アプリの既定と同じである。
+起動の1枚が消えてから Compose が描くまでの一瞬と、窓を広げる途中に見える窓の地は、`onCreate` と明暗を替える操作の中で塗り替える。
 
 - **`values-night` は使わない。** 端末の設定で決まるので、アプリの設定と食い違う（→ [dark_mode](dark_mode.md) 判断1）。
 - **テーマの名前（`Theme.Vigilith.Starting` と `.Night`）は、いちど出したら変えない。** 端末は名前で覚えるので、名前を変えると更新の後に見つからなくなる。
