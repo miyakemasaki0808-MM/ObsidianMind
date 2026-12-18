@@ -1,9 +1,13 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
@@ -28,14 +33,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,42 +54,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.newproject.model.ExploreQueryStore
+import com.example.newproject.model.HistoryEntry
+import com.example.newproject.model.NoteFolder
+import com.example.newproject.model.NoteUiState
+import com.example.newproject.model.RelatedNote
+import com.example.newproject.model.state.SearchState
+import com.example.newproject.model.state.TitleMatch
+import com.example.newproject.model.state.TitleSearchState
 import com.example.newproject.ui.TitleBody
+import com.example.newproject.ui.component.GROUP_CORNER
+import com.example.newproject.ui.component.GROUP_GAP
+import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.ModeToggleChip
+import com.example.newproject.ui.component.GroupBodyPadding
+import com.example.newproject.ui.component.GroupDivider
+import com.example.newproject.ui.component.GroupHeading
+import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.SCREEN_HORIZONTAL_PADDING
+import com.example.newproject.ui.component.SegmentedSwitch
 import com.example.newproject.ui.component.TabScreen
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.component.contentInsets
 import com.example.newproject.ui.component.titlePassed
 import com.example.newproject.ui.icon.AppIcons
-import com.example.newproject.ui.titleBodyFor
-import com.example.newproject.ui.titleMatchLocation
-import com.example.newproject.model.ExploreQueryStore
-import com.example.newproject.model.HistoryEntry
-import com.example.newproject.model.NoteFolder
-import com.example.newproject.model.NoteUiState
-import com.example.newproject.model.state.SearchState
-import com.example.newproject.model.state.TitleMatch
-import com.example.newproject.model.state.TitleSearchState
-import com.example.newproject.model.RelatedNote
-import com.example.newproject.ui.theme.PanelChip
-import com.example.newproject.ui.theme.PanelDividerStrong
-import com.example.newproject.ui.theme.OnSurfaceFaint
-import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.AccentTint
+import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.OnSurface
+import com.example.newproject.ui.theme.OnSurfaceFaint
+import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.Panel
-import com.example.newproject.ui.theme.PanelDivider
+import com.example.newproject.ui.titleBodyFor
+import com.example.newproject.ui.titleMatchLocation
 
 private enum class ExploreMode { Title, Ai }
 
@@ -125,67 +137,30 @@ fun SearchTab(
                 )
             }
             item(key = "mode") {
-                Row(
-                    modifier = Modifier
-                        .exploreRowPadding()
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ModeToggleChip(
-                        label = "タイトル",
-                        selected = mode == ExploreMode.Title,
-                        modifier = Modifier.weight(1f)
-                    ) {
+                SegmentedSwitch(
+                    labels = listOf("タイトル", "AI"),
+                    selectedIndex = mode.ordinal,
+                    onSelect = { index ->
+                        val next = ExploreMode.entries[index]
                         // AI のモードで打った言葉はまだ照らしていないので、戻ったときに照らす。
-                        if (mode != ExploreMode.Title) onSearchTitle(query.text)
-                        mode = ExploreMode.Title
-                    }
-                    ModeToggleChip(
-                        label = "AI",
-                        selected = mode == ExploreMode.Ai,
-                        modifier = Modifier.weight(1f)
-                    ) { mode = ExploreMode.Ai }
-                }
+                        if (next == ExploreMode.Title && mode != ExploreMode.Title) onSearchTitle(query.text)
+                        mode = next
+                    },
+                    modifier = Modifier.exploreRowPadding().padding(top = 10.dp)
+                )
             }
             // モードを替えても入力欄の位置とフォーカスを保つ。範囲のチップは入力欄の下に置く。
             item(key = "query") {
-                OutlinedTextField(
-                    value = query.text,
-                    onValueChange = {
+                ExploreField(
+                    text = query.text,
+                    onTextChange = {
                         query.set(it)
                         // タイトルは打つたびに Vault 全体を照らす。AI のモードでは結果を出さないので照らさない。
                         if (mode == ExploreMode.Title) onSearchTitle(it)
                     },
-                    modifier = Modifier
-                        .exploreRowPadding()
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    placeholder = {
-                        Text(if (mode == ExploreMode.Title) "タイトルの一部" else "例: 習慣化について書いたやつ")
-                    },
-                    // 言葉を入れて入力を終えると、カーソルも案内の文字も消える。枠は薄いので、虫眼鏡が欄の目印になる。
-                    leadingIcon = {
-                        Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
-                    },
-                    singleLine = true,
-                    // AI の検索は数十秒かかるので、確定キーでは走らせない。ボタンを押したときだけ。
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    shape = RoundedCornerShape(16.dp),
-                    // 入力欄も不透明な面を持たせる。透けたままだと入力文字のコントラストが
-                    // 背後の停止色で変わり、Aqua帯では白文字が 2.07 まで落ちる。
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Panel,
-                        unfocusedContainerColor = Panel,
-                        focusedTextColor = OnSurface,
-                        unfocusedTextColor = OnSurface,
-                        cursorColor = AccentText,
-                        focusedBorderColor = AccentText,
-                        unfocusedBorderColor = PanelDividerStrong,
-                        focusedPlaceholderColor = OnSurfaceFaint,
-                        unfocusedPlaceholderColor = OnSurfaceFaint
-                    )
+                    placeholder = if (mode == ExploreMode.Title) "タイトルの一部" else "例: 習慣化について書いたやつ",
+                    onDone = { focusManager.clearFocus() },
+                    modifier = Modifier.exploreRowPadding().padding(top = 8.dp)
                 )
             }
             when (mode) {
@@ -208,7 +183,7 @@ fun SearchTab(
                                 .exploreRowPadding()
                                 .fillMaxWidth()
                                 .padding(top = 12.dp)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             colors = accentButtonColors(),
                             shape = RoundedCornerShape(24.dp)
                         ) { Text("ことばでさがす") }
@@ -228,6 +203,43 @@ fun SearchTab(
 }
 
 private fun Modifier.exploreRowPadding(): Modifier = padding(horizontal = SCREEN_HORIZONTAL_PADDING)
+
+/** 言葉を入れる欄。枠線は引かず、面の形だけで見せる。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExploreField(text: String, onTextChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    BasicTextField(
+        value = text,
+        onValueChange = onTextChange,
+        // 案内の言葉も、この欄の読み上げに入れる。
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp),
+        textStyle = LocalTextStyle.current.copy(color = OnSurface, fontSize = 16.sp),
+        cursorBrush = SolidColor(AccentText),
+        singleLine = true,
+        // AI の検索は数十秒かかるので、確定キーでは走らせない。ボタンを押したときだけ。
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        interactionSource = interaction
+    ) { field ->
+        OutlinedTextFieldDefaults.DecorationBox(
+            value = text,
+            innerTextField = field,
+            enabled = true,
+            singleLine = true,
+            visualTransformation = VisualTransformation.None,
+            interactionSource = interaction,
+            placeholder = { Text(placeholder, color = OnSurfaceFaint, fontSize = 16.sp) },
+            // 言葉を入れて入力を終えると、カーソルも案内の文字も消える。枠は無いので、虫眼鏡が欄の目印になる。
+            leadingIcon = {
+                Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
+            },
+            contentPadding = PaddingValues(end = GROUP_INSET, top = 8.dp, bottom = 8.dp),
+            // 面は不透明にする。透かすと、打った文字の読みやすさが下地しだいで変わる。
+            container = { Box(modifier = Modifier.background(Panel, RoundedCornerShape(24.dp))) }
+        )
+    }
+}
 
 /** タイトルのモードの、入力欄より下。 */
 private fun LazyListScope.titleResults(
@@ -277,7 +289,7 @@ private fun LazyListScope.historyPanel(entries: List<HistoryEntry>, onNoteClick:
         TodayHistoryPanel(
             entries = entries,
             onNoteClick = onNoteClick,
-            modifier = Modifier.exploreRowPadding().padding(top = 16.dp)
+            modifier = Modifier.exploreRowPadding().padding(top = GROUP_GAP)
         )
     }
 }
@@ -285,7 +297,6 @@ private fun LazyListScope.historyPanel(entries: List<HistoryEntry>, onNoteClick:
 /** 結果の1行。遅延リストの行どうしが1枚のパネルに見えるよう、端の行だけ角を丸める。 */
 @Composable
 private fun TitleMatchRow(match: TitleMatch, isFirst: Boolean, isLast: Boolean, onClick: () -> Unit) {
-    val corner = 8.dp
     Surface(
         modifier = Modifier
             .exploreRowPadding()
@@ -293,34 +304,28 @@ private fun TitleMatchRow(match: TitleMatch, isFirst: Boolean, isLast: Boolean, 
             .padding(top = if (isFirst) 16.dp else 0.dp),
         color = Panel,
         shape = RoundedCornerShape(
-            topStart = if (isFirst) corner else 0.dp,
-            topEnd = if (isFirst) corner else 0.dp,
-            bottomStart = if (isLast) corner else 0.dp,
-            bottomEnd = if (isLast) corner else 0.dp
+            topStart = if (isFirst) GROUP_CORNER else 0.dp,
+            topEnd = if (isFirst) GROUP_CORNER else 0.dp,
+            bottomStart = if (isLast) GROUP_CORNER else 0.dp,
+            bottomEnd = if (isLast) GROUP_CORNER else 0.dp
         )
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+        Column {
             RelatedNoteItem(
                 note = match.note,
                 detail = titleMatchLocation(match.folderPath),
+                grouped = true,
                 onClick = onClick
             )
-            if (!isLast) HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
+            if (!isLast) GroupDivider()
         }
     }
 }
 
 @Composable
 private fun MessagePanel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier
-            .exploreRowPadding()
-            .fillMaxWidth()
-            .padding(top = 16.dp),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp), content = content)
+    GroupPanel(modifier = Modifier.exploreRowPadding().padding(top = 16.dp)) {
+        Column(modifier = Modifier.padding(GroupBodyPadding), content = content)
     }
 }
 
@@ -397,25 +402,13 @@ private fun TodayHistoryPanel(
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                "今日読んだノート",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+    Column(modifier = modifier) {
+        GroupHeading("今日読んだノート")
+        GroupPanel {
             entries.forEachIndexed { index, entry ->
+                if (index > 0) GroupDivider()
                 val note = RelatedNote(title = entry.title, ref = entry.ref, isWikilinked = false)
-                RelatedNoteItem(note = note, onClick = { onNoteClick(note) })
-                if (index < entries.lastIndex) {
-                    HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
-                }
+                RelatedNoteItem(note = note, grouped = true, onClick = { onNoteClick(note) })
             }
         }
     }
@@ -426,11 +419,10 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
-        // 言い方はモードのチップ（ModeToggleChip）と揃える。
         modifier = Modifier.semantics { stateDescription = if (selected) "選択中" else "未選択" },
         shape = RoundedCornerShape(999.dp),
         // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
-        color = if (selected) AccentTint else PanelChip
+        color = if (selected) AccentTint else Panel
     ) {
         Text(
             text = label,
@@ -448,54 +440,52 @@ private fun SearchResultPanel(
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            when (state) {
-                is SearchState.Idle -> Text(
-                    SEARCH_IDLE_TEXT,
-                    fontSize = 13.sp,
-                    color = OnSurfaceFaint
-                )
-                is SearchState.Loading -> LoadingRow("さがしています…")
-                is SearchState.Success -> {
-                    // AIが選ばなかったことだけを添える。**理由は書かない** —
-                    // 使えなかったのか、動いてIDを返さなかったのかで、ここに出ているものは変わらないから。
-                    // **0件でも出す。** 結果ありの枝に入れると、「見つかりませんでした。」だけが出て、
-                    // AIを使わずに探した事実が消える。
-                    if (!state.isAiAssisted) {
-                        Text(
-                            SEARCH_KEYWORD_NOTICE,
-                            fontSize = 12.sp,
-                            color = OnSurfaceFaint
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                    if (state.results.isEmpty()) {
-                        Text("見つかりませんでした。", fontSize = 13.sp, color = OnSurfaceFaint)
-                    } else {
-                        state.results.forEachIndexed { index, row ->
-                            RelatedNoteItem(
-                                note = row.note,
-                                detail = titleMatchLocation(row.folderPath),
-                                onClick = { onNoteClick(row.note) }
+    GroupPanel(modifier = modifier) {
+        val results = (state as? SearchState.Success)?.results.orEmpty()
+        if (results.isEmpty() || (state as? SearchState.Success)?.isAiAssisted == false) {
+            // 一覧が続くときは、断り書きと最初の行の間を空けすぎない。
+            Column(modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 14.dp, bottom = if (results.isEmpty()) 14.dp else 2.dp)) {
+                when (state) {
+                    is SearchState.Idle -> Text(
+                        SEARCH_IDLE_TEXT,
+                        fontSize = 13.sp,
+                        color = OnSurfaceFaint
+                    )
+                    is SearchState.Loading -> LoadingRow("さがしています…")
+                    is SearchState.Success -> {
+                        // AIが選ばなかったことだけを添える。**理由は書かない** —
+                        // 使えなかったのか、動いてIDを返さなかったのかで、ここに出ているものは変わらないから。
+                        // **0件でも出す。** 結果ありの枝に入れると、「見つかりませんでした。」だけが出て、
+                        // AIを使わずに探した事実が消える。
+                        if (!state.isAiAssisted) {
+                            Text(
+                                SEARCH_KEYWORD_NOTICE,
+                                fontSize = 12.sp,
+                                color = OnSurfaceFaint
                             )
-                            if (index < state.results.lastIndex) {
-                                HorizontalDivider(color = PanelDivider, thickness = 0.5.dp)
-                            }
+                        }
+                        if (results.isEmpty()) {
+                            if (!state.isAiAssisted) Spacer(modifier = Modifier.height(6.dp))
+                            Text("見つかりませんでした。", fontSize = 13.sp, color = OnSurfaceFaint)
                         }
                     }
+                    // 失敗の文は FailureScene が決める。前置きを足すと「さがせませんでした」と二重になる。
+                    is SearchState.Error -> Text(
+                        state.message,
+                        fontSize = 13.sp,
+                        color = ErrorText
+                    )
                 }
-                // 失敗の文は FailureScene が決める。前置きを足すと「さがせませんでした」と二重になる。
-                is SearchState.Error -> Text(
-                    state.message,
-                    fontSize = 13.sp,
-                    color = ErrorText
-                )
             }
+        }
+        results.forEachIndexed { index, row ->
+            if (index > 0) GroupDivider()
+            RelatedNoteItem(
+                note = row.note,
+                detail = titleMatchLocation(row.folderPath),
+                grouped = true,
+                onClick = { onNoteClick(row.note) }
+            )
         }
     }
 }

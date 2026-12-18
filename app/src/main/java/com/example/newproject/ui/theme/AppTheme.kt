@@ -166,6 +166,9 @@ internal class AppColorScheme(
     val checkboxOutline: Color,
     // 選んでいない操作部品（スイッチのオフの溝・入力欄の枠）。面の上で 3:1。
     val controlOff: Color,
+    // 切り替えの帯と、その上で動くつまみ（→ SegmentedSwitch）。
+    val segmentTray: Color,
+    val segmentThumb: Color,
     // 文字。弱さは3段階だけ持つ（本文に次ぐ／弱い／最も弱い）。
     // ライトは白面に対し4.5:1が要るため、最も弱い側は #757575 より暗くできない。
     // この床があるので4段階以上は「意味の違う名前で同じ濃さ」になる。
@@ -175,8 +178,7 @@ internal class AppColorScheme(
     val onSurfaceFaint: Color,
     val onSurfaceMetaBlue: Color,
     val onVibrant: Color,
-    // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。関連ノートの見出しと同じ値だが別の役割で、
-    // 片方を動かしたときにもう片方が付いて動かないよう別に持つ（→ docs/dev/features/note_typesetting.md §5.2）。
+    // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。選んだアクセントに付いて動かさない（→ docs/dev/features/note_typesetting.md §5.2）。
     val readingAccent: Color,
     /** 紙の上で選んだ範囲に重ねる色。半透明で、紙にも色の付いた枠にも重なる。暗いコードの窓は別の色を持つ（→ [CodeWindowSelection]）。 */
     val readingSelection: Color,
@@ -209,8 +211,6 @@ internal class AppColorScheme(
     // 意味色
     val errorText: Color,
     val dangerAction: Color,
-    val relatedHeading: Color,
-    val aiHeading: Color,
     // アクセント1色（→ [accentTones]）。文字・記号と塗りは同じ値だが役が違うので別に引く。
     val accentText: Color,
     val accentSurface: Color,

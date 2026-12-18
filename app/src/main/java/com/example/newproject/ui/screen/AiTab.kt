@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,24 +36,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.newproject.ui.component.AiStatusNoticeRow
-import com.example.newproject.ui.component.ScrollingTabScreen
-import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
 import com.example.newproject.model.state.DistillRangePreset
 import com.example.newproject.model.state.DistillState
 import com.example.newproject.model.state.NoteState
-import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.state.SummaryState
+import com.example.newproject.ui.component.AiStatusNoticeRow
+import com.example.newproject.ui.component.GROUP_GAP
+import com.example.newproject.ui.component.GROUP_INSET
+import com.example.newproject.ui.component.GroupBodyPadding
+import com.example.newproject.ui.component.GroupHeading
+import com.example.newproject.ui.component.GroupPanel
+import com.example.newproject.ui.component.ScrollingTabScreen
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.ErrorText
+import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
-import com.example.newproject.ui.theme.ErrorText
-import com.example.newproject.ui.theme.AccentText
-import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.theme.PanelChip
 
 // ---------------------------------------------------------------------------
@@ -85,79 +89,68 @@ fun AiTab(
     LaunchedEffect(Unit) { onLoadCrystals() }
 
     ScrollingTabScreen(title = "Reflect", subtitle = "AIと一緒に、ノートを深く読み直す。") {
-        val recoveryVisible = uiState.distillState is DistillState.RecoveryRequired
-        if (recoveryVisible) {
-            DistillPanel(
-                state = uiState.distillState,
-                noteUnavailableReason = null,
-                onStart = onStartDistill,
-                onDownloadModel = onDownloadDistillModel,
-                onToggleCandidate = onToggleDistillCandidate,
-                onOpenRangeSheet = onOpenDistillRangeSheet,
-                onCloseRangeSheet = onCloseDistillRangeSheet,
-                onSelectRange = onSelectDistillRange,
-                onDragRangeEdge = onDragDistillRangeEdge,
-                onNudgeRangeEdge = onNudgeDistillRangeEdge,
-                onSave = onSaveDistill,
-                onRetry = onRetryDistill,
-                onDismiss = onDismissDistill,
-                onKeepCurrentRecovery = onKeepCurrentRecovery,
-                onRestoreOriginal = onRestoreOriginal,
-                onExportOriginal = onExportOriginal
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        if (!hasNote) {
-            // 半透明にするとグラデーションが透けて、実効的な背景が停止色ごとに変わる。
-            // 白文字ではAqua上で1.82まで落ちていた（透過22%では下地をほとんど隠せない）。
-            // 面を不透明にして、背景が何色でも文字の条件が動かないようにする。
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Panel,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = "「ノート」タブでノートを開くと使えます。",
-                    color = OnSurface,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(16.dp)
+        Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+            val recoveryVisible = uiState.distillState is DistillState.RecoveryRequired
+            if (recoveryVisible) {
+                DistillPanel(
+                    state = uiState.distillState,
+                    noteUnavailableReason = null,
+                    onStart = onStartDistill,
+                    onDownloadModel = onDownloadDistillModel,
+                    onToggleCandidate = onToggleDistillCandidate,
+                    onOpenRangeSheet = onOpenDistillRangeSheet,
+                    onCloseRangeSheet = onCloseDistillRangeSheet,
+                    onSelectRange = onSelectDistillRange,
+                    onDragRangeEdge = onDragDistillRangeEdge,
+                    onNudgeRangeEdge = onNudgeDistillRangeEdge,
+                    onSave = onSaveDistill,
+                    onRetry = onRetryDistill,
+                    onDismiss = onDismissDistill,
+                    onKeepCurrentRecovery = onKeepCurrentRecovery,
+                    onRestoreOriginal = onRestoreOriginal,
+                    onExportOriginal = onExportOriginal
                 )
             }
-            return@ScrollingTabScreen
+
+            if (!hasNote) {
+                GroupPanel {
+                    Text(
+                        text = "「ノート」タブでノートを開くと使えます。",
+                        color = OnSurface,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(GroupBodyPadding)
+                    )
+                }
+                return@ScrollingTabScreen
+            }
+
+            SummaryPanel(summaryState = uiState.summaryState)
+
+            // 結晶は要約の下（→ features/reflect_crystal.md）。出すものが無ければ何も描かない。
+            CrystalPanel(crystalLog = uiState.crystalLog, onOpenList = onOpenCrystalList)
+
+            if (!recoveryVisible) {
+                DistillPanel(
+                    state = uiState.distillState,
+                    noteUnavailableReason = (uiState.noteState as? NoteState.Success)?.distillUnavailableReason,
+                    onStart = onStartDistill,
+                    onDownloadModel = onDownloadDistillModel,
+                    onToggleCandidate = onToggleDistillCandidate,
+                    onOpenRangeSheet = onOpenDistillRangeSheet,
+                    onCloseRangeSheet = onCloseDistillRangeSheet,
+                    onSelectRange = onSelectDistillRange,
+                    onDragRangeEdge = onDragDistillRangeEdge,
+                    onNudgeRangeEdge = onNudgeDistillRangeEdge,
+                    onSave = onSaveDistill,
+                    onRetry = onRetryDistill,
+                    onDismiss = onDismissDistill,
+                    onKeepCurrentRecovery = onKeepCurrentRecovery,
+                    onRestoreOriginal = onRestoreOriginal,
+                    onExportOriginal = onExportOriginal
+                )
+            }
         }
-
-        SummaryPanel(summaryState = uiState.summaryState)
-
-        // 結晶は要約の下（→ features/reflect_crystal.md）。出すものが無ければ何も描かない。
-        CrystalPanel(
-            crystalLog = uiState.crystalLog,
-            onOpenList = onOpenCrystalList,
-            modifier = Modifier.padding(top = 12.dp)
-        )
-
         Spacer(modifier = Modifier.height(16.dp))
-        if (!recoveryVisible) {
-            DistillPanel(
-                state = uiState.distillState,
-                noteUnavailableReason = (uiState.noteState as? NoteState.Success)?.distillUnavailableReason,
-                onStart = onStartDistill,
-                onDownloadModel = onDownloadDistillModel,
-                onToggleCandidate = onToggleDistillCandidate,
-                onOpenRangeSheet = onOpenDistillRangeSheet,
-                onCloseRangeSheet = onCloseDistillRangeSheet,
-                onSelectRange = onSelectDistillRange,
-                onDragRangeEdge = onDragDistillRangeEdge,
-                onNudgeRangeEdge = onNudgeDistillRangeEdge,
-                onSave = onSaveDistill,
-                onRetry = onRetryDistill,
-                onDismiss = onDismissDistill,
-                onKeepCurrentRecovery = onKeepCurrentRecovery,
-                onRestoreOriginal = onRestoreOriginal,
-                onExportOriginal = onExportOriginal
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
     }
 }
 
@@ -185,132 +178,129 @@ private fun DistillPanel(
     var showKeepConfirmation by remember { mutableStateOf(false) }
     val candidates = state as? DistillState.Candidates
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text("ノートを蒸留", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OnSurface)
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                DISTILL_PANEL_LEAD,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = OnSurface
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            when (state) {
-                is DistillState.Idle -> {
-                    if (noteUnavailableReason != null) {
-                        Text(noteUnavailableReason, fontSize = 13.sp, color = OnSurfaceMuted)
-                    } else {
-                        Button(
-                            onClick = onStart,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            colors = accentButtonColors()
-                        ) { Text("重要な箇所を見つける") }
-                    }
-                }
-                is DistillState.Analyzing -> ProgressRow("AIを待っています／分析中…")
-                is DistillState.AiNotice -> AiStatusNoticeRow(
-                    notice = state.notice,
-                    onDownload = onDownloadModel,
-                    onRetry = onRetry,
-                    onDismiss = onDismiss
+    Column {
+        GroupHeading("ノートを蒸留")
+        GroupPanel {
+            Column(modifier = Modifier.padding(GROUP_INSET)) {
+                Text(
+                    DISTILL_PANEL_LEAD,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = OnSurface
                 )
-                is DistillState.Downloading -> {
-                    val progress = if (state.total > 0) state.downloaded.toFloat() / state.total else -1f
-                    Text("Gemini Nanoをダウンロード中…", fontSize = 13.sp, color = OnSurface)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (progress >= 0f) {
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = AccentText)
-                    } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentText)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                when (state) {
+                    is DistillState.Idle -> {
+                        if (noteUnavailableReason != null) {
+                            Text(noteUnavailableReason, fontSize = 13.sp, color = OnSurfaceMuted)
+                        } else {
+                            Button(
+                                onClick = onStart,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                colors = accentButtonColors()
+                            ) { Text("重要な箇所を見つける") }
+                        }
                     }
-                }
-                is DistillState.Unavailable -> {
-                    Text(state.message, fontSize = 13.sp, color = ErrorText)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = onDismiss) { Text("閉じる") }
-                }
-                is DistillState.Candidates -> {
-                    state.items.forEach { item ->
-                        DistillCandidateRow(
-                            item = item,
-                            // **チェックが外れた理由をカード側に残す。** 外れる候補は
-                            // シートの裏にいるので、シート内の1行だけでは届かない。
-                            isDeselectedByOverlap = item.id in state.overlapDeselectedIds,
-                            onToggle = onToggleCandidate,
-                            onOpenRangeSheet = onOpenRangeSheet
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    val ratioPercent = state.projectedBoldRatio * 100.0
-                    Text(
-                        "選択 ${state.selectedCount}箇所・変更後の太字率 %.1f%%".format(ratioPercent),
-                        fontSize = 12.sp,
-                        color = if (state.isWithinBoldLimit) OnSurface else OnSurfaceMuted
+                    is DistillState.Analyzing -> ProgressRow("AIを待っています／分析中…")
+                    is DistillState.AiNotice -> AiStatusNoticeRow(
+                        notice = state.notice,
+                        onDownload = onDownloadModel,
+                        onRetry = onRetry,
+                        onDismiss = onDismiss
                     )
-                    distillBoldNotice(state.isWithinBoldLimit, state.selectedCount)?.let { notice ->
-                        Text(notice, fontSize = 12.sp, lineHeight = 17.sp, color = OnSurfaceMuted)
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("やめる") }
-                        Button(
-                            onClick = { showConfirmation = true },
-                            enabled = state.canSaveSelection,
-                            modifier = Modifier.weight(1f),
-                            colors = accentButtonColors()
-                        ) { Text("プレビュー") }
-                    }
-                }
-                is DistillState.Saving -> ProgressRow("保存して内容を検証中…")
-                is DistillState.Saved -> {
-                    Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = OnSurface)
-                    TextButton(onClick = onDismiss) { Text("完了") }
-                }
-                is DistillState.Conflict -> {
-                    Text(state.message, fontSize = 13.sp, color = ErrorText)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("最新の本文で選び直す") }
-                }
-                is DistillState.RecoveryRequired -> {
-                    Text("復旧が必要です", fontWeight = FontWeight.Bold, color = ErrorText)
-                    Text(state.message, fontSize = 13.sp, lineHeight = 19.sp, color = OnSurface)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    if (state.canRestore) {
-                        Button(onClick = { showRestoreConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("保存前の本文へ復元")
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                    if (state.canExport) {
-                        OutlinedButton(onClick = onExportOriginal, modifier = Modifier.fillMaxWidth()) {
-                            Text("保存前の本文を別ファイルへ書き出す")
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                    if (state.canKeepCurrent) {
-                        TextButton(onClick = { showKeepConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (state.canRestore) "現在のファイルを維持" else "保存前の本文を消す")
+                    is DistillState.Downloading -> {
+                        val progress = if (state.total > 0) state.downloaded.toFloat() / state.total else -1f
+                        Text("Gemini Nanoをダウンロード中…", fontSize = 13.sp, color = OnSurface)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (progress >= 0f) {
+                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = AccentText)
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentText)
                         }
                     }
-                }
-                is DistillState.RecoveryResolved -> {
-                    Text(state.message, fontSize = 13.sp, color = OnSurface)
-                    TextButton(onClick = onDismiss) { Text("完了") }
-                }
-                is DistillState.Error -> {
-                    Text(state.message, fontSize = 13.sp, color = ErrorText)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.canRetry) {
-                            Button(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("再試行") }
+                    is DistillState.Unavailable -> {
+                        Text(state.message, fontSize = 13.sp, color = ErrorText)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(onClick = onDismiss) { Text("閉じる") }
+                    }
+                    is DistillState.Candidates -> {
+                        state.items.forEach { item ->
+                            DistillCandidateRow(
+                                item = item,
+                                // **チェックが外れた理由をカード側に残す。** 外れる候補は
+                                // シートの裏にいるので、シート内の1行だけでは届かない。
+                                isDeselectedByOverlap = item.id in state.overlapDeselectedIds,
+                                onToggle = onToggleCandidate,
+                                onOpenRangeSheet = onOpenRangeSheet
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
-                        TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("閉じる") }
+                        val ratioPercent = state.projectedBoldRatio * 100.0
+                        Text(
+                            "選択 ${state.selectedCount}箇所・変更後の太字率 %.1f%%".format(ratioPercent),
+                            fontSize = 12.sp,
+                            color = if (state.isWithinBoldLimit) OnSurface else OnSurfaceMuted
+                        )
+                        distillBoldNotice(state.isWithinBoldLimit, state.selectedCount)?.let { notice ->
+                            Text(notice, fontSize = 12.sp, lineHeight = 17.sp, color = OnSurfaceMuted)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("やめる") }
+                            Button(
+                                onClick = { showConfirmation = true },
+                                enabled = state.canSaveSelection,
+                                modifier = Modifier.weight(1f),
+                                colors = accentButtonColors()
+                            ) { Text("プレビュー") }
+                        }
+                    }
+                    is DistillState.Saving -> ProgressRow("保存して内容を検証中…")
+                    is DistillState.Saved -> {
+                        Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = OnSurface)
+                        TextButton(onClick = onDismiss) { Text("完了") }
+                    }
+                    is DistillState.Conflict -> {
+                        Text(state.message, fontSize = 13.sp, color = ErrorText)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("最新の本文で選び直す") }
+                    }
+                    is DistillState.RecoveryRequired -> {
+                        Text("復旧が必要です", fontWeight = FontWeight.Bold, color = ErrorText)
+                        Text(state.message, fontSize = 13.sp, lineHeight = 19.sp, color = OnSurface)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (state.canRestore) {
+                            Button(onClick = { showRestoreConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("保存前の本文へ復元")
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                        if (state.canExport) {
+                            OutlinedButton(onClick = onExportOriginal, modifier = Modifier.fillMaxWidth()) {
+                                Text("保存前の本文を別ファイルへ書き出す")
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                        if (state.canKeepCurrent) {
+                            TextButton(onClick = { showKeepConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (state.canRestore) "現在のファイルを維持" else "保存前の本文を消す")
+                            }
+                        }
+                    }
+                    is DistillState.RecoveryResolved -> {
+                        Text(state.message, fontSize = 13.sp, color = OnSurface)
+                        TextButton(onClick = onDismiss) { Text("完了") }
+                    }
+                    is DistillState.Error -> {
+                        Text(state.message, fontSize = 13.sp, color = ErrorText)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (state.canRetry) {
+                                Button(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("再試行") }
+                            }
+                            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("閉じる") }
+                        }
                     }
                 }
             }
@@ -480,64 +470,56 @@ internal fun SummaryPanel(summaryState: SummaryState, modifier: Modifier = Modif
         is SummaryState.Error -> Unit
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = "AI 要約",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            when (summaryState) {
-                is SummaryState.Loading -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentText)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("要約を生成中…", fontSize = 13.sp, color = OnSurfaceMuted)
-                    }
-                }
-                is SummaryState.Downloading -> {
-                    val downloaded = summaryState.downloaded
-                    val total = summaryState.total
-                    val progress = if (total > 0) downloaded.toFloat() / total else -1f
-                    val label = when {
-                        downloaded < 0   -> "Gemini Nano をダウンロード中…"
-                        total <= 0       -> "Gemini Nano をダウンロード中…"
-                        else -> {
-                            val dlMb = downloaded / 1_048_576f
-                            val totalMb = total / 1_048_576f
-                            "Gemini Nano をダウンロード中… %.0f / %.0f MB".format(dlMb, totalMb)
+    Column(modifier = modifier) {
+        GroupHeading("AI 要約")
+        GroupPanel {
+            Column(modifier = Modifier.padding(GroupBodyPadding)) {
+                when (summaryState) {
+                    is SummaryState.Loading -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentText)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("要約を生成中…", fontSize = 13.sp, color = OnSurfaceMuted)
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(label, fontSize = 13.sp, color = OnSurfaceMuted)
-                        if (progress >= 0) {
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = AccentText
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = AccentText
-                            )
+                    is SummaryState.Downloading -> {
+                        val downloaded = summaryState.downloaded
+                        val total = summaryState.total
+                        val progress = if (total > 0) downloaded.toFloat() / total else -1f
+                        val label = when {
+                            downloaded < 0   -> "Gemini Nano をダウンロード中…"
+                            total <= 0       -> "Gemini Nano をダウンロード中…"
+                            else -> {
+                                val dlMb = downloaded / 1_048_576f
+                                val totalMb = total / 1_048_576f
+                                "Gemini Nano をダウンロード中… %.0f / %.0f MB".format(dlMb, totalMb)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(label, fontSize = 13.sp, color = OnSurfaceMuted)
+                            if (progress >= 0) {
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = AccentText
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = AccentText
+                                )
+                            }
                         }
                     }
+                    is SummaryState.Success -> {
+                        Text(text = summaryState.summary, fontSize = 14.sp, lineHeight = 22.sp, color = OnSurface)
+                    }
+                    is SummaryState.Error -> {
+                        // 失敗の文は FailureScene が決める。前置きを足すと「うまく要約できませんでした」と二重になる。
+                        Text(summaryState.message, fontSize = 13.sp, color = ErrorText)
+                    }
+                    else -> {}
                 }
-                is SummaryState.Success -> {
-                    Text(text = summaryState.summary, fontSize = 14.sp, lineHeight = 22.sp, color = OnSurface)
-                }
-                is SummaryState.Error -> {
-                    // 失敗の文は FailureScene が決める。前置きを足すと「うまく要約できませんでした」と二重になる。
-                    Text(summaryState.message, fontSize = 13.sp, color = ErrorText)
-                }
-                else -> {}
             }
         }
     }

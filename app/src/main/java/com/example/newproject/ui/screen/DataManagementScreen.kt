@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,13 +28,18 @@ import com.example.newproject.model.state.ReadingTraceBackupState
 import com.example.newproject.ui.backupProgressText
 import com.example.newproject.ui.backupProtectedDataText
 import com.example.newproject.ui.backupStepLabel
+import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
-import com.example.newproject.ui.component.accentButtonColors
-import com.example.newproject.ui.component.tintButtonColors
-import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.GroupBodyPadding
+import com.example.newproject.ui.component.GroupHeading
+import com.example.newproject.ui.component.GroupPanel
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.OptionRow
+import com.example.newproject.ui.component.accentButtonColors
+import com.example.newproject.ui.component.screenContentPadding
+import com.example.newproject.ui.component.tintButtonColors
 import com.example.newproject.ui.exportSummary
+import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.importPlanSummary
 import com.example.newproject.ui.importResultSummary
 import com.example.newproject.ui.revisedPlanNotice
@@ -46,10 +49,8 @@ import com.example.newproject.ui.theme.DangerAction
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.unreadableTraceLocation
 import com.example.newproject.ui.withheldImportText
-import com.example.newproject.ui.icon.AppIcons
 
 /**
  * データ管理。**アプリが管理している非表示データを人間が扱えるようにする**画面。
@@ -88,53 +89,55 @@ fun DataManagementScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        GroupHeading("読書痕跡の退避")
+        GroupPanel {
+            Column(modifier = Modifier.padding(GroupBodyPadding)) {
+                Text(
+                    // **文面は `ReadingTraceBackupText` が持つ。** 画面へ直書きすると、
+                    // 保護対象が変わったときに食い違いを検査できない。
+                    text = backupProtectedDataText(),
+                    color = OnSurface,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
 
-        SectionTitle("読書痕跡の退避")
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            // **文面は `ReadingTraceBackupText` が持つ。** 画面へ直書きすると、
-            // 保護対象が変わったときに食い違いを検査できない。
-            text = backupProtectedDataText(),
-            color = OnSurfaceMuted,
-            fontSize = 13.sp
-        )
+                // **Vault未選択のまま保存先を選ばせない。** SAF は保存先を確定した時点で
+                // ファイルを作るので、その後で「Vaultがありません」と失敗すると
+                // **0バイトの退避ファイルが残る** — 退避を守る機能が、退避に見える空ファイルを
+                // 置いていくことになる。押せる条件を先に閉じる。
+                val busy = state is ReadingTraceBackupState.Working
+                val enabled = vaultSelected && !busy
+                if (!vaultSelected) {
+                    Text(
+                        text = "Vault を選ぶと使えます",
+                        color = OnSurfaceMuted,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onExport,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        colors = accentButtonColors(),
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text("書き出す") }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // **Vault未選択のまま保存先を選ばせない。** SAF は保存先を確定した時点で
-        // ファイルを作るので、その後で「Vaultがありません」と失敗すると
-        // **0バイトの退避ファイルが残る** — 退避を守る機能が、退避に見える空ファイルを
-        // 置いていくことになる。押せる条件を先に閉じる。
-        val busy = state is ReadingTraceBackupState.Working
-        val enabled = vaultSelected && !busy
-        if (!vaultSelected) {
-            Text(
-                text = "Vault を選ぶと使えます",
-                color = OnSurfaceMuted,
-                fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = onImport,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        colors = tintButtonColors(),
+                        shape = RoundedCornerShape(24.dp)
+                    ) { Text("読み戻す") }
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onExport,
-                enabled = enabled,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = accentButtonColors(),
-                shape = RoundedCornerShape(24.dp)
-            ) { Text("書き出す") }
 
-            Button(
-                onClick = onImport,
-                enabled = enabled,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = tintButtonColors(),
-                shape = RoundedCornerShape(24.dp)
-            ) { Text("読み戻す") }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
+        if (state !is ReadingTraceBackupState.Idle) Spacer(modifier = Modifier.height(12.dp))
         BackupStatus(
             state = state,
             onApplyImport = onApplyImport,
@@ -143,15 +146,15 @@ fun DataManagementScreen(
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-        SectionTitle("片付け")
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OptionRow(
-            icon = AppIcons.Sweep,
-            title = "読書痕跡を整理",
-            subtitle = "無くなったノートの読書痕跡を確認",
-            onClick = onManageReadingTraces
-        )
+        GroupHeading("片付け")
+        GroupPanel {
+            OptionRow(
+                icon = AppIcons.Sweep,
+                title = "読書痕跡を整理",
+                subtitle = "無くなったノートの読書痕跡を確認",
+                onClick = onManageReadingTraces
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
@@ -236,9 +239,7 @@ private fun BackupStatus(
 
 @Composable
 private fun Card(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(8.dp)) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
-    }
+    GroupPanel { Column(modifier = Modifier.padding(GROUP_INSET), content = content) }
 }
 
 @Composable
@@ -261,9 +262,4 @@ private fun Body(text: String) {
 private fun DismissRow(onDismiss: () -> Unit) {
     Spacer(modifier = Modifier.height(6.dp))
     TextButton(onClick = onDismiss) { Text("閉じる", color = OnSurface) }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text = text, color = OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
 }
