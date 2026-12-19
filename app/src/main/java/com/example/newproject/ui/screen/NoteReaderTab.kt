@@ -990,6 +990,12 @@ internal fun NoteReaderTab(
                 }
             ) {
                 Box(modifier = Modifier.fillMaxSize().screenHorizontalPadding()) {
+                    // 読み進めたら下のタブバーを退かせる。本文が窓の下端まで続く2つの並べ方の、本文だけに付ける。
+                    val retreatBar = Modifier.retreatsBottomBar(
+                        bottomCover, listState,
+                        active = hasNote && (layout == ReaderLayout.Stacked || layout == ReaderLayout.SideBySide) && !uiState.isMarginMemoSheetVisible,
+                        noteLoadId = uiState.noteLoadId
+                    )
                     when (layout) {
                         ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
                             if (!hideControls) controls(memoToggle, openSummary) {}
@@ -1001,7 +1007,7 @@ internal fun NoteReaderTab(
                                 notePanel(
                                     Modifier
                                         .weight(1f)
-                                        .retreatsBottomBar(bottomCover, listState, active = !uiState.isMarginMemoSheetVisible, noteLoadId = uiState.noteLoadId)
+                                        .then(retreatBar)
                                         .padding(
                                             top = when {
                                                 hideControls -> 0.dp
@@ -1036,7 +1042,7 @@ internal fun NoteReaderTab(
                                 if (!hasNote) {
                                     emptyNote(Modifier.weight(1f), openEnd)
                                 } else {
-                                    notePanel(Modifier.weight(1f), openEnd, headingMark, openLink, quoteFromBody, null)
+                                    notePanel(Modifier.weight(1f).then(retreatBar), openEnd, headingMark, openLink, quoteFromBody, null)
                                 }
                             }
                         }

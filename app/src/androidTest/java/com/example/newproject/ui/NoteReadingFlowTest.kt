@@ -3126,6 +3126,53 @@ class NoteReadingFlowTest {
         tab.assertExists("戻ったのにタブバーが無い")
     }
 
+    /** 低い横長の窓は、本文の高さが一番足りない。左の操作の列を送っても退かせない。 */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun 左右2列の窓でも_右の本文を読み進めるとタブバーが退き_戻すと出る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 380.dp)) {
+                        nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 380.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(loadedNote(SPREAD_BODY).copy(readingTraceCard = MEMO_CARD), model, listState) }
+                                composable("note_fullscreen") { Text("全画面") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        fun drag(dy: Dp, x: Dp) {
+            composeRule.onRoot().performTouchInput {
+                down(Offset(x.toPx(), centerY))
+                repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        drag((-75).dp, x = 60.dp)
+        tab.assertExists("左の列を送っただけでタブバーが退いた")
+        drag((-75).dp, x = 320.dp)
+        composeRule.runOnIdle { assertTrue("右の本文が送られていない", listState.canScrollBackward) }
+        tab.assertDoesNotExist()
+        drag(60.dp, x = 320.dp)
+        tab.assertExists("戻してもタブバーが出ない")
+    }
+
     /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     @Test
