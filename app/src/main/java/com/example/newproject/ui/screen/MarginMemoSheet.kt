@@ -1,5 +1,7 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusCircle
+import androidx.compose.foundation.indication
 import com.example.newproject.ui.component.SheetGrip
 import com.example.newproject.ui.component.SheetTopShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1328,7 +1330,7 @@ private fun DraftQuoteField(quote: DraftQuote?, quoting: Boolean, hasHeadings: B
                 IconButton(
                     onClick = actions.onDetach,
                     interactionSource = source,
-                    modifier = Modifier.semantics { contentDescription = "引用を外す" }
+                    modifier = Modifier.indication(source, FocusCircle).semantics { contentDescription = "引用を外す" }
                 ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.pressShrink(source).size(18.dp)) }
             }
             Text(DRAFT_QUOTE_DESTINATION, color = OnSurfaceMuted, fontSize = 11.sp, modifier = Modifier.padding(end = 12.dp))

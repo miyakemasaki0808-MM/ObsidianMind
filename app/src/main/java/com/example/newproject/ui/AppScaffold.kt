@@ -1,5 +1,7 @@
 package com.example.newproject.ui
 
+import com.example.newproject.ui.component.FocusCircle
+import androidx.compose.foundation.indication
 import androidx.compose.runtime.SideEffect
 import com.example.newproject.ui.component.bottomBarMotion
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -337,7 +339,7 @@ private fun TabRail(items: List<RailItem>, currentRoute: String?, spreadChosen: 
                 selected = selected,
                 onClick = { onSelect(item) },
                 interactionSource = source,
-                icon = { Box(modifier = Modifier.pressShrink(source)) { TabIcon(item, selected) } },
+                icon = { Box(modifier = Modifier.indication(source, FocusCircle).pressShrink(source)) { TabIcon(item, selected) } },
                 label = { Box(modifier = Modifier.pressShrink(source)) { TabLabel(if (item is RailItem.Tab) item.destination.label else SPREAD_TAB_LABEL) } },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = AccentText,

@@ -2,7 +2,6 @@ package com.example.newproject.ui.component
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.ripple
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -230,7 +229,7 @@ internal fun IconPill(
             .height(ICON_PILL_TOUCH_SIZE)
             .widthIn(min = ICON_PILL_TOUCH_SIZE)
             .clip(CircleShape)
-            .clickable(interactionSource = source, indication = ripple(), enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = source, indication = FocusTint, enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
                 role = Role.Button

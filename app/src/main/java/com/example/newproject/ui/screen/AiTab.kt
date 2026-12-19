@@ -1,5 +1,8 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusCircle
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -403,10 +406,12 @@ private fun DistillCandidateRow(
             // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
             // チェックは本文と別の対象なので、読み上げでどの候補かが分かる名前を自分で持つ。
+            val checkSource = remember { MutableInteractionSource() }
             Checkbox(
+                interactionSource = checkSource,
                 checked = item.isSelected,
                 onCheckedChange = { onToggle(item.id) },
-                modifier = Modifier.semantics { contentDescription = distillCandidateCheckLabel(item.text) }
+                modifier = Modifier.indication(checkSource, FocusCircle).semantics { contentDescription = distillCandidateCheckLabel(item.text) }
             )
             Column(
                 modifier = Modifier

@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -191,6 +190,8 @@ private fun tabLabelSize(labels: List<String>, tabWidth: Dp): TextUnit {
     }
 }
 
+private val TabFocusCircle = TintIndication(press = false, circle = 32.dp)
+
 @Composable
 private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUnit, modifier: Modifier) {
     val tint = if (tab.selected) AccentText else OnSurfaceMuted
@@ -201,7 +202,7 @@ private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUn
             .selectable(
                 selected = tab.selected,
                 interactionSource = source,
-                indication = ripple(bounded = false, radius = 32.dp),
+                indication = TabFocusCircle,
                 enabled = enabled,
                 role = Role.Tab,
                 onClick = tab.onClick

@@ -1,5 +1,11 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusTint
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -412,13 +418,19 @@ private fun TodayHistoryPanel(
 
 @Composable
 private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
-        modifier = Modifier.semantics { stateDescription = if (selected) "選択中" else "未選択" },
-        shape = RoundedCornerShape(999.dp),
-        // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
-        color = if (selected) AccentTint else Panel
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
+            .semantics(mergeDescendants = true) { stateDescription = if (selected) "選択中" else "未選択" }
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .pressShrink(source)
+            // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
+            .background(if (selected) AccentTint else Panel, shape)
+            .clip(shape)
+            .indication(source, FocusTint)
     ) {
         Text(
             text = label,

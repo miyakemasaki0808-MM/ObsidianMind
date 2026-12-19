@@ -23,17 +23,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RippleConfiguration
-import androidx.compose.material3.RippleDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +47,8 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.example.newproject.ui.theme.LocalAppColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -139,20 +136,33 @@ internal fun Modifier.pressShrink(source: InteractionSource, scale: Float = PRES
 @Composable
 internal fun Modifier.shrinkClickable(onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
-    return clickable(interactionSource = source, indication = ripple(), onClickLabel = onClickLabel, role = role, onClick = onClick).pressShrink(source)
+    return clickable(interactionSource = source, indication = FocusTint, onClickLabel = onClickLabel, role = role, onClick = onClick).pressShrink(source)
+}
+
+/**
+ * 面の色だけで示す印。物理キーボードのフォーカスとマウスが重なったことを示し、[press] なら押している間も示す。
+ * [circle] があれば、その半径の円で描く（切り抜かない）。
+ *
+ * **M3 の `ripple()` は使わない** — 押したときの濃さを0にしても、Android 13 以降は OS が光の粒を別に描く。
+ */
+internal data class TintIndication(private val press: Boolean, private val circle: Dp? = null) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = TintNode(interactionSource, press, circle)
 }
 
 /**
  * 行の押した印。押している間は面を薄く暗く（ダークでは明るく）し、離すと静かに戻す。**縮めない** — 面の中で行だけが縮むと、仕切りの線とずれる。
- * 物理キーボードのフォーカスとマウスも同じ面の色で示す。`LocalIndication` として全画面へ配る（→ AppTheme）。
+ * `LocalIndication` として全画面へ配る（→ AppTheme）。
  */
-internal object PressTint : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = PressTintNode(interactionSource)
-    override fun equals(other: Any?): Boolean = other === this
-    override fun hashCode(): Int = System.identityHashCode(this)
-}
+internal val PressTint = TintIndication(press = true)
 
-private class PressTintNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+/** [pressShrink] で縮む部品に付ける、フォーカスとマウスだけの印。消すと、物理キーボードで今どこにいるか分からない。 */
+internal val FocusTint = TintIndication(press = false)
+
+/** [FocusTint] の円。絵のまわりに面を持たない部品に付ける。 */
+internal val FocusCircle = TintIndication(press = false, circle = 20.dp)
+
+private class TintNode(private val source: InteractionSource, private val showsPress: Boolean, private val circle: Dp?) :
+    Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private var press = PressAmount(TintReturn)
     private var focuses by mutableIntStateOf(0)
     private var hovers by mutableIntStateOf(0)
@@ -162,7 +172,7 @@ private class PressTintNode(private val source: InteractionSource) : Modifier.No
         val press = PressAmount(TintReturn).also { press = it }
         focuses = 0
         hovers = 0
-        coroutineScope.launch { press.follow(source) }
+        if (showsPress) coroutineScope.launch { press.follow(source) }
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
@@ -179,24 +189,16 @@ private class PressTintNode(private val source: InteractionSource) : Modifier.No
         drawContent()
         val resting = maxOf(if (focuses > 0) FOCUSED_TINT else 0f, if (hovers > 0) HOVERED_TINT else 0f)
         val alpha = maxOf(resting, PRESSED_TINT * press.value.coerceIn(0f, 1f))
-        if (alpha > 0f) drawRect(currentValueOf(LocalAppColors).onSurface, alpha = alpha)
+        if (alpha <= 0f) return
+        // 濃い色のボタンの上でも見えるよう、縮む部品では載っている字の色を使う。
+        val color = if (showsPress) currentValueOf(LocalAppColors).onSurface else currentValueOf(LocalContentColor)
+        if (circle != null) drawCircle(color, radius = circle.toPx(), alpha = alpha) else drawRect(color, alpha = alpha)
     }
 }
 
 private const val PRESSED_TINT = 0.08f
 private const val FOCUSED_TINT = 0.10f
 private const val HOVERED_TINT = 0.05f
-
-/** M3 の部品が自分で描く波紋から、押したときの広がりだけを消す。**フォーカスとマウスの印は残す** — 消すと、物理キーボードで今どこにいるか分からない。 */
-@OptIn(ExperimentalMaterial3Api::class)
-internal val QuietRipple = RippleConfiguration(
-    rippleAlpha = RippleAlpha(
-        pressedAlpha = 0f,
-        focusedAlpha = RippleDefaults.RippleAlpha.focusedAlpha,
-        draggedAlpha = RippleDefaults.RippleAlpha.draggedAlpha,
-        hoveredAlpha = RippleDefaults.RippleAlpha.hoveredAlpha
-    )
-)
 
 /**
  * 面を持つボタン。押すと面ごと縮む。**M3 の `Button` は使わない** — 押せる範囲と面が1つの部品に入っていて、面だけを縮める口が無い（→ [pressShrink]）。
@@ -228,7 +230,7 @@ internal fun AppButton(
                 .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .background(if (enabled) colors.containerColor else colors.disabledContainerColor, shape)
                 .clip(shape)
-                .indication(source, ripple()),
+                .indication(source, FocusTint),
             propagateMinConstraints = true
         ) {
             Row(

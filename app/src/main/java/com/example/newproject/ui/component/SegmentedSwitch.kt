@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -81,7 +80,7 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                         )
                         .padding(vertical = TRAY_MARGIN + THUMB_MARGIN, horizontal = THUMB_MARGIN)
                         .clip(RoundedCornerShape(9.dp))
-                        .indication(interaction, ripple())
+                        .indication(interaction, FocusTint)
                         .pressShrink(interaction),
                     contentAlignment = Alignment.Center
                 ) {
