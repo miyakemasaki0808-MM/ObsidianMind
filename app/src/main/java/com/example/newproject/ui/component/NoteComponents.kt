@@ -1,5 +1,6 @@
 package com.example.newproject.ui.component
 
+import com.example.newproject.ui.isBlockInSight
 import androidx.compose.foundation.indication
 import kotlinx.coroutines.flow.mapNotNull
 import androidx.compose.ui.platform.LocalDensity
@@ -139,8 +140,7 @@ internal fun ReadingProgressReporter(
             // **タブバーが退いて見えているだけの所は、読んだ所に数えない。** 割合だけでなく、ブロックもこの線より手前から選ぶ。
             // 番号が先へ進むだけで、最深到達点と節の名前が先へ進んで戻らない。
             val readEnd = layout.viewportEndOffset - (endSpace?.extensionPx ?: 0)
-            // **項目が配置にあることと、見えていることは別。** 書く面に押されて高さが0でも、一覧は項目を返す。
-            val last = if (readEnd > layout.viewportStartOffset) layout.visibleItemsInfo.lastOrNull { it.offset < readEnd } else null
+            val last = layout.visibleItemsInfo.lastOrNull { isBlockInSight(it.offset, it.size, layout.viewportStartOffset, readEnd) }
             val held = hold?.held == true
             // 見えている段落が無い間も、位置は見続ける。飛ばすと、次に送った分を「送った」と見分けられない。
             if (last == null) return@snapshotFlow SeenBlock(null, 0, held, listState.placement())
