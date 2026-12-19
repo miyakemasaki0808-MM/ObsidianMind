@@ -103,8 +103,16 @@ class AppColorContrastTest {
                 assertAtLeast(4.5, contrast(c.onAccentSurface, blend(c.accentSurface, ground, PRESSED_FACE_ALPHA)), "$name 塗りのボタンの字")
                 assertAtLeast(4.5, contrast(c.accentText, blend(c.accentTint, ground, PRESSED_FACE_ALPHA)), "$name 淡いボタンの字")
             }
-            listOf("onSurface", "onSurfaceMuted", "onSurfaceFaint", "onSurfaceMetaBlue", "accentText", "errorText").forEach {
-                assertAtLeast(4.5, contrast(c.textToken(it), blend(c.onSurface, c.panel, PRESSED_TINT)), "$name 行の字 $it")
+            // 押した色は行の上から重ねるので、字にも面にも乗る。面ごとに、その上の押せる行が使う字だけを見る。
+            listOf(
+                c.panel to listOf("onSurface", "onSurfaceMuted", "onSurfaceFaint", "onSurfaceMetaBlue", "accentText", "errorText"),
+                c.panelChip to listOf("onSurface", "onSurfaceMuted", "onSurfaceSubtle", "accentText"),
+                c.readingCard to listOf("onSurfaceFaint", "readingAccent")
+            ).forEach { (surface, texts) ->
+                texts.forEach {
+                    val ratio = contrast(blend(c.onSurface, c.textToken(it), PRESSED_TINT), blend(c.onSurface, surface, PRESSED_TINT))
+                    assertAtLeast(4.5, ratio, "$name 行の字 $it")
+                }
             }
         }
     }

@@ -57,7 +57,6 @@ import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.PanelChip
@@ -428,7 +427,8 @@ private fun DistillCandidateRow(
                 ).joinToString(" · ")
                 Text(meta, fontSize = 11.sp, color = OnSurfaceSubtle)
                 item.context?.takeIf { it.isNotBlank() }?.let { context ->
-                    Text(context, fontSize = 11.sp, color = OnSurfaceFaint, maxLines = 2)
+                    // いちばん淡い字は使わない。この面では、押した色が重なると読みやすさの基準を割る。
+                    Text(context, fontSize = 11.sp, color = OnSurfaceSubtle, maxLines = 2)
                     Spacer(modifier = Modifier.height(3.dp))
                 }
                 // カードに出ている文字列が、そのまま `**` で囲まれる文字列である。
