@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation.NavHostController
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Job
@@ -183,7 +184,7 @@ import org.junit.runner.RunWith
  *
  * ## 本文のブロック番号と LazyColumn の index は一致する
  *
- * `ReadingProgressReporter` が `visibleItemsInfo.last().index` をそのまま
+ * 本文の一覧が1ブロックを1項目として並べ、`ReadingProgressReporter` が項目の番号を
  * ブロック番号として報告しているため。したがって本文を「段落0」「段落1」…と
  * 並べておけば、**可視位置を本文の文言で特定できる**。
  */
@@ -3462,7 +3463,7 @@ class NoteReadingFlowTest {
         val listState = LazyListState()
         val model = buildNoteSectionModel(SPREAD_BODY)
         val state = loadedNote(SPREAD_BODY).withMemos().copy(isMarginMemoSheetVisible = true)
-        var heightDp by mutableIntStateOf(480)
+        var heightDp by mutableIntStateOf(600)
         var deepest = 0f
         lateinit var scope: CoroutineScope
         lateinit var finger: Job
@@ -3504,6 +3505,43 @@ class NoteReadingFlowTest {
             assertFalse("前提: 指を離した", listState.isScrollInProgress)
             assertEquals("動かさずに指を離しただけで記録が進んだ", read, deepest, 0.01f)
         }
+    }
+
+    /** シートとキーボードに押されて本文が1行も見えない間にも、慣性の送りは続く。**見ていない節まで読んだことにしない。** */
+    @Test
+    fun 本文の高さが無い間に送っても_読んだ所に数えず_見えてから送ると数える() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        val state = loadedNote(SPREAD_BODY).withMemos().copy(isMarginMemoSheetVisible = true)
+        var heightDp by mutableIntStateOf(480)
+        val reported = mutableListOf<Int>()
+        lateinit var scope: CoroutineScope
+        composeRule.setContent {
+            scope = rememberCoroutineScope()
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
+                    ReaderTab(state, model, listState, onReadingProgress = { block, _, _, _ -> reported += block })
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        fun send(px: Float) {
+            composeRule.runOnIdle { scope.launch { listState.scroll(MutatePriority.UserInput) { repeat(4) { scrollBy(px / 4); withFrameNanos { } } } } }
+            composeRule.waitForIdle()
+        }
+        composeRule.runOnIdle {
+            assertEquals("前提: 本文が見えていない", 0, listState.layoutInfo.viewportSize.height)
+            reported.clear()
+        }
+        send(800f)
+        composeRule.runOnIdle {
+            assertTrue("前提: 位置は進んだ", listState.firstVisibleItemIndex > 0)
+            assertEquals("見えていない段落を、読んだと報告した", emptyList<Int>(), reported)
+            heightDp = 800
+        }
+        composeRule.waitForIdle()
+        send(200f)
+        composeRule.runOnIdle { assertTrue("見えてから送った分が報告されない", reported.isNotEmpty()) }
     }
 
     /** シートを出したまま本文を自分で送って読んだ分は、記録に残り、閉じても元の位置へ引き戻されない。 */
