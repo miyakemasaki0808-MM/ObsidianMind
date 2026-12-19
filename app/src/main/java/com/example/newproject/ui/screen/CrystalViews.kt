@@ -179,7 +179,7 @@ internal fun CrystalCard(
             maxLines = if (expanded) Int.MAX_VALUE else 1,
             modifier = Modifier
                 .semantics { stateDescription = if (expanded) "根拠を開いています" else "根拠を閉じています" }
-                .shrinkClickable(role = Role.Button) { expanded = !expanded }
+                .shrinkClickable(role = Role.Button, ring = colors.muted) { expanded = !expanded }
         )
         if (expanded) {
             crystal.sources.forEach { source ->
@@ -192,7 +192,7 @@ internal fun CrystalCard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.link,
-                        modifier = Modifier.shrinkClickable(role = Role.Button) { onOpenSource?.invoke(source.vaultRelativePath) }
+                        modifier = Modifier.shrinkClickable(role = Role.Button, ring = colors.link) { onOpenSource?.invoke(source.vaultRelativePath) }
                     )
                 } else {
                     Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.sourceTitle, modifier = Modifier.padding(top = 6.dp))

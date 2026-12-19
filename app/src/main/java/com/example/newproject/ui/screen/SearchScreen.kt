@@ -1,10 +1,9 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.FocusTint
+import com.example.newproject.ui.component.FocusRing
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.ui.draw.clip
 import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -426,11 +425,9 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
             // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
             .semantics(mergeDescendants = true) { stateDescription = if (selected) "選択中" else "未選択" }
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .pressShrink(source)
             // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
-            .background(if (selected) AccentTint else Panel, shape)
-            .clip(shape)
-            .indication(source, FocusTint)
+            .pressShrink(source, face = if (selected) AccentTint else Panel, shape = shape)
+            .indication(source, FocusRing(shape))
     ) {
         Text(
             text = label,

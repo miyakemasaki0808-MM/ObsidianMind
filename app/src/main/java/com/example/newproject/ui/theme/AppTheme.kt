@@ -358,7 +358,7 @@ internal fun AppTheme(
         LocalNotePaperAging provides (notePaperAging && !darkTheme)
     ) {
         MaterialTheme(colorScheme = material) {
-            // M3 のテーマが波紋を配り直すので、その内側で差し替える。M3 の部品が自分で描く波紋も消す（フォーカスの印は使う側が付ける → TintIndication）。
+            // M3 のテーマが波紋を配り直すので、その内側で差し替える。M3 の部品が自分で描く波紋も消す（フォーカスの印は使う側が付ける → FocusRing）。
             CompositionLocalProvider(LocalIndication provides PressTint, LocalRippleConfiguration provides null, content = content)
         }
     }

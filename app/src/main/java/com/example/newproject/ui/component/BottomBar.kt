@@ -1,5 +1,6 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -190,7 +191,7 @@ private fun tabLabelSize(labels: List<String>, tabWidth: Dp): TextUnit {
     }
 }
 
-private val TabFocusCircle = TintIndication(press = false, circle = 32.dp)
+private val TabFocusRing = FocusRing(RoundedCornerShape(16.dp))
 
 @Composable
 private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUnit, modifier: Modifier) {
@@ -198,11 +199,10 @@ private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUn
     val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            // フォーカスの印は切り抜かずに円で描く。丸く切り抜くと、幅いっぱいの名前の両端が欠ける。
             .selectable(
                 selected = tab.selected,
                 interactionSource = source,
-                indication = TabFocusCircle,
+                indication = TabFocusRing,
                 enabled = enabled,
                 role = Role.Tab,
                 onClick = tab.onClick

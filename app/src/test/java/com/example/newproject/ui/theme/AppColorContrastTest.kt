@@ -1,5 +1,7 @@
 package com.example.newproject.ui.theme
 
+import com.example.newproject.ui.component.PRESSED_FACE_ALPHA
+import com.example.newproject.ui.component.PRESSED_TINT
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -90,6 +92,20 @@ class AppColorContrastTest {
         schemes.forEach { (name, c) ->
             assertAtLeast(4.5, contrast(c.onAccentSurface, c.accentSurface), "$name 塗りのボタンの字")
             assertAtLeast(4.5, contrast(c.accentText, c.accentTint), "$name 淡いボタンの字")
+        }
+    }
+
+    /** 押している間は、ボタンは面が薄くなり、行は面に色が重なる。指を止めて読み直す人が、その間だけ字を読めなくならないこと。 */
+    @Test
+    fun `押している間もボタンと行の字が読める`() {
+        schemes.forEach { (name, c) ->
+            (c.appGradientStops + c.readingGroundStops + c.panel).forEach { ground ->
+                assertAtLeast(4.5, contrast(c.onAccentSurface, blend(c.accentSurface, ground, PRESSED_FACE_ALPHA)), "$name 塗りのボタンの字")
+                assertAtLeast(4.5, contrast(c.accentText, blend(c.accentTint, ground, PRESSED_FACE_ALPHA)), "$name 淡いボタンの字")
+            }
+            listOf("onSurface", "onSurfaceMuted", "onSurfaceFaint", "onSurfaceMetaBlue", "accentText", "errorText").forEach {
+                assertAtLeast(4.5, contrast(c.textToken(it), blend(c.onSurface, c.panel, PRESSED_TINT)), "$name 行の字 $it")
+            }
         }
     }
 

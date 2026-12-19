@@ -1,5 +1,6 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.foundation.indication
 import kotlinx.coroutines.flow.mapNotNull
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -234,7 +235,7 @@ internal fun IconPill(
             .height(ICON_PILL_TOUCH_SIZE)
             .widthIn(min = ICON_PILL_TOUCH_SIZE)
             .clip(CircleShape)
-            .clickable(interactionSource = source, indication = FocusTint, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
                 role = Role.Button
@@ -243,10 +244,10 @@ internal fun IconPill(
     ) {
         Box(
             modifier = Modifier
-                .pressShrink(source)
+                .pressShrink(source, face = plate, shape = CircleShape)
                 .height(ICON_PILL_SIZE)
                 .widthIn(min = ICON_PILL_SIZE)
-                .background(plate, CircleShape)
+                .indication(source, FocusRing(CircleShape, tint))
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {

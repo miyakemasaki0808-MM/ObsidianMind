@@ -80,7 +80,7 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                         )
                         .padding(vertical = TRAY_MARGIN + THUMB_MARGIN, horizontal = THUMB_MARGIN)
                         .clip(RoundedCornerShape(9.dp))
-                        .indication(interaction, FocusTint)
+                        .indication(interaction, FocusRing(RoundedCornerShape(9.dp)))
                         .pressShrink(interaction),
                     contentAlignment = Alignment.Center
                 ) {

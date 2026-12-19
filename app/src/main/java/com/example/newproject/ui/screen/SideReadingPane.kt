@@ -1,6 +1,6 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.FocusTint
+import com.example.newproject.ui.component.FocusRing
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import com.example.newproject.ui.component.pressShrink
@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -211,12 +210,11 @@ private fun SideFaceTab(label: String, selected: Boolean, onClick: () -> Unit, m
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .selectable(selected = selected, interactionSource = source, indication = FocusTint, role = Role.Tab, onClick = onClick)
-            .pressShrink(source)
+            .selectable(selected = selected, interactionSource = source, indication = FocusRing(RoundedCornerShape(16.dp)), role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(color = if (selected) AccentTint else Color.Transparent, shape = RoundedCornerShape(16.dp)) {
+        Box(modifier = Modifier.pressShrink(source, face = if (selected) AccentTint else Color.Transparent, shape = RoundedCornerShape(16.dp))) {
             Text(
                 text = label,
                 color = if (selected) AccentText else OnSurfaceMuted,

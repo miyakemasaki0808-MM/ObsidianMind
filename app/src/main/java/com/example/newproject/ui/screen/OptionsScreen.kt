@@ -1,6 +1,6 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.FocusTint
+import com.example.newproject.ui.component.FocusRing
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import com.example.newproject.ui.component.pressShrink
@@ -123,7 +123,7 @@ private fun AccentSwatch(tones: AccentTones, label: String, selected: Boolean, o
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .selectable(selected = selected, interactionSource = source, indication = FocusTint, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, interactionSource = source, indication = FocusRing(CircleShape), role = Role.RadioButton, onClick = onClick)
             .pressShrink(source)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center

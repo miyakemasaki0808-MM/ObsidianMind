@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertNotEquals
@@ -87,8 +88,8 @@ class PressFeedbackUiTest {
                 }
             }
         }
-        // 左の端（縮むと面が無くなる所）と、面の中ほど。
-        fun look(tag: String) = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap().let { it[it.width / 100, it.height / 2] to it[it.width / 4, it.height / 2] }
+        // 左の端（縮むと面が無くなる所）と、フォーカスの縁が通る上の端。
+        fun look(tag: String) = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap().let { it[it.width / 100, it.height / 2] to it[it.width / 4, (it.height - with(composeRule.density) { 40.dp.roundToPx() }) / 2 + 1] }
         val resting = look("元")
         composeRule.runOnIdle {
             input.requestInputMode(InputMode.Keyboard)

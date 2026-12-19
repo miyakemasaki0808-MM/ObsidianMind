@@ -1,5 +1,12 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -7,7 +14,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.IndicationNodeFactory
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -63,7 +69,8 @@ internal const val PRESSED_SCALE = 0.97f
 /** 丸いボタン・タブ・字だけのボタンが押されている間の大きさ。小さい部品は、同じ割合では縮んだと分からない。 */
 internal const val PRESSED_SCALE_SMALL = 0.92f
 
-private const val PRESSED_ALPHA = 0.85f
+/** 押されている間の面の濃さ。 */
+internal const val PRESSED_FACE_ALPHA = 0.85f
 
 /** 指を離して元の大きさへ戻るときの弾み。 */
 private val ShrinkReturn: AnimationSpec<Float> = spring(dampingRatio = 0.55f, stiffness = 500f)
@@ -122,51 +129,66 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
 }
 
 /**
- * 押している間だけ、少し縮めて薄くする。**押せる範囲の修飾子より内側に付ける** —
- * 外側に付けると押せる範囲も一緒に縮み、端を押した指が範囲の外に出て押下が取り消される。
+ * 押している間だけ、少し縮める。面 [face] を渡すとここで描き、押している間だけ薄くする。**字は薄くしない** — 淡い面の上では、字まで薄くすると読みやすさの基準を割る。
+ * **押せる範囲の修飾子より内側に付ける** — 外側に付けると押せる範囲も一緒に縮み、端を押した指が範囲の外に出て押下が取り消される。
  */
 @Composable
-internal fun Modifier.pressShrink(source: InteractionSource, scale: Float = PRESSED_SCALE_SMALL): Modifier {
+internal fun Modifier.pressShrink(
+    source: InteractionSource,
+    scale: Float = PRESSED_SCALE_SMALL,
+    face: Color = Color.Transparent,
+    shape: Shape = RectangleShape
+): Modifier {
     val press = remember(source) { PressAmount(ShrinkReturn) }
     LaunchedEffect(press) { press.follow(source) }
     return graphicsLayer {
-        val amount = press.value
-        scaleX = 1f - (1f - scale) * amount
+        scaleX = 1f - (1f - scale) * press.value
         scaleY = scaleX
-        alpha = (1f - (1f - PRESSED_ALPHA) * amount).coerceAtMost(1f)
+    }.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        onDrawBehind {
+            if (face.alpha > 0f) drawOutline(outline, face, alpha = (1f - (1f - PRESSED_FACE_ALPHA) * press.value).coerceAtMost(1f))
+        }
     }
 }
 
-/** 押すと中身が縮む、行ではない小さな部品。面が無い・地が暗いなどで [PressTint] が見えない所にも使う。 */
+/** 押すと中身が縮む、行ではない小さな部品。面が無い・地が暗いなどで [PressTint] が見えない所にも使う。[ring] はフォーカスの縁の色。 */
 @Composable
-internal fun Modifier.shrinkClickable(onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier {
+internal fun Modifier.shrinkClickable(
+    onClickLabel: String? = null,
+    role: Role? = null,
+    ring: Color = Color.Unspecified,
+    onClick: () -> Unit
+): Modifier {
     val source = remember { MutableInteractionSource() }
-    return clickable(interactionSource = source, indication = FocusTint, onClickLabel = onClickLabel, role = role, onClick = onClick).pressShrink(source)
-}
-
-/**
- * 面の色だけで示す印。物理キーボードのフォーカスとマウスが重なったことを示し、[press] なら押している間も示す。
- * [circle] があれば、その半径の円で描く（切り抜かない）。
- *
- * **M3 の `ripple()` は使わない** — 押したときの濃さを0にしても、Android 13 以降は OS が光の粒を別に描く。
- */
-internal data class TintIndication(private val press: Boolean, private val circle: Dp? = null) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = TintNode(interactionSource, press, circle)
+    return clickable(interactionSource = source, indication = FocusRing(color = ring), onClickLabel = onClickLabel, role = role, onClick = onClick)
+        .pressShrink(source)
 }
 
 /**
  * 行の押した印。押している間は面を薄く暗く（ダークでは明るく）し、離すと静かに戻す。**縮めない** — 面の中で行だけが縮むと、仕切りの線とずれる。
- * `LocalIndication` として全画面へ配る（→ AppTheme）。
+ * `LocalIndication` として全画面へ配る（→ AppTheme）。フォーカスとマウスは [FocusRing] と同じ縁で示す。
+ *
+ * **M3 の `ripple()` は使わない** — 押したときの濃さを0にしても、Android 13 以降は OS が光の粒を別に描く。
  */
-internal val PressTint = TintIndication(press = true)
+internal data object PressTint : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = MarkNode(interactionSource, tintsPress = true, FocusRing())
+}
 
-/** [pressShrink] で縮む部品に付ける、フォーカスとマウスだけの印。消すと、物理キーボードで今どこにいるか分からない。 */
-internal val FocusTint = TintIndication(press = false)
+/**
+ * 物理キーボードのフォーカス（太い線）とマウスが重なったこと（細い線）を示す縁。[pressShrink] で縮む部品に付ける。消すと、今どこにいるか分からない。
+ * **面に色を重ねない** — 淡い面では、その上の字が読みやすさの基準を割る。
+ *
+ * [circle] があれば、[shape] ではなくその半径の円を中央に描く（絵のまわりに面を持たない部品用）。[color] の既定は、いちばん強い字の色。
+ */
+internal data class FocusRing(val shape: Shape = RectangleShape, val color: Color = Color.Unspecified, val circle: Dp? = null) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = MarkNode(interactionSource, tintsPress = false, this)
+}
 
-/** [FocusTint] の円。絵のまわりに面を持たない部品に付ける。 */
-internal val FocusCircle = TintIndication(press = false, circle = 20.dp)
+/** 絵のまわりに面を持たない部品の、フォーカスの縁。 */
+internal val FocusCircle = FocusRing(circle = 20.dp)
 
-private class TintNode(private val source: InteractionSource, private val showsPress: Boolean, private val circle: Dp?) :
+private class MarkNode(private val source: InteractionSource, private val tintsPress: Boolean, private val ring: FocusRing) :
     Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private var press = PressAmount(TintReturn)
     private var focuses by mutableIntStateOf(0)
@@ -177,7 +199,7 @@ private class TintNode(private val source: InteractionSource, private val showsP
         val press = PressAmount(TintReturn).also { press = it }
         focuses = 0
         hovers = 0
-        if (showsPress) coroutineScope.launch { press.follow(source) }
+        if (tintsPress) coroutineScope.launch { press.follow(source) }
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
@@ -192,18 +214,24 @@ private class TintNode(private val source: InteractionSource, private val showsP
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        val resting = maxOf(if (focuses > 0) FOCUSED_TINT else 0f, if (hovers > 0) HOVERED_TINT else 0f)
-        val alpha = maxOf(resting, PRESSED_TINT * press.value.coerceIn(0f, 1f))
-        if (alpha <= 0f) return
-        // 濃い色のボタンの上でも見えるよう、縮む部品では載っている字の色を使う。
-        val color = if (showsPress) currentValueOf(LocalAppColors).onSurface else currentValueOf(LocalContentColor)
-        if (circle != null) drawCircle(color, radius = circle.toPx(), alpha = alpha) else drawRect(color, alpha = alpha)
+        val onSurface = currentValueOf(LocalAppColors).onSurface
+        val tint = PRESSED_TINT * press.value.coerceIn(0f, 1f)
+        if (tint > 0f) drawRect(onSurface, alpha = tint)
+        val width = (if (focuses > 0) FOCUSED_LINE else if (hovers > 0) HOVERED_LINE else return).toPx()
+        val color = ring.color.takeOrElse { onSurface }
+        if (ring.circle != null) {
+            drawCircle(color, radius = ring.circle.toPx(), style = Stroke(width))
+        } else {
+            // 線の半分が面の外へ出て切り取られないよう、その分だけ内側に描く。
+            inset(width / 2) { drawOutline(ring.shape.createOutline(size, layoutDirection, this), color, style = Stroke(width)) }
+        }
     }
 }
 
-private const val PRESSED_TINT = 0.08f
-private const val FOCUSED_TINT = 0.10f
-private const val HOVERED_TINT = 0.05f
+/** 行を押している間に重ねる色の濃さ。これより濃いと、行の2行目の淡い字が読みやすさの基準を割る。 */
+internal const val PRESSED_TINT = 0.06f
+private val FOCUSED_LINE = 2.dp
+private val HOVERED_LINE = 1.dp
 
 /**
  * 面を持つボタン。押すと面ごと縮む。**M3 の `Button` は使わない** — 押せる範囲と面が1つの部品に入っていて、面だけを縮める口が無い（→ [pressShrink]）。
@@ -231,11 +259,10 @@ internal fun AppButton(
             modifier = modifier
                 .minimumInteractiveComponentSize()
                 .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                .pressShrink(source, pressedScale)
+                .pressShrink(source, pressedScale, if (enabled) colors.containerColor else colors.disabledContainerColor, shape)
                 .then(if (border != null) Modifier.border(border, shape) else Modifier)
-                .background(if (enabled) colors.containerColor else colors.disabledContainerColor, shape)
                 .clip(shape)
-                .indication(source, FocusTint),
+                .indication(source, FocusRing(shape, contentColor)),
             propagateMinConstraints = true
         ) {
             Row(
