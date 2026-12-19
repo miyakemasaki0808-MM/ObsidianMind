@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import com.example.newproject.ui.component.leastRoomAhead
 import com.example.newproject.ui.component.RetreatMeter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -29,5 +30,13 @@ class RetreatMeterTest {
     fun `見せる続きが無ければ退かせない`() {
         assertNull(meter.scrolled(50f, roomAhead = false))
         assertEquals(false, meter.scrolled(-24f, roomAhead = false))
+    }
+
+    /** 最後の段落がまだ見えていなくても、短い段落が1つ残るだけなら続きは足りない。 */
+    @Test
+    fun `見えていない項目は いちばん低い高さで数える`() {
+        assertEquals(60, leastRoomAhead(lastBottom = 1000, unseenItems = 1, leastItemPx = 60, endPadding = 0, viewportEnd = 1000))
+        assertEquals(-20 + 600, leastRoomAhead(lastBottom = 980, unseenItems = 10, leastItemPx = 60, endPadding = 0, viewportEnd = 1000))
+        assertEquals(35, leastRoomAhead(lastBottom = 1000, unseenItems = 0, leastItemPx = 60, endPadding = 35, viewportEnd = 1000))
     }
 }

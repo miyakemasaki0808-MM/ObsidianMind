@@ -109,10 +109,11 @@ internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyL
             }
         }
     }
-    val connection = remember(cover, listState, meter) {
+    val leastItemHeight = with(density) { LEAST_ITEM_HEIGHT.roundToPx() }
+    val connection = remember(cover, listState, meter, leastItemHeight) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (currentEnabled) meter.scrolled(-consumed.y, listState.hasMoreThan(cover.barHeight))?.let { cover.readingAhead = it }
+                if (currentEnabled) meter.scrolled(-consumed.y, listState.hasMoreThan(cover.barHeight, leastItemHeight))?.let { cover.readingAhead = it }
                 return Offset.Zero
             }
         }
@@ -120,11 +121,26 @@ internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyL
     return nestedScroll(connection)
 }
 
-/** 一覧の見えている下に、[px] を超える続きがあるか。 */
-private fun LazyListState.hasMoreThan(px: Int): Boolean {
+/**
+ * 一覧の見えている下に、少なくともこれだけ続きがある（px）。**まだ組まれていない項目の高さは分からないので、いちばん低く見積もる** —
+ * 多く見積もると、末尾の手前で退いてすぐ出直す。少なく見積もっても、退くのが控えめになるだけで済む。
+ */
+internal fun leastRoomAhead(lastBottom: Int, unseenItems: Int, leastItemPx: Int, endPadding: Int, viewportEnd: Int): Int =
+    lastBottom + unseenItems * leastItemPx + endPadding - viewportEnd
+
+/** 本文の1項目の、いちばん低い高さ。 */
+private val LEAST_ITEM_HEIGHT = 16.dp
+
+private fun LazyListState.hasMoreThan(px: Int, leastItemHeight: Int): Boolean {
     val layout = layoutInfo
     val last = layout.visibleItemsInfo.lastOrNull() ?: return false
-    return last.index < layout.totalItemsCount - 1 || last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset > px
+    return leastRoomAhead(
+        lastBottom = last.offset + last.size,
+        unseenItems = layout.totalItemsCount - 1 - last.index,
+        leastItemPx = leastItemHeight + layout.mainAxisItemSpacing,
+        endPadding = layout.afterContentPadding,
+        viewportEnd = layout.viewportEndOffset
+    ) > px
 }
 
 @Composable
