@@ -3134,13 +3134,14 @@ class NoteReadingFlowTest {
         val listState = LazyListState()
         val model = buildNoteSectionModel(SPREAD_BODY)
         lateinit var nav: NavHostController
+        var heightDp by mutableIntStateOf(380)
         composeRule.setContent {
             AppTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 380.dp)) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
                         nav = rememberNavController()
                         AppScaffold(
-                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 380.dp)),
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, heightDp.dp)),
                             navController = nav,
                             snackbarHostState = remember { SnackbarHostState() },
                             notePaneVisible = false
@@ -3158,7 +3159,7 @@ class NoteReadingFlowTest {
         val tab = composeRule.onNodeWithText(AppDestination.Search.label)
         fun drag(dy: Dp, x: Dp) {
             composeRule.onRoot().performTouchInput {
-                down(Offset(x.toPx(), centerY))
+                down(Offset(x.toPx(), centerY + (heightDp / 2 - 130).dp.toPx())) // タブバーのすぐ上。縦に積む窓では、上の操作とカードの下の本文に当てる
                 repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
                 advanceEventTime(500)
                 up()
@@ -3172,6 +3173,14 @@ class NoteReadingFlowTest {
         tab.assertDoesNotExist()
         drag(60.dp, x = 320.dp)
         tab.assertExists("戻してもタブバーが出ない")
+
+        listOf(700, 380).forEach { next ->
+            drag((-75).dp, x = 320.dp)
+            assertEquals("高さ ${heightDp}dp で読み進めてもタブバーが退かない（${listState.firstVisibleItemIndex}）", 0, composeRule.onAllNodesWithText(AppDestination.Search.label).fetchSemanticsNodes().size)
+            composeRule.runOnIdle { heightDp = next }
+            composeRule.waitForIdle()
+            tab.assertExists("退いたまま窓の高さが ${next}dp になり、並べ方が替わったのにタブバーが無い")
+        }
     }
 
     /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */

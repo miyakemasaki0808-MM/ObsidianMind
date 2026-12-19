@@ -82,11 +82,12 @@ internal fun bottomBarMotion(shown: Boolean): FiniteAnimationSpec<Float> =
  * - 数えるのは利用者が自分で送った分だけ。見出しやリンクへの送りでは動かさない
  * - [blocks] は一覧に並ぶ本文。続きが残り少ない所では退かせない
  * - 先頭と末尾では出す。読み終えた人の次の操作は、別のタブか別のノートである
+ * - [startOver] が替わったら（ノート・並べ方）、出た状態から始める
  * - [active] が偽の間（余白メモのシート）と、別の画面へ移る途中は退かせない
  * - **読み上げで触って探している間も退かせない。** 退くとタブが読み上げから消え、送って出し直せることに気づけない
  */
 @Composable
-internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyListState, active: Boolean, blocks: List<MarkdownBlock>, noteLoadId: Any?): Modifier {
+internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyListState, active: Boolean, blocks: List<MarkdownBlock>, startOver: Any?): Modifier {
     if (cover == null) return this
     val density = LocalDensity.current
     val enabled = active && cover.noteInFront && !touchExplorationEnabled()
@@ -100,7 +101,7 @@ internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyL
             cover.reach = { 0f }
         }
     }
-    LaunchedEffect(cover, enabled, noteLoadId) {
+    LaunchedEffect(cover, enabled, startOver) {
         meter.reset()
         cover.readingAhead = false
     }

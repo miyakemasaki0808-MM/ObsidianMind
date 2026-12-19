@@ -995,7 +995,7 @@ internal fun NoteReaderTab(
                         bottomCover, listState,
                         active = hasNote && (layout == ReaderLayout.Stacked || layout == ReaderLayout.SideBySide) && !uiState.isMarginMemoSheetVisible,
                         blocks = sectionModel?.blocks.orEmpty(),
-                        noteLoadId = uiState.noteLoadId
+                        startOver = uiState.noteLoadId to layout
                     )
                     when (layout) {
                         ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
