@@ -1,7 +1,7 @@
 # 設計思想 — テーマ基盤と配色コントラスト
 
 **状態:** 実装済み・稼働中。文字4.5:1／記号と言葉の無い操作部品3:1 を `AppColorContrastTest` が強制している
-**最終検証:** 2026-09-12 / `4a1a9fc`。判断9は 2026-12-19 / `2d5ba2ef`（`CHROME-25`〜`28`、カバー画面。滑る途中の動きと最大の文字は未確認）。判断10・11は実機未確認（エミュレータの画面テストまで）
+**最終検証:** 2026-09-12 / `4a1a9fc`。判断9は 2026-12-19 / `2d5ba2ef`（`CHROME-25`〜`28`、カバー画面。滑る途中の動きと最大の文字は未確認）。判断10・11は 2026-12-19 / `9173b197`（`CHROME-32` と読んだ所の記録。TalkBack・アニメーション無効・横長の窓・物理キーボード・光の粒・字の濃さの実機計測は未確認）
 **関連コード:** `ui/theme/AppColors.kt` / `ui/theme/AppTheme.kt` / `ui/component/`（押した手触りは `PressFeedback.kt`、タブバーの退避は `ReadingRetreat.kt`）
 **関連テスト:** `AppColorContrastTest` / `VibrantTextUsageTest` / `GradientHeaderPaddingTest` / androidTest の `ListPartsUiTest`・`OptionsScreenUiTest`・`RelatedNotesPanelUiTest`・`PressFeedbackUiTest`・`NoteReadingFlowTest` / `RetreatMeterTest`
 **正本:** この文書
