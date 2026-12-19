@@ -1,5 +1,21 @@
 package com.example.newproject.ui
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertNotEquals
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -26,6 +42,10 @@ class PressFeedbackUiTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    /** キーボードで操作する状態は端末全体に残る。戻さないと、後に流れるテストでフォーカスを外しても外れない。 */
+    @After
+    fun backToTouchMode() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+
     /** 押せる範囲まで縮むと、端を押した指が範囲の外に出て、押したのに何も起きない。 */
     @Test
     fun 端を長めに押しても_縮んだせいで押下が取り消されない() {
@@ -49,5 +69,38 @@ class PressFeedbackUiTest {
             composeRule.waitForIdle()
         }
         assertEquals(1 to 1, buttons to pills)
+    }
+
+    /** 押したままフォーカスを移すと、離した知らせは移った先へ行く。縮んだまま残ると、どれを操作しているか分からない。 */
+    @OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
+    @Test
+    fun Enterを押したままフォーカスを移すと_元のボタンは戻り_移った先にだけ印が付く() {
+        val first = FocusRequester()
+        val second = FocusRequester()
+        lateinit var input: InputModeManager
+        composeRule.setContent {
+            input = LocalInputModeManager.current
+            AppTheme(darkTheme = false) {
+                Column {
+                    AppButton(onClick = {}, modifier = Modifier.fillMaxWidth().focusRequester(first).testTag("元")) {}
+                    AppButton(onClick = {}, modifier = Modifier.fillMaxWidth().focusRequester(second).testTag("先")) {}
+                }
+            }
+        }
+        // 左の端（縮むと面が無くなる所）と、面の中ほど。
+        fun look(tag: String) = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap().let { it[it.width / 100, it.height / 2] to it[it.width / 4, it.height / 2] }
+        val resting = look("元")
+        composeRule.runOnIdle {
+            input.requestInputMode(InputMode.Keyboard)
+            first.requestFocus()
+        }
+        composeRule.onNodeWithTag("元").performKeyInput { keyDown(Key.Enter) }
+        composeRule.waitForIdle()
+        assertNotEquals("押している間に縮んでいない", resting.first, look("元").first)
+        composeRule.runOnIdle { second.requestFocus() }
+        composeRule.onNodeWithTag("先").performKeyInput { keyUp(Key.Enter) }
+        composeRule.waitForIdle()
+        assertEquals("元のボタンが戻っていない", resting, look("元"))
+        assertNotEquals("移った先にフォーカスの印が無い", resting.second, look("先").second)
     }
 }

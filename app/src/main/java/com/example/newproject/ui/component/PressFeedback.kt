@@ -87,10 +87,11 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
     suspend fun follow(source: InteractionSource) = coroutineScope {
         var pressing: Job? = null
         var returning: Job? = null
-        var down = 0
-        fun lift(wait: Boolean) {
-            down = (down - 1).coerceAtLeast(0)
-            if (down > 0) return
+        // 続いている押下と、それがフォーカスのある間に始まったか。
+        val held = mutableMapOf<PressInteraction.Press, Boolean>()
+        var focused = false
+        fun lift(press: PressInteraction.Press, wait: Boolean) {
+            if (held.remove(press) == null || held.isNotEmpty()) return
             val entering = pressing
             returning = launch {
                 if (wait) entering?.join()
@@ -100,13 +101,19 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
         source.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {
-                    down++
+                    held[interaction] = focused
                     // 前の押下が戻るのを待っていると、その戻りが今の押下を打ち消す。
                     returning?.cancel()
                     pressing = launch { amount.animateTo(1f, tween(PRESS_IN_MILLIS, easing = LinearOutSlowInEasing)) }
                 }
-                is PressInteraction.Release -> lift(wait = true)
-                is PressInteraction.Cancel -> lift(wait = false)
+                is PressInteraction.Release -> lift(interaction.press, wait = true)
+                is PressInteraction.Cancel -> lift(interaction.press, wait = false)
+                is FocusInteraction.Focus -> focused = true
+                // キーを押したままフォーカスが移ると、離した知らせは移った先へ行き、ここには届かない。
+                is FocusInteraction.Unfocus -> {
+                    focused = false
+                    held.filterValues { it }.keys.toList().forEach { lift(it, wait = true) }
+                }
             }
         }
     }
