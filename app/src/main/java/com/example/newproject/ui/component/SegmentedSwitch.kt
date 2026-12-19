@@ -78,7 +78,13 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                             role = Role.RadioButton,
                             onClick = { onSelect(index) }
                         )
-                        .padding(vertical = TRAY_MARGIN + THUMB_MARGIN, horizontal = THUMB_MARGIN)
+                        // つまみは帯の内側を等分するので、隣り合う側には余白を取らない。取ると、縁と字がつまみからずれる。
+                        .padding(
+                            start = if (index == 0) THUMB_MARGIN else 0.dp,
+                            end = if (index == labels.lastIndex) THUMB_MARGIN else 0.dp,
+                            top = TRAY_MARGIN + THUMB_MARGIN,
+                            bottom = TRAY_MARGIN + THUMB_MARGIN
+                        )
                         .clip(RoundedCornerShape(9.dp))
                         .indication(interaction, FocusRing(RoundedCornerShape(9.dp)))
                         .pressShrink(interaction),
