@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import androidx.compose.runtime.SideEffect
 import com.example.newproject.ui.component.bottomBarMotion
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.newproject.ui.component.pressShrink
@@ -192,6 +193,7 @@ internal fun AppScaffold(
     val bodyCover = remember { RailCover() }
     val probeCover = remember { RailCover() }
     val bottomCover = remember { BottomBarCover() }
+    SideEffect { bottomCover.noteInFront = currentRoute == AppDestination.Note.route }
     val bottomBarShown = showsBottomBar(isTabRoute, useRail, currentRoute, memoSheetShown, bottomCover.readingAhead)
 
     // 1で出ている、0で窓の下へ退いている。

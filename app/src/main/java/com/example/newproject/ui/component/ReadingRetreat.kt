@@ -79,14 +79,14 @@ internal fun bottomBarMotion(shown: Boolean): FiniteAnimationSpec<Float> =
  *
  * - 数えるのは利用者が自分で送った分だけ。見出しやリンクへの送りでは動かさない
  * - 先頭と末尾では出す。読み終えた人の次の操作は、別のタブか別のノートである
- * - [active] が偽の間（余白メモのシート・机・見開き）は退かせない
+ * - [active] が偽の間（余白メモのシート）と、別の画面へ移る途中は退かせない
  * - **読み上げで触って探している間も退かせない。** 退くとタブが読み上げから消え、送って出し直せることに気づけない
  */
 @Composable
 internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyListState, active: Boolean, noteLoadId: Any?): Modifier {
     if (cover == null) return this
     val density = LocalDensity.current
-    val enabled = active && !touchExplorationEnabled()
+    val enabled = active && cover.noteInFront && !touchExplorationEnabled()
     val currentEnabled by rememberUpdatedState(enabled)
     val meter = remember(density) { with(density) { RetreatMeter(RETREAT_AFTER.toPx(), RETURN_AFTER.toPx()) } }
     val reach = animateFloatAsState(if (cover.readingAhead) 1f else 0f, bottomBarMotion(shown = !cover.readingAhead), label = "readingAhead")

@@ -1,5 +1,6 @@
 package com.example.newproject.ui
 
+import androidx.navigation.NavHostController
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -3071,6 +3072,58 @@ class NoteReadingFlowTest {
         composeRule.waitForIdle()
         tab.assertExists("ノートを替えてもタブバーが無い")
         assertEquals("同じ位置なのに、退いている間は先まで読んだと報告した", latest, readWhileRetreated)
+    }
+
+    /** 移る途中で戻ると、ノートの画面は一度も外れない。**そのときも出し直さないと、ほかのタブへ行けなくなる。** */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun 全画面へ移る途中で戻っても_退いていたタブバーが出る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 700.dp)) {
+                        nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 700.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(loadedNote(SPREAD_BODY), model, listState) }
+                                composable("note_fullscreen") { Text("全画面") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        fun drag(dy: Dp, x: Dp) {
+            composeRule.onRoot().performTouchInput {
+                down(Offset(x.toPx(), centerY))
+                repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        drag((-75).dp, x = 200.dp)
+        tab.assertDoesNotExist()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { nav.navigate("note_fullscreen") }
+        composeRule.mainClock.advanceTimeBy(160)
+        composeRule.runOnUiThread { nav.popBackStack() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("全画面").assertDoesNotExist()
+        tab.assertExists("戻ったのにタブバーが無い")
     }
 
     /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */

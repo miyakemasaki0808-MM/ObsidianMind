@@ -86,6 +86,12 @@ internal class BottomBarCover : WindowInsets {
     /** 本文を読み進めていて、バーを退かせている。ノートの画面が書き、外殻が読む（→ [retreatsBottomBar]）。 */
     var readingAhead by mutableStateOf(false)
 
+    /**
+     * ノートの画面が前に出ている。外殻が書く。**画面が破棄されたかどうかでは決めない** —
+     * 別の画面へ移る途中もノートの画面は組まれたままで、そのまま戻ると一度も破棄されない。
+     */
+    var noteInFront by mutableStateOf(true)
+
     /** 読み進めてバーが退いた度合い（0〜1）。この分だけ本文が下へ伸びる（→ [ReaderPaperEnd]）。 */
     var reach: () -> Float by mutableStateOf({ 0f })
     val height: Int get() = if (shown) barHeight else 0
