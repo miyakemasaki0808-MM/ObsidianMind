@@ -87,6 +87,12 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
         // 続いている押下と、それがフォーカスのある間に始まったか。
         val held = mutableMapOf<PressInteraction.Press, Boolean>()
         var focused = false
+        fun press(press: PressInteraction.Press) {
+            held[press] = focused
+            // 前の押下が戻るのを待っていると、その戻りが今の押下を打ち消す。
+            returning?.cancel()
+            pressing = launch { amount.animateTo(1f, tween(PRESS_IN_MILLIS, easing = LinearOutSlowInEasing)) }
+        }
         fun lift(press: PressInteraction.Press, wait: Boolean) {
             if (held.remove(press) == null || held.isNotEmpty()) return
             val entering = pressing
@@ -97,13 +103,12 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
         }
         source.interactions.collect { interaction ->
             when (interaction) {
-                is PressInteraction.Press -> {
-                    held[interaction] = focused
-                    // 前の押下が戻るのを待っていると、その戻りが今の押下を打ち消す。
-                    returning?.cancel()
-                    pressing = launch { amount.animateTo(1f, tween(PRESS_IN_MILLIS, easing = LinearOutSlowInEasing)) }
+                is PressInteraction.Press -> press(interaction)
+                is PressInteraction.Release -> {
+                    // フォーカスが移って終えた押下は、部品の側では続いている。戻ってもう一度押すと、押した知らせは無く、離した知らせだけが届く。
+                    if (interaction.press !in held) press(interaction.press)
+                    lift(interaction.press, wait = true)
                 }
-                is PressInteraction.Release -> lift(interaction.press, wait = true)
                 is PressInteraction.Cancel -> lift(interaction.press, wait = false)
                 is FocusInteraction.Focus -> focused = true
                 // キーを押したままフォーカスが移ると、離した知らせは移った先へ行き、ここには届かない。

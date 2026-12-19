@@ -94,13 +94,27 @@ class PressFeedbackUiTest {
             input.requestInputMode(InputMode.Keyboard)
             first.requestFocus()
         }
+        composeRule.waitForIdle()
+        // フォーカスの印だけでも色は変わる。縮んだことは、印の付いた姿と比べる。
+        val focused = look("元")
         composeRule.onNodeWithTag("元").performKeyInput { keyDown(Key.Enter) }
         composeRule.waitForIdle()
-        assertNotEquals("押している間に縮んでいない", resting.first, look("元").first)
+        assertNotEquals("押している間に縮んでいない", focused.first, look("元").first)
         composeRule.runOnIdle { second.requestFocus() }
         composeRule.onNodeWithTag("先").performKeyInput { keyUp(Key.Enter) }
         composeRule.waitForIdle()
         assertEquals("元のボタンが戻っていない", resting, look("元"))
         assertNotEquals("移った先にフォーカスの印が無い", resting.second, look("先").second)
+
+        composeRule.runOnIdle { first.requestFocus() }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("元").performKeyInput {
+            keyDown(Key.Enter)
+            keyUp(Key.Enter)
+        }
+        composeRule.mainClock.advanceTimeBy(96)
+        assertNotEquals("戻ってもう一度押したのに縮まない", focused.first, look("元").first)
+        composeRule.mainClock.autoAdvance = true
     }
 }
