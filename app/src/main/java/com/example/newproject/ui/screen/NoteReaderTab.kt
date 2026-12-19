@@ -994,6 +994,7 @@ internal fun NoteReaderTab(
                     val retreatBar = Modifier.retreatsBottomBar(
                         bottomCover, listState,
                         active = hasNote && (layout == ReaderLayout.Stacked || layout == ReaderLayout.SideBySide) && !uiState.isMarginMemoSheetVisible,
+                        blocks = sectionModel?.blocks.orEmpty(),
                         noteLoadId = uiState.noteLoadId
                     )
                     when (layout) {

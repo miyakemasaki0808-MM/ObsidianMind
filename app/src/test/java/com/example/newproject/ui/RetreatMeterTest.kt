@@ -1,6 +1,8 @@
 package com.example.newproject.ui
 
-import com.example.newproject.ui.component.leastRoomAhead
+import com.example.newproject.ui.component.hasRoomAhead
+import com.example.newproject.ui.component.leastHeight
+import com.example.newproject.domain.markdown.parseMarkdownBlocks
 import com.example.newproject.ui.component.RetreatMeter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,11 +34,15 @@ class RetreatMeterTest {
         assertEquals(false, meter.scrolled(-24f, roomAhead = false))
     }
 
-    /** 最後の段落がまだ見えていなくても、短い段落が1つ残るだけなら続きは足りない。 */
+    /** 最後の段落がまだ見えていなくても、短い段落が残るだけなら続きは足りない。中身の無い引用は、段落よりさらに低い。 */
     @Test
     fun `見えていない項目は いちばん低い高さで数える`() {
-        assertEquals(60, leastRoomAhead(lastBottom = 1000, unseenItems = 1, leastItemPx = 60, endPadding = 0, viewportEnd = 1000))
-        assertEquals(-20 + 600, leastRoomAhead(lastBottom = 980, unseenItems = 10, leastItemPx = 60, endPadding = 0, viewportEnd = 1000))
-        assertEquals(35, leastRoomAhead(lastBottom = 1000, unseenItems = 0, leastItemPx = 60, endPadding = 35, viewportEnd = 1000))
+        fun room(body: String, lastBottom: Int = 1000) =
+            hasRoomAhead(lastBottom, viewportEnd = 1000, px = 86, unseen = parseMarkdownBlocks(body).asSequence().map { leastHeight(it).value.toInt() + 14 })
+        assertEquals(false, room("段落"))
+        assertEquals(false, room(">\n\n>\n\n>"))
+        assertEquals(true, room("段落\n\n段落\n\n段落"))
+        assertEquals(false, room("段落\n\n段落\n\n段落", lastBottom = 990))
+        assertEquals(true, room("", lastBottom = 1087))
     }
 }

@@ -1,5 +1,7 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.ui.unit.Dp
+import com.example.newproject.domain.markdown.MarkdownBlock
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -78,12 +80,13 @@ internal fun bottomBarMotion(shown: Boolean): FiniteAnimationSpec<Float> =
  * 本文の一覧 [listState] を読み進めたら [cover] のタブバーを退かせる修飾子。**状態はこの画面の中だけに置く** — ノートを替える・画面を離れる・作り直すと出た状態から始まる。
  *
  * - 数えるのは利用者が自分で送った分だけ。見出しやリンクへの送りでは動かさない
+ * - [blocks] は一覧に並ぶ本文。続きが残り少ない所では退かせない
  * - 先頭と末尾では出す。読み終えた人の次の操作は、別のタブか別のノートである
  * - [active] が偽の間（余白メモのシート）と、別の画面へ移る途中は退かせない
  * - **読み上げで触って探している間も退かせない。** 退くとタブが読み上げから消え、送って出し直せることに気づけない
  */
 @Composable
-internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyListState, active: Boolean, noteLoadId: Any?): Modifier {
+internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyListState, active: Boolean, blocks: List<MarkdownBlock>, noteLoadId: Any?): Modifier {
     if (cover == null) return this
     val density = LocalDensity.current
     val enabled = active && cover.noteInFront && !touchExplorationEnabled()
@@ -109,11 +112,11 @@ internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyL
             }
         }
     }
-    val leastItemHeight = with(density) { LEAST_ITEM_HEIGHT.roundToPx() }
-    val connection = remember(cover, listState, meter, leastItemHeight) {
+    val currentBlocks by rememberUpdatedState(blocks)
+    val connection = remember(cover, listState, meter, density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (currentEnabled) meter.scrolled(-consumed.y, listState.hasMoreThan(cover.barHeight, leastItemHeight))?.let { cover.readingAhead = it }
+                if (currentEnabled) meter.scrolled(-consumed.y, listState.hasMoreThan(cover.barHeight, currentBlocks, density))?.let { cover.readingAhead = it }
                 return Offset.Zero
             }
         }
@@ -122,25 +125,25 @@ internal fun Modifier.retreatsBottomBar(cover: BottomBarCover?, listState: LazyL
 }
 
 /**
- * 一覧の見えている下に、少なくともこれだけ続きがある（px）。**まだ組まれていない項目の高さは分からないので、いちばん低く見積もる** —
- * 多く見積もると、末尾の手前で退いてすぐ出直す。少なく見積もっても、退くのが控えめになるだけで済む。
+ * 見えている最後の項目の下端 [lastBottom] から先に、[px] を超える続きがあるか。[unseen] は、まだ組まれていない項目のいちばん低い高さ（上の間を含む）。
+ * **多く見積もらない** — 多いと、末尾の手前で退いてすぐ出直す。少なければ、退くのが控えめになるだけで済む。末尾の余白は、見せる続きではないので数えない。
  */
-internal fun leastRoomAhead(lastBottom: Int, unseenItems: Int, leastItemPx: Int, endPadding: Int, viewportEnd: Int): Int =
-    lastBottom + unseenItems * leastItemPx + endPadding - viewportEnd
+internal fun hasRoomAhead(lastBottom: Int, viewportEnd: Int, px: Int, unseen: Sequence<Int>): Boolean {
+    var room = lastBottom - viewportEnd
+    return room > px || unseen.any { room += it; room > px }
+}
 
-/** 本文の1項目の、いちばん低い高さ。 */
-private val LEAST_ITEM_HEIGHT = 16.dp
+/** 組まれる前に分かる、ブロックのいちばん低い高さ。字が必ず1行は出るものだけを数える — 中身の無い引用は、上下の余白しか持たない。 */
+internal fun leastHeight(block: MarkdownBlock): Dp = when (block) {
+    is MarkdownBlock.Heading, is MarkdownBlock.Paragraph, is MarkdownBlock.ListBlock, is MarkdownBlock.CodeBlock, is MarkdownBlock.Table -> 16.dp
+    is MarkdownBlock.Blockquote, is MarkdownBlock.Image, MarkdownBlock.HorizontalRule -> 0.dp
+}
 
-private fun LazyListState.hasMoreThan(px: Int, leastItemHeight: Int): Boolean {
+private fun LazyListState.hasMoreThan(px: Int, blocks: List<MarkdownBlock>, density: Density): Boolean {
     val layout = layoutInfo
     val last = layout.visibleItemsInfo.lastOrNull() ?: return false
-    return leastRoomAhead(
-        lastBottom = last.offset + last.size,
-        unseenItems = layout.totalItemsCount - 1 - last.index,
-        leastItemPx = leastItemHeight + layout.mainAxisItemSpacing,
-        endPadding = layout.afterContentPadding,
-        viewportEnd = layout.viewportEndOffset
-    ) > px
+    val unseen = (last.index + 1 until blocks.size).asSequence().map { with(density) { leastHeight(blocks[it]).roundToPx() } + layout.mainAxisItemSpacing }
+    return hasRoomAhead(last.offset + last.size, layout.viewportEndOffset, px, unseen)
 }
 
 @Composable
