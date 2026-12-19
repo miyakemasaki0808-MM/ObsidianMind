@@ -1,5 +1,8 @@
 package com.example.newproject.ui
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.navigation.NavHostController
+import androidx.compose.material3.Text
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.MutatePriority
@@ -181,7 +184,7 @@ import org.junit.runner.RunWith
  *
  * ## 本文のブロック番号と LazyColumn の index は一致する
  *
- * `ReadingProgressReporter` が `visibleItemsInfo.last().index` をそのまま
+ * 本文の一覧が1ブロックを1項目として並べ、`ReadingProgressReporter` が項目の番号を
  * ブロック番号として報告しているため。したがって本文を「段落0」「段落1」…と
  * 並べておけば、**可視位置を本文の文言で特定できる**。
  */
@@ -2919,6 +2922,267 @@ class NoteReadingFlowTest {
         assertEquals("シートを閉じても読む位置が戻らない", before, shown())
     }
 
+    /**
+     * **読み進めるとタブバーが退き、少し戻すと出て、末尾でも出る**（→ system/theme_and_ui_refactor.md 判断11）。戻らないと、ほかのタブへ行けなくなる。
+     * 退いた分だけ一覧が伸びても、読む位置と送れる範囲は変わらない。変わると、末尾の近くで読んでいた行が動き、最後の行がバーの後ろに残る。
+     */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun 読み進めるとタブバーが退き_少し戻すか末尾に着くと出て_読む位置は動かない() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 700.dp)) {
+                        val nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 700.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(loadedNote(SPREAD_BODY), model, listState) }
+                                composable(AppDestination.Search.route) { Text("さがす画面") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        fun position() = composeRule.runOnIdle { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+        fun height() = composeRule.runOnIdle { listState.layoutInfo.viewportSize.height }
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+        val end = position()
+        val shortHeight = height()
+        val list = composeRule.onNode(hasScrollToIndexAction())
+        // 指を止めてから離し、慣性で送らない。止めた位置と、バーが動き終えた後の位置を比べる。
+        fun drag(dy: Dp) {
+            list.performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
+                advanceEventTime(500)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            val held = composeRule.runOnUiThread { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            composeRule.waitForIdle()
+            assertEquals("タブバーの動きで読む位置が動いた", held, position())
+            list.performTouchInput { up() }
+            composeRule.waitForIdle()
+        }
+
+        drag(260.dp)
+        tab.assertExists("戻したのにタブバーが無い")
+        drag((-70).dp)
+        tab.assertDoesNotExist()
+        assertTrue("退いた所まで本文が続いていない", height() > shortHeight)
+        drag(50.dp)
+        tab.assertExists("少し戻してもタブバーが出ない")
+        assertEquals(shortHeight, height())
+        drag((-70).dp)
+        tab.assertDoesNotExist()
+        drag((-400).dp)
+        tab.assertExists("末尾でタブバーが出ない")
+        assertEquals("末尾の位置が、バーの出ているときと違う", end, position())
+
+        tab.performClick()
+        composeRule.onNodeWithText("さがす画面").assertExists()
+    }
+
+    /**
+     * **タブバーが退いて下に伸びて見えた分は、読んだ所に数えない。** 数えると、末尾を読んでいないノートが読了として残る。
+     * 同じ位置なら、退いていてもいなくても同じ所まで読んだと報告する。
+     * 退いたまま余白メモを出して閉じても、ノートを替えても、タブバーは出た状態へ戻る。
+     */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun タブバーが退いて見えた末尾は読了にならず_メモを出すかノートを替えるとタブバーが戻る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        var state by mutableStateOf(loadedNote(SPREAD_BODY))
+        var deepest = 0f
+        var latest = 0 to 0f
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 700.dp)) {
+                        val nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 700.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false,
+                            memoSheetShown = state.isMarginMemoSheetVisible
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) {
+                                    ReaderTab(state, model, listState, onReadingProgress = { block, fraction, _, _ ->
+                                        latest = block to fraction
+                                        deepest = maxOf(deepest, block + fraction)
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        fun lastShown() = composeRule.runOnIdle { listState.layoutInfo.visibleItemsInfo.last().index >= model.blocks.lastIndex }
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        // 最後の段落が、タブバーの出ているときは見えず、退くと見える所まで、指で読み進める。
+        fun readAlmostToEnd() {
+            composeRule.runOnIdle { runBlocking { listState.scrollToItem(model.blocks.lastIndex) } }
+            composeRule.waitForIdle()
+            while (lastShown()) {
+                composeRule.runOnIdle { listState.dispatchRawDelta(-8f) }
+                composeRule.waitForIdle()
+            }
+            composeRule.runOnIdle { listState.dispatchRawDelta(with(composeRule.density) { -200.dp.toPx() }) }
+            composeRule.waitForIdle()
+            deepest = 0f
+            composeRule.onNode(hasScrollToIndexAction()).performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(0f, (-20).dp.toPx())) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+            tab.assertDoesNotExist()
+        }
+        fun position() = composeRule.runOnIdle { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+
+        readAlmostToEnd()
+        assertTrue("退いても末尾が見えていない（この位置では確かめられない）", lastShown())
+        assertTrue("退いて見えただけの末尾まで読了になった（$deepest）", deepest <= model.blocks.lastIndex)
+        val reading = position()
+        listOf(true, false).forEach { open ->
+            composeRule.runOnIdle { state = state.copy(isMarginMemoSheetVisible = open) }
+            composeRule.waitForIdle()
+        }
+        tab.assertExists("シートを閉じてもタブバーが無い")
+        assertEquals("シートを閉じると読む位置がずれる", reading, position())
+        assertTrue("シートを出し入れして、見ていない末尾まで読了になった（$deepest）", deepest <= model.blocks.lastIndex)
+
+        readAlmostToEnd()
+        val readWhileRetreated = latest
+        composeRule.runOnIdle { state = state.copy(noteLoadId = state.noteLoadId.copy(count = state.noteLoadId.count + 1)) }
+        composeRule.waitForIdle()
+        tab.assertExists("ノートを替えてもタブバーが無い")
+        assertEquals("同じ位置なのに、退いている間は先まで読んだと報告した", latest, readWhileRetreated)
+    }
+
+    /** 移る途中で戻ると、ノートの画面は一度も外れない。**そのときも出し直さないと、ほかのタブへ行けなくなる。** */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun 全画面へ移る途中で戻っても_退いていたタブバーが出る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = 700.dp)) {
+                        nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, 700.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(loadedNote(SPREAD_BODY), model, listState) }
+                                composable("note_fullscreen") { Text("全画面") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        fun drag(dy: Dp, x: Dp) {
+            composeRule.onRoot().performTouchInput {
+                down(Offset(x.toPx(), centerY))
+                repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        drag((-75).dp, x = 200.dp)
+        tab.assertDoesNotExist()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { nav.navigate("note_fullscreen") }
+        composeRule.mainClock.advanceTimeBy(160)
+        composeRule.runOnUiThread { nav.popBackStack() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("全画面").assertDoesNotExist()
+        tab.assertExists("戻ったのにタブバーが無い")
+    }
+
+    /** 低い横長の窓は、本文の高さが一番足りない。左の操作の列を送っても退かせない。 */
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
+    @Test
+    fun 左右2列の窓でも_右の本文を読み進めるとタブバーが退き_戻すと出る() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        lateinit var nav: NavHostController
+        var heightDp by mutableIntStateOf(380)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                    Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
+                        nav = rememberNavController()
+                        AppScaffold(
+                            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(400.dp, heightDp.dp)),
+                            navController = nav,
+                            snackbarHostState = remember { SnackbarHostState() },
+                            notePaneVisible = false
+                        ) { modifier ->
+                            NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
+                                composable(AppDestination.Note.route) { ReaderTab(loadedNote(SPREAD_BODY).copy(readingTraceCard = MEMO_CARD), model, listState) }
+                                composable("note_fullscreen") { Text("全画面") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val tab = composeRule.onNodeWithText(AppDestination.Search.label)
+        fun drag(dy: Dp, x: Dp) {
+            composeRule.onRoot().performTouchInput {
+                down(Offset(x.toPx(), centerY + (heightDp / 2 - 130).dp.toPx())) // タブバーのすぐ上。縦に積む窓では、上の操作とカードの下の本文に当てる
+                repeat(10) { moveBy(Offset(0f, dy.toPx() / 10)) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        drag((-75).dp, x = 60.dp)
+        tab.assertExists("左の列を送っただけでタブバーが退いた")
+        drag((-75).dp, x = 320.dp)
+        composeRule.runOnIdle { assertTrue("右の本文が送られていない", listState.canScrollBackward) }
+        tab.assertDoesNotExist()
+        drag(60.dp, x = 320.dp)
+        tab.assertExists("戻してもタブバーが出ない")
+
+        listOf(700, 380).forEach { next ->
+            drag((-75).dp, x = 320.dp)
+            assertEquals("高さ ${heightDp}dp で読み進めてもタブバーが退かない（${listState.firstVisibleItemIndex}）", 0, composeRule.onAllNodesWithText(AppDestination.Search.label).fetchSemanticsNodes().size)
+            composeRule.runOnIdle { heightDp = next }
+            composeRule.waitForIdle()
+            tab.assertExists("退いたまま窓の高さが ${next}dp になり、並べ方が替わったのにタブバーが無い")
+        }
+    }
+
     /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     @Test
@@ -3208,7 +3472,7 @@ class NoteReadingFlowTest {
         val listState = LazyListState()
         val model = buildNoteSectionModel(SPREAD_BODY)
         val state = loadedNote(SPREAD_BODY).withMemos().copy(isMarginMemoSheetVisible = true)
-        var heightDp by mutableIntStateOf(480)
+        var heightDp by mutableIntStateOf(600)
         var deepest = 0f
         lateinit var scope: CoroutineScope
         lateinit var finger: Job
@@ -3250,6 +3514,43 @@ class NoteReadingFlowTest {
             assertFalse("前提: 指を離した", listState.isScrollInProgress)
             assertEquals("動かさずに指を離しただけで記録が進んだ", read, deepest, 0.01f)
         }
+    }
+
+    /** シートとキーボードに押されて本文が1行も見えない間にも、慣性の送りは続く。**見ていない節まで読んだことにしない。** */
+    @Test
+    fun 本文の高さが無い間に送っても_読んだ所に数えず_見えてから送ると数える() {
+        val listState = LazyListState()
+        val model = buildNoteSectionModel(SPREAD_BODY)
+        val state = loadedNote(SPREAD_BODY).withMemos().copy(isMarginMemoSheetVisible = true)
+        var heightDp by mutableIntStateOf(480)
+        val reported = mutableListOf<Int>()
+        lateinit var scope: CoroutineScope
+        composeRule.setContent {
+            scope = rememberCoroutineScope()
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = heightDp.dp)) {
+                    ReaderTab(state, model, listState, onReadingProgress = { block, _, _, _ -> reported += block })
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        fun send(px: Float) {
+            composeRule.runOnIdle { scope.launch { listState.scroll(MutatePriority.UserInput) { repeat(4) { scrollBy(px / 4); withFrameNanos { } } } } }
+            composeRule.waitForIdle()
+        }
+        composeRule.runOnIdle {
+            assertEquals("前提: 本文が見えていない", 0, listState.layoutInfo.viewportSize.height)
+            reported.clear()
+        }
+        send(800f)
+        composeRule.runOnIdle {
+            assertTrue("前提: 位置は進んだ", listState.firstVisibleItemIndex > 0)
+            assertEquals("見えていない段落を、読んだと報告した", emptyList<Int>(), reported)
+            heightDp = 800
+        }
+        composeRule.waitForIdle()
+        send(200f)
+        composeRule.runOnIdle { assertTrue("見えてから送った分が報告されない", reported.isNotEmpty()) }
     }
 
     /** シートを出したまま本文を自分で送って読んだ分は、記録に残り、閉じても元の位置へ引き戻されない。 */

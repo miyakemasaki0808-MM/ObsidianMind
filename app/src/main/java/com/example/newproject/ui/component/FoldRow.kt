@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -19,7 +18,7 @@ import com.example.newproject.ui.theme.OnSurfaceMuted
 /** 下に続く一覧を開閉する行。開いているかは記号の向きで見せ、読み上げには名前と分けて状態として渡す。 */
 @Composable
 internal fun FoldRow(label: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(
+    AppTextButton(
         onClick = onToggle,
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
         modifier = modifier.semantics { stateDescription = foldStateLabel(expanded) }

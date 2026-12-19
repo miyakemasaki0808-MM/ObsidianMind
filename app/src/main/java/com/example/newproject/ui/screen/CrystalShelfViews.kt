@@ -1,8 +1,9 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.theme.CrystalNightText
+import com.example.newproject.ui.component.shrinkClickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -633,7 +634,7 @@ internal fun CrystalShelfRow(
                             contentDescription = crystalGemDescription(crystal.createdAt, fields)
                             stateDescription = if (isOpen) "開いています" else "閉じています"
                         }
-                        .clickable(role = Role.Button) { onToggle(crystal) }
+                        .shrinkClickable(role = Role.Button, ring = CrystalNightText) { onToggle(crystal) }
                         .padding(top = CrystalShelfGemTop, bottom = 6.dp)
                 ) {
                     CrystalGem(

@@ -1,5 +1,7 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.retreatsBottomBar
+import com.example.newproject.ui.component.shrinkClickable
 import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -84,7 +86,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -96,7 +97,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -809,7 +810,7 @@ internal fun NoteReaderTab(
         )
         // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
         // 見開きは自分で記録を送る（→ NoteSpread）。
-        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
+        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, bodyPosition.endSpace, onReadingProgress)
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、
         // シートではキーボードでメモが畳まれて、行き先のメモが見えない。
@@ -989,6 +990,13 @@ internal fun NoteReaderTab(
                 }
             ) {
                 Box(modifier = Modifier.fillMaxSize().screenHorizontalPadding()) {
+                    // 読み進めたら下のタブバーを退かせる。本文が窓の下端まで続く2つの並べ方の、本文だけに付ける。
+                    val retreatBar = Modifier.retreatsBottomBar(
+                        bottomCover, listState,
+                        active = hasNote && (layout == ReaderLayout.Stacked || layout == ReaderLayout.SideBySide) && !uiState.isMarginMemoSheetVisible,
+                        blocks = sectionModel?.blocks.orEmpty(),
+                        startOver = uiState.noteLoadId to layout
+                    )
                     when (layout) {
                         ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
                             if (!hideControls) controls(memoToggle, openSummary) {}
@@ -1000,6 +1008,7 @@ internal fun NoteReaderTab(
                                 notePanel(
                                     Modifier
                                         .weight(1f)
+                                        .then(retreatBar)
                                         .padding(
                                             top = when {
                                                 hideControls -> 0.dp
@@ -1034,7 +1043,7 @@ internal fun NoteReaderTab(
                                 if (!hasNote) {
                                     emptyNote(Modifier.weight(1f), openEnd)
                                 } else {
-                                    notePanel(Modifier.weight(1f), openEnd, headingMark, openLink, quoteFromBody, null)
+                                    notePanel(Modifier.weight(1f).then(retreatBar), openEnd, headingMark, openLink, quoteFromBody, null)
                                 }
                             }
                         }
@@ -1334,7 +1343,7 @@ private fun HeadingMemoMark(count: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .sizeIn(minWidth = HeadingAccessoryWidth, minHeight = HeadingAccessoryHeight)
-            .clickable(role = Role.Button, onClick = onClick)
+            .shrinkClickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -1388,14 +1397,14 @@ private fun NoteActionButtons(
     ) {
         // Vault切替はオプションへ移動。初回セットアップ時だけここにも出す。
         if (!vaultSelected) {
-            Button(
+            AppButton(
                 onClick = onSelectVault,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = accentButtonColors(),
                 shape = ActionButtonShape
             ) { Text(SELECT_VAULT_LABEL) }
         }
-        Button(
+        AppButton(
             onClick = onRandomNote,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -1406,7 +1415,7 @@ private fun NoteActionButtons(
         }
         // 副。**幅を weight で分けない** — 3つ並ぶ初回セットアップ時に主が痩せる。
         // 面の色を隣と変える。同じ色で並ぶと区別できない（→ features/booklet_mode.md §8 の落とし穴）。
-        Button(
+        AppButton(
             onClick = onOpenBooklet,
             enabled = !isLoading && vaultSelected,
             modifier = Modifier

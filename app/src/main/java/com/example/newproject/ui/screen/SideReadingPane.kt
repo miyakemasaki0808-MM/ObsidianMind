@@ -1,5 +1,9 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusRing
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -111,7 +114,7 @@ internal fun SideReadingPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(
+            AppTextButton(
                 onClick = onBack,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
             ) {
@@ -119,7 +122,7 @@ internal fun SideReadingPane(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("余白へ戻る", color = AccentText, fontSize = 13.sp)
             }
-            Button(
+            AppButton(
                 // 読めていなければ先頭から開く。
                 onClick = { onMove(note, if (state is SideReadingState.Ready) listState.firstVisibleItemIndex else 0) },
                 colors = accentButtonColors(),
@@ -149,7 +152,7 @@ internal fun SideReadingPane(
                     color = OnSurfaceMuted,
                     fontSize = 12.sp
                 )
-                TextButton(onClick = { onRetry(note) }) { Text("もう一度", color = AccentText, fontSize = 13.sp) }
+                AppTextButton(onClick = { onRetry(note) }) { Text("もう一度", color = AccentText, fontSize = 13.sp) }
             }
 
             // **解析が届くまで本文を描かない。** 描くと描画側の予備の解析が Main で走る（→ NoteContentPanel と同じ）。
@@ -203,14 +206,15 @@ internal fun SideFaceSwitch(face: SideFace, title: String?, onSelect: (SideFace)
 /** 見える面は小さく、押せる範囲だけを 48dp に取る。 */
 @Composable
 private fun SideFaceTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .selectable(selected = selected, interactionSource = source, indication = FocusRing(RoundedCornerShape(16.dp)), role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(color = if (selected) AccentTint else Color.Transparent, shape = RoundedCornerShape(16.dp)) {
+        Box(modifier = Modifier.pressShrink(source, face = if (selected) AccentTint else Color.Transparent, shape = RoundedCornerShape(16.dp))) {
             Text(
                 text = label,
                 color = if (selected) AccentText else OnSurfaceMuted,

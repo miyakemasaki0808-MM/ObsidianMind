@@ -1,5 +1,6 @@
 package com.example.newproject.ui.component
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -82,6 +82,18 @@ internal class BottomBarCover : WindowInsets {
     /** バーの高さ。**退かせている間も持つ** — 並べ方を決める高さがバーの出入りで変わると、シートを出しただけで画面が組み替わる。 */
     var barHeight by mutableIntStateOf(0)
     var shown by mutableStateOf(false)
+
+    /** 本文を読み進めていて、バーを退かせている。ノートの画面が書き、外殻が読む（→ [retreatsBottomBar]）。 */
+    var readingAhead by mutableStateOf(false)
+
+    /**
+     * ノートの画面が前に出ている。外殻が書く。**画面が破棄されたかどうかでは決めない** —
+     * 別の画面へ移る途中もノートの画面は組まれたままで、そのまま戻ると一度も破棄されない。
+     */
+    var noteInFront by mutableStateOf(true)
+
+    /** 読み進めてバーが退いた度合い（0〜1）。この分だけ本文が下へ伸びる（→ [ReaderPaperEnd]）。 */
+    var reach: () -> Float by mutableStateOf({ 0f })
     val height: Int get() = if (shown) barHeight else 0
 
     /** 退かせている間もバーの分を除く範囲。並べ方を決める領域を測るのに使う。 */
@@ -179,21 +191,24 @@ private fun tabLabelSize(labels: List<String>, tabWidth: Dp): TextUnit {
     }
 }
 
+private val TabFocusRing = FocusRing(RoundedCornerShape(16.dp))
+
 @Composable
 private fun BottomBarItem(tab: BottomBarTab, enabled: Boolean, labelSize: TextUnit, modifier: Modifier) {
     val tint = if (tab.selected) AccentText else OnSurfaceMuted
+    val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            // 押した印は切り抜かずに円で描く。丸く切り抜くと、幅いっぱいの名前の両端が欠ける。
             .selectable(
                 selected = tab.selected,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = false, radius = 32.dp),
+                interactionSource = source,
+                indication = TabFocusRing,
                 enabled = enabled,
                 role = Role.Tab,
                 onClick = tab.onClick
             )
             .heightIn(min = 50.dp)
+            .pressShrink(source)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

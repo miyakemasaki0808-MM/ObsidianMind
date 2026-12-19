@@ -20,7 +20,7 @@ internal const val READING_FRACTION_STEPS = 20
  *
  * @param itemOffset ブロック先頭の位置（viewport 原点基準。上へスクロールアウトすると負）
  * @param itemSize ブロックの高さ
- * @param viewportEndOffset viewport の下端（contentPadding を除いた実表示域）
+ * @param viewportEndOffset 読んだ所に数える下端
  */
 internal fun visibleFractionOfBlock(
     itemOffset: Int,
@@ -32,6 +32,13 @@ internal fun visibleFractionOfBlock(
     val visibleBottom = (viewportEndOffset - itemOffset).coerceIn(0, itemSize)
     return visibleBottom.toFloat() / itemSize
 }
+
+/**
+ * ブロックが、読んだ所に数える範囲（[viewportStart] から [readEnd] まで）に少しでも入っているか。
+ * **配置にあることと、見えていることは別。** 一覧は高さが0でも項目を返し、段落の間の余白だけが見えているときは、上へ出た段落を返す。
+ */
+internal fun isBlockInSight(itemOffset: Int, itemSize: Int, viewportStart: Int, readEnd: Int): Boolean =
+    readEnd > viewportStart && itemOffset < readEnd && (itemOffset >= viewportStart || itemOffset + itemSize > viewportStart)
 
 /**
  * 可視割合を [READING_FRACTION_STEPS] 段階へ丸める。

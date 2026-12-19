@@ -1,5 +1,10 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusRing
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,7 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +50,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,7 +180,7 @@ fun SearchTab(
                 ExploreMode.Ai -> {
                     item(key = "scope") { ScopeChips(uiState = uiState, onSelectFolder = onSelectFolder) }
                     item(key = "search") {
-                        Button(
+                        AppButton(
                             onClick = { onSearch(query.text) },
                             enabled = query.text.isNotBlank() && !isLoading,
                             modifier = Modifier
@@ -262,7 +267,7 @@ private fun LazyListScope.titleResults(
         TitleBody.NoMatch -> item(key = "title-message") {
             MessagePanel {
                 Text("タイトルに見つかりませんでした。", fontSize = 13.sp, color = OnSurfaceFaint)
-                TextButton(
+                AppTextButton(
                     onClick = onSearchWithAi,
                     colors = ButtonDefaults.textButtonColors(contentColor = AccentText)
                 ) { Text("同じことばを AI でさがす") }
@@ -412,13 +417,17 @@ private fun TodayHistoryPanel(
 
 @Composable
 private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
-        modifier = Modifier.semantics { stateDescription = if (selected) "選択中" else "未選択" },
-        shape = RoundedCornerShape(999.dp),
-        // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
-        color = if (selected) AccentTint else Panel
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            // 選ばれているかを読み上げにも出す。太字と面の色だけだと、見えない利用者にはどの範囲で探すのか分からない。
+            .semantics(mergeDescendants = true) { stateDescription = if (selected) "選択中" else "未選択" }
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            // 未選択も不透明にする。透かすと、文字の読みやすさが下地しだいで変わる。
+            .pressShrink(source, face = if (selected) AccentTint else Panel, shape = shape)
+            .indication(source, FocusRing(shape))
     ) {
         Text(
             text = label,

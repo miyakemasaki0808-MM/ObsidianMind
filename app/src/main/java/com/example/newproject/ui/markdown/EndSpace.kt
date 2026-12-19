@@ -28,6 +28,12 @@ internal class EndSpace {
     var bottomPx by mutableIntStateOf(0)
         private set
 
+    /**
+     * 今の配置で、一覧の高さと末尾の余白が一緒に伸びている分（px → ReaderPaperEnd）。一覧を測るときに書く。
+     * 動いている途中の値は一覧の配置とずれるので、配置から何かを決めるときはこちらを使う。
+     */
+    var extensionPx = 0
+
     /** 上端に置いておきたいブロック。利用者が自分で送るか、ほかの送りで消えるまで持つ（→ [settleAtTop]）。 */
     var wanted by mutableStateOf<EndSpaceRequest?>(null)
         private set
@@ -147,6 +153,7 @@ internal fun endSpaceShortfall(
  *   送らずに待つと、一覧はまだ先へ送れるので「送りが届いていない」と見て待ち続ける
  * - **窓の高さが変わるたびに足し直せるようにする。** 全画面に入ると、システムバーが隠れる間に窓が何フレームもかけて広がり、そのたびに末尾で止まる。
  *   px と dp の換算で1px残ることがあるので、同じ窓の高さで続けて足すのは数回まで
+ * - 一覧の高さと末尾の余白が一緒に伸びている分（[EndSpace.extensionPx]）は、どちらからも除いて測る
  */
 internal suspend fun settleAtTop(listState: LazyListState, space: EndSpace, request: EndSpaceRequest) {
     listState.requestScrollToItem(request.block)
@@ -154,16 +161,17 @@ internal suspend fun settleAtTop(listState: LazyListState, space: EndSpace, requ
     var viewport: Int? = null
     snapshotFlow {
         val layout = listState.layoutInfo
+        val viewport = layout.viewportSize.height - space.extensionPx
         SettleView(
-            viewport = layout.viewportSize.height,
+            viewport = viewport,
             scrolling = listState.isScrollInProgress,
             shortfall = endSpaceShortfall(
                 targetOffset = layout.visibleItemsInfo.firstOrNull { it.index == request.block }?.offset,
                 canScrollForward = listState.canScrollForward,
-                paddingApplied = abs(layout.afterContentPadding - space.bottomPx) <= 1,
+                paddingApplied = abs(layout.afterContentPadding - space.extensionPx - space.bottomPx) <= 1,
                 freeBelowLast = layout.visibleItemsInfo.lastOrNull()
                     ?.takeIf { it.index == layout.totalItemsCount - 1 }
-                    ?.let { layout.viewportSize.height - (it.offset + it.size) },
+                    ?.let { viewport - (it.offset + it.size) },
                 bottomPx = space.bottomPx
             )
         )

@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,7 +116,7 @@ fun DataManagementScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                    AppButton(
                         onClick = onExport,
                         enabled = enabled,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -124,7 +124,7 @@ fun DataManagementScreen(
                         shape = RoundedCornerShape(24.dp)
                     ) { Text("書き出す") }
 
-                    Button(
+                    AppButton(
                         onClick = onImport,
                         enabled = enabled,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -178,7 +178,7 @@ private fun BackupStatus(
                         Text(progress, color = OnSurfaceFaint, fontSize = 12.sp)
                     }
                 }
-                TextButton(onClick = onCancel) { Text("止める", color = OnSurface) }
+                AppTextButton(onClick = onCancel) { Text("止める", color = OnSurface) }
             }
         }
 
@@ -211,8 +211,8 @@ private fun BackupStatus(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // **取り消せない側を目立たせない。** 危険色は「押すと戻せない」の合図で、
                 // 勧めているという意味ではない（削除ダイアログと同じ扱い）。
-                TextButton(onClick = onApplyImport) { Text("読み戻す", color = DangerAction) }
-                TextButton(onClick = onDismiss) { Text("やめる", color = OnSurface) }
+                AppTextButton(onClick = onApplyImport) { Text("読み戻す", color = DangerAction) }
+                AppTextButton(onClick = onDismiss) { Text("やめる", color = OnSurface) }
             }
         }
 
@@ -258,5 +258,5 @@ private fun Body(text: String) {
 @Composable
 private fun DismissRow(onDismiss: () -> Unit) {
     Spacer(modifier = Modifier.height(6.dp))
-    TextButton(onClick = onDismiss) { Text("閉じる", color = OnSurface) }
+    AppTextButton(onClick = onDismiss) { Text("閉じる", color = OnSurface) }
 }

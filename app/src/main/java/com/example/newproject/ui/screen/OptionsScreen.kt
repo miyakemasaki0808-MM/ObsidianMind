@@ -1,5 +1,9 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusRing
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -114,11 +118,13 @@ private fun AccentRow(darkTheme: Boolean, selected: AppAccent, onSelect: (AppAcc
 /** 見本の丸。選んでいる方は印を載せる（色の違いだけで示さない）。 */
 @Composable
 private fun AccentSwatch(tones: AccentTones, label: String, selected: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, interactionSource = source, indication = FocusRing(CircleShape), role = Role.RadioButton, onClick = onClick)
+            .pressShrink(source)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {

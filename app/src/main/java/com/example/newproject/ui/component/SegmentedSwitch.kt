@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -74,14 +73,21 @@ internal fun SegmentedSwitch(labels: List<String>, selectedIndex: Int, onSelect:
                         .selectable(
                             selected = selected,
                             interactionSource = interaction,
-                            // 押した印は、押せる範囲ではなく帯の中のつまみの形で出す。
+                            // フォーカスの印は、押せる範囲ではなく帯の中のつまみの形で出す。
                             indication = null,
                             role = Role.RadioButton,
                             onClick = { onSelect(index) }
                         )
-                        .padding(vertical = TRAY_MARGIN + THUMB_MARGIN, horizontal = THUMB_MARGIN)
+                        // つまみは帯の内側を等分するので、隣り合う側には余白を取らない。取ると、縁と字がつまみからずれる。
+                        .padding(
+                            start = if (index == 0) THUMB_MARGIN else 0.dp,
+                            end = if (index == labels.lastIndex) THUMB_MARGIN else 0.dp,
+                            top = TRAY_MARGIN + THUMB_MARGIN,
+                            bottom = TRAY_MARGIN + THUMB_MARGIN
+                        )
                         .clip(RoundedCornerShape(9.dp))
-                        .indication(interaction, ripple()),
+                        .indication(interaction, FocusRing(RoundedCornerShape(9.dp)))
+                        .pressShrink(interaction),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

@@ -1,5 +1,8 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.FocusCircle
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,14 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.example.newproject.ui.component.AppButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import com.example.newproject.ui.component.AppOutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +57,6 @@ import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
 import com.example.newproject.ui.theme.ErrorText
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.OnSurfaceSubtle
 import com.example.newproject.ui.theme.PanelChip
@@ -192,7 +194,7 @@ private fun DistillPanel(
                     if (noteUnavailableReason != null) {
                         Text(noteUnavailableReason, fontSize = 13.sp, color = OnSurfaceMuted)
                     } else {
-                        Button(
+                        AppButton(
                             onClick = onStart,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             colors = accentButtonColors()
@@ -219,7 +221,7 @@ private fun DistillPanel(
                 is DistillState.Unavailable -> {
                     Text(state.message, fontSize = 13.sp, color = ErrorText)
                     Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = onDismiss) { Text("閉じる") }
+                    AppTextButton(onClick = onDismiss) { Text("閉じる") }
                 }
                 is DistillState.Candidates -> {
                     state.items.forEach { item ->
@@ -244,8 +246,8 @@ private fun DistillPanel(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("やめる") }
-                        Button(
+                        AppOutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("やめる") }
+                        AppButton(
                             onClick = { showConfirmation = true },
                             enabled = state.canSaveSelection,
                             modifier = Modifier.weight(1f),
@@ -256,47 +258,47 @@ private fun DistillPanel(
                 is DistillState.Saving -> ProgressRow("保存して内容を検証中…")
                 is DistillState.Saved -> {
                     Text("${state.changedCount}箇所を太字にしました。", fontSize = 13.sp, color = OnSurface)
-                    TextButton(onClick = onDismiss) { Text("完了") }
+                    AppTextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Conflict -> {
                     Text(state.message, fontSize = 13.sp, color = ErrorText)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("最新の本文で選び直す") }
+                    AppButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("最新の本文で選び直す") }
                 }
                 is DistillState.RecoveryRequired -> {
                     Text("復旧が必要です", fontWeight = FontWeight.Bold, color = ErrorText)
                     Text(state.message, fontSize = 13.sp, lineHeight = 19.sp, color = OnSurface)
                     Spacer(modifier = Modifier.height(10.dp))
                     if (state.canRestore) {
-                        Button(onClick = { showRestoreConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                        AppButton(onClick = { showRestoreConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
                             Text("保存前の本文へ復元")
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                     if (state.canExport) {
-                        OutlinedButton(onClick = onExportOriginal, modifier = Modifier.fillMaxWidth()) {
+                        AppOutlinedButton(onClick = onExportOriginal, modifier = Modifier.fillMaxWidth()) {
                             Text("保存前の本文を別ファイルへ書き出す")
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                     if (state.canKeepCurrent) {
-                        TextButton(onClick = { showKeepConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                        AppTextButton(onClick = { showKeepConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (state.canRestore) "現在のファイルを維持" else "保存前の本文を消す")
                         }
                     }
                 }
                 is DistillState.RecoveryResolved -> {
                     Text(state.message, fontSize = 13.sp, color = OnSurface)
-                    TextButton(onClick = onDismiss) { Text("完了") }
+                    AppTextButton(onClick = onDismiss) { Text("完了") }
                 }
                 is DistillState.Error -> {
                     Text(state.message, fontSize = 13.sp, color = ErrorText)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (state.canRetry) {
-                            Button(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("再試行") }
+                            AppButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("再試行") }
                         }
-                        TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("閉じる") }
+                        AppTextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("閉じる") }
                     }
                 }
             }
@@ -340,13 +342,13 @@ private fun DistillPanel(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                AppButton(onClick = {
                     showConfirmation = false
                     onSave()
                 }) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmation = false }) { Text("キャンセル") }
+                AppTextButton(onClick = { showConfirmation = false }) { Text("キャンセル") }
             }
         )
     }
@@ -357,13 +359,13 @@ private fun DistillPanel(
             title = { Text("保存前の本文へ復元しますか？") },
             text = { Text("今のファイルが、保存前の本文に置き換わります。") },
             confirmButton = {
-                Button(onClick = {
+                AppButton(onClick = {
                     showRestoreConfirmation = false
                     onRestoreOriginal()
                 }) { Text("復元する") }
             },
             dismissButton = {
-                TextButton(onClick = { showRestoreConfirmation = false }) { Text("キャンセル") }
+                AppTextButton(onClick = { showRestoreConfirmation = false }) { Text("キャンセル") }
             }
         )
     }
@@ -379,13 +381,13 @@ private fun DistillPanel(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                AppButton(onClick = {
                     showKeepConfirmation = false
                     onKeepCurrentRecovery()
                 }) { Text("維持して完了") }
             },
             dismissButton = {
-                TextButton(onClick = { showKeepConfirmation = false }) { Text("キャンセル") }
+                AppTextButton(onClick = { showKeepConfirmation = false }) { Text("キャンセル") }
             }
         )
     }
@@ -403,10 +405,12 @@ private fun DistillCandidateRow(
             // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
             // チェックは本文と別の対象なので、読み上げでどの候補かが分かる名前を自分で持つ。
+            val checkSource = remember { MutableInteractionSource() }
             Checkbox(
+                interactionSource = checkSource,
                 checked = item.isSelected,
                 onCheckedChange = { onToggle(item.id) },
-                modifier = Modifier.semantics { contentDescription = distillCandidateCheckLabel(item.text) }
+                modifier = Modifier.indication(checkSource, FocusCircle).semantics { contentDescription = distillCandidateCheckLabel(item.text) }
             )
             Column(
                 modifier = Modifier
@@ -423,7 +427,8 @@ private fun DistillCandidateRow(
                 ).joinToString(" · ")
                 Text(meta, fontSize = 11.sp, color = OnSurfaceSubtle)
                 item.context?.takeIf { it.isNotBlank() }?.let { context ->
-                    Text(context, fontSize = 11.sp, color = OnSurfaceFaint, maxLines = 2)
+                    // いちばん淡い字は使わない。この面では、押した色が重なると読みやすさの基準を割る。
+                    Text(context, fontSize = 11.sp, color = OnSurfaceSubtle, maxLines = 2)
                     Spacer(modifier = Modifier.height(3.dp))
                 }
                 // カードに出ている文字列が、そのまま `**` で囲まれる文字列である。

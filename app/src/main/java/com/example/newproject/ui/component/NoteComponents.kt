@@ -1,6 +1,10 @@
 package com.example.newproject.ui.component
 
-import kotlinx.coroutines.flow.map
+import com.example.newproject.ui.isBlockInSight
+import androidx.compose.foundation.indication
+import kotlinx.coroutines.flow.mapNotNull
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -117,6 +121,8 @@ internal fun ReadingProgressReporter(
     imageMeasurements: NoteImageMeasurements?,
     // 書く面やキーボードが重なっている間は、利用者が送った分だけを報告する。null なら重なりを見ない。
     hold: ReadingHold? = null,
+    // 一覧の末尾の余白。タブバーが退いて伸びた分を、読んだ所から除く（→ EndSpace.extensionPx）。伸びない一覧では要らない。
+    endSpace: EndSpace? = null,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit
 ) {
     // 長寿命ブロックから外部のラムダを呼ぶので rememberUpdatedState を通す
@@ -124,14 +130,20 @@ internal fun ReadingProgressReporter(
     val report by rememberUpdatedState(onReadingProgress)
     // 画像の位置はモデルが変わらない限り動かない。**毎フレーム本文を走査しない。**
     val imageBlocks = remember(sectionModel) { imageBlockRefs(sectionModel?.blocks.orEmpty()) }
-    LaunchedEffect(sectionModel, imageBlocks, hold) {
+    LaunchedEffect(sectionModel, imageBlocks, hold, endSpace) {
         val model = sectionModel ?: return@LaunchedEffect
         // 本文の無いノートは報告しない。共有の一覧に前のノートの配置が残っていても、架空のブロックを報告しない。
         if (model.blocks.isEmpty()) return@LaunchedEffect
         val reader = ReaderScroll()
         snapshotFlow {
             val layout = listState.layoutInfo
-            val last = layout.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
+            // **タブバーが退いて見えているだけの所は、読んだ所に数えない。** 割合だけでなく、ブロックもこの線より手前から選ぶ。
+            // 番号が先へ進むだけで、最深到達点と節の名前が先へ進んで戻らない。
+            val readEnd = layout.viewportEndOffset - (endSpace?.extensionPx ?: 0)
+            val last = layout.visibleItemsInfo.lastOrNull { isBlockInSight(it.offset, it.size, layout.viewportStartOffset, readEnd) }
+            val held = hold?.held == true
+            // 見えている段落が無い間も、位置は見続ける。飛ばすと、次に送った分を「送った」と見分けられない。
+            if (last == null) return@snapshotFlow SeenBlock(null, 0, held, listState.placement())
             // **測れていないものの向こう側は「見えた」と言えない。**
             // 未確定より後ろを弾くのは、確保した仮の高さが元画像の高さの上限では
             // ないため（縦長画像は画面2〜3枚ぶんになり得る）。ここを通すと、
@@ -146,19 +158,18 @@ internal fun ReadingProgressReporter(
             val fraction = visibleFractionOfBlock(
                 itemOffset = last.offset,
                 itemSize = last.size,
-                // 下端の contentPadding は本文が表示されない余白なので実表示域から外す。
-                viewportEndOffset = layout.viewportEndOffset - layout.afterContentPadding
+                viewportEndOffset = readEnd
             )
             // 割合はスクロール中ずっと変わり続けるので、粗い段階へ落としてから
             // distinctUntilChanged に掛け、報告を必要な回数だけに絞る。
-            SeenBlock(last.index, quantizeReadingFraction(fraction), hold?.held == true, listState.placement())
+            SeenBlock(last.index, quantizeReadingFraction(fraction), held, listState.placement())
         }
             .filterNotNull()
             .filter { seen ->
                 val byReader = reader.moved(seen.placement)
                 !seen.held || byReader
             }
-            .map { it.index to it.step }
+            .mapNotNull { seen -> seen.index?.let { it to seen.step } }
             .distinctUntilChanged()
             .collect { (index, step) ->
                 report(
@@ -171,7 +182,8 @@ internal fun ReadingProgressReporter(
     }
 }
 
-private data class SeenBlock(val index: Int, val step: Int, val held: Boolean, val placement: ListPlacement)
+/** [index] は、見えている段落が無ければ null。 */
+private data class SeenBlock(val index: Int?, val step: Int, val held: Boolean, val placement: ListPlacement)
 
 /** 丸いアイコンボタンの色。どちらも不透明な面を自分で持ち、記号が下地の明るさで読めなくならないようにする。 */
 internal enum class IconPillLook {
@@ -217,12 +229,13 @@ internal fun IconPill(
         IconPillLook.Solid -> AccentGlass
         IconPillLook.Night -> CrystalNightPill
     }
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .height(ICON_PILL_TOUCH_SIZE)
             .widthIn(min = ICON_PILL_TOUCH_SIZE)
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
                 role = Role.Button
@@ -231,9 +244,10 @@ internal fun IconPill(
     ) {
         Box(
             modifier = Modifier
+                .pressShrink(source, face = plate, shape = CircleShape)
                 .height(ICON_PILL_SIZE)
                 .widthIn(min = ICON_PILL_SIZE)
-                .background(plate, CircleShape)
+                .indication(source, FocusRing(CircleShape, tint))
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {
@@ -270,7 +284,7 @@ private val PLATE_PADDING_BOTTOM = 30.dp
 /** 紙の下の余白。窓の下端まで続く紙は、浮かぶタブバーとシステムバーの分も空ける。 */
 @Composable
 private fun Modifier.platePaddingBottom(openEnd: Boolean): Modifier =
-    if (openEnd) windowInsetsPadding(readerEndInsets().only(WindowInsetsSides.Bottom)).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
+    if (openEnd) windowInsetsPadding(readerPaperEnd()).padding(bottom = 8.dp) else padding(bottom = PLATE_PADDING_BOTTOM)
 
 /** 本文がまだ続くとき、一覧の下端で字を紙の色へ溶かす。**末尾まで送ったら溶かさない**（最後の行が薄くならない）。 */
 private fun Modifier.fadeListEnd(listState: LazyListState, paper: Color): Modifier = drawWithContent {
@@ -377,6 +391,10 @@ internal fun NoteContentPanel(
     /** ブロックごとの型の部品の役。[precomputedBlocks] と同じ解析結果から渡す（→ NoteSectionModel.formParts）。 */
     formParts: List<FormPart> = emptyList()
 ) {
+    // タブバーが退いて一覧が下へ伸びた分（→ ReaderPaperEnd）。下端まで続かない紙では伸びない。
+    val paperEnd = readerPaperEnd()
+    val density = LocalDensity.current
+    val endExtension = remember(openEnd, paperEnd, density) { { if (openEnd) paperEnd.extended(density) else 0 } }
     // 紙の地色は放置期間で決まる。演出が無効なら最も新しい段階の紙が返る。
     ReadingPlate(color = notePaperColor(uiState.notePaperTone), modifier = modifier.fillMaxWidth(), look = readingPlateLook(floating), openEnd = openEnd) {
         BoxWithConstraints {
@@ -411,6 +429,7 @@ internal fun NoteContentPanel(
                                 onQuote = onQuote,
                                 quoteOffers = quoteOffers,
                                 endSpace = endSpace,
+                                endExtension = endExtension,
                                 columnInset = inset,
                                 tags = tags,
                                 formParts = formParts

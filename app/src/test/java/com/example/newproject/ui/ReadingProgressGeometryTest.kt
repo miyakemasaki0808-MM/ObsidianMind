@@ -42,6 +42,17 @@ class ReadingProgressGeometryTest {
         assertEquals(1f, visibleFractionOfBlock(itemOffset = -50, itemSize = 100, viewportEndOffset = 9999), 0f)
     }
 
+    // 最深到達点は下がらないので、見えていないブロックを一度でも報告すると、読んでいない節まで読んだ記録が残る。
+    @Test
+    fun `block is in sight only when it overlaps the read range`() {
+        assertTrue(isBlockInSight(itemOffset = -50, itemSize = 100, viewportStart = 0, readEnd = 5))
+        assertTrue(isBlockInSight(itemOffset = 4, itemSize = 100, viewportStart = 0, readEnd = 5))
+        assertTrue("高さが測れていないブロックも、範囲の中にあれば数える", isBlockInSight(itemOffset = 0, itemSize = 0, viewportStart = 0, readEnd = 5))
+        assertFalse("伸びた所だけにある", isBlockInSight(itemOffset = 5, itemSize = 100, viewportStart = 0, readEnd = 5))
+        assertFalse("段落の間の余白だけが見えている", isBlockInSight(itemOffset = -103, itemSize = 100, viewportStart = 0, readEnd = 5))
+        assertFalse("本文の高さが0", isBlockInSight(itemOffset = -50, itemSize = 100, viewportStart = 0, readEnd = 0))
+    }
+
     // 量子化は切り捨て。末端まで見えたときだけ最大段階になる。
     @Test
     fun `quantization floors to steps`() {

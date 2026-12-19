@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,7 +80,7 @@ internal fun SectionSummaryRow(inputs: SummaryRowInputs, modifier: Modifier = Mo
                 modifier = Modifier.padding(vertical = 4.dp)
             )
 
-            summary == null -> TextButton(
+            summary == null -> AppTextButton(
                 onClick = inputs.onRequest,
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
             ) { Text("この節を要約", color = AccentText, fontSize = 13.sp) }
@@ -88,7 +88,7 @@ internal fun SectionSummaryRow(inputs: SummaryRowInputs, modifier: Modifier = Mo
             summary.isSummaryLoading -> {
                 SummarySkeleton(modifier = Modifier.padding(top = 8.dp))
                 if (inputs.onStopAll == null) {
-                    TextButton(
+                    AppTextButton(
                         onClick = inputs.onCancel,
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
                     ) { Text("生成を止める", color = OnSurfaceMuted, fontSize = 12.sp) }
@@ -116,7 +116,7 @@ internal fun SectionSummaryRow(inputs: SummaryRowInputs, modifier: Modifier = Mo
             Text(note, color = OnSurfaceMuted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         }
         inputs.onStopAll?.let { stop ->
-            TextButton(
+            AppTextButton(
                 onClick = stop,
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
             ) { Text("全節の生成を止める", color = OnSurfaceMuted, fontSize = 12.sp) }
@@ -136,7 +136,7 @@ private fun SectionChatProblemRow(problem: SectionChatProblem, onRetry: () -> Un
     when (problem) {
         is SectionChatProblem.GenerationFailed -> Column(modifier = Modifier.padding(top = 4.dp)) {
             Text(problem.message, fontSize = 13.sp, color = ErrorText)
-            TextButton(
+            AppTextButton(
                 onClick = onRetry,
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
             ) { Text("再試行") }

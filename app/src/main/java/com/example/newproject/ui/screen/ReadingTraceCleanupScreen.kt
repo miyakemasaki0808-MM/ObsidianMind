@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,10 +144,10 @@ private fun ConfirmDialog(
         title = { Text(text = title, color = OnSurface) },
         text = { Text(text = body, color = OnSurfaceFaint, fontSize = 14.sp) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(text = "削除", color = DangerAction) }
+            AppTextButton(onClick = onConfirm) { Text(text = "削除", color = DangerAction) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = "キャンセル", color = OnSurface) }
+            AppTextButton(onClick = onDismiss) { Text(text = "キャンセル", color = OnSurface) }
         },
         containerColor = Panel
     )
