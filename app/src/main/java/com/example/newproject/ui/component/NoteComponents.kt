@@ -138,7 +138,10 @@ internal fun ReadingProgressReporter(
             // **タブバーが退いて見えているだけの所は、読んだ所に数えない。** 割合だけでなく、ブロックもこの線より手前から選ぶ。
             // 番号が先へ進むだけで、最深到達点と節の名前が先へ進んで戻らない。
             val readEnd = layout.viewportEndOffset - (endSpace?.extensionPx ?: 0)
-            val last = layout.visibleItemsInfo.lastOrNull { it.offset < readEnd } ?: return@snapshotFlow null
+            // 書く面に押されて一覧が潰れている間も、位置は見続ける。飛ばすと、次に送った分を「送った」と見分けられない。
+            val last = layout.visibleItemsInfo.lastOrNull { it.offset < readEnd }
+                ?: layout.visibleItemsInfo.firstOrNull()
+                ?: return@snapshotFlow null
             // **測れていないものの向こう側は「見えた」と言えない。**
             // 未確定より後ろを弾くのは、確保した仮の高さが元画像の高さの上限では
             // ないため（縦長画像は画面2〜3枚ぶんになり得る）。ここを通すと、
