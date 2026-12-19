@@ -810,7 +810,7 @@ internal fun NoteReaderTab(
         )
         // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
         // 見開きは自分で記録を送る（→ NoteSpread）。
-        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress)
+        if (!spreadVisible) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, bodyPosition.endSpace, onReadingProgress)
         // 目的のメモまで送る。**出せる面を出す** — ペインが出ていればシートを重ねない（→ features/margin_pane.md §5.4）。
         // **見る入口なので、書いているつもりを落とす。** 資料へ替えた後などに残っていると、開いた面が入力欄へフォーカスを戻し、
         // シートではキーボードでメモが畳まれて、行き先のメモが見えない。

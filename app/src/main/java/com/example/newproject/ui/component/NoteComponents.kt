@@ -120,6 +120,8 @@ internal fun ReadingProgressReporter(
     imageMeasurements: NoteImageMeasurements?,
     // 書く面やキーボードが重なっている間は、利用者が送った分だけを報告する。null なら重なりを見ない。
     hold: ReadingHold? = null,
+    // 一覧の末尾の余白。タブバーが退いて伸びた分を、読んだ所から除く（→ EndSpace.extensionPx）。伸びない一覧では要らない。
+    endSpace: EndSpace? = null,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit
 ) {
     // 長寿命ブロックから外部のラムダを呼ぶので rememberUpdatedState を通す
@@ -127,14 +129,17 @@ internal fun ReadingProgressReporter(
     val report by rememberUpdatedState(onReadingProgress)
     // 画像の位置はモデルが変わらない限り動かない。**毎フレーム本文を走査しない。**
     val imageBlocks = remember(sectionModel) { imageBlockRefs(sectionModel?.blocks.orEmpty()) }
-    LaunchedEffect(sectionModel, imageBlocks, hold) {
+    LaunchedEffect(sectionModel, imageBlocks, hold, endSpace) {
         val model = sectionModel ?: return@LaunchedEffect
         // 本文の無いノートは報告しない。共有の一覧に前のノートの配置が残っていても、架空のブロックを報告しない。
         if (model.blocks.isEmpty()) return@LaunchedEffect
         val reader = ReaderScroll()
         snapshotFlow {
             val layout = listState.layoutInfo
-            val last = layout.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
+            // **タブバーが退いて見えているだけの所は、読んだ所に数えない。** 割合だけでなく、ブロックもこの線より手前から選ぶ。
+            // 番号が先へ進むだけで、最深到達点と節の名前が先へ進んで戻らない。
+            val readEnd = layout.viewportEndOffset - (endSpace?.extensionPx ?: 0)
+            val last = layout.visibleItemsInfo.lastOrNull { it.offset < readEnd } ?: return@snapshotFlow null
             // **測れていないものの向こう側は「見えた」と言えない。**
             // 未確定より後ろを弾くのは、確保した仮の高さが元画像の高さの上限では
             // ないため（縦長画像は画面2〜3枚ぶんになり得る）。ここを通すと、
@@ -149,8 +154,7 @@ internal fun ReadingProgressReporter(
             val fraction = visibleFractionOfBlock(
                 itemOffset = last.offset,
                 itemSize = last.size,
-                // 下端の contentPadding は本文が表示されない余白なので実表示域から外す。
-                viewportEndOffset = layout.viewportEndOffset - layout.afterContentPadding
+                viewportEndOffset = readEnd
             )
             // 割合はスクロール中ずっと変わり続けるので、粗い段階へ落としてから
             // distinctUntilChanged に掛け、報告を必要な回数だけに絞る。

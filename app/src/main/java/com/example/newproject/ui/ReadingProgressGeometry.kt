@@ -20,7 +20,7 @@ internal const val READING_FRACTION_STEPS = 20
  *
  * @param itemOffset ブロック先頭の位置（viewport 原点基準。上へスクロールアウトすると負）
  * @param itemSize ブロックの高さ
- * @param viewportEndOffset viewport の下端（contentPadding を除いた実表示域）
+ * @param viewportEndOffset 読んだ所に数える下端
  */
 internal fun visibleFractionOfBlock(
     itemOffset: Int,

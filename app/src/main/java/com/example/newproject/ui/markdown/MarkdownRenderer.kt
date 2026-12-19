@@ -174,11 +174,13 @@ internal fun MarkdownNoteContent(
 
     val endRequest = endSpace?.wanted
     if (endSpace != null && endRequest != null) {
-        LaunchedEffect(endSpace, endRequest, endExtension) { settleAtTop(listState, endSpace, endRequest, endExtension) }
+        LaunchedEffect(endSpace, endRequest) { settleAtTop(listState, endSpace, endRequest) }
     }
     val density = LocalDensity.current
     val endPx = endSpace?.bottomPx ?: 0
-    val bodyPadding = remember(density, columnInset, endPx, endExtension) { BodyPadding(density, columnInset, endPx, endExtension) }
+    val bodyPadding = remember(density, columnInset, endPx, endExtension, endSpace) {
+        BodyPadding(density, columnInset, endPx) { endExtension().also { endSpace?.extensionPx = it } }
+    }
 
     QuoteSelectionContainer(quotable = quotable, onQuote = onQuote, selectionAt = selectionAt, modifier = modifier, offers = quoteOffers) {
         CompositionLocalProvider(LocalNoteLinkTaps provides linkTaps) {

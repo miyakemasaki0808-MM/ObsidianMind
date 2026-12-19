@@ -2992,6 +2992,7 @@ class NoteReadingFlowTest {
 
     /**
      * **タブバーが退いて下に伸びて見えた分は、読んだ所に数えない。** 数えると、末尾を読んでいないノートが読了として残る。
+     * 同じ位置なら、退いていてもいなくても同じ所まで読んだと報告する。
      * 退いたまま余白メモを出して閉じても、ノートを替えても、タブバーは出た状態へ戻る。
      */
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalFoundationApi::class)
@@ -3001,6 +3002,7 @@ class NoteReadingFlowTest {
         val model = buildNoteSectionModel(SPREAD_BODY)
         var state by mutableStateOf(loadedNote(SPREAD_BODY))
         var deepest = 0f
+        var latest = 0 to 0f
         composeRule.setContent {
             AppTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
@@ -3015,7 +3017,10 @@ class NoteReadingFlowTest {
                         ) { modifier ->
                             NavHost(navController = nav, startDestination = AppDestination.Note.route, modifier = modifier) {
                                 composable(AppDestination.Note.route) {
-                                    ReaderTab(state, model, listState, onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) })
+                                    ReaderTab(state, model, listState, onReadingProgress = { block, fraction, _, _ ->
+                                        latest = block to fraction
+                                        deepest = maxOf(deepest, block + fraction)
+                                    })
                                 }
                             }
                         }
@@ -3034,12 +3039,12 @@ class NoteReadingFlowTest {
                 composeRule.runOnIdle { listState.dispatchRawDelta(-8f) }
                 composeRule.waitForIdle()
             }
-            composeRule.runOnIdle { listState.dispatchRawDelta(with(composeRule.density) { -60.dp.toPx() }) }
+            composeRule.runOnIdle { listState.dispatchRawDelta(with(composeRule.density) { -200.dp.toPx() }) }
             composeRule.waitForIdle()
             deepest = 0f
             composeRule.onNode(hasScrollToIndexAction()).performTouchInput {
                 down(center)
-                repeat(10) { moveBy(Offset(0f, (-6).dp.toPx())) }
+                repeat(10) { moveBy(Offset(0f, (-20).dp.toPx())) }
                 advanceEventTime(500)
                 up()
             }
@@ -3061,9 +3066,11 @@ class NoteReadingFlowTest {
         assertTrue("シートを出し入れして、見ていない末尾まで読了になった（$deepest）", deepest <= model.blocks.lastIndex)
 
         readAlmostToEnd()
+        val readWhileRetreated = latest
         composeRule.runOnIdle { state = state.copy(noteLoadId = state.noteLoadId.copy(count = state.noteLoadId.count + 1)) }
         composeRule.waitForIdle()
         tab.assertExists("ノートを替えてもタブバーが無い")
+        assertEquals("同じ位置なのに、退いている間は先まで読んだと報告した", latest, readWhileRetreated)
     }
 
     /** **シートを画面いっぱいに広げてから下へ払って閉じても、末尾近くの読む位置が戻る。** 広げている間、本文の一覧は1行も残らないほど低くなる。 */
