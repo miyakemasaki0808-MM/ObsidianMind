@@ -4,15 +4,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.runtime.saveable.autoSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.FolderPage
@@ -20,6 +24,7 @@ import com.example.newproject.domain.FolderTab
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.screen.FolderContentsSheet
+import com.example.newproject.ui.screen.SheetClosing
 import com.example.newproject.ui.screen.ShownContents
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -39,6 +44,7 @@ class FolderContentsSheetUiTest {
     private val here = page("今の紙")
     private val next = page("次の紙")
     private val opened = mutableListOf<RelatedNote>()
+    private var heldOpen by mutableStateOf(true)
 
     private fun page(title: String) = RelatedNote(title, DocumentRef(title), isWikilinked = false)
 
@@ -47,16 +53,21 @@ class FolderContentsSheetUiTest {
         here.ref
     )
 
+    /** [saved] なら全画面と同じく画面の保存値に、でなければノートのタブと同じく画面の外に、開いているかを置く。 */
     @Composable
-    private fun Sheet() {
-        // 値を写して保存する。既定では復元の前後が同じ入れ物を使い、作り直す前の画面の後始末が、作り直した後の値まで変える。
-        var open by rememberSaveable(stateSaver = autoSaver()) { mutableStateOf(true) }
+    private fun Sheet(saved: Boolean = false) {
+        val closing = remember { SheetClosing() }
+        var savedOpen by rememberSaveable(stateSaver = closing.openSaver()) { mutableStateOf(true) }
+        val open = if (saved) savedOpen else heldOpen
         AppTheme(darkTheme = false) {
-            FolderContentsSheet(
-                shown = shown.takeIf { open },
-                onOpen = { opened += it },
-                onDismiss = { open = false }
-            )
+            if (open) {
+                FolderContentsSheet(
+                    shown = shown,
+                    onOpen = { opened += it },
+                    onDismiss = { if (saved) savedOpen = false else heldOpen = false },
+                    closing = closing
+                )
+            }
         }
     }
 
@@ -85,27 +96,41 @@ class FolderContentsSheetUiTest {
         composeRule.runOnIdle { assertEquals(emptyList<RelatedNote>(), opened) }
     }
 
-    /** 閉じたことを動きの終わりまで伝えないと、閉じたはずのシートが移った先の本文の上に出直す。 */
+    /** 出直すと、閉じたはずのシートが、移った先の本文の上に重なる。 */
     @Test
-    fun 紙を押して下がる途中で画面が作り直されても_シートが出直さない() {
+    fun 全画面で戻る操作で下がる途中に画面が作り直されても_シートが出直さない() =
+        assertStaysClosed(saved = true) { Espresso.pressBack() }
+
+    @Test
+    fun 全画面で紙を押して下がる途中に画面が作り直されても_シートが出直さない() =
+        assertStaysClosed(saved = true) { composeRule.onNodeWithText(next.title).performClick() }
+
+    @Test
+    fun ノートのタブで背景を押して下がる途中に画面が作り直されても_シートが出直さない() =
+        assertStaysClosed(saved = false) {
+            // 背景を押したときと払ったときは、動きが取り消されると Material 3 が閉じたことを知らせない。
+            composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+        }
+
+    private fun assertStaysClosed(saved: Boolean, close: () -> Unit) {
         // StateRestorationTester は使えない。時計を止めていると組み直しが進まず、画面を捨てないまま「復元」が終わる。
         var registry by mutableStateOf<SaveableStateRegistry?>(SaveableStateRegistry(null) { true })
         composeRule.setContent {
-            registry?.let { CompositionLocalProvider(LocalSaveableStateRegistry provides it) { Sheet() } }
+            registry?.let { CompositionLocalProvider(LocalSaveableStateRegistry provides it) { Sheet(saved) } }
         }
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
-        composeRule.onNodeWithText(next.title).performClick()
+        close()
         composeRule.mainClock.advanceTimeBy(48)
+        composeRule.onNodeWithText(next.title).assertExists("下がり切ってから作り直している")
 
-        val saved = composeRule.runOnUiThread { registry!!.performSave().also { registry = null } }
+        val values = composeRule.runOnUiThread { registry!!.performSave().also { registry = null } }
         repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
         composeRule.onNodeWithText(next.title).assertDoesNotExist()
-        composeRule.runOnUiThread { registry = SaveableStateRegistry(saved) { true } }
+        composeRule.runOnUiThread { registry = SaveableStateRegistry(values) { true } }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(next.title).assertDoesNotExist()
-        composeRule.runOnIdle { assertEquals(listOf(next), opened) }
     }
 }

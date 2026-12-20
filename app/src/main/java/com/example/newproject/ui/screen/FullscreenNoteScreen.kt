@@ -184,7 +184,8 @@ internal fun FullscreenNoteScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     // 配下だけの目次。**全画面の間だけのシート**で、机に出している目次とは別に持つ。
-    var contentsOpen by rememberSaveable { mutableStateOf(false) }
+    val contentsClosing = remember { SheetClosing() }
+    var contentsOpen by rememberSaveable(stateSaver = contentsClosing.openSaver()) { mutableStateOf(false) }
     val contents = rememberShownContents(contentsOpen, currentNoteUri, onFindContents) { contentsOpen = false }
     val openLink: (NoteLink) -> Unit = { link ->
         if (link.returnsToContents && currentNoteUri != null && onFindContents(DocumentRef(currentNoteUri)) != null) {
@@ -301,14 +302,17 @@ internal fun FullscreenNoteScreen(
                 ) { leaveWith(onExit) }
             }
         }
-        FolderContentsSheet(
-            shown = contents.takeIf { !leaving },
-            onOpen = { note ->
-                onOpenNote(note)
-                startNote(PendingNoteStart(note.ref.value, block = 0))
-            },
-            onDismiss = { contentsOpen = false }
-        )
+        if (contents != null && !leaving) {
+            FolderContentsSheet(
+                shown = contents,
+                onOpen = { note ->
+                    onOpenNote(note)
+                    startNote(PendingNoteStart(note.ref.value, block = 0))
+                },
+                onDismiss = { contentsOpen = false },
+                closing = contentsClosing
+            )
+        }
         // **全画面に置く入口は書くためのものだけ。** ✎ の規則は通常画面と同じで、出ている面をしまうか、シートを出す。
         // 本文の領域ではなく画面に付け、シートより手前に描く — シートが出ても押した位置に残り、指を動かさずにしまえる。
         // キーボードの間は隠す。真上に浮くと入力欄や「置く」に重なる。

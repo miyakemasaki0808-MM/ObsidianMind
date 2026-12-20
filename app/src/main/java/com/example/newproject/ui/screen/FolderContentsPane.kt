@@ -39,18 +39,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -159,50 +159,64 @@ internal fun rememberShownContents(
 
 private class LastShown(var value: ShownContents? = null)
 
+/** 目次のシートが下がる途中か。シートを出す画面が持ち、[FolderContentsSheet] が書く。 */
+internal class SheetClosing {
+    var now: () -> Boolean = { false }
+
+    /** 開いているかを画面の保存値に置くときの写し方。**下がる途中なら、閉じたこととして残す。** */
+    fun openSaver(): Saver<Boolean, Boolean> = Saver(save = { open -> open && !now() }, restore = { it })
+}
+
 /**
- * 目次のシート。[shown] が null なら出さない。今の紙を押すと閉じるだけ。
+ * 目次のシート。今の紙を押すと閉じるだけ。
  *
- * **閉じたことは、下がる動きの前に [onDismiss] で伝える。** 終わりを待って伝えると、動きの途中で画面が作り直されたときに
- * 「開いている」が残り、閉じたはずのシートが移った先の本文の上に出直す。下がる間の見た目だけをここに残し、時間で必ず片付ける。
+ * **閉じたこと（[onDismiss]）は、どの閉じ方でも下がり切ってから届く** — 戻る操作で閉じ始めたことは、Material 3 が外へ知らせない。
+ * その間に画面が作り直されると「開いている」が残り、閉じたはずのシートが移った先の本文の上に出直す。
+ * 画面を捨てるときに閉じ、保存値に置く画面は [SheetClosing.openSaver] で写す。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FolderContentsSheet(shown: ShownContents?, onOpen: (RelatedNote) -> Unit, onDismiss: () -> Unit) {
+internal fun FolderContentsSheet(
+    shown: ShownContents,
+    onOpen: (RelatedNote) -> Unit,
+    onDismiss: () -> Unit,
+    closing: SheetClosing = remember { SheetClosing() }
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var lowering by remember { mutableStateOf<ShownContents?>(null) }
-    // 下がる間に開き直されたら、下がり切った後に新しいシートとして出す。
-    var opening by remember { mutableIntStateOf(0) }
-    val face = lowering ?: shown ?: return
-    key(opening) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val close: () -> Unit = {
-            lowering = face
-            onDismiss()
-            scope.launch { withTimeoutOrNull(SHEET_HIDE_LIMIT_MILLIS) { sheetState.hide() } }.invokeOnCompletion {
-                lowering = null
-                opening++
-            }
+    var pressed by remember { mutableStateOf(false) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    DisposableEffect(closing, sheetState) {
+        closing.now = { pressed || sheetState.targetValue == SheetValue.Hidden }
+        onDispose {
+            if (closing.now()) currentOnDismiss()
+            closing.now = { false }
         }
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            shape = SheetTopShape,
-            dragHandle = { SheetGrip() },
-            scrimColor = BottomSheetDefaults.ScrimColor.copy(alpha = 0.5f)
-        ) {
-            FolderContentsFace(
-                shown = face,
-                onOpen = { note ->
-                    if (lowering == null) {
-                        if (note.ref != face.current) onOpen(note)
-                        close()
-                    }
-                },
-                onClose = { if (lowering == null) close() },
-                currentPressable = true,
-                modifier = Modifier.fillMaxHeight(0.9f)
-            )
-        }
+    }
+    val close: () -> Unit = {
+        pressed = true
+        // 動きが途中で止められても、時間で必ず閉じる。
+        scope.launch { withTimeoutOrNull(SHEET_HIDE_LIMIT_MILLIS) { sheetState.hide() } }.invokeOnCompletion { currentOnDismiss() }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = SheetTopShape,
+        dragHandle = { SheetGrip() },
+        scrimColor = BottomSheetDefaults.ScrimColor.copy(alpha = 0.5f)
+    ) {
+        FolderContentsFace(
+            shown = shown,
+            onOpen = { note ->
+                if (!pressed) {
+                    if (note.ref != shown.current) onOpen(note)
+                    close()
+                }
+            },
+            onClose = { if (!pressed) close() },
+            currentPressable = true,
+            modifier = Modifier.fillMaxHeight(0.9f)
+        )
     }
 }
 

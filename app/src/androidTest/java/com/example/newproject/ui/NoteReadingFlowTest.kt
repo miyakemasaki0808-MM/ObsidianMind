@@ -2298,7 +2298,15 @@ class NoteReadingFlowTest {
         composeRule.waitForIdle()
         assertEquals("シートに隠れた本文の到達点が進んだ", before, deepest)
 
-        place = FolderContentsPlace.Closed
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("閉じる").performClick()
+        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+        height = 1100.dp
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertEquals("シートが下がる途中で、隠れた本文の到達点が進んだ", before, deepest)
+        assertEquals("もう下がり切っている", FolderContentsPlace.Sheet, place)
+
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         assertTrue("シートを閉じても到達点が進まない", deepest > before)
     }
