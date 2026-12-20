@@ -17,7 +17,7 @@ class FolderContentsTest {
 
     private fun contents(current: String, vararg others: String): FolderContents? {
         val notes = (listOf(current) + others).map { path ->
-            NoteFile(name = path.substringAfterLast('/').removeSuffix(".md"), ref = DocumentRef(path), vaultRelativePath = path)
+            NoteFile(name = path.substringAfterLast('/'), ref = DocumentRef(path), vaultRelativePath = path)
         }
         return folderContentsFor(DocumentRef(current), NoteLinkIndex(notes))
     }
@@ -103,6 +103,32 @@ class FolderContentsTest {
             found.tabs.single().pages.map { (it.number?.takeLast(4)) to it.title }
         )
         assertTrue(found.tabs.single().pages.all { (it.number?.length ?: 0) <= 8 })
+    }
+
+    /** 同じ表示になると、見た目でも読み上げでも、どちらが開くか分からない。 */
+    @Test
+    fun `番号を縮めて同じになる紙と、深い所の同じ名前の紙は、長い名前へ戻す`() {
+        fun shown(vararg paths: String) = contents(paths.first(), *paths.drop(1).toTypedArray())!!.tabs.single().pages.map { it.number to it.title }
+
+        assertEquals(
+            listOf(null to "1000_0001_解説", "0002" to "例", null to "2000_0001_解説"),
+            shown("F/1000_0001_解説.md", "F/1000_0002_例.md", "F/2000_0001_解説.md")
+        )
+        assertEquals(
+            listOf(null to "耳/x/解説.md", null to "耳/y/解説.md"),
+            contents("F/a.md", "F/耳/x/解説.md", "F/耳/y/解説.md")!!.tabs.first().pages.map { it.number to it.title }
+        )
+    }
+
+    /** 走査は `.MD` も拾う。外さないと題名に混ざり、フォルダと同じ名前の目次ノートにも当たらない。 */
+    @Test
+    fun `拡張子の大文字小文字で、題名と目次ノートが変わらない`() {
+        listOf(".md", ".MD", ".Md").forEach { extension ->
+            val found = contents("Book/a.md", "Book/Book$extension", "Book/001$extension")!!
+
+            assertEquals("Book/Book$extension", found.contentsNote?.ref?.value)
+            assertEquals(listOf(null to "001", null to "a", null to "Book"), found.tabs.single().pages.map { it.number to it.title })
+        }
     }
 
     @Test

@@ -73,7 +73,7 @@ private fun tabsOf(root: String, notes: List<NoteFile>): List<FolderTab> {
         .groupBy { it.vaultRelativePath.removePrefix("$root/").substringBefore('/', missingDelimiterValue = "") }
     val folders = byFolder.filterKeys { it.isNotEmpty() }
     val loose = byFolder[""].orEmpty()
-    if (folders.isEmpty()) return listOf(FolderTab(label = "", name = "", pages = pagesOf(loose)))
+    if (folders.isEmpty()) return listOf(FolderTab(label = "", name = "", pages = pagesOf(root, loose)))
     val names = folders.keys.map(::splitNumber)
     val shared = sharedNumbers(names)
     return folders.entries.zip(names) { (folderName, pages), name ->
@@ -81,13 +81,13 @@ private fun tabsOf(root: String, notes: List<NoteFile>): List<FolderTab> {
         FolderTab(
             label = number.ifEmpty { CHAPTER.find(folderName)?.value ?: name.words.split('_', ' ', '.').firstOrNull { it.isNotEmpty() } ?: folderName },
             name = listOf(number, name.words).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { folderName },
-            pages = pagesOf(pages)
+            pages = pagesOf(root, pages)
         )
-    } + listOfNotNull(loose.takeIf { it.isNotEmpty() }?.let { FolderTab(LOOSE_PAGES, LOOSE_PAGES, pagesOf(it)) })
+    } + listOfNotNull(loose.takeIf { it.isNotEmpty() }?.let { FolderTab(LOOSE_PAGES, LOOSE_PAGES, pagesOf(root, it)) })
 }
 
 /** 番号は耳ごとに共通の先頭を落とす。番号の体系が違う耳が混ざっても、ほかの耳の番号が長くならない。 */
-private fun pagesOf(notes: List<NoteFile>): List<FolderPage> {
+private fun pagesOf(root: String, notes: List<NoteFile>): List<FolderPage> {
     val names = notes.map { splitNumber(it.displayName) }
     val shared = sharedNumbers(names)
     return notes.zip(names) { note, name ->
@@ -97,6 +97,14 @@ private fun pagesOf(notes: List<NoteFile>): List<FolderPage> {
         } else {
             FolderPage(number = number, title = name.words, note = note.toRelatedNote())
         }
+    }.renamingClashes(notes) { it.displayName }.renamingClashes(notes) { it.vaultRelativePath.removePrefix("$root/") }
+}
+
+/** 番号も題名も同じで見分けられない紙だけ、題名を [longer] に替える。番号を短くしたせいのことも、深い所に同じ名前があることもある。 */
+private fun List<FolderPage>.renamingClashes(notes: List<NoteFile>, longer: (NoteFile) -> String): List<FolderPage> {
+    val counts = groupingBy { it.number to it.title }.eachCount()
+    return zip(notes) { page, note ->
+        if (counts.getValue(page.number to page.title) == 1) page else page.copy(number = null, title = longer(note))
     }
 }
 
@@ -175,4 +183,4 @@ private fun sharedNumbers(names: List<NumberedName>): Int {
     return (0 until shortest - 1).takeWhile { at -> numbered.all { it[at] == numbered.first()[at] } }.size
 }
 
-private val NoteFile.displayName: String get() = name.removeSuffix(".md")
+private val NoteFile.displayName: String get() = titleForMatching(name)
