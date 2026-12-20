@@ -1,7 +1,7 @@
 # 配下だけの目次 — フォルダを開いて中の紙を見渡す
 
-**状態:** 1段目（一覧と移る操作）を実装済み・**実機未確認**。2段目（本文を縮めた絵）は未実装
-**最終検証:** 2026-12-20（机上の検査とエミュレータ。実機では確かめていない）
+**状態:** 1段目（一覧と移る操作）を実装済み。「目次へ戻る」からの一覧は実機で確認し、**フォルダのボタン・シートのバー・横の払いは実機未確認**（→ §10）。2段目（本文を縮めた絵）は未実装
+**最終検証:** 2026-12-20（机上の検査・エミュレータ・実機。実機の範囲は §10）
 **関連コード:** `domain/FolderContents.kt` / `domain/NoteLinks.kt`（`returnsToContents`） / `ui/screen/FolderContentsPane.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `NoteViewModel.kt`（`folderContentsPlace`） / `ui/theme/AccentTones.kt`（`FolderTones`）
 **関連テスト:** `FolderContentsTest` / `FolderContentsPaneTest` / `NoteLoadTest` / `AppColorContrastTest` / androidTest: `FolderContentsSheetUiTest`・`NoteReadingFlowTest`（机の目次）
 **正本:** この文書（まとまりの決め方・入口・面の優先）。リンクの引き方は [note_links](note_links.md)、補助の面の約束は [desk_foundation](desk_foundation.md) と [fold_experience](../system/fold_experience.md) が持つ
