@@ -2392,6 +2392,31 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithContentDescription("配下の目次をひらく").assertDoesNotExist()
     }
 
+    /** 描いたときの答えで決めると、目次もリンク先も開かず、押しても何も起きない。 */
+    @Test
+    fun 走査し直してまとまりが無くなった直後に目次へ戻るを押すと_リンクとして開く() {
+        val body = "[[一覧|目次へ戻る]]\n\n$SHORT_TWO_SECTIONS"
+        var alive = true
+        var resolved = 0
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                ReaderTab(
+                    remember { loadedNote(body, NOTE_A).withMemos() },
+                    remember { buildNoteSectionModel(body) },
+                    rememberLazyListState(),
+                    onFindContents = remember { { TWO_PAGES.takeIf { alive } } },
+                    onResolveNoteLink = { resolved++; NoteLinkResolution.NotReady }
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").assertIsDisplayed()
+
+        composeRule.runOnIdle { alive = false }
+        composeRule.onNodeWithText("目次へ戻る").performClick()
+
+        composeRule.runOnIdle { assertEquals(1, resolved) }
+    }
+
     /** 動くと、ノートを替えるたびに同じボタンを探し直し、押し間違える。 */
     @Test
     fun フォルダのボタンの有無で_ほかのボタンの位置は動かない() {
@@ -5109,7 +5134,8 @@ class NoteReadingFlowTest {
         initialMemoFocusIntent: Boolean = false,
         contentsPlace: FolderContentsPlace = FolderContentsPlace.Closed,
         onContentsPlaceChange: (FolderContentsPlace) -> Unit = {},
-        onFindContents: (DocumentRef) -> FolderContents? = { null }
+        onFindContents: (DocumentRef) -> FolderContents? = { null },
+        onResolveNoteLink: (NoteLink) -> NoteLinkResolution = { NoteLinkResolution.NotReady }
     ) {
         var memoFocusIntent by rememberSaveable { mutableStateOf(initialMemoFocusIntent) }
         NoteReaderTab(
@@ -5158,7 +5184,7 @@ class NoteReadingFlowTest {
             onBesideShownChange = onBesideShownChange,
             onResolveBesideNote = onResolveBesideNote,
             onOpenNote = onOpenNote,
-            onResolveNoteLink = { NoteLinkResolution.NotReady },
+            onResolveNoteLink = onResolveNoteLink,
             onResolveSideNoteLink = onResolveSideNoteLink,
             onNotice = onNotice,
             contentsPlace = contentsPlace,

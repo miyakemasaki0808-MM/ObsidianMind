@@ -752,7 +752,9 @@ internal fun NoteReaderTab(
         }
         // 配下だけの目次を開く（→ features/folder_contents.md）。見出しのボタンと「目次へ戻る」が使う。まとまりが無ければ何もせず false。
         val openContents: () -> Boolean = {
-            if (hasContents) {
+            // **押した時点の答えで決める。** 走査の直後は、描いたときの [hasContents] が古いことがある。
+            val found = currentNoteUri?.let { onHasContents(DocumentRef(it)) } == true
+            if (found) {
                 onMemoFocusIntentChange(false)
                 focusManager.clearFocus()
                 if (uiState.isMarginMemoSheetVisible) onDismissMarginMemo()
@@ -765,7 +767,7 @@ internal fun NoteReaderTab(
                     onContentsPlaceChange(FolderContentsPlace.Sheet)
                 }
             }
-            hasContents
+            found
         }
         val openFromEntry: () -> Unit = { openContents() }
         // 目次の紙を押した。今のノートとして先頭から開く。机では目次を残し、本文が隠れていれば2面へ戻す。
