@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +41,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,6 +75,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -206,7 +211,7 @@ private const val SHEET_HIDE_LIMIT_MILLIS = 600L
  * 目次の中身。**[onBack]（余白へ戻る）は補助の面、[onClose]（閉じる）はシートだけが渡す。**
  *
  * - [currentPressable] は今の紙を押せるか。補助の面では、本文に出ているノートを開き直すと読んでいた位置を失うので押せない
- * - [swipe] は机の横の払いを受ける修飾子。耳の行は横に送るので、そこには付けない
+ * - [ears] は耳の行の場所を伝える先。机の横の払いが、耳を送る指と取り合わないために要る
  */
 @Composable
 internal fun FolderContentsFace(
@@ -216,25 +221,23 @@ internal fun FolderContentsFace(
     onBack: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     currentPressable: Boolean = false,
-    swipe: Modifier = Modifier
+    ears: ContentsEars? = null
 ) {
     val (contents, current) = shown
     var last by rememberSaveable { mutableStateOf<OpenedTab?>(null) }
     val selected = openTabFor(contents, current, last)
     SideEffect { last = OpenedTab(contents.folder, current.value, selected) }
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Column(modifier = swipe) {
-            if (onBack != null) {
-                AppTextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                    Icon(AppIcons.Back, contentDescription = null, tint = AccentText, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("余白へ戻る", color = AccentText, fontSize = 13.sp)
-                }
+        if (onBack != null) {
+            AppTextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                Icon(AppIcons.Back, contentDescription = null, tint = AccentText, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("余白へ戻る", color = AccentText, fontSize = 13.sp)
             }
-            ContentsHeader(contents, current, onOpen, onClose)
         }
+        ContentsHeader(contents, current, onOpen, onClose)
         val tabbed = contents.tabs.size > 1 || contents.tabs.single().name.isNotEmpty()
-        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { last = OpenedTab(contents.folder, current.value, it) }) else FolderStub()
+        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { last = OpenedTab(contents.folder, current.value, it) }, ears = ears) else FolderStub()
         FolderBody(
             tab = contents.tabs[selected],
             current = current,
@@ -242,7 +245,7 @@ internal fun FolderContentsFace(
             tabbed = tabbed,
             currentPressable = currentPressable,
             onOpen = onOpen,
-            modifier = Modifier.weight(1f).fillMaxWidth().then(swipe)
+            modifier = Modifier.weight(1f).fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(12.dp))
     }
@@ -343,10 +346,24 @@ private fun FolderStub() {
     )
 }
 
+/** 耳の行の場所。**耳が入りきって送れないときは、ほかの所と同じに払える。** */
+internal class ContentsEars {
+    var bounds: Rect = Rect.Zero
+    var scroll: ScrollState? = null
+
+    /** 画面の座標 [at] から始めた横の動きを、耳の行が送りに使うか。 */
+    fun scrollAt(at: Offset): Boolean = scroll?.let { it.maxValue > 0 && bounds.contains(at) } == true
+}
+
 @Composable
-private fun FolderTabs(tabs: List<FolderTab>, selected: Int, onSelect: (Int) -> Unit) {
+private fun FolderTabs(tabs: List<FolderTab>, selected: Int, onSelect: (Int) -> Unit, ears: ContentsEars?) {
     val tones = FolderFace
-    Box(modifier = Modifier.fillMaxWidth()) {
+    val scroll = rememberScrollState()
+    if (ears != null) DisposableEffect(ears, scroll) {
+        ears.scroll = scroll
+        onDispose { ears.scroll = null }
+    }
+    Box(modifier = Modifier.fillMaxWidth().onGloballyPositioned { ears?.bounds = it.boundsInRoot() }) {
         // 耳の後ろに覗く、フォルダの背。
         Box(
             modifier = Modifier
@@ -356,7 +373,7 @@ private fun FolderTabs(tabs: List<FolderTab>, selected: Int, onSelect: (Int) -> 
                 .background(tones.tabs.first(), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
         )
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            modifier = Modifier.horizontalScroll(scroll).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             tabs.forEachIndexed { index, tab ->

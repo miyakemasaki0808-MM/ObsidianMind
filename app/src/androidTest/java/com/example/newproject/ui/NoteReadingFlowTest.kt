@@ -2346,6 +2346,42 @@ class NoteReadingFlowTest {
         assertEquals(FolderContentsPlace.Closed, place)
     }
 
+    /** 取り合うと、画面の外の耳へ手が届かないか、目次の端から払っても面が替わらない。 */
+    @Test
+    fun 机の目次は_耳の行では耳だけが送られ_端の余白からは面が替わる() {
+        val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", listOf(FolderPage(null, "紙$tab", RelatedNote("紙$tab", DocumentRef("n$tab"), isWikilinked = false)))) }
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book, Modifier.testTag(DESK_TAG)) { window ->
+                    ReaderTab(
+                        remember { loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos() },
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = true,
+                        window = window,
+                        contentsPlace = FolderContentsPlace.Pane,
+                        onFindContents = { FolderContents("F", "まとまり", contentsNote = null, tabs = tabs) }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsNotDisplayed()
+        repeat(4) {
+            composeRule.onNodeWithContentDescription("耳2、1枚").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 240.dp.toPx(), durationMillis = 200) }
+        }
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsDisplayed()
+        assertMainShown()
+
+        val page = composeRule.onNodeWithText("紙0").fetchSemanticsNode().boundsInRoot
+        val desk = composeRule.onNodeWithTag(DESK_TAG).fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
+            val start = Offset(page.left - desk.left - 20.dp.toPx(), page.center.y - desk.top)
+            swipe(start, start + Offset(200.dp.toPx(), 0f), durationMillis = 300)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("紙0").assertIsNotDisplayed()
+    }
+
     /** 消えると、開けなかったノートから元のノートへ戻るのに、別の入口から探し直すことになる。 */
     @Test
     fun 机の目次から開いたノートを読み込めなくても_目次が残り元の紙で戻れる() {

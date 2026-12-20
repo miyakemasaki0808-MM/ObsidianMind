@@ -14,6 +14,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
@@ -344,10 +345,12 @@ internal fun RestoreLazyFacePosition(spread: DeskSpread, listState: LazyListStat
  * - 画面の端から払い始めた指はシステムの戻る操作が先に取るので、ここへは届かない（取り返さない）
  * - **取り消された指では広げない。** 途中でシステムなどへ渡って取り消されると、Compose は最後と同じ位置の、
  *   使用済みの指離しを渡してくる。普通の指離しと同じに数えると、渡したはずの払いをこちらでも確定してしまう
+ * - [leaves] が真の場所から始めた指は受けない。面の中に横に送るもの（目次の耳）があるとき、そこを子へ渡すのに使う
  */
-internal suspend fun PointerInputScope.detectDeskSpread(onGesture: (DeskSpreadGesture) -> Unit) {
+internal suspend fun PointerInputScope.detectDeskSpread(leaves: (Offset) -> Boolean = { false }, onGesture: (DeskSpreadGesture) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (leaves(down.position)) return@awaitEachGesture
         val velocity = VelocityTracker().apply { addPointerInputChange(down) }
         var last = down
         val horizontal = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {

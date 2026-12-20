@@ -812,6 +812,15 @@ internal fun NoteReaderTab(
         val spreadSwipe = Modifier.pointerInput(deskBarShown) {
             if (!deskBarShown) detectDeskSpread { gesture -> currentOnSpreadGesture(gesture) }
         }
+        // 補助の面の側。払いは子より先に取るので、目次の耳を横に送れる間は、耳の行から始めた指を渡す。
+        val contentsEars = remember { ContentsEars() }
+        val supportingSwipe = Modifier.pointerInput(deskBarShown) {
+            if (!deskBarShown) {
+                detectDeskSpread(leaves = { at -> deskSupportingBounds?.let { contentsEars.scrollAt(at + it.topLeft) } == true }) { gesture ->
+                    currentOnSpreadGesture(gesture)
+                }
+            }
+        }
         // ペインが見えているか。本文だけにしている間は、組んだまま隠れている。
         val paneShown = paneVisible && deskSpread.shows(DeskFace.Supporting)
         // 並べた相手として見えていた時間を数える（→ features/desk_memory.md §5）。この画面が外れるときも見えなくなったと知らせる。
@@ -1177,8 +1186,7 @@ internal fun NoteReaderTab(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            // 横の払いは子より先に取るので、目次では耳の行を除いて面の側に付ける。除かないと耳を横に送れない。
-                                            .then(if (contentsInPane) Modifier else spreadSwipe)
+                                            .then(supportingSwipe)
                                             .onGloballyPositioned { deskSupportingBounds = it.boundsInRoot() }
                                     ) {
                                         Spacer(modifier = Modifier.height(DeskStripHeight))
@@ -1212,7 +1220,7 @@ internal fun NoteReaderTab(
                                                     onBack = closeContents,
                                                     // 読み込めていない間は、直前の紙も押せるようにする。押せないと、読み込みに失敗したときに元のノートへ戻れない。
                                                     currentPressable = currentNoteUri == null,
-                                                    swipe = spreadSwipe,
+                                                    ears = contentsEars,
                                                     modifier = Modifier.padding(top = 16.dp)
                                                 )
                                             } else MarginMemoSheetContent(
