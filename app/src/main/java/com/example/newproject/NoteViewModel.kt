@@ -332,21 +332,19 @@ class NoteViewModel internal constructor(
         collectAllNotesCached(getApplication<Application>().contentResolver, uri)
     }
 
+    private fun showLoadFailure(e: Exception) = session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
+
     fun loadRandomNote(contentResolver: ContentResolver) {
         val uri = vaultLocation.uri ?: return
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            try {
+            loadingNote(::showLoadFailure) {
                 val notes = collectAllNotesCached(contentResolver, uri)
                 if (notes.isEmpty()) {
                     session.setNoteState(NoteState.Empty)
-                    return@launch
+                    return@loadingNote
                 }
                 presentDrawnNote(contentResolver, notes.random(), notes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
@@ -365,17 +363,13 @@ class NoteViewModel internal constructor(
         // **開始と追跡は Coordinator の1手に閉じている。** ここで2手に分けると、
         // 追跡の1行を落としたときに本番だけが壊れる（→ [NoteSessionCoordinator.openBookletRead]）。
         noteLoadJob = session.openBookletRead {
-            try {
+            loadingNote(::showLoadFailure) {
                 val notes = collectAllNotesCached(contentResolver, uri)
                 // 走査に居れば相対パスと更新日時が揃う。束を作った後に消えていた場合は
                 // 参照だけで開きにいき、読めなければ下の catch がエラー状態にする。
                 val note = notes.firstOrNull { it.ref == entry.ref }
                     ?: NoteFile(name = entry.title, ref = entry.ref)
                 presentDrawnNote(contentResolver, note, notes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
@@ -448,7 +442,7 @@ class NoteViewModel internal constructor(
     fun openNote(contentResolver: ContentResolver, note: RelatedNote) {
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            try {
+            loadingNote(::showLoadFailure) {
                 val loaded = loadNoteForDistill(contentResolver, note.title, note.ref)
                 // RelatedNote は相対パスを持たない。キャッシュにあれば即使い、無ければ
                 // パス未確定でセッションだけ作る（表示前にVault走査を挟まないため）。
@@ -467,10 +461,6 @@ class NoteViewModel internal constructor(
                 // 結晶は根拠をパスで持つので、パスが確定しなかったノートでは試さない。
                 cachedRelativePath(note.ref)?.let { path -> session.crystallize(path, note.title) }
                 fetchRelatedNotes(note.title, loaded.content)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
