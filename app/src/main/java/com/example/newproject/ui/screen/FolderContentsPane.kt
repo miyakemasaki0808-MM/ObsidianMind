@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -247,13 +248,21 @@ private const val SHEET_HIDE_LIMIT_MILLIS = 600L
  */
 private suspend fun PointerInputScope.cancelPressOnSidewaysDrag() = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
+    // 指ごとの、触れ始めの位置。子が取った指と取り消しを済ませた指は null。
+    // 子の押下は最後の指が離れたときに成立するので、最初の指だけを追うと、残った指の払いが押したことになる。
+    val starts = mutableMapOf<PointerId, Offset?>(down.id to down.position)
     while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-        if (!change.pressed || change.isConsumed) break
-        val moved = change.position - down.position
-        if (abs(moved.x) > viewConfiguration.touchSlop && abs(moved.x) > abs(moved.y)) {
-            change.consume()
-            break
+        val changes = awaitPointerEvent().changes
+        if (changes.none { it.pressed }) break
+        for (change in changes) {
+            if (change.id !in starts) starts[change.id] = change.position
+            val moved = change.position - (starts[change.id] ?: continue)
+            if (change.isConsumed && change.previousPressed) {
+                starts[change.id] = null
+            } else if (change.pressed && abs(moved.x) > viewConfiguration.touchSlop && abs(moved.x) > abs(moved.y)) {
+                change.consume()
+                starts[change.id] = null
+            }
         }
     }
 }

@@ -116,6 +116,13 @@ class FolderContentsSheetUiTest {
                 moveBy(Offset(40.dp.toPx(), 0f))
                 up()
             }
+            composeRule.onNodeWithText(pressed).performTouchInput {
+                down(0, start(this))
+                down(1, center)
+                up(0)
+                moveBy(1, Offset(width * 0.4f, 0f))
+                up(1)
+            }
             composeRule.waitForIdle()
             composeRule.runOnIdle { assertEquals(pressed, emptyList<RelatedNote>(), opened) }
         }
