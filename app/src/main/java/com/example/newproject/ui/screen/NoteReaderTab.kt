@@ -269,7 +269,9 @@ internal fun NoteReaderTab(
     contentsPlace: FolderContentsPlace = FolderContentsPlace.Closed,
     onContentsPlaceChange: (FolderContentsPlace) -> Unit = {},
     /** 今のノートのまとまり。無ければ null で、「目次へ戻る」は普通のリンクとして開く。 */
-    onFindContents: (DocumentRef) -> FolderContents? = { null }
+    onFindContents: (DocumentRef) -> FolderContents? = { null },
+    /** 今のノートにまとまりがあるか。**一覧を組まない速い口** — ノートを開くたびに呼ぶ。[onFindContents] と同じ答えを返す。 */
+    onHasContents: (DocumentRef) -> Boolean = { onFindContents(it) != null }
 ) {
     val context = LocalContext.current
     val showNotice = onNotice
@@ -379,7 +381,7 @@ internal fun NoteReaderTab(
     val closeContents: () -> Unit = { if (contentsPlace != FolderContentsPlace.Closed) onContentsPlaceChange(FolderContentsPlace.Closed) }
     val contents = rememberShownContents(contentsPlace, currentNoteUri, onFindContents, closeContents)
     // 目次の入口を出すか。**開けないノートでは出さない** — 押しても何も起きないボタンになる。
-    val hasContents = remember(currentNoteUri, onFindContents) { currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null }
+    val hasContents = remember(currentNoteUri, onHasContents) { currentNoteUri?.let { onHasContents(DocumentRef(it)) } == true }
     // 右で開く。**書いているつもりは落とす** — 入力欄は面ごと隠れるので、戻ったときに頼んでいないキーボードを出さない。
     val openSide: (RelatedNote) -> Unit = { note ->
         onMemoFocusIntentChange(false)
@@ -747,8 +749,7 @@ internal fun NoteReaderTab(
         }
         // 配下だけの目次を開く（→ features/folder_contents.md）。見出しのボタンと「目次へ戻る」が使う。まとまりが無ければ何もせず false。
         val openContents: () -> Boolean = {
-            val found = currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null
-            if (found) {
+            if (hasContents) {
                 onMemoFocusIntentChange(false)
                 focusManager.clearFocus()
                 if (uiState.isMarginMemoSheetVisible) onDismissMarginMemo()
@@ -761,7 +762,7 @@ internal fun NoteReaderTab(
                     onContentsPlaceChange(FolderContentsPlace.Sheet)
                 }
             }
-            found
+            hasContents
         }
         val openFromEntry: () -> Unit = { openContents() }
         // 目次の紙を押した。今のノートとして先頭から開く。机では目次を残し、本文が隠れていれば2面へ戻す。

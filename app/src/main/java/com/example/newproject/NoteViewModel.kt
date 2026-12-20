@@ -46,6 +46,7 @@ import com.example.newproject.domain.RelatedNotesResult
 import com.example.newproject.domain.resolveNoteLink
 import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.folderContentsFor
+import com.example.newproject.domain.hasFolderContents
 import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.domain.notePaperTone
 import com.example.newproject.domain.notePaperToneForCandidate
@@ -276,6 +277,9 @@ class NoteViewModel internal constructor(
 
     /** [note] のまとまり。走査の結果のリンクの索引から組み、**I/Oはしない**。走査の前は null。 */
     internal fun folderContentsOf(note: DocumentRef): FolderContents? = folderContentsFor(note, noteScan.linkIndex)
+
+    /** [note] にまとまりがあるか。一覧は組まない（→ [hasFolderContents]）。 */
+    internal fun hasFolderContentsOf(note: DocumentRef): Boolean = hasFolderContents(note, noteScan.linkIndex)
 
     private fun restoreVault() {
         val savedUri = preferences.vaultUri ?: return

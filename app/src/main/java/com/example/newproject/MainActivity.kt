@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
                 // ノートの一覧が替わるたびに作り直す。出している目次は、これが替わったことで引き直す（→ rememberShownContents）。
                 val scannedNotes by viewModel.knownNotes.collectAsStateWithLifecycle()
                 val findContents = remember(scannedNotes) { { note: DocumentRef -> viewModel.folderContentsOf(note) } }
+                val hasContents = remember(scannedNotes) { { note: DocumentRef -> viewModel.hasFolderContentsOf(note) } }
                 // 折り目はノートの画面と外殻で同じものを読む。外殻は本文領域と合わせて窓の値を作る（→ features/margin_pane.md §5.4）。
                 val foldInfo = rememberReaderFold()
                 var readerRegion by remember { mutableStateOf<ReaderRegion?>(null) }
@@ -330,7 +331,8 @@ class MainActivity : ComponentActivity() {
                                 onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) },
                                 contentsPlace = folderContentsPlace,
                                 onContentsPlaceChange = { viewModel.setFolderContentsPlace(it) },
-                                onFindContents = findContents
+                                onFindContents = findContents,
+                                onHasContents = hasContents
                             )
                         }
 

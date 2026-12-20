@@ -52,6 +52,17 @@ internal fun folderContentsFor(current: DocumentRef, index: NoteLinkIndex): Fold
     return composeFolderContents(current, index).also { index.lastFolderContents = current to it }
 }
 
+/**
+ * [current] のまとまりがあるか（[folderContentsFor] が null でないか）。**一覧を組まずに答える** — ノートを開くたびに画面の処理の中で呼ぶ。
+ * まとまりの根がどちらに決まっても、配下に2枚あるかだけで決まる（→ [bundleRootOf]）。
+ */
+internal fun hasFolderContents(current: DocumentRef, index: NoteLinkIndex): Boolean {
+    val folder = folderOf(index.pathOf(current) ?: return false).ifEmpty { return false }
+    if (index.hasTwoUnder(folder)) return true
+    val parent = folderOf(folder)
+    return '/' in parent && index.hasTwoUnder(parent)
+}
+
 private fun composeFolderContents(current: DocumentRef, index: NoteLinkIndex): FolderContents? {
     val folder = folderOf(index.pathOf(current) ?: return null).ifEmpty { return null }
     val root = bundleRootOf(folder, index)

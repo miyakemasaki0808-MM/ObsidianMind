@@ -22,6 +22,18 @@ class FolderContentsTest {
         return folderContentsFor(DocumentRef(current), NoteLinkIndex(notes))
     }
 
+    /** 食い違うと、押しても何も起きないボタンが出るか、開けるノートにボタンが出ない。 */
+    @Test
+    fun `まとまりがあるかの速い答えは、一覧を組んだ結果と同じになる`() {
+        val paths = listOf(
+            "top.md", "One/only.md", "Flat/a.md", "Flat/b.md", "Deep/x/only.md", "Exam/Law/only.md", "Exam/Law2/a.md", "Exam/Law2/b.md",
+            "A/B/C/only.md", "A/B/D/other.md", "P/Q/R/only.md", "Tree/a.md", "Tree/sub/b.md", "Tree/subway/c.md"
+        )
+        val index = NoteLinkIndex(paths.map { NoteFile(name = it.substringAfterLast('/'), ref = DocumentRef(it), vaultRelativePath = it) })
+
+        (paths + "無いノート.md").map(::DocumentRef).forEach { assertEquals(it.value, folderContentsFor(it, index) != null, hasFolderContents(it, index)) }
+    }
+
     private fun FolderContents.paths(): List<List<String>> = tabs.map { tab -> tab.pages.map { it.note.ref.value } }
 
     @Test
