@@ -509,6 +509,15 @@ class AppColorContrastTest {
         }
     }
 
+    @Test
+    fun `目次のフォルダの耳と紙の字が読める`() {
+        schemes.forEach { (name, c) ->
+            listOf(c.folder.front, c.folder.frontLow).forEach { assertAtLeast(4.5, contrast(c.onSurface, it), "$name 開いた耳の字") }
+            c.folder.tabs.forEach { assertAtLeast(4.5, contrast(c.folder.onTab, it), "$name 閉じた耳の字") }
+            assertAtLeast(4.5, contrast(c.onSurfaceMuted, c.readingCard), "$name 紙の番号")
+        }
+    }
+
     /** 読書ノートの要点カード（→ features/note_typesetting.md §5.10）。カードの上の字とリンク、藍の札の上の番号が読める。 */
     @Test
     fun `要点カードの上の字と番号の札が読める`() {

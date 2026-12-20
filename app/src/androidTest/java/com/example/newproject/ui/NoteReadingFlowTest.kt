@@ -101,7 +101,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.NoteLink
+import com.example.newproject.domain.FolderContents
+import com.example.newproject.domain.FolderPage
+import com.example.newproject.domain.FolderTab
 import com.example.newproject.domain.NoteLinkResolution
+import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.markdown.buildNoteSectionModel
@@ -1190,6 +1194,42 @@ class NoteReadingFlowTest {
         noticeAfterReadingOn(secondHasSummary = true)
     }
 
+    /** 閉じると、選んで出した目次が、頼んでいない余白のシートに替わる。目次を閉じた後には見せる（対照）。 */
+    @Test
+    fun 目次のシートの間に利用不可の理由が届いても目次を閉じず_閉じた後に見せる() {
+        var place by mutableStateOf(FolderContentsPlace.Sheet)
+        var state by mutableStateOf(
+            loadedNote(SHORT_TWO_SECTIONS).withMemos().withSummaries(listOf(quietRequest(SectionRef("節A"), requestId = 1)))
+        )
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = 720.dp)) {
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        onOpenMarginMemo = { state = state.copy(isMarginMemoSheetVisible = true) },
+                        onAcknowledgeSectionSummaryNotice = { id -> state = state.acknowledging(id) },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        state = state.withNoticeArrived(requestId = 1)
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(FolderContentsPlace.Sheet, place)
+            assertFalse("目次の上から余白のシートを出した", state.isMarginMemoSheetVisible)
+        }
+
+        place = FolderContentsPlace.Closed
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue("目次を閉じても理由を見せない", state.isMarginMemoSheetVisible) }
+    }
+
     /** 第一の節で面を出さずに頼み、状態確認の結果が届く前に第二の節まで読み進め、そこで第一の利用不可の理由を届ける。 */
     private fun noticeAfterReadingOn(secondHasSummary: Boolean) {
         val model = buildNoteSectionModel(LONG_WITH_SHORT_TAIL)
@@ -2225,6 +2265,298 @@ class NoteReadingFlowTest {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
+    }
+
+    /** 数えると、次の再会で、読んでいない末尾まで「最後まで読みました」と出る。シートを閉じて見えた分は数える（対照）。 */
+    @Test
+    fun 目次のシートの間に窓が広がっても_見ていない末尾は読了にならない() {
+        val model = buildNoteSectionModel(LONG_WITH_SHORT_TAIL)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        var height by mutableStateOf(480.dp)
+        var deepest = 0f
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = height)) {
+                    ReaderTab(
+                        remember { loadedNote(LONG_WITH_SHORT_TAIL).withMemos() },
+                        model,
+                        rememberLazyListState(),
+                        onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = deepest
+
+        place = FolderContentsPlace.Sheet
+        composeRule.waitForIdle()
+        height = 800.dp
+        composeRule.waitForIdle()
+        assertEquals("シートに隠れた本文の到達点が進んだ", before, deepest)
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("閉じる").performClick()
+        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+        height = 1100.dp
+        repeat(4) { composeRule.mainClock.advanceTimeByFrame() }
+        assertEquals("シートが下がる途中で、隠れた本文の到達点が進んだ", before, deepest)
+        assertEquals("もう下がり切っている", FolderContentsPlace.Sheet, place)
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertTrue("シートを閉じても到達点が進まない", deepest > before)
+    }
+
+    /**
+     * **配下だけの目次は紙を押しても補助の面に残り、余白を見せる入口が閉じる。** 残らないとノートごとに目次を開き直すことになり、
+     * 閉じないと、頼んだ要約が目次に隠れて何も起きないように見える（→ features/folder_contents.md §5）。
+     */
+    @Test
+    fun 目次へ戻るで机に目次を出し_紙を押しても残り_要約を頼むと余白へ戻る() {
+        val body = "[[一覧|目次へ戻る]]\n\n$SHORT_TWO_SECTIONS"
+        var state by mutableStateOf(loadedNote(body, NOTE_A).withMemos())
+        var paneOpen by mutableStateOf(false)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book, Modifier.testTag(DESK_TAG)) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(body) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        onOpenNote = { note -> state = loadedNote(body, note.ref.value).withMemos() },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("目次へ戻る").performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(NOTE_B, (state.noteState as NoteState.Success).targetUri)
+        composeRule.onNodeWithText(HERE_PAGE.title).assertIsDisplayed()
+
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("全節を要約").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(HERE_PAGE.title).assertDoesNotExist()
+        assertEquals(FolderContentsPlace.Closed, place)
+    }
+
+    /** 出ないと、「目次へ戻る」の無いノートから目次を開く道が無い。まとまりの無いノートで出ると、押しても何も起きない。 */
+    @Test
+    fun フォルダのボタンは_目次へ戻るの無いノートでも机に目次を出し_まとまりの無いノートでは出ない() {
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        var paneOpen by mutableStateOf(false)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { note -> TWO_PAGES.takeIf { note.value == NOTE_A } }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+
+        composeRule.onNodeWithText("余白へ戻る").performClick()
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+        composeRule.onNodeWithText("別のノートをひらく").assertDoesNotExist()
+
+        state = loadedNote(SHORT_TWO_SECTIONS, NOTE_B).withMemos()
+        composeRule.waitForIdle()
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").assertDoesNotExist()
+    }
+
+    /** 描いたときの答えで決めると、目次もリンク先も開かず、押しても何も起きない。 */
+    @Test
+    fun 走査し直してまとまりが無くなった直後に目次へ戻るを押すと_リンクとして開く() {
+        val body = "[[一覧|目次へ戻る]]\n\n$SHORT_TWO_SECTIONS"
+        var alive = true
+        var resolved = 0
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                ReaderTab(
+                    remember { loadedNote(body, NOTE_A).withMemos() },
+                    remember { buildNoteSectionModel(body) },
+                    rememberLazyListState(),
+                    onFindContents = remember { { TWO_PAGES.takeIf { alive } } },
+                    onResolveNoteLink = { resolved++; NoteLinkResolution.NotReady }
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").assertIsDisplayed()
+
+        composeRule.runOnIdle { alive = false }
+        composeRule.onNodeWithText("目次へ戻る").performClick()
+
+        composeRule.runOnIdle { assertEquals(1, resolved) }
+    }
+
+    /** 動くと、ノートを替えるたびに同じボタンを探し直し、押し間違える。 */
+    @Test
+    fun フォルダのボタンの有無で_ほかのボタンの位置は動かない() {
+        var found by mutableStateOf<FolderContents?>(null)
+        var width by mutableStateOf(0.dp)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = width, height = 700.dp)) {
+                    val contents = found
+                    ReaderTab(
+                        remember { loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos() },
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        onFindContents = remember(contents) { { contents } }
+                    )
+                }
+            }
+        }
+        // 4つ入る幅と3つだけ入る幅の差（48dp）より細かく刻んで、その間の幅を必ず通る。
+        (280..440 step 40).forEach { at ->
+            val places = listOf(null, TWO_PAGES).map { contents ->
+                width = at.dp
+                found = contents
+                composeRule.waitForIdle()
+                composeRule.onAllNodesWithContentDescription("配下の目次をひらく").assertCountEquals(if (contents == null) 0 else 1)
+                listOf("全節を要約", "全画面表示").map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            }
+            assertEquals("幅 ${at}dp", places[0], places[1])
+        }
+    }
+
+    /** 引き継ぐと、今読んでいるノートと違うフォルダの紙が並び、今の紙がどこにも無い。 */
+    @Test
+    fun 机の目次から目次ノートへ移って閉じ_ボタンでシートを開くと今のノートのまとまりが出る() {
+        val indexes = FolderContents("Indexes", "索引", contentsNote = null, tabs = listOf(FolderTab("", "", "", listOf(FolderPage(null, "索引の紙", RelatedNote("索引の紙", DocumentRef(NOTE_B), isWikilinked = false))))))
+        val book = TWO_PAGES.copy(contentsNote = RelatedNote("目次ノート", DocumentRef(NOTE_B), isWikilinked = false))
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        var place by mutableStateOf(FolderContentsPlace.Pane)
+        var posture by mutableStateOf(Posture.Book)
+        var paneOpen by mutableStateOf(true)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(posture) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        onOpenNote = { note -> state = loadedNote(SHORT_TWO_SECTIONS, note.ref.value).withMemos() },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { note -> if (note.value == NOTE_A) book else indexes }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText(book.title).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+
+        posture = Posture.Closed
+        paneOpen = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("索引の紙").assertIsDisplayed()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertDoesNotExist()
+    }
+
+    /** 取り合うと、画面の外の耳へ手が届かないか、目次の端から払っても面が替わらない。 */
+    @Test
+    fun 机の目次は_耳の行では耳だけが送られ_端の余白からは面が替わる() {
+        val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", "耳$tab", listOf(FolderPage(null, "紙$tab", RelatedNote("紙$tab", DocumentRef("n$tab"), isWikilinked = false)))) }
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book, Modifier.testTag(DESK_TAG)) { window ->
+                    ReaderTab(
+                        remember { loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos() },
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = true,
+                        window = window,
+                        contentsPlace = FolderContentsPlace.Pane,
+                        onFindContents = { FolderContents("F", "まとまり", contentsNote = null, tabs = tabs) }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsNotDisplayed()
+        repeat(4) {
+            composeRule.onNodeWithContentDescription("耳2、1枚").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 240.dp.toPx(), durationMillis = 200) }
+        }
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsDisplayed()
+        assertMainShown()
+
+        val page = composeRule.onNodeWithText("紙0").fetchSemanticsNode().boundsInRoot
+        val desk = composeRule.onNodeWithTag(DESK_TAG).fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag(DESK_TAG).performTouchInput {
+            val start = Offset(page.left - desk.left - 20.dp.toPx(), page.center.y - desk.top)
+            swipe(start, start + Offset(200.dp.toPx(), 0f), durationMillis = 300)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("紙0").assertIsNotDisplayed()
+    }
+
+    /** 消えると、開けなかったノートから元のノートへ戻るのに、別の入口から探し直すことになる。 */
+    @Test
+    fun 机の目次から開いたノートを読み込めなくても_目次が残り元の紙で戻れる() {
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        val opened = mutableListOf<RelatedNote>()
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = true,
+                        window = window,
+                        onOpenNote = { note ->
+                            opened += note
+                            state = state.copy(noteState = NoteState.Loading)
+                        },
+                        contentsPlace = FolderContentsPlace.Pane,
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText(NEXT_PAGE.title).performClick()
+        composeRule.waitForIdle()
+        state = state.copy(noteState = NoteState.Error("読み込めませんでした"))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(HERE_PAGE.title).assertIsDisplayed().performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(NEXT_PAGE, HERE_PAGE), opened) }
     }
 
     /**
@@ -4799,7 +5131,11 @@ class NoteReadingFlowTest {
         // 知らせは既定で Toast（Compose の木の外）。知らせを見るテストだけが受け取って数える。
         onNotice: (String) -> Unit = {},
         // 書いているつもりが前の操作から残っている状態で始めるテストだけが渡す。
-        initialMemoFocusIntent: Boolean = false
+        initialMemoFocusIntent: Boolean = false,
+        contentsPlace: FolderContentsPlace = FolderContentsPlace.Closed,
+        onContentsPlaceChange: (FolderContentsPlace) -> Unit = {},
+        onFindContents: (DocumentRef) -> FolderContents? = { null },
+        onResolveNoteLink: (NoteLink) -> NoteLinkResolution = { NoteLinkResolution.NotReady }
     ) {
         var memoFocusIntent by rememberSaveable { mutableStateOf(initialMemoFocusIntent) }
         NoteReaderTab(
@@ -4848,9 +5184,12 @@ class NoteReadingFlowTest {
             onBesideShownChange = onBesideShownChange,
             onResolveBesideNote = onResolveBesideNote,
             onOpenNote = onOpenNote,
-            onResolveNoteLink = { NoteLinkResolution.NotReady },
+            onResolveNoteLink = onResolveNoteLink,
             onResolveSideNoteLink = onResolveSideNoteLink,
-            onNotice = onNotice
+            onNotice = onNotice,
+            contentsPlace = contentsPlace,
+            onContentsPlaceChange = onContentsPlaceChange,
+            onFindContents = onFindContents
         )
     }
 
@@ -4860,6 +5199,15 @@ class NoteReadingFlowTest {
     )
 
     private companion object {
+        val HERE_PAGE = RelatedNote("今の紙", DocumentRef(NOTE_A), isWikilinked = false)
+        val NEXT_PAGE = RelatedNote("次の紙", DocumentRef(NOTE_B), isWikilinked = false)
+
+        /** 子フォルダの無い、紙2枚のまとまり。 */
+        val TWO_PAGES = FolderContents(
+            folder = "F", title = "まとまり", contentsNote = null,
+            tabs = listOf(FolderTab("", "", "", listOf(HERE_PAGE, NEXT_PAGE).map { FolderPage(null, it.title, it) }))
+        )
+
         const val TITLE = "テスト用ノート"
         const val NOTE_A = "content://vault/a.md"
         const val NOTE_B = "content://vault/b.md"

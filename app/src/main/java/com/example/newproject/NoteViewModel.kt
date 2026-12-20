@@ -44,6 +44,10 @@ import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.NoteLinkResolution
 import com.example.newproject.domain.RelatedNotesResult
 import com.example.newproject.domain.resolveNoteLink
+import com.example.newproject.domain.FolderContents
+import com.example.newproject.domain.folderContentsFor
+import com.example.newproject.domain.hasFolderContents
+import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.domain.notePaperTone
 import com.example.newproject.domain.notePaperToneForCandidate
 import com.example.newproject.model.DistillLimits
@@ -175,6 +179,9 @@ class NoteViewModel internal constructor(
     private val mutableSpreadSelected = MutableStateFlow(false)
     val spreadSelected: StateFlow<Boolean> = mutableSpreadSelected.asStateFlow()
 
+    private val mutableFolderContentsPlace = MutableStateFlow(FolderContentsPlace.Closed)
+    internal val folderContentsPlace: StateFlow<FolderContentsPlace> = mutableFolderContentsPlace.asStateFlow()
+
     /**
      * Vault全体の走査キャッシュ。**公開の直前にVaultの世代を照合する**ので、
      * 切替の前に始まった走査が後から返っても、新しいVaultのキャッシュを上書きしない。
@@ -260,6 +267,20 @@ class NoteViewModel internal constructor(
         mutableSpreadSelected.value = selected
     }
 
+    /**
+     * 配下だけの目次を出している場所（→ features/folder_contents.md §6）。ペインの開閉と同じく端末に保存せず、ノートを替えても残す。
+     * Vault の切替と、余白のシートを開いたときに閉じる。
+     */
+    internal fun setFolderContentsPlace(place: FolderContentsPlace) {
+        mutableFolderContentsPlace.value = place
+    }
+
+    /** [note] のまとまり。走査の結果のリンクの索引から組み、**I/Oはしない**。走査の前は null。 */
+    internal fun folderContentsOf(note: DocumentRef): FolderContents? = folderContentsFor(note, noteScan.linkIndex)
+
+    /** [note] にまとまりがあるか。一覧は組まない（→ [hasFolderContents]）。 */
+    internal fun hasFolderContentsOf(note: DocumentRef): Boolean = hasFolderContents(note, noteScan.linkIndex)
+
     private fun restoreVault() {
         val savedUri = preferences.vaultUri ?: return
         vaultLocation.uri = savedUri.toUri()
@@ -274,6 +295,7 @@ class NoteViewModel internal constructor(
             preferences.vaultUri = uri.toString()
             crystalListScanJob?.cancel()
             noteScan.clear()
+            setFolderContentsPlace(FolderContentsPlace.Closed)
             relatedNotesUseCase.clearCache()
         }
     }
@@ -304,21 +326,19 @@ class NoteViewModel internal constructor(
         collectAllNotesCached(getApplication<Application>().contentResolver, uri)
     }
 
+    private fun showLoadFailure(e: Exception) = session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
+
     fun loadRandomNote(contentResolver: ContentResolver) {
         val uri = vaultLocation.uri ?: return
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            try {
+            loadingNote(::showLoadFailure) {
                 val notes = collectAllNotesCached(contentResolver, uri)
                 if (notes.isEmpty()) {
                     session.setNoteState(NoteState.Empty)
-                    return@launch
+                    return@loadingNote
                 }
                 presentDrawnNote(contentResolver, notes.random(), notes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
@@ -337,17 +357,13 @@ class NoteViewModel internal constructor(
         // **開始と追跡は Coordinator の1手に閉じている。** ここで2手に分けると、
         // 追跡の1行を落としたときに本番だけが壊れる（→ [NoteSessionCoordinator.openBookletRead]）。
         noteLoadJob = session.openBookletRead {
-            try {
+            loadingNote(::showLoadFailure) {
                 val notes = collectAllNotesCached(contentResolver, uri)
                 // 走査に居れば相対パスと更新日時が揃う。束を作った後に消えていた場合は
                 // 参照だけで開きにいき、読めなければ下の catch がエラー状態にする。
                 val note = notes.firstOrNull { it.ref == entry.ref }
                     ?: NoteFile(name = entry.title, ref = entry.ref)
                 presentDrawnNote(contentResolver, note, notes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
@@ -420,7 +436,7 @@ class NoteViewModel internal constructor(
     fun openNote(contentResolver: ContentResolver, note: RelatedNote) {
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            try {
+            loadingNote(::showLoadFailure) {
                 val loaded = loadNoteForDistill(contentResolver, note.title, note.ref)
                 // RelatedNote は相対パスを持たない。キャッシュにあれば即使い、無ければ
                 // パス未確定でセッションだけ作る（表示前にVault走査を挟まないため）。
@@ -439,10 +455,6 @@ class NoteViewModel internal constructor(
                 // 結晶は根拠をパスで持つので、パスが確定しなかったノートでは試さない。
                 cachedRelativePath(note.ref)?.let { path -> session.crystallize(path, note.title) }
                 fetchRelatedNotes(note.title, loaded.content)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                session.setNoteState(NoteState.Error(failureText(e, FailureScene.NoteLoad)))
             }
         }
     }
@@ -692,8 +704,14 @@ class NoteViewModel internal constructor(
 
     // ── 余白メモ（実装は MarginMemoController）───────────────────────────────
 
-    /** シートを開く。メモはノートの表示の後に読んであるので、読めなかったときだけ読み直す。 */
-    fun openMarginMemoSheet() = session.openMarginMemoSheet()
+    /**
+     * シートを開く。メモはノートの表示の後に読んであるので、読めなかったときだけ読み直す。
+     * **補助の面は1つなので、目次は閉じる** — 残すと、開いた Fold へ戻ったときに書いていた余白が目次に隠れる。
+     */
+    fun openMarginMemoSheet() {
+        setFolderContentsPlace(FolderContentsPlace.Closed)
+        session.openMarginMemoSheet()
+    }
 
     fun dismissMarginMemoSheet() = session.dismissMarginMemoSheet()
 

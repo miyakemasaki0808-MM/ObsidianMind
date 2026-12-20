@@ -223,6 +223,7 @@ internal class AppColorScheme(
     val accentTint: Color,
     // 白い字を載せる面（全画面の浮かぶボタンと名前の札）。下地で字の読みやすさが動かないよう不透明にする。
     val accentGlass: Color,
+    val folder: FolderTones,
     // 浮かぶタブバー・レール・縮んだ題名の帯の半透明の面と、その縁・境の細い線。
     // **不透明度は 0.9 を割らない** — 後ろに暗いコードの窓が来ても、上の字が 4.5:1 を保つ。
     val barGlass: Color,

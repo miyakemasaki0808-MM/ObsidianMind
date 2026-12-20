@@ -62,6 +62,7 @@ import com.example.newproject.model.state.DistillCandidateItem
 import com.example.newproject.model.state.DistillRangeEdge
 import com.example.newproject.model.state.DistillRangeEdgeMove
 import com.example.newproject.model.state.DistillRangePreset
+import com.example.newproject.ui.component.KeepBarsHidden
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.theme.AccentText
@@ -116,6 +117,7 @@ internal fun DistillRangeSheet(
         dragHandle = { SheetGrip() },
         scrimColor = BottomSheetDefaults.ScrimColor.copy(alpha = 0.5f)
     ) {
+        KeepBarsHidden()
         DistillRangeSheetContent(
             item = item,
             projectedBoldRatio = projectedBoldRatio,

@@ -318,7 +318,7 @@ class DeskSpreadTest {
     }
 
     private fun spreadFor(events: List<androidx.compose.ui.input.pointer.PointerEvent>): List<DeskSpreadGesture> =
-        ScriptedPointerInput.run(events) { onGesture -> detectDeskSpread(onGesture) }
+        ScriptedPointerInput.run(events) { onGesture -> detectDeskSpread(onGesture = onGesture) }
 
     private fun placementAt(spread: DeskSpread) = deskFacePlacement(spread.position, TOTAL, MAIN, GUTTER)
 

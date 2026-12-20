@@ -5,6 +5,7 @@ import com.example.newproject.domain.image.percentDecode
 import com.example.newproject.domain.markdown.InlineSpan
 import com.example.newproject.domain.markdown.InlineSpanKind
 import com.example.newproject.domain.markdown.MarkdownBlock
+import com.example.newproject.domain.markdown.linkLabel
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.IMAGE_FILE_EXTENSIONS
 import com.example.newproject.model.NoteFile
@@ -22,14 +23,28 @@ import com.example.newproject.model.RelatedNote
 internal sealed interface NoteLink {
     val heading: String?
 
+    /** 表示名が「目次へ戻る」か。主の面の本文では、行き先の代わりに配下だけの目次を開く（→ features/folder_contents.md）。 */
+    val returnsToContents: Boolean get() = false
+
     /** `[[名前]]`・`[[フォルダ/名前]]`。名前で引く。 */
-    data class ByName(val name: String, override val heading: String?) : NoteLink
+    data class ByName(
+        val name: String,
+        override val heading: String?,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 
     /** `[文字](パス.md)`。[path] は書かれたまま（`%20` も解かない）で、引くときに今のノートのフォルダから辿る。 */
-    data class ByPath(val path: String, override val heading: String?) : NoteLink
+    data class ByPath(
+        val path: String,
+        override val heading: String?,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 
     /** `[[#見出し]]`・`[文字](#見出し)`。同じノートの見出し。 */
-    data class InNote(override val heading: String) : NoteLink
+    data class InNote(
+        override val heading: String,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 }
 
 /**
@@ -39,28 +54,36 @@ internal sealed interface NoteLink {
  * 外部URL・添付ファイル・`.md` 以外のパスは null（押せない）。
  */
 internal fun noteLinkOf(text: String, span: InlineSpan): NoteLink? = when (span.kind) {
-    InlineSpanKind.WikiLink -> wikiLinkOf(text.substring(span.contentStart, span.contentEnd))
+    InlineSpanKind.WikiLink -> wikiLinkOf(text.substring(span.contentStart, span.contentEnd), returnsToContents(text, span))
     // `[ラベル](URL)` の URL は、ラベルの閉じ `](` の後ろから最後の `)` の手前まで。
-    InlineSpanKind.Link -> markdownLinkOf(text.substring(span.contentEnd + 2, span.endExclusive - 1))
+    InlineSpanKind.Link -> markdownLinkOf(text.substring(span.contentEnd + 2, span.endExclusive - 1), returnsToContents(text, span))
     else -> null
 }
+
+/** 前後に付いてよい飾り（矢印・絵文字・括弧・空白）。数字の絵文字（`1️⃣`）は、数字と記号の組でできている。 */
+private const val LINK_DECORATION = """(?:[0-9#*]\uFE0F?\u20E3|[^\p{L}\p{N}?？])*"""
+
+/** 「目次へ戻る」「目次にもどる」など。**言葉や疑問符の付くものは含めない** — 別の行き先を持つ。 */
+private val RETURN_TO_CONTENTS = Regex("${LINK_DECORATION}目次[へに](戻|もど)る$LINK_DECORATION")
+
+private fun returnsToContents(text: String, span: InlineSpan): Boolean = RETURN_TO_CONTENTS.matches(linkLabel(text, span))
 
 /**
  * `[[行き先|表示名]]` の行き先。**表のセルでは `\|` で区切る**ので、行き先の末尾の `\` を落とす（→ 表の解析が `\|` を残す）。
  * 見出しは最後の `#` の後ろ（`#親#子` は子で引く）。`#^id` はブロック参照で、位置へは送らない。
  */
-private fun wikiLinkOf(inner: String): NoteLink? {
+private fun wikiLinkOf(inner: String, returnsToContents: Boolean): NoteLink? {
     val target = inner.substringBefore('|').removeSuffix("\\").trim()
     val name = target.substringBefore('#').trim()
     val heading = headingOf(target.substringAfter('#', missingDelimiterValue = ""))
     return when {
-        name.isEmpty() -> heading?.let { NoteLink.InNote(it) }
+        name.isEmpty() -> heading?.let { NoteLink.InNote(it, returnsToContents) }
         isAttachmentName(name) -> null
-        else -> NoteLink.ByName(name, heading)
+        else -> NoteLink.ByName(name, heading, returnsToContents)
     }
 }
 
-private fun markdownLinkOf(rawUrl: String): NoteLink? {
+private fun markdownLinkOf(rawUrl: String, returnsToContents: Boolean): NoteLink? {
     val url = rawUrl.trim()
         .replace(LINK_TITLE, "")
         .let { if (it.startsWith('<') && it.endsWith('>')) it.substring(1, it.length - 1) else it }
@@ -69,8 +92,8 @@ private fun markdownLinkOf(rawUrl: String): NoteLink? {
     val heading = headingOf(percentDecode(url.substringAfter('#', missingDelimiterValue = "")))
     val path = url.substringBefore('#')
     return when {
-        path.isEmpty() -> heading?.let { NoteLink.InNote(it) }
-        path.endsWith(".md", ignoreCase = true) -> NoteLink.ByPath(path, heading)
+        path.isEmpty() -> heading?.let { NoteLink.InNote(it, returnsToContents) }
+        path.endsWith(".md", ignoreCase = true) -> NoteLink.ByPath(path, heading, returnsToContents)
         else -> null
     }
 }
@@ -126,6 +149,24 @@ internal class NoteLinkIndex(private val notes: List<NoteFile>) {
 
     /** 表記まで一致する相対パスのノート。大文字小文字だけが違うノートは返さない（→ features/desk_memory.md §7）。 */
     fun atExactPath(vaultPath: String): NoteFile? = byExactPath[vaultPath]
+
+    /** [folder] の配下（さらに深いものも含む）のノート。[folder] は Vault 相対で、表記どおりに比べる。 */
+    fun under(folder: String): List<NoteFile> = notes.filter { it.vaultRelativePath.startsWith("$folder/") }
+
+    /** [folder] の配下にノートが2枚以上あるか。2枚目で止まる。 */
+    fun hasTwoUnder(folder: String): Boolean {
+        val inside = "$folder/"
+        return notes.asSequence().filter { it.vaultRelativePath.startsWith(inside) }.drop(1).any()
+    }
+
+    /**
+     * 最後に組んだ配下だけの目次と、その出発点のノート（→ [folderContentsFor]）。
+     * **索引と寿命をそろえるためにここへ置く** — 外に控えると、索引が替わった後も前の一覧を返すか、前の索引を持ち続ける。
+     */
+    var lastFolderContents: Pair<DocumentRef, FolderContents?>? = null
+
+    /** 条件に合うノート。 */
+    fun matching(predicate: (NoteFile) -> Boolean): List<NoteFile> = notes.filter(predicate)
 
     fun named(title: String): List<NoteFile> = byTitle[title.toNormalizedObsidianTitle()].orEmpty()
 
@@ -206,7 +247,7 @@ private fun pickClosest(candidates: List<NoteFile>, sourcePath: String): NoteFil
     return pool.minWith(compareBy<NoteFile>({ it.vaultRelativePath.length }, { it.vaultRelativePath }))
 }
 
-private fun folderOf(vaultPath: String): String = vaultPath.substringBeforeLast('/', missingDelimiterValue = "")
+internal fun folderOf(vaultPath: String): String = vaultPath.substringBeforeLast('/', missingDelimiterValue = "")
 
 private fun labelOf(link: NoteLink): String = when (link) {
     is NoteLink.ByName -> link.name

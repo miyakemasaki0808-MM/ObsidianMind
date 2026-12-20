@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.newproject.domain.isQuotable
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.NoteLinkResolution
+import com.example.newproject.domain.FolderContents
+import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.model.NoteUiState
@@ -120,7 +123,9 @@ internal fun FullscreenNoteScreen(
     /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。 */
     onOpenNote: (RelatedNote) -> Unit,
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。 */
-    onResolveNoteLink: (NoteLink) -> NoteLinkResolution
+    onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
+    /** 今のノートのまとまり（→ features/folder_contents.md）。無ければ null で、「目次へ戻る」は普通のリンクとして開く。 */
+    onFindContents: (DocumentRef) -> FolderContents? = { null }
 ) {
     val context = LocalContext.current
     DisposableEffect(Unit) {
@@ -178,8 +183,16 @@ internal fun FullscreenNoteScreen(
         showNotice(noteLinkHeadingMissingText(heading, opened = true))
     }
     val coroutineScope = rememberCoroutineScope()
+    // 配下だけの目次。**全画面の間だけのシート**で、机に出している目次とは別に持つ。
+    val contentsClosing = remember { SheetClosing() }
+    var contentsOpen by rememberSaveable(stateSaver = contentsClosing.openSaver()) { mutableStateOf(false) }
+    val contents = rememberShownContents(if (contentsOpen) FolderContentsPlace.Sheet else FolderContentsPlace.Closed, currentNoteUri, onFindContents) { contentsOpen = false }
     val openLink: (NoteLink) -> Unit = { link ->
-        when (val action = noteLinkActionFor(onResolveNoteLink(link), canShowSupporting = false)) {
+        if (link.returnsToContents && currentNoteUri != null && onFindContents(DocumentRef(currentNoteUri)) != null) {
+            onMemoFocusIntentChange(false)
+            if (uiState.isMarginMemoSheetVisible) onDismissMarginMemo()
+            contentsOpen = true
+        } else when (val action = noteLinkActionFor(onResolveNoteLink(link), canShowSupporting = false)) {
             is NoteLinkAction.ScrollCurrent -> {
                 val target = currentNoteScrollTarget(sectionModel?.blocks, action.heading)
                 if (target == null) {
@@ -201,7 +214,7 @@ internal fun FullscreenNoteScreen(
     val keyboardInsets = WindowInsets.ime
     val readingHold = rememberReadingHold(
         listState = listState,
-        covered = sheetShown,
+        covered = sheetShown || contents != null,
         coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
         request = { position.lastRequest.request },
         onReturn = position::returnTo
@@ -288,6 +301,18 @@ internal fun FullscreenNoteScreen(
                     look = IconPillLook.Solid
                 ) { leaveWith(onExit) }
             }
+        }
+        if (contents != null && !leaving) {
+            FolderContentsSheet(
+                shown = contents,
+                onOpen = { note ->
+                    onOpenNote(note)
+                    startNote(PendingNoteStart(note.ref.value, block = 0))
+                },
+                onDismiss = { contentsOpen = false },
+                closing = contentsClosing,
+                hiddenBars = WindowInsetsCompat.Type.systemBars()
+            )
         }
         // **全画面に置く入口は書くためのものだけ。** ✎ の規則は通常画面と同じで、出ている面をしまうか、シートを出す。
         // 本文の領域ではなく画面に付け、シートより手前に描く — シートが出ても押した位置に残り、指を動かさずにしまえる。
