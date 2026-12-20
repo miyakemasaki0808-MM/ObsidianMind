@@ -45,6 +45,17 @@ class FolderContentsTest {
         assertEquals("Exam/01.Python/目次.md", found.contentsNote?.ref?.value)
     }
 
+    /** 例外になると、目次を押した所でアプリが落ちる。 */
+    @Test
+    fun `記号だけの名前の子フォルダも、そのままの名前の耳になる`() {
+        listOf("_", "__", "_._").forEach { folder ->
+            val found = contents("F/a.md", "F/$folder/b.md")!!
+
+            assertEquals(folder, found.tabs.first().label)
+            assertEquals(listOf(listOf("F/$folder/b.md"), listOf("F/a.md")), found.paths())
+        }
+    }
+
     /** 広げると、分類の違うものまで1つの目次に並ぶ。 */
     @Test
     fun `Vault直下のフォルダまでは広げない`() {

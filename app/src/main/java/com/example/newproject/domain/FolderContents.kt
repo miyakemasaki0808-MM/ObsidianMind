@@ -79,8 +79,8 @@ private fun tabsOf(root: String, notes: List<NoteFile>): List<FolderTab> {
     return folders.entries.zip(names) { (folderName, pages), name ->
         val number = name.numbers.drop(shared).joinToString("_")
         FolderTab(
-            label = number.ifEmpty { CHAPTER.find(folderName)?.value ?: name.words.split('_', ' ', '.').first { it.isNotEmpty() } },
-            name = listOf(number, name.words).filter { it.isNotEmpty() }.joinToString(" "),
+            label = number.ifEmpty { CHAPTER.find(folderName)?.value ?: name.words.split('_', ' ', '.').firstOrNull { it.isNotEmpty() } ?: folderName },
+            name = listOf(number, name.words).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { folderName },
             pages = pagesOf(pages)
         )
     } + listOfNotNull(loose.takeIf { it.isNotEmpty() }?.let { FolderTab(LOOSE_PAGES, LOOSE_PAGES, pagesOf(it)) })
