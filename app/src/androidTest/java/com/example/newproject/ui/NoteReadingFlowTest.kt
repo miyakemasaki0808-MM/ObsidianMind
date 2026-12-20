@@ -2354,6 +2354,44 @@ class NoteReadingFlowTest {
         assertEquals(FolderContentsPlace.Closed, place)
     }
 
+    /** 出ないと、「目次へ戻る」の無いノートから目次を開く道が無い。まとまりの無いノートで出ると、押しても何も起きない。 */
+    @Test
+    fun フォルダのボタンは_目次へ戻るの無いノートでも机に目次を出し_まとまりの無いノートでは出ない() {
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        var paneOpen by mutableStateOf(false)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { note -> TWO_PAGES.takeIf { note.value == NOTE_A } }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+
+        composeRule.onNodeWithText("余白へ戻る").performClick()
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+        composeRule.onNodeWithText("別のノートをひらく").assertDoesNotExist()
+
+        state = loadedNote(SHORT_TWO_SECTIONS, NOTE_B).withMemos()
+        composeRule.waitForIdle()
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").assertDoesNotExist()
+    }
+
     /** 取り合うと、画面の外の耳へ手が届かないか、目次の端から払っても面が替わらない。 */
     @Test
     fun 机の目次は_耳の行では耳だけが送られ_端の余白からは面が替わる() {

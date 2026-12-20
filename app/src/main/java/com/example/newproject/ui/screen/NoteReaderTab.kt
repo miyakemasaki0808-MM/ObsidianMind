@@ -378,6 +378,8 @@ internal fun NoteReaderTab(
     // 配下だけの目次（→ features/folder_contents.md）。**補助の面は1つ** — 余白を見せる入口と、右でノートを開く操作は目次を閉じる。
     val closeContents: () -> Unit = { if (contentsPlace != FolderContentsPlace.Closed) onContentsPlaceChange(FolderContentsPlace.Closed) }
     val contents = rememberShownContents(contentsPlace != FolderContentsPlace.Closed, currentNoteUri, onFindContents, closeContents)
+    // 目次の入口を出すか。**開けないノートでは出さない** — 押しても何も起きないボタンになる。
+    val hasContents = remember(currentNoteUri, onFindContents) { currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null }
     // 右で開く。**書いているつもりは落とす** — 入力欄は面ごと隠れるので、戻ったときに頼んでいないキーボードを出さない。
     val openSide: (RelatedNote) -> Unit = { note ->
         onMemoFocusIntentChange(false)
@@ -439,8 +441,9 @@ internal fun NoteReaderTab(
     val controls: @Composable ColumnScope.(
         memoToggle: MarginToggle,
         onSummaryEntry: () -> Unit,
+        onContentsEntry: () -> Unit,
         afterAction: () -> Unit
-    ) -> Unit = { memoToggle, onSummaryEntry, afterAction ->
+    ) -> Unit = { memoToggle, onSummaryEntry, onContentsEntry, afterAction ->
         // 未選択時はVault案内、通常時はコンセプト文を出す。
         GradientHeader(
             title = "Rediscover",
@@ -452,6 +455,13 @@ internal fun NoteReaderTab(
             trailing = if (hasNote) {
                 {
                     HeaderActions {
+                        // **左の端に足す。** 出るノートと出ないノートがあるので、ほかのボタンの位置を動かさない所に置く。
+                        if (hasContents) {
+                            IconPill(icon = AppIcons.Folder, contentDescription = "配下の目次をひらく") {
+                                onContentsEntry()
+                                afterAction()
+                            }
+                        }
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。
                         IconPill(
@@ -735,7 +745,7 @@ internal fun NoteReaderTab(
             openSide(note)
             sideLinkStart = SideLinkStart(note.ref.value, heading, ++sideLinkCount)
         }
-        // 「目次へ戻る」から配下だけの目次を開く（→ features/folder_contents.md）。まとまりが無ければ何もせず false。
+        // 配下だけの目次を開く（→ features/folder_contents.md）。見出しのボタンと「目次へ戻る」が使う。まとまりが無ければ何もせず false。
         val openContents: () -> Boolean = {
             val found = currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null
             if (found) {
@@ -753,6 +763,7 @@ internal fun NoteReaderTab(
             }
             found
         }
+        val openFromEntry: () -> Unit = { openContents() }
         // 目次の紙を押した。今のノートとして先頭から開く。机では目次を残し、本文が隠れていれば2面へ戻す。
         val openFromContents: (RelatedNote) -> Unit = { note ->
             if (paneVisible) showDeskFace(DeskFace.Main)
@@ -1055,7 +1066,7 @@ internal fun NoteReaderTab(
                     )
                     when (layout) {
                         ReaderLayout.Stacked -> Column(modifier = Modifier.fillMaxSize().then(paperBottom)) {
-                            if (!hideControls) controls(memoToggle, openSummary) {}
+                            if (!hideControls) controls(memoToggle, openSummary, openFromEntry) {}
                             if (spreadRefusal != null) SpreadRefusalLine(spreadRefusal)
                             if (!hasNote) {
                                 emptyNote(Modifier.weight(1f), openEnd)
@@ -1091,7 +1102,7 @@ internal fun NoteReaderTab(
                                     .verticalScroll(rememberScrollState())
                                     .then(clearBottom)
                             ) {
-                                controls(memoToggle, openSummary) {}
+                                controls(memoToggle, openSummary, openFromEntry) {}
                                 traceCard(Modifier.padding(top = 16.dp), openMemosFromCard, openBesideFromCard)
                             }
                             Spacer(modifier = Modifier.width(16.dp))
@@ -1145,7 +1156,7 @@ internal fun NoteReaderTab(
                                 start = layout.gripStartDp.dp,
                                 width = layout.pageWidthDp.dp
                             ) {
-                                controls(memoToggle, openSummary) { deskBarShown = false }
+                                controls(memoToggle, openSummary, openFromEntry) { deskBarShown = false }
                             }
                         }
                         // 机の画面（→ features/margin_pane.md §5.1）。本文とペインを**同じ大きさ**で並べ、見出しと操作の行は出さない。
@@ -1304,7 +1315,7 @@ internal fun NoteReaderTab(
                                 start = gripStart,
                                 width = gripWidth
                             ) {
-                                controls(memoToggle, openSummary) { deskBarShown = false }
+                                controls(memoToggle, openSummary, openFromEntry) { deskBarShown = false }
                             }
                         }
                     }
