@@ -41,7 +41,10 @@ internal sealed interface NoteLink {
     ) : NoteLink
 
     /** `[[#見出し]]`・`[文字](#見出し)`。同じノートの見出し。 */
-    data class InNote(override val heading: String) : NoteLink
+    data class InNote(
+        override val heading: String,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 }
 
 /**
@@ -57,10 +60,10 @@ internal fun noteLinkOf(text: String, span: InlineSpan): NoteLink? = when (span.
     else -> null
 }
 
-/** 「目次へ戻る」「目次にもどる」など。前後に矢印や記号が付くので、含むかどうかで見る。 */
-private val RETURN_TO_CONTENTS = Regex("目次[へに](戻|もど)る")
+/** 「目次へ戻る」「目次にもどる」など。**前後に許すのは矢印・絵文字・空白だけ** — 言葉が付くものは別の行き先を持つ。 */
+private val RETURN_TO_CONTENTS = Regex("""[^\p{L}\p{N}]*目次[へに](戻|もど)る[^\p{L}\p{N}]*""")
 
-private fun returnsToContents(text: String, span: InlineSpan): Boolean = RETURN_TO_CONTENTS.containsMatchIn(linkLabel(text, span))
+private fun returnsToContents(text: String, span: InlineSpan): Boolean = RETURN_TO_CONTENTS.matches(linkLabel(text, span))
 
 /**
  * `[[行き先|表示名]]` の行き先。**表のセルでは `\|` で区切る**ので、行き先の末尾の `\` を落とす（→ 表の解析が `\|` を残す）。
@@ -71,7 +74,7 @@ private fun wikiLinkOf(inner: String, returnsToContents: Boolean): NoteLink? {
     val name = target.substringBefore('#').trim()
     val heading = headingOf(target.substringAfter('#', missingDelimiterValue = ""))
     return when {
-        name.isEmpty() -> heading?.let { NoteLink.InNote(it) }
+        name.isEmpty() -> heading?.let { NoteLink.InNote(it, returnsToContents) }
         isAttachmentName(name) -> null
         else -> NoteLink.ByName(name, heading, returnsToContents)
     }
@@ -86,7 +89,7 @@ private fun markdownLinkOf(rawUrl: String, returnsToContents: Boolean): NoteLink
     val heading = headingOf(percentDecode(url.substringAfter('#', missingDelimiterValue = "")))
     val path = url.substringBefore('#')
     return when {
-        path.isEmpty() -> heading?.let { NoteLink.InNote(it) }
+        path.isEmpty() -> heading?.let { NoteLink.InNote(it, returnsToContents) }
         path.endsWith(".md", ignoreCase = true) -> NoteLink.ByPath(path, heading, returnsToContents)
         else -> null
     }
