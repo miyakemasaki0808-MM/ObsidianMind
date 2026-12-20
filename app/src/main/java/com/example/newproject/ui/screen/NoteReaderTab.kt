@@ -41,6 +41,7 @@ import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.bleedScreenPadding
 import com.example.newproject.ui.component.screenContentPadding
 import com.example.newproject.ui.component.screenHorizontalPadding
+import com.example.newproject.ui.component.ICON_PILL_TOUCH_SIZE
 import com.example.newproject.ui.component.IconPill
 import com.example.newproject.ui.component.NoteContentPanel
 import com.example.newproject.ui.markdown.QuoteOffers
@@ -457,12 +458,14 @@ internal fun NoteReaderTab(
             trailing = if (hasNote) {
                 {
                     HeaderActions {
-                        // **左の端に足す。** 出るノートと出ないノートがあるので、ほかのボタンの位置を動かさない所に置く。
+                        // **左の端に置き、出さないノートでも場所を空けておく。** 詰めると、幅によってほかのボタンが題名の行と下の行を行き来する。
                         if (hasContents) {
                             IconPill(icon = AppIcons.Folder, contentDescription = "配下の目次をひらく") {
                                 onContentsEntry()
                                 afterAction()
                             }
+                        } else {
+                            Spacer(modifier = Modifier.size(ICON_PILL_TOUCH_SIZE))
                         }
                         // **要約の入口は ✎ と分ける。** ✎ は書く入口、💬 は AI の入口。
                         // 状態は記号で静かに示し、浮く通知は作らない（→ features/section_ai_chat.md）。

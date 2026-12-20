@@ -2392,6 +2392,37 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithContentDescription("配下の目次をひらく").assertDoesNotExist()
     }
 
+    /** 動くと、ノートを替えるたびに同じボタンを探し直し、押し間違える。 */
+    @Test
+    fun フォルダのボタンの有無で_ほかのボタンの位置は動かない() {
+        var found by mutableStateOf<FolderContents?>(null)
+        var width by mutableStateOf(0.dp)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = width, height = 700.dp)) {
+                    val contents = found
+                    ReaderTab(
+                        remember { loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos() },
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        onFindContents = remember(contents) { { contents } }
+                    )
+                }
+            }
+        }
+        // 4つ入る幅と3つだけ入る幅の差（48dp）より細かく刻んで、その間の幅を必ず通る。
+        (280..440 step 40).forEach { at ->
+            val places = listOf(null, TWO_PAGES).map { contents ->
+                width = at.dp
+                found = contents
+                composeRule.waitForIdle()
+                composeRule.onAllNodesWithContentDescription("配下の目次をひらく").assertCountEquals(if (contents == null) 0 else 1)
+                listOf("全節を要約", "全画面表示").map { composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            }
+            assertEquals("幅 ${at}dp", places[0], places[1])
+        }
+    }
+
     /** 引き継ぐと、今読んでいるノートと違うフォルダの紙が並び、今の紙がどこにも無い。 */
     @Test
     fun 机の目次から目次ノートへ移って閉じ_ボタンでシートを開くと今のノートのまとまりが出る() {
