@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowInsetsCompat
 import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.FolderPage
 import com.example.newproject.domain.FolderTab
@@ -100,6 +101,7 @@ import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.component.AppTextButton
 import com.example.newproject.ui.component.FocusRing
+import com.example.newproject.ui.component.KeepBarsHidden
 import com.example.newproject.ui.component.SheetGrip
 import com.example.newproject.ui.component.SheetTopShape
 import com.example.newproject.ui.component.pressShrink
@@ -185,7 +187,9 @@ internal fun FolderContentsSheet(
     shown: ShownContents,
     onOpen: (RelatedNote) -> Unit,
     onDismiss: () -> Unit,
-    closing: SheetClosing = remember { SheetClosing() }
+    closing: SheetClosing = remember { SheetClosing() },
+    /** 下の画面が隠しているシステムバー（→ [KeepBarsHidden]）。 */
+    hiddenBars: Int = WindowInsetsCompat.Type.statusBars()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -210,6 +214,7 @@ internal fun FolderContentsSheet(
         dragHandle = { SheetGrip() },
         scrimColor = BottomSheetDefaults.ScrimColor.copy(alpha = 0.5f)
     ) {
+        KeepBarsHidden(hiddenBars)
         FolderContentsFace(
             shown = shown,
             onOpen = { note ->

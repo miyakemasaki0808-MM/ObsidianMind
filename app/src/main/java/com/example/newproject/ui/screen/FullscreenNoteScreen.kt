@@ -310,7 +310,8 @@ internal fun FullscreenNoteScreen(
                     startNote(PendingNoteStart(note.ref.value, block = 0))
                 },
                 onDismiss = { contentsOpen = false },
-                closing = contentsClosing
+                closing = contentsClosing,
+                hiddenBars = WindowInsetsCompat.Type.systemBars()
             )
         }
         // **全画面に置く入口は書くためのものだけ。** ✎ の規則は通常画面と同じで、出ている面をしまうか、シートを出す。
