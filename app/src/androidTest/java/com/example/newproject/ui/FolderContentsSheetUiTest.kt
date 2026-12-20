@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -95,13 +96,29 @@ class FolderContentsSheetUiTest {
 
     /** 開くと、読んでいたノートが、触れただけの別のノートに替わる。 */
     @Test
-    fun 紙の上を横に払っても開かず_耳の行は送れる() {
+    fun 紙と見出しの上を横に払っても開かず_耳の行は送れる() {
         val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", "耳$tab", listOf(page("紙$tab")).map { FolderPage(null, it.title, it) }) }
-        composeRule.setContent { Sheet(of = ShownContents(FolderContents("F", "まとまり", contentsNote = null, tabs = tabs), DocumentRef("別"))) }
+        composeRule.setContent { Sheet(of = ShownContents(FolderContents("F", "まとまり", contentsNote = next, tabs = tabs), DocumentRef("別"))) }
 
-        composeRule.onNodeWithText("紙0").performTouchInput { swipe(Offset(width * 0.2f, centerY), Offset(width * 0.8f, centerY), durationMillis = 200) }
-        composeRule.waitForIdle()
-        composeRule.runOnIdle { assertEquals(emptyList<RelatedNote>(), opened) }
+        val start = { scope: TouchInjectionScope -> Offset(scope.width * 0.2f, scope.centerY) }
+        listOf("紙0", "まとまり").forEach { pressed ->
+            composeRule.onNodeWithText(pressed).performTouchInput { swipe(start(this), start(this) + Offset(40.dp.toPx(), 0f), durationMillis = 200) }
+            composeRule.onNodeWithText(pressed).performTouchInput {
+                down(start(this))
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis + 150)
+                moveBy(Offset(40.dp.toPx(), 0f))
+                up()
+            }
+            composeRule.onNodeWithText(pressed).performTouchInput {
+                val slop = viewConfiguration.touchSlop
+                down(start(this))
+                moveBy(Offset(slop * 0.95f, slop * 0.65f))
+                moveBy(Offset(40.dp.toPx(), 0f))
+                up()
+            }
+            composeRule.waitForIdle()
+            composeRule.runOnIdle { assertEquals(pressed, emptyList<RelatedNote>(), opened) }
+        }
 
         composeRule.onNodeWithContentDescription("耳11、1枚").assertIsNotDisplayed()
         repeat(6) {

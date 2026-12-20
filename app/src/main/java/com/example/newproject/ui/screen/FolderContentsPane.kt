@@ -7,6 +7,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -76,10 +78,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -115,6 +117,7 @@ import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.ReadingCard
 import java.io.Serializable
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -206,8 +209,6 @@ internal fun FolderContentsSheet(
             closing.now = { false }
         }
     }
-    val ears = remember { ContentsEars() }
-    var origin by remember { mutableStateOf(Offset.Zero) }
     val close: () -> Unit = {
         pressed = true
         // 動きが途中で止められても、時間で必ず閉じる。
@@ -231,12 +232,7 @@ internal fun FolderContentsSheet(
             },
             onClose = { if (!pressed) close() },
             currentPressable = true,
-            ears = ears,
-            // 横に払った指を押したことにしない。使い切らないと、同じ紙の上で離れた指が押下になり、ノートが替わる。
-            modifier = Modifier
-                .fillMaxHeight(0.9f)
-                .onGloballyPositioned { origin = it.positionInRoot() }
-                .pointerInput(ears) { detectDeskSpread(leaves = { at -> ears.scrollAt(at + origin) }) {} }
+            modifier = Modifier.fillMaxHeight(0.9f).pointerInput(Unit) { cancelPressOnSidewaysDrag() }
         )
     }
 }
@@ -244,10 +240,29 @@ internal fun FolderContentsSheet(
 private const val SHEET_HIDE_LIMIT_MILLIS = 600L
 
 /**
+ * 横に動いた指で、子の押下を取り消す。取り消さないと、払った指が同じ紙の上で離れたときに、触れただけのノートへ移る。
+ *
+ * **子の後に見る（Main の段）。** 紙を縦に送る・耳を横に送る・シートを下げる動きが先に取った指には手を出さない。
+ * 机の横の払い（[detectDeskSpread]）は長押しの後と斜めの動きを本文へ譲るので、ここには使えない。
+ */
+private suspend fun PointerInputScope.cancelPressOnSidewaysDrag() = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed || change.isConsumed) break
+        val moved = change.position - down.position
+        if (abs(moved.x) > viewConfiguration.touchSlop && abs(moved.x) > abs(moved.y)) {
+            change.consume()
+            break
+        }
+    }
+}
+
+/**
  * 目次の中身。**[onBack]（余白へ戻る）は補助の面、[onClose]（閉じる）はシートだけが渡す。**
  *
  * - [currentPressable] は今の紙を押せるか。補助の面では、本文に出ているノートを開き直すと読んでいた位置を失うので押せない
- * - [ears] は耳の行の場所を伝える先。面の横の払いが、耳を送る指と取り合わないために要る
+ * - [ears] は耳の行の場所を伝える先。机の横の払いが、耳を送る指と取り合わないために要る
  */
 @Composable
 internal fun FolderContentsFace(
