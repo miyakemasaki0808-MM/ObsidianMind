@@ -44,9 +44,15 @@ private const val LOOSE_PAGES = "ほか"
 /**
  * [current] のまとまりを [index] から組む。**中のノートが2本に満たなければ null**（Vault の根のノートと、走査に無いノートも）。
  *
+ * 押した所と面の両方が続けて引くので、最後の1件を使い回す。
  * まとまりはリンクではなくフォルダで決める — 「目次へ戻る」の行き先は、別のフォルダの目次であることが多い。
  */
 internal fun folderContentsFor(current: DocumentRef, index: NoteLinkIndex): FolderContents? {
+    index.lastFolderContents?.let { (of, made) -> if (of == current) return made }
+    return composeFolderContents(current, index).also { index.lastFolderContents = current to it }
+}
+
+private fun composeFolderContents(current: DocumentRef, index: NoteLinkIndex): FolderContents? {
     val folder = folderOf(index.pathOf(current) ?: return null).ifEmpty { return null }
     val root = bundleRootOf(folder, index)
     val notes = index.under(root)

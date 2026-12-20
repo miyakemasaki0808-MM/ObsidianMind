@@ -44,7 +44,6 @@ import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.NoteLinkResolution
 import com.example.newproject.domain.RelatedNotesResult
 import com.example.newproject.domain.resolveNoteLink
-import com.example.newproject.domain.NoteLinkIndex
 import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.folderContentsFor
 import com.example.newproject.ui.screen.FolderContentsPlace
@@ -275,17 +274,8 @@ class NoteViewModel internal constructor(
         mutableFolderContentsPlace.value = place
     }
 
-    /**
-     * [note] のまとまり。走査の結果のリンクの索引から組み、**I/Oはしない**。走査の前は null。
-     * 押した所と面の両方が続けて引くので、最後の1件を控える。**索引が替われば作り直す** — 走査し直した後と Vault の切替の後に前の一覧を出さない。
-     */
-    internal fun folderContentsOf(note: DocumentRef): FolderContents? {
-        val index = noteScan.linkIndex
-        lastFolderContents?.let { (madeFrom, of, made) -> if (madeFrom === index && of == note) return made }
-        return folderContentsFor(note, index).also { lastFolderContents = Triple(index, note, it) }
-    }
-
-    private var lastFolderContents: Triple<NoteLinkIndex, DocumentRef, FolderContents?>? = null
+    /** [note] のまとまり。走査の結果のリンクの索引から組み、**I/Oはしない**。走査の前は null。 */
+    internal fun folderContentsOf(note: DocumentRef): FolderContents? = folderContentsFor(note, noteScan.linkIndex)
 
     private fun restoreVault() {
         val savedUri = preferences.vaultUri ?: return

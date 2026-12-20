@@ -150,6 +150,12 @@ internal class NoteLinkIndex(private val notes: List<NoteFile>) {
     /** [folder] の配下（さらに深いものも含む）のノート。[folder] は Vault 相対で、表記どおりに比べる。 */
     fun under(folder: String): List<NoteFile> = notes.filter { it.vaultRelativePath.startsWith("$folder/") }
 
+    /**
+     * 最後に組んだ配下だけの目次と、その出発点のノート（→ [folderContentsFor]）。
+     * **索引と寿命をそろえるためにここへ置く** — 外に控えると、索引が替わった後も前の一覧を返すか、前の索引を持ち続ける。
+     */
+    var lastFolderContents: Pair<DocumentRef, FolderContents?>? = null
+
     /** 条件に合うノート。 */
     fun matching(predicate: (NoteFile) -> Boolean): List<NoteFile> = notes.filter(predicate)
 
