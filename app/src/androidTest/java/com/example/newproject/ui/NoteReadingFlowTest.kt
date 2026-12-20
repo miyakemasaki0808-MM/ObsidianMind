@@ -1194,6 +1194,42 @@ class NoteReadingFlowTest {
         noticeAfterReadingOn(secondHasSummary = true)
     }
 
+    /** 閉じると、選んで出した目次が、頼んでいない余白のシートに替わる。目次を閉じた後には見せる（対照）。 */
+    @Test
+    fun 目次のシートの間に利用不可の理由が届いても目次を閉じず_閉じた後に見せる() {
+        var place by mutableStateOf(FolderContentsPlace.Sheet)
+        var state by mutableStateOf(
+            loadedNote(SHORT_TWO_SECTIONS).withMemos().withSummaries(listOf(quietRequest(SectionRef("節A"), requestId = 1)))
+        )
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = 720.dp)) {
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        onOpenMarginMemo = { state = state.copy(isMarginMemoSheetVisible = true) },
+                        onAcknowledgeSectionSummaryNotice = { id -> state = state.acknowledging(id) },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        state = state.withNoticeArrived(requestId = 1)
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(FolderContentsPlace.Sheet, place)
+            assertFalse("目次の上から余白のシートを出した", state.isMarginMemoSheetVisible)
+        }
+
+        place = FolderContentsPlace.Closed
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue("目次を閉じても理由を見せない", state.isMarginMemoSheetVisible) }
+    }
+
     /** 第一の節で面を出さずに頼み、状態確認の結果が届く前に第二の節まで読み進め、そこで第一の利用不可の理由を届ける。 */
     private fun noticeAfterReadingOn(secondHasSummary: Boolean) {
         val model = buildNoteSectionModel(LONG_WITH_SHORT_TAIL)

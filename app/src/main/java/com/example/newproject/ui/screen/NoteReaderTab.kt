@@ -906,8 +906,8 @@ internal fun NoteReaderTab(
         // **見るのは今の本文の節の要約だけ。** 見せたことは理由の行が組まれたときに行が伝えるので、ここでは開くだけにする。
         val opensNotice = opensFaceForNotice(
             faceSummary,
-            // 目次を出している間も並べ読みと同じく数える — 理由を見せるために目次を閉じない。
-            faceVisible = (paneVisible && deskPaneCountsAsFace(deskSpread, reading || contentsInPane)) || uiState.isMarginMemoSheetVisible
+            // 目次は、シートの間も、窓のせいで隠れている間も数える — 理由を見せるために、選んで出した目次を閉じない。余白へ戻れば理由が出る。
+            faceVisible = (paneVisible && deskPaneCountsAsFace(deskSpread, reading)) || uiState.isMarginMemoSheetVisible || contents != null
         )
         val currentPaneVisible by rememberUpdatedState(paneVisible)
         val currentShowDeskFace by rememberUpdatedState(showDeskFace)
