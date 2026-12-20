@@ -130,6 +130,8 @@ private fun contentsNoteOf(root: String, notes: List<NoteFile>, index: NoteLinkI
     // 短い番号（`01`）は、関係の無いノートの番号と重なる。
     if (folder.numbers.sumOf { it.length } < MIN_MATCHED_NUMBER_LENGTH) return null
     return index.matching { note ->
+        // 頭が同じものだけを番号に分ける。全部を分けると、関係の無いノートの数だけ重くなる。
+        if (!note.name.startsWithNumbers(folder.numbers)) return@matching false
         val name = splitNumber(note.displayName)
         name.numbers == folder.numbers && name.words.isNotEmpty() &&
             (folder.words.isEmpty() || folder.words.lettersOnly().startsWith(name.words.lettersOnly()))
@@ -137,6 +139,17 @@ private fun contentsNoteOf(root: String, notes: List<NoteFile>, index: NoteLinkI
 }
 
 private const val MIN_MATCHED_NUMBER_LENGTH = 4
+
+/** [numbers] の並びで始まりうる名前か。正規表現を通さない粗い見分けで、当たったものは [splitNumber] で確かめる。 */
+private fun String.startsWithNumbers(numbers: List<String>): Boolean {
+    var at = 0
+    for (number in numbers) {
+        if (!startsWith(number, at)) return false
+        at += number.length
+        while (at < length && (this[at] in "_.-" || this[at].isWhitespace())) at++
+    }
+    return true
+}
 
 private fun List<NoteFile>.shortestPath(): NoteFile? =
     minWithOrNull(compareBy<NoteFile>({ it.vaultRelativePath.length }, { it.vaultRelativePath }))
