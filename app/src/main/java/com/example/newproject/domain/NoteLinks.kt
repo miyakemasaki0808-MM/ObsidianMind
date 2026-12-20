@@ -60,8 +60,11 @@ internal fun noteLinkOf(text: String, span: InlineSpan): NoteLink? = when (span.
     else -> null
 }
 
-/** 「目次へ戻る」「目次にもどる」など。**前後に許すのは矢印・絵文字・空白だけ** — 言葉が付くものは別の行き先を持つ。 */
-private val RETURN_TO_CONTENTS = Regex("""[^\p{L}\p{N}]*目次[へに](戻|もど)る[^\p{L}\p{N}]*""")
+/** 前後に付いてよい飾り（矢印・絵文字・括弧・空白）。数字の絵文字（`1️⃣`）は、数字と記号の組でできている。 */
+private const val LINK_DECORATION = """(?:[0-9#*]\uFE0F?\u20E3|[^\p{L}\p{N}?？])*"""
+
+/** 「目次へ戻る」「目次にもどる」など。**言葉や疑問符の付くものは含めない** — 別の行き先を持つ。 */
+private val RETURN_TO_CONTENTS = Regex("${LINK_DECORATION}目次[へに](戻|もど)る$LINK_DECORATION")
 
 private fun returnsToContents(text: String, span: InlineSpan): Boolean = RETURN_TO_CONTENTS.matches(linkLabel(text, span))
 
