@@ -101,7 +101,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.NoteLink
+import com.example.newproject.domain.FolderContents
+import com.example.newproject.domain.FolderPage
+import com.example.newproject.domain.FolderTab
 import com.example.newproject.domain.NoteLinkResolution
+import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.markdown.buildNoteSectionModel
@@ -2225,6 +2229,55 @@ class NoteReadingFlowTest {
             swipeLeft(startX = 360.dp.toPx(), endX = 160.dp.toPx(), durationMillis = 300)
         }
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
+    }
+
+    /**
+     * **配下だけの目次は紙を押しても補助の面に残り、余白を見せる入口が閉じる。** 残らないとノートごとに目次を開き直すことになり、
+     * 閉じないと、頼んだ要約が目次に隠れて何も起きないように見える（→ features/folder_contents.md §5）。
+     */
+    @Test
+    fun 目次へ戻るで机に目次を出し_紙を押しても残り_要約を頼むと余白へ戻る() {
+        val body = "[[一覧|目次へ戻る]]\n\n$SHORT_TWO_SECTIONS"
+        val here = RelatedNote("今の紙", DocumentRef(NOTE_A), isWikilinked = false)
+        val next = RelatedNote("次の紙", DocumentRef(NOTE_B), isWikilinked = false)
+        val folder = FolderContents(
+            title = "まとまり", contentsNote = null,
+            tabs = listOf(FolderTab("", "", listOf(FolderPage(null, here.title, here), FolderPage(null, next.title, next))))
+        )
+        var state by mutableStateOf(loadedNote(body, NOTE_A).withMemos())
+        var paneOpen by mutableStateOf(false)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book, Modifier.testTag(DESK_TAG)) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(body) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        onOpenNote = { note -> state = loadedNote(body, note.ref.value).withMemos() },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { folder }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("目次へ戻る").performClick()
+        composeRule.onNodeWithText(next.title).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(NOTE_B, (state.noteState as NoteState.Success).targetUri)
+        composeRule.onNodeWithText(here.title).assertIsDisplayed()
+
+        openDeskBar()
+        composeRule.onNodeWithContentDescription("全節を要約").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(here.title).assertDoesNotExist()
+        assertEquals(FolderContentsPlace.Closed, place)
     }
 
     /**
@@ -4799,7 +4852,10 @@ class NoteReadingFlowTest {
         // 知らせは既定で Toast（Compose の木の外）。知らせを見るテストだけが受け取って数える。
         onNotice: (String) -> Unit = {},
         // 書いているつもりが前の操作から残っている状態で始めるテストだけが渡す。
-        initialMemoFocusIntent: Boolean = false
+        initialMemoFocusIntent: Boolean = false,
+        contentsPlace: FolderContentsPlace = FolderContentsPlace.Closed,
+        onContentsPlaceChange: (FolderContentsPlace) -> Unit = {},
+        onFindContents: (DocumentRef) -> FolderContents? = { null }
     ) {
         var memoFocusIntent by rememberSaveable { mutableStateOf(initialMemoFocusIntent) }
         NoteReaderTab(
@@ -4850,7 +4906,10 @@ class NoteReadingFlowTest {
             onOpenNote = onOpenNote,
             onResolveNoteLink = { NoteLinkResolution.NotReady },
             onResolveSideNoteLink = onResolveSideNoteLink,
-            onNotice = onNotice
+            onNotice = onNotice,
+            contentsPlace = contentsPlace,
+            onContentsPlaceChange = onContentsPlaceChange,
+            onFindContents = onFindContents
         )
     }
 

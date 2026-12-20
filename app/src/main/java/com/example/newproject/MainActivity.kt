@@ -8,6 +8,7 @@ import com.example.newproject.domain.isDuplicateLauncherLaunch
 import com.example.newproject.model.state.BookletState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.ui.darkNavigationBarIcons
+import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.ui.screen.DraftQuoteActions
 import com.example.newproject.ui.markdown.rememberEndSpace
 import com.example.newproject.ui.screen.BookletScreen
@@ -154,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 val expandedWidth = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
                 val marginPaneOpen by viewModel.marginPaneOpen.collectAsStateWithLifecycle()
                 val spreadSelected by viewModel.spreadSelected.collectAsStateWithLifecycle()
+                val folderContentsPlace by viewModel.folderContentsPlace.collectAsStateWithLifecycle()
                 // 折り目はノートの画面と外殻で同じものを読む。外殻は本文領域と合わせて窓の値を作る（→ features/margin_pane.md §5.4）。
                 val foldInfo = rememberReaderFold()
                 var readerRegion by remember { mutableStateOf<ReaderRegion?>(null) }
@@ -233,6 +235,7 @@ class MainActivity : ComponentActivity() {
                         if (tap.closesDesk) {
                             memoFocusIntent = false
                             viewModel.closeSideReading()
+                            viewModel.setFolderContentsPlace(FolderContentsPlace.Closed)
                         }
                         viewModel.setMarginPaneOpen(tap.choice.paneOpen)
                         viewModel.setSpreadSelected(tap.choice.spreadSelected)
@@ -320,7 +323,10 @@ class MainActivity : ComponentActivity() {
                                 // 関連タブと同じ経路で開く。ノートタブの中なので画面は移らない。
                                 onOpenNote = { note -> viewModel.openNote(contentResolver, note) },
                                 onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
-                                onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) }
+                                onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) },
+                                contentsPlace = folderContentsPlace,
+                                onContentsPlaceChange = { viewModel.setFolderContentsPlace(it) },
+                                onFindContents = { note -> viewModel.folderContentsOf(note) }
                             )
                         }
 
@@ -392,7 +398,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 // リンク先は全画面のまま今のノートとして開く（→ features/note_links.md §5）。
                                 onOpenNote = { note -> viewModel.openNote(contentResolver, note) },
-                                onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) }
+                                onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
+                                onFindContents = { note -> viewModel.folderContentsOf(note) }
                             )
                         }
 

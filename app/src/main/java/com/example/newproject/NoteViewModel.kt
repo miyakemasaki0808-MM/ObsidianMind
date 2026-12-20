@@ -44,6 +44,9 @@ import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.NoteLinkResolution
 import com.example.newproject.domain.RelatedNotesResult
 import com.example.newproject.domain.resolveNoteLink
+import com.example.newproject.domain.FolderContents
+import com.example.newproject.domain.folderContentsFor
+import com.example.newproject.ui.screen.FolderContentsPlace
 import com.example.newproject.domain.notePaperTone
 import com.example.newproject.domain.notePaperToneForCandidate
 import com.example.newproject.model.DistillLimits
@@ -175,6 +178,9 @@ class NoteViewModel internal constructor(
     private val mutableSpreadSelected = MutableStateFlow(false)
     val spreadSelected: StateFlow<Boolean> = mutableSpreadSelected.asStateFlow()
 
+    private val mutableFolderContentsPlace = MutableStateFlow(FolderContentsPlace.Closed)
+    internal val folderContentsPlace: StateFlow<FolderContentsPlace> = mutableFolderContentsPlace.asStateFlow()
+
     /**
      * Vault全体の走査キャッシュ。**公開の直前にVaultの世代を照合する**ので、
      * 切替の前に始まった走査が後から返っても、新しいVaultのキャッシュを上書きしない。
@@ -260,6 +266,17 @@ class NoteViewModel internal constructor(
         mutableSpreadSelected.value = selected
     }
 
+    /**
+     * 配下だけの目次を出している場所（→ features/folder_contents.md §6）。ペインの開閉と同じく端末に保存せず、ノートを替えても残す。
+     * Vault の切替と、余白のシートを開いたときに閉じる。
+     */
+    internal fun setFolderContentsPlace(place: FolderContentsPlace) {
+        mutableFolderContentsPlace.value = place
+    }
+
+    /** [note] のまとまり。走査の結果のリンクの索引から組み、**I/Oはしない**。走査の前は null。 */
+    internal fun folderContentsOf(note: DocumentRef): FolderContents? = folderContentsFor(note, noteScan.linkIndex)
+
     private fun restoreVault() {
         val savedUri = preferences.vaultUri ?: return
         vaultLocation.uri = savedUri.toUri()
@@ -274,6 +291,7 @@ class NoteViewModel internal constructor(
             preferences.vaultUri = uri.toString()
             crystalListScanJob?.cancel()
             noteScan.clear()
+            setFolderContentsPlace(FolderContentsPlace.Closed)
             relatedNotesUseCase.clearCache()
         }
     }
@@ -692,8 +710,14 @@ class NoteViewModel internal constructor(
 
     // ── 余白メモ（実装は MarginMemoController）───────────────────────────────
 
-    /** シートを開く。メモはノートの表示の後に読んであるので、読めなかったときだけ読み直す。 */
-    fun openMarginMemoSheet() = session.openMarginMemoSheet()
+    /**
+     * シートを開く。メモはノートの表示の後に読んであるので、読めなかったときだけ読み直す。
+     * **補助の面は1つなので、目次は閉じる** — 残すと、開いた Fold へ戻ったときに書いていた余白が目次に隠れる。
+     */
+    fun openMarginMemoSheet() {
+        setFolderContentsPlace(FolderContentsPlace.Closed)
+        session.openMarginMemoSheet()
+    }
 
     fun dismissMarginMemoSheet() = session.dismissMarginMemoSheet()
 

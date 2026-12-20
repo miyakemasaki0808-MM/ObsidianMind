@@ -144,6 +144,7 @@ import com.example.newproject.model.state.note
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.domain.NoteLinkResolution
+import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.reunionSlot
@@ -263,7 +264,12 @@ internal fun NoteReaderTab(
     /** 右のノートの中のリンクを、右のノートを出発点に引く（→ features/desk_foundation.md §5）。押したときに同期で呼ぶ。 */
     onResolveSideNoteLink: (link: NoteLink, sideNote: DocumentRef) -> NoteLinkResolution,
     /** 押した操作の短い知らせ。既定は Toast で、Compose の木の外に出る。画面テストはここを差し替えて知らせを観測する。 */
-    onNotice: (String) -> Unit = toastNotice()
+    onNotice: (String) -> Unit = toastNotice(),
+    /** 配下だけの目次を出している場所（→ features/folder_contents.md）。 */
+    contentsPlace: FolderContentsPlace = FolderContentsPlace.Closed,
+    onContentsPlaceChange: (FolderContentsPlace) -> Unit = {},
+    /** 今のノートのまとまり。無ければ null で、「目次へ戻る」は普通のリンクとして開く。 */
+    onFindContents: (DocumentRef) -> FolderContents? = { null }
 ) {
     val context = LocalContext.current
     val showNotice = onNotice
@@ -369,9 +375,13 @@ internal fun NoteReaderTab(
     // 右の本文の末尾の余白（見出しを上端に置くため → EndSpace）。位置と同じく右のノートごとに、画面の保存値に持つ。
     val sideEndSpace = rememberEndSpace(sideListState, sideReading.note?.ref?.value)
     var sideLinkHandled by rememberSaveable { mutableLongStateOf(0L) }
+    // 配下だけの目次（→ features/folder_contents.md）。**補助の面は1つ** — 余白を見せる入口と、右でノートを開く操作は目次を閉じる。
+    val closeContents: () -> Unit = { if (contentsPlace != FolderContentsPlace.Closed) onContentsPlaceChange(FolderContentsPlace.Closed) }
+    val contents = rememberShownContents(contentsPlace != FolderContentsPlace.Closed, currentNoteUri, onFindContents, closeContents)
     // 右で開く。**書いているつもりは落とす** — 入力欄は面ごと隠れるので、戻ったときに頼んでいないキーボードを出さない。
     val openSide: (RelatedNote) -> Unit = { note ->
         onMemoFocusIntentChange(false)
+        closeContents()
         sideLinkStart = null
         onOpenSideReading(note)
     }
@@ -413,6 +423,7 @@ internal fun NoteReaderTab(
         onMemoFocusIntentChange(false)
         onSetMarginPaneOpen(false)
         if (reading) onCloseSideReading()
+        closeContents()
     }
     val onMemoToggle: (MarginToggle) -> Unit = { toggle ->
         when (toggle) {
@@ -721,9 +732,32 @@ internal fun NoteReaderTab(
             openSide(note)
             sideLinkStart = SideLinkStart(note.ref.value, heading, ++sideLinkCount)
         }
+        // 「目次へ戻る」から配下だけの目次を開く（→ features/folder_contents.md）。まとまりが無ければ何もせず false。
+        val openContents: () -> Boolean = {
+            val found = currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null
+            if (found) {
+                onMemoFocusIntentChange(false)
+                focusManager.clearFocus()
+                if (uiState.isMarginMemoSheetVisible) onDismissMarginMemo()
+                if (canShowPane) {
+                    if (reading) onCloseSideReading()
+                    if (!marginPaneOpen) onSetMarginPaneOpen(true)
+                    if (paneVisible) showDeskFace(DeskFace.Supporting)
+                    onContentsPlaceChange(FolderContentsPlace.Pane)
+                } else {
+                    onContentsPlaceChange(FolderContentsPlace.Sheet)
+                }
+            }
+            found
+        }
+        // 目次の紙を押した。今のノートとして先頭から開く。机では目次を残し、本文が隠れていれば2面へ戻す。
+        val openFromContents: (RelatedNote) -> Unit = { note ->
+            if (paneVisible) showDeskFace(DeskFace.Main)
+            moveToNote(note, 0)
+        }
         // 本文のリンク（→ features/note_links.md）。開く面は窓で決める（→ noteLinkActionFor）。
         val openLink: (NoteLink) -> Unit = { link ->
-            when (val action = noteLinkActionFor(onResolveNoteLink(link), canShowSupporting = canShowPane)) {
+            if (!(link.returnsToContents && openContents())) when (val action = noteLinkActionFor(onResolveNoteLink(link), canShowSupporting = canShowPane)) {
                 is NoteLinkAction.ScrollCurrent -> scrollCurrentTo(action.heading)
                 is NoteLinkAction.Open -> if (action.onSupporting) {
                     openOnSupporting(action.note, action.heading)
@@ -777,6 +811,8 @@ internal fun NoteReaderTab(
         }
         // ペインが見えているか。本文だけにしている間は、組んだまま隠れている。
         val paneShown = paneVisible && deskSpread.shows(DeskFace.Supporting)
+        // ペインが余白の代わりに目次を出しているか。
+        val contentsInPane = contentsPlace == FolderContentsPlace.Pane && contents != null && !reading
         // 並べた相手として見えていた時間を数える（→ features/desk_memory.md §5）。この画面が外れるときも見えなくなったと知らせる。
         val besideShown = besideShownNote(sideReading, paneShown)
         val currentOnBesideShownChange by rememberUpdatedState(onBesideShownChange)
@@ -820,6 +856,7 @@ internal fun NoteReaderTab(
             // 並べ読みの間は閉じず、右を書きかけ（余白の面）へ替えて送る。右のノートは隠して位置ごと保つ（→ features/margin_quote.md §5.6）。
             // 出せる面がシートなら、シートを開く調停側の口が並べ読みを終える（→ features/desk_foundation.md 判断2）。
             if (reading) onShowSideFace(SideFace.Draft)
+            closeContents()
             if (paneVisible) showDeskFace(DeskFace.Supporting) else onOpenMarginMemo()
             memoReveal = reveal
         }
@@ -837,6 +874,7 @@ internal fun NoteReaderTab(
             { selection ->
                 if (isQuotable(selection.text)) {
                     if (reading) onShowSideFace(SideFace.Draft)
+                    closeContents()
                     if (canShowPane) {
                         if (!marginPaneOpen) onSetMarginPaneOpen(true)
                         if (paneVisible) showDeskFace(DeskFace.Supporting)
@@ -856,6 +894,7 @@ internal fun NoteReaderTab(
         val openSummary: () -> Unit = {
             val entry = summaryEntryFor(paneShown, uiState.isMarginMemoSheetVisible, showsResult = batchStatus.showsResultOnPress())
             if (reading && entry.showsSummaryRow()) onShowSideFace(SideFace.Draft)
+            if (entry.showsSummaryRow()) closeContents()
             if (entry == SummaryEntry.Sheet) {
                 if (paneVisible) showDeskFace(DeskFace.Supporting) else onOpenMarginMemo()
             }
@@ -866,7 +905,8 @@ internal fun NoteReaderTab(
         // **見るのは今の本文の節の要約だけ。** 見せたことは理由の行が組まれたときに行が伝えるので、ここでは開くだけにする。
         val opensNotice = opensFaceForNotice(
             faceSummary,
-            faceVisible = (paneVisible && deskPaneCountsAsFace(deskSpread, reading)) || uiState.isMarginMemoSheetVisible
+            // 目次を出している間も並べ読みと同じく数える — 理由を見せるために目次を閉じない。
+            faceVisible = (paneVisible && deskPaneCountsAsFace(deskSpread, reading || contentsInPane)) || uiState.isMarginMemoSheetVisible
         )
         val currentPaneVisible by rememberUpdatedState(paneVisible)
         val currentShowDeskFace by rememberUpdatedState(showDeskFace)
@@ -904,6 +944,7 @@ internal fun NoteReaderTab(
             if (paneVisible) closeDesk()
             onSelectSpread(false)
         }
+        BackHandler(enabled = contentsInPane && paneVisible) { closeContents() }
         // 戻る操作は内側から — 右で眺めている間は余白へ戻る（→ features/margin_pane.md §5.4）。
         BackHandler(enabled = reading && paneVisible) { returnFromSide() }
         // 右が書きかけなら、戻る操作はまず資料（右のノート）へ戻す。引用と書いた言葉は書きかけに残る（→ features/margin_quote.md §5.6）。
@@ -931,7 +972,8 @@ internal fun NoteReaderTab(
             writing = writingForWindowShift(
                 hasDraft = memoDraft.text.isNotEmpty() || memoDraft.quote != null,
                 focusIntent = memoFocusIntent,
-                sideReading = reading,
+                // 目次の間も余白は隠れているので、並べ読みと同じに扱う。
+                sideReading = reading || contentsInPane,
                 draftOnRight = sideReading.face == SideFace.Draft
             ),
             onHideSheet = onDismissMarginMemo,
@@ -942,6 +984,10 @@ internal fun NoteReaderTab(
             // **鍵に状態そのものを使わない** — 読めなかったときに読み直しが止まらなくなる。
             val memoNotLoaded = uiState.marginMemoState is MarginMemoState.Idle
             LaunchedEffect(successState?.targetUri, memoNotLoaded) { onLoadMarginMemoForPane() }
+        }
+
+        if (contentsPlace == FolderContentsPlace.Sheet && contents != null) {
+            FolderContentsSheet(shown = contents, onOpen = openFromContents, onDismiss = closeContents)
         }
 
         Box(modifier = Modifier.fillMaxSize().imePadding()) {
@@ -1128,7 +1174,8 @@ internal fun NoteReaderTab(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .then(spreadSwipe)
+                                            // 横の払いは子より先に取るので、目次では耳の行を除いて面の側に付ける。除かないと耳を横に送れない。
+                                            .then(if (contentsInPane) Modifier else spreadSwipe)
                                             .onGloballyPositioned { deskSupportingBounds = it.boundsInRoot() }
                                     ) {
                                         Spacer(modifier = Modifier.height(DeskStripHeight))
@@ -1154,6 +1201,16 @@ internal fun NoteReaderTab(
                                                     onLinkRequestHandled = { sideLinkHandled = it },
                                                     onHeadingMissing = { heading -> showNotice(noteLinkHeadingMissingText(heading, opened = true)) },
                                                     onLink = openSideLink
+                                                )
+                                            } else if (contentsInPane) {
+                                                FolderContentsFace(
+                                                    shown = contents,
+                                                    onOpen = openFromContents,
+                                                    onBack = closeContents,
+                                                    // 読み込めていない間は、直前の紙も押せるようにする。押せないと、読み込みに失敗したときに元のノートへ戻れない。
+                                                    currentPressable = currentNoteUri == null,
+                                                    swipe = spreadSwipe,
+                                                    modifier = Modifier.padding(top = 16.dp)
                                                 )
                                             } else MarginMemoSheetContent(
                                                 state = uiState.marginMemoState,

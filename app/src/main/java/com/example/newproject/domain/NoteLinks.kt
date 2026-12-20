@@ -5,6 +5,7 @@ import com.example.newproject.domain.image.percentDecode
 import com.example.newproject.domain.markdown.InlineSpan
 import com.example.newproject.domain.markdown.InlineSpanKind
 import com.example.newproject.domain.markdown.MarkdownBlock
+import com.example.newproject.domain.markdown.linkLabel
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.IMAGE_FILE_EXTENSIONS
 import com.example.newproject.model.NoteFile
@@ -22,11 +23,22 @@ import com.example.newproject.model.RelatedNote
 internal sealed interface NoteLink {
     val heading: String?
 
+    /** 表示名が「目次へ戻る」か。主の面の本文では、行き先の代わりに配下だけの目次を開く（→ features/folder_contents.md）。 */
+    val returnsToContents: Boolean get() = false
+
     /** `[[名前]]`・`[[フォルダ/名前]]`。名前で引く。 */
-    data class ByName(val name: String, override val heading: String?) : NoteLink
+    data class ByName(
+        val name: String,
+        override val heading: String?,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 
     /** `[文字](パス.md)`。[path] は書かれたまま（`%20` も解かない）で、引くときに今のノートのフォルダから辿る。 */
-    data class ByPath(val path: String, override val heading: String?) : NoteLink
+    data class ByPath(
+        val path: String,
+        override val heading: String?,
+        override val returnsToContents: Boolean = false
+    ) : NoteLink
 
     /** `[[#見出し]]`・`[文字](#見出し)`。同じノートの見出し。 */
     data class InNote(override val heading: String) : NoteLink
@@ -39,28 +51,33 @@ internal sealed interface NoteLink {
  * 外部URL・添付ファイル・`.md` 以外のパスは null（押せない）。
  */
 internal fun noteLinkOf(text: String, span: InlineSpan): NoteLink? = when (span.kind) {
-    InlineSpanKind.WikiLink -> wikiLinkOf(text.substring(span.contentStart, span.contentEnd))
+    InlineSpanKind.WikiLink -> wikiLinkOf(text.substring(span.contentStart, span.contentEnd), returnsToContents(text, span))
     // `[ラベル](URL)` の URL は、ラベルの閉じ `](` の後ろから最後の `)` の手前まで。
-    InlineSpanKind.Link -> markdownLinkOf(text.substring(span.contentEnd + 2, span.endExclusive - 1))
+    InlineSpanKind.Link -> markdownLinkOf(text.substring(span.contentEnd + 2, span.endExclusive - 1), returnsToContents(text, span))
     else -> null
 }
+
+/** 「目次へ戻る」「目次にもどる」など。前後に矢印や記号が付くので、含むかどうかで見る。 */
+private val RETURN_TO_CONTENTS = Regex("目次[へに](戻|もど)る")
+
+private fun returnsToContents(text: String, span: InlineSpan): Boolean = RETURN_TO_CONTENTS.containsMatchIn(linkLabel(text, span))
 
 /**
  * `[[行き先|表示名]]` の行き先。**表のセルでは `\|` で区切る**ので、行き先の末尾の `\` を落とす（→ 表の解析が `\|` を残す）。
  * 見出しは最後の `#` の後ろ（`#親#子` は子で引く）。`#^id` はブロック参照で、位置へは送らない。
  */
-private fun wikiLinkOf(inner: String): NoteLink? {
+private fun wikiLinkOf(inner: String, returnsToContents: Boolean): NoteLink? {
     val target = inner.substringBefore('|').removeSuffix("\\").trim()
     val name = target.substringBefore('#').trim()
     val heading = headingOf(target.substringAfter('#', missingDelimiterValue = ""))
     return when {
         name.isEmpty() -> heading?.let { NoteLink.InNote(it) }
         isAttachmentName(name) -> null
-        else -> NoteLink.ByName(name, heading)
+        else -> NoteLink.ByName(name, heading, returnsToContents)
     }
 }
 
-private fun markdownLinkOf(rawUrl: String): NoteLink? {
+private fun markdownLinkOf(rawUrl: String, returnsToContents: Boolean): NoteLink? {
     val url = rawUrl.trim()
         .replace(LINK_TITLE, "")
         .let { if (it.startsWith('<') && it.endsWith('>')) it.substring(1, it.length - 1) else it }
@@ -70,7 +87,7 @@ private fun markdownLinkOf(rawUrl: String): NoteLink? {
     val path = url.substringBefore('#')
     return when {
         path.isEmpty() -> heading?.let { NoteLink.InNote(it) }
-        path.endsWith(".md", ignoreCase = true) -> NoteLink.ByPath(path, heading)
+        path.endsWith(".md", ignoreCase = true) -> NoteLink.ByPath(path, heading, returnsToContents)
         else -> null
     }
 }
@@ -126,6 +143,12 @@ internal class NoteLinkIndex(private val notes: List<NoteFile>) {
 
     /** 表記まで一致する相対パスのノート。大文字小文字だけが違うノートは返さない（→ features/desk_memory.md §7）。 */
     fun atExactPath(vaultPath: String): NoteFile? = byExactPath[vaultPath]
+
+    /** [folder] の配下（さらに深いものも含む）のノート。[folder] は Vault 相対で、表記どおりに比べる。 */
+    fun under(folder: String): List<NoteFile> = notes.filter { it.vaultRelativePath.startsWith("$folder/") }
+
+    /** 条件に合うノート。 */
+    fun matching(predicate: (NoteFile) -> Boolean): List<NoteFile> = notes.filter(predicate)
 
     fun named(title: String): List<NoteFile> = byTitle[title.toNormalizedObsidianTitle()].orEmpty()
 
@@ -206,7 +229,7 @@ private fun pickClosest(candidates: List<NoteFile>, sourcePath: String): NoteFil
     return pool.minWith(compareBy<NoteFile>({ it.vaultRelativePath.length }, { it.vaultRelativePath }))
 }
 
-private fun folderOf(vaultPath: String): String = vaultPath.substringBeforeLast('/', missingDelimiterValue = "")
+internal fun folderOf(vaultPath: String): String = vaultPath.substringBeforeLast('/', missingDelimiterValue = "")
 
 private fun labelOf(link: NoteLink): String = when (link) {
     is NoteLink.ByName -> link.name

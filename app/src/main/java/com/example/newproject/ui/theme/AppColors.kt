@@ -307,6 +307,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
     accentGlass = accent.glass,
+    folder = accent.folder,
     barGlass = Color.White.copy(alpha = 0.92f),
     // 白い紙の上に重なるので、白い縁では輪郭が消える。
     barGlassRim = Color(0xFF3C3C43).copy(alpha = 0.10f),
@@ -385,6 +386,7 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
     accentGlass = accent.glass,
+    folder = accent.folder,
     barGlass = Color(0xFF1A2138).copy(alpha = 0.92f),
     barGlassRim = Color.White.copy(alpha = 0.16f),
     barHairline = Color.White.copy(alpha = 0.12f),
@@ -470,6 +472,9 @@ internal val AccentSurface: Color @Composable @ReadOnlyComposable get() = curren
 internal val OnAccentSurface: Color @Composable @ReadOnlyComposable get() = current.onAccentSurface
 /** 補助のボタンと選択中の面。上の字は [AccentText]。 */
 internal val AccentTint: Color @Composable @ReadOnlyComposable get() = current.accentTint
+
+/** 配下だけの目次のフォルダの色の組。 */
+internal val FolderFace: FolderTones @Composable @ReadOnlyComposable get() = current.folder
 internal val AccentGlass: Color @Composable @ReadOnlyComposable get() = current.accentGlass
 
 // -- ナビゲーション --
