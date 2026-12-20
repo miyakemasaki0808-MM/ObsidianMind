@@ -123,14 +123,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** 配下だけの目次を出している場所。[Pane] は机の補助の面で、机を出せない窓の間は何も出さずに保つ。 */
 internal enum class FolderContentsPlace { Closed, Sheet, Pane }
 
-/** 出している目次と、その中での今のノート。 */
-internal data class ShownContents(val contents: FolderContents, val current: DocumentRef)
+/** 出している目次と、その中での今のノート。[from] はまとまりを決めたノートで、目次ノートへ移った後だけ今のノートと違う。 */
+internal data class ShownContents(val contents: FolderContents, val current: DocumentRef, val from: DocumentRef = current)
 
 /**
  * 出す目次。閉じている間は null。今のノート [noteUri] が替わったらそのノートのまとまりへ替え、まとまりが無ければ [onNothing] で閉じる。
- *
- * - **読み込み中（[noteUri] が null）は直前のまとまりを保つ** — 紙を押すたびに面が消えて出直すのを防ぐ
- * - **目次ノートへ移ったときも保つ** — 目次ノートは別のフォルダにあることが多く、引き直すとそのフォルダの全部が並ぶ
+ * **[onFind] が替わっても引き直す** — 走査の結果が替わったことは、呼ぶ側が [onFind] を作り直して伝える。
  */
 @Composable
 internal fun rememberShownContents(
@@ -140,21 +138,28 @@ internal fun rememberShownContents(
     onNothing: () -> Unit
 ): ShownContents? {
     val last = remember { LastShown() }
-    val shown = remember(open, noteUri) {
-        val before = last.value
-        val current = noteUri?.let(::DocumentRef)
-        when {
-            !open -> null
-            current == null -> before
-            before?.contents?.contentsNote?.ref == current -> before.copy(current = current)
-            else -> onFind(current)?.let { ShownContents(it, current) }
-        }.also { last.value = it }
+    val shown = remember(open, noteUri, onFind) {
+        (if (open) contentsToShow(last.value, noteUri?.let(::DocumentRef), onFind) else null).also { last.value = it }
     }
     val currentOnNothing by rememberUpdatedState(onNothing)
     LaunchedEffect(open, noteUri, shown == null) {
         if (open && noteUri != null && shown == null) currentOnNothing()
     }
     return shown
+}
+
+/**
+ * 直前に出していた [before] の次に出す目次。
+ *
+ * - **読み込み中（[current] が null）は直前のまとまりを保つ** — 紙を押すたびに面が消えて出直すのを防ぐ
+ * - **目次ノートへ移ったときも保つ** — 目次ノートは別のフォルダにあることが多く、そこから引くとそのフォルダの全部が並ぶ
+ * - **今のノートが同じまま引けなくなったときも保つ** — Vault を読めなかった走査は空の結果を公開する。閉じると、見ていた一覧が消える
+ */
+internal fun contentsToShow(before: ShownContents?, current: DocumentRef?, find: (DocumentRef) -> FolderContents?): ShownContents? = when {
+    current == null -> before
+    before != null && (current == before.current || current == before.contents.contentsNote?.ref) ->
+        before.copy(contents = find(before.from) ?: before.contents, current = current)
+    else -> find(current)?.let { ShownContents(it, current) }
 }
 
 private class LastShown(var value: ShownContents? = null)

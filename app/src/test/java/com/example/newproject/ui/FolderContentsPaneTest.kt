@@ -7,6 +7,8 @@ import com.example.newproject.domain.FolderTab
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.screen.OpenedTab
+import com.example.newproject.ui.screen.ShownContents
+import com.example.newproject.ui.screen.contentsToShow
 import com.example.newproject.ui.screen.firstShownPage
 import com.example.newproject.ui.screen.openTabFor
 import org.junit.Assert.assertEquals
@@ -37,6 +39,23 @@ class FolderContentsPaneTest {
         val more = contents("F", "00" to listOf("new"), "A" to listOf("a"), "B" to listOf("b"))
 
         assertEquals(2, openTabFor(more, DocumentRef("b"), OpenedTab("F", "b", tab = "B")))
+    }
+
+    /** 出したまま走査し直したとき。古いままだと、消えたノートの紙を押して読み込みに失敗し、増えたノートへは移れない。 */
+    @Test
+    fun `走査し直すと出している目次も替わり、読めなかった走査では保つ`() {
+        val a = DocumentRef("a"); val b = DocumentRef("b"); val index = DocumentRef("index")
+        val old = contents("F", "A" to listOf("a", "b")).copy(contentsNote = RelatedNote("目次", index, isWikilinked = false))
+        val new = old.copy(tabs = contents("F", "A" to listOf("a", "c")).tabs)
+        val first = contentsToShow(before = null, current = a) { old }!!
+
+        assertEquals(ShownContents(new, a), contentsToShow(first, a) { new })
+        assertEquals("読めなかった走査", first, contentsToShow(first, a) { null })
+        assertEquals("ノートの読み込み中", first, contentsToShow(first, null) { new })
+        assertEquals("まとまりの無いノートへ移った", null, contentsToShow(first, b) { null })
+
+        val onIndex = contentsToShow(first, index) { from -> old.takeIf { from == a } }!!
+        assertEquals("目次ノートでは、元のノートのまとまりで引き直す", new, contentsToShow(onIndex, index) { from -> new.takeIf { from == a } }!!.contents)
     }
 
     /** 入らない高さで上の段から見せると、今どこにいるかが、自分で送るまで分からない。 */

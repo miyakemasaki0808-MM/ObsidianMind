@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.newproject.controller.ReadingPauseReason
 import com.example.newproject.domain.isDuplicateLauncherLaunch
+import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.state.BookletState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.ui.darkNavigationBarIcons
@@ -156,6 +157,9 @@ class MainActivity : ComponentActivity() {
                 val marginPaneOpen by viewModel.marginPaneOpen.collectAsStateWithLifecycle()
                 val spreadSelected by viewModel.spreadSelected.collectAsStateWithLifecycle()
                 val folderContentsPlace by viewModel.folderContentsPlace.collectAsStateWithLifecycle()
+                // ノートの一覧が替わるたびに作り直す。出している目次は、これが替わったことで引き直す（→ rememberShownContents）。
+                val scannedNotes by viewModel.knownNotes.collectAsStateWithLifecycle()
+                val findContents = remember(scannedNotes) { { note: DocumentRef -> viewModel.folderContentsOf(note) } }
                 // 折り目はノートの画面と外殻で同じものを読む。外殻は本文領域と合わせて窓の値を作る（→ features/margin_pane.md §5.4）。
                 val foldInfo = rememberReaderFold()
                 var readerRegion by remember { mutableStateOf<ReaderRegion?>(null) }
@@ -326,7 +330,7 @@ class MainActivity : ComponentActivity() {
                                 onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) },
                                 contentsPlace = folderContentsPlace,
                                 onContentsPlaceChange = { viewModel.setFolderContentsPlace(it) },
-                                onFindContents = { note -> viewModel.folderContentsOf(note) }
+                                onFindContents = findContents
                             )
                         }
 
@@ -399,7 +403,7 @@ class MainActivity : ComponentActivity() {
                                 // リンク先は全画面のまま今のノートとして開く（→ features/note_links.md §5）。
                                 onOpenNote = { note -> viewModel.openNote(contentResolver, note) },
                                 onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
-                                onFindContents = { note -> viewModel.folderContentsOf(note) }
+                                onFindContents = findContents
                             )
                         }
 
