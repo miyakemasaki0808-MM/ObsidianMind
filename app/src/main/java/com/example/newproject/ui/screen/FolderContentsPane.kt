@@ -440,19 +440,23 @@ private fun FolderBody(
     ) {
         val columns = pageColumns(maxWidth, fontScale)
         val at = tab.pages.indexOfFirst { it.note.ref == current }
-        // 耳を開くたびに、今の紙の1つ上の段から見せる。今の紙が無い耳は先頭から。
-        val gridState = rememberSaveable(gridKey, saver = LazyGridState.Saver) { LazyGridState((at - columns).coerceAtLeast(0)) }
+        val pageHeight = PageHeight * fontScale.coerceIn(1f, 2f)
+        val first = firstShownPage(at, columns, maxHeight, pageHeight)
+        val ribbonPx = with(LocalDensity.current) { RibbonHeight.roundToPx() }
+        val gridState = rememberSaveable(gridKey, saver = LazyGridState.Saver) { LazyGridState(first) }
         LaunchedEffect(gridState, at) {
             if (at < 0) return@LaunchedEffect
             val info = snapshotFlow { gridState.layoutInfo }.first { it.totalItemsCount == tab.pages.size }
-            if (info.visibleItemsInfo.none { it.index == at }) gridState.scrollToItem((at - columns).coerceAtLeast(0))
+            // 栞の見える所が入っていれば動かさない。
+            val inSight = info.visibleItemsInfo.any { it.index == at && it.offset.y >= 0 && it.offset.y + ribbonPx <= info.viewportEndOffset }
+            if (!inSight) gridState.scrollToItem(first)
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
-            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 18.dp, bottom = 20.dp),
+            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = PagesTop, bottom = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(PageGap),
             modifier = Modifier.fillMaxSize()
         ) {
             items(tab.pages, key = { it.note.ref.value }) { page ->
@@ -460,7 +464,7 @@ private fun FolderBody(
                 PageSheet(
                     page = page,
                     isCurrent = isCurrent,
-                    height = PageHeight * fontScale.coerceIn(1f, 2f),
+                    height = pageHeight,
                     onClick = { onOpen(page.note) }.takeIf { !isCurrent || currentPressable }
                 )
             }
@@ -469,6 +473,15 @@ private fun FolderBody(
 }
 
 private val PageHeight = 112.dp
+private val PagesTop = 18.dp
+private val PageGap = 12.dp
+private val RibbonHeight = 27.dp
+
+/** 耳を開いたときに最初に見せる紙。今の紙の1つ上の段からで、今の紙まで入らない高さなら今の紙の段から。今の紙（[at]）が無い耳は先頭から。 */
+internal fun firstShownPage(at: Int, columns: Int, bodyHeight: Dp, pageHeight: Dp): Int {
+    val fitsTwoRows = PagesTop + pageHeight * 2 + PageGap <= bodyHeight
+    return (if (fitsTwoRows) at - columns else at).coerceAtLeast(0)
+}
 
 /** 紙を並べる列の数。題名が1行に数文字しか入らなくなる前に減らす。 */
 internal fun pageColumns(width: Dp, fontScale: Float): Int = (width.value / (80f * fontScale)).toInt().coerceIn(2, 4)
@@ -502,7 +515,7 @@ private fun PageSheet(page: FolderPage, isCurrent: Boolean, height: Dp, onClick:
                     quadraticTo(size.width - corner, corner, size.width - corner, corner - 2.dp.toPx())
                     close()
                 }
-                val mark = ribbonPath(left = size.width - 28.dp.toPx(), top = -5.dp.toPx(), width = 11.dp.toPx(), height = 27.dp.toPx())
+                val mark = ribbonPath(left = size.width - 28.dp.toPx(), top = -5.dp.toPx(), width = 11.dp.toPx(), height = RibbonHeight.toPx())
                 onDrawWithContent {
                     drawPath(turned, fold)
                     drawContent()

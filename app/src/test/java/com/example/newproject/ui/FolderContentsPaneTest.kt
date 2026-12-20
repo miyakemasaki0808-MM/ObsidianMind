@@ -1,11 +1,13 @@
 package com.example.newproject.ui
 
+import androidx.compose.ui.unit.dp
 import com.example.newproject.domain.FolderContents
 import com.example.newproject.domain.FolderPage
 import com.example.newproject.domain.FolderTab
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.ui.screen.OpenedTab
+import com.example.newproject.ui.screen.firstShownPage
 import com.example.newproject.ui.screen.openTabFor
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -25,6 +27,14 @@ class FolderContentsPaneTest {
 
         assertEquals(0, openTabFor(fewer, DocumentRef("index"), OpenedTab("F", "index", tab = 1)))
         assertEquals(0, openTabFor(fewer, DocumentRef("index"), OpenedTab("G", "index", tab = 1)))
+    }
+
+    /** 入らない高さで上の段から見せると、今どこにいるかが、自分で送るまで分からない。 */
+    @Test
+    fun `今の紙まで入らない高さでは、今の紙の段から見せる`() {
+        assertEquals("2段入る", 4, firstShownPage(at = 6, columns = 2, bodyHeight = 400.dp, pageHeight = 179.dp))
+        assertEquals("1段しか入らない", 6, firstShownPage(at = 6, columns = 2, bodyHeight = 300.dp, pageHeight = 179.dp))
+        assertEquals("今の紙が無い耳", 0, firstShownPage(at = -1, columns = 2, bodyHeight = 300.dp, pageHeight = 179.dp))
     }
 
     @Test
