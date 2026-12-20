@@ -15,18 +15,28 @@ import org.junit.Test
 /** 配下だけの目次の面が、どの耳とどの紙から始まるか（→ docs/dev/features/folder_contents.md §4）。 */
 class FolderContentsPaneTest {
 
-    private fun contents(folder: String, vararg tabs: List<String>) = FolderContents(
+    private fun contents(folder: String, vararg tabs: Pair<String, List<String>>) = FolderContents(
         folder, title = folder, contentsNote = null,
-        tabs = tabs.map { refs -> FolderTab("", "", refs.map { FolderPage(null, it, RelatedNote(it, DocumentRef(it), isWikilinked = false)) }) }
+        tabs = tabs.map { (name, refs) ->
+            FolderTab(name, name, name, refs.map { FolderPage(null, it, RelatedNote(it, DocumentRef(it), isWikilinked = false)) })
+        }
     )
 
     /** 無い耳を開こうとすると、画面を作り直したときにアプリが落ちる。 */
     @Test
     fun `控えた耳が今のまとまりに無ければ、今のノートの耳を開く`() {
-        val fewer = contents("G", listOf("index", "x"))
+        val fewer = contents("G", "X" to listOf("other"), "Y" to listOf("index"))
 
-        assertEquals(0, openTabFor(fewer, DocumentRef("index"), OpenedTab("F", "index", tab = 1)))
-        assertEquals(0, openTabFor(fewer, DocumentRef("index"), OpenedTab("G", "index", tab = 1)))
+        assertEquals("別のまとまりの耳", 1, openTabFor(fewer, DocumentRef("index"), OpenedTab("F", "index", tab = "X")))
+        assertEquals("消えた耳", 1, openTabFor(fewer, DocumentRef("index"), OpenedTab("G", "index", tab = "Z")))
+    }
+
+    /** 番号で覚えると、別の耳が開いて、今の紙が見えなくなる。 */
+    @Test
+    fun `前に耳が増えても、開いていた耳を開く`() {
+        val more = contents("F", "00" to listOf("new"), "A" to listOf("a"), "B" to listOf("b"))
+
+        assertEquals(2, openTabFor(more, DocumentRef("b"), OpenedTab("F", "b", tab = "B")))
     }
 
     /** 入らない高さで上の段から見せると、今どこにいるかが、自分で送るまで分からない。 */
@@ -39,11 +49,11 @@ class FolderContentsPaneTest {
 
     @Test
     fun `今のノートが替わればその耳、目次ノートへ移れば開いていた耳を開く`() {
-        val two = contents("F", listOf("a"), listOf("b"))
+        val two = contents("F", "A" to listOf("a"), "B" to listOf("b"))
 
-        assertEquals("見ている間は選んだ耳のまま", 0, openTabFor(two, DocumentRef("b"), OpenedTab("F", "b", tab = 0)))
-        assertEquals(1, openTabFor(two, DocumentRef("b"), OpenedTab("F", "a", tab = 0)))
-        assertEquals(1, openTabFor(two, DocumentRef("outside"), OpenedTab("F", "b", tab = 1)))
+        assertEquals("見ている間は選んだ耳のまま", 0, openTabFor(two, DocumentRef("b"), OpenedTab("F", "b", tab = "A")))
+        assertEquals(1, openTabFor(two, DocumentRef("b"), OpenedTab("F", "a", tab = "A")))
+        assertEquals(1, openTabFor(two, DocumentRef("outside"), OpenedTab("F", "b", tab = "B")))
         assertEquals(1, openTabFor(two, DocumentRef("b"), last = null))
     }
 }

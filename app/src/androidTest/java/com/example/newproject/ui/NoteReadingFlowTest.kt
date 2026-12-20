@@ -2357,7 +2357,7 @@ class NoteReadingFlowTest {
     /** 取り合うと、画面の外の耳へ手が届かないか、目次の端から払っても面が替わらない。 */
     @Test
     fun 机の目次は_耳の行では耳だけが送られ_端の余白からは面が替わる() {
-        val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", listOf(FolderPage(null, "紙$tab", RelatedNote("紙$tab", DocumentRef("n$tab"), isWikilinked = false)))) }
+        val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", "耳$tab", listOf(FolderPage(null, "紙$tab", RelatedNote("紙$tab", DocumentRef("n$tab"), isWikilinked = false)))) }
         composeRule.setContent {
             AppTheme(darkTheme = false) {
                 PostureBox(Posture.Book, Modifier.testTag(DESK_TAG)) { window ->
@@ -5069,7 +5069,7 @@ class NoteReadingFlowTest {
         /** 子フォルダの無い、紙2枚のまとまり。 */
         val TWO_PAGES = FolderContents(
             folder = "F", title = "まとまり", contentsNote = null,
-            tabs = listOf(FolderTab("", "", listOf(HERE_PAGE, NEXT_PAGE).map { FolderPage(null, it.title, it) }))
+            tabs = listOf(FolderTab("", "", "", listOf(HERE_PAGE, NEXT_PAGE).map { FolderPage(null, it.title, it) }))
         )
 
         const val TITLE = "テスト用ノート"

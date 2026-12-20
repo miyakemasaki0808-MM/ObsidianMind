@@ -49,7 +49,7 @@ class FolderContentsSheetUiTest {
     private fun page(title: String) = RelatedNote(title, DocumentRef(title), isWikilinked = false)
 
     private val shown = ShownContents(
-        FolderContents("F", "まとまり", contentsNote = null, tabs = listOf(FolderTab("", "", listOf(here, next).map { FolderPage(null, it.title, it) }))),
+        FolderContents("F", "まとまり", contentsNote = null, tabs = listOf(FolderTab("", "", "", listOf(here, next).map { FolderPage(null, it.title, it) }))),
         here.ref
     )
 

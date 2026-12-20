@@ -241,7 +241,8 @@ internal fun FolderContentsFace(
     val (contents, current) = shown
     var last by rememberSaveable { mutableStateOf<OpenedTab?>(null) }
     val selected = openTabFor(contents, current, last)
-    SideEffect { last = OpenedTab(contents.folder, current.value, selected) }
+    val opened = { tab: Int -> OpenedTab(contents.folder, current.value, contents.tabs[tab].folder) }
+    SideEffect { last = opened(selected) }
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         if (onBack != null) {
             AppTextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
@@ -252,11 +253,11 @@ internal fun FolderContentsFace(
         }
         ContentsHeader(contents, current, onOpen, onClose)
         val tabbed = contents.tabs.size > 1 || contents.tabs.single().name.isNotEmpty()
-        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { last = OpenedTab(contents.folder, current.value, it) }, ears = ears) else FolderStub()
+        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { last = opened(it) }, ears = ears) else FolderStub()
         FolderBody(
             tab = contents.tabs[selected],
             current = current,
-            gridKey = "${contents.folder}:$selected",
+            gridKey = "${contents.folder}/${contents.tabs[selected].folder}",
             tabbed = tabbed,
             currentPressable = currentPressable,
             onOpen = onOpen,
@@ -266,16 +267,18 @@ internal fun FolderContentsFace(
     }
 }
 
-/** 最後に開いていた耳。[current] はそのときの今のノート。 */
-internal data class OpenedTab(val folder: String, val current: String, val tab: Int) : Serializable
+/** 最後に開いていた耳。[tab] は子フォルダの名前（→ [FolderTab.folder]）、[current] はそのときの今のノート。 */
+internal data class OpenedTab(val folder: String, val current: String, val tab: String) : Serializable
 
 /**
- * 開く耳。今のノートが替わったらその耳、まとまりの外（目次ノート）へ移ったときは開いていた耳のまま。
- * **必ず [contents] にある番号を返す** — 画面の作り直しで戻る [last] は、耳の数が違う前のまとまりの番号でありうる。
+ * 開く耳の番号。今のノートが替わったらその耳、まとまりの外（目次ノート）へ移ったときは開いていた耳のまま。
+ * [last] は前のまとまりのものでも、もう無い耳のものでもありうる — 画面の作り直しと走査のし直しをまたいで残る。
  */
 internal fun openTabFor(contents: FolderContents, current: DocumentRef, last: OpenedTab?): Int {
-    val kept = last?.takeIf { it.folder == contents.folder && it.tab in contents.tabs.indices }
-    return kept?.takeIf { it.current == current.value }?.tab ?: contents.tabOf(current) ?: kept?.tab ?: 0
+    val kept = last?.takeIf { it.folder == contents.folder }
+        ?.let { opened -> contents.tabs.indexOfFirst { it.folder == opened.tab } }
+        ?.takeIf { it >= 0 }
+    return kept?.takeIf { last.current == current.value } ?: contents.tabOf(current) ?: kept ?: 0
 }
 
 /** 開いたフォルダの絵と題名。目次ノートが見つかっていて今のノートでなければ、題名を押すとそのノートを開く。 */

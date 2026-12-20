@@ -29,10 +29,11 @@ internal data class FolderContents(
 /**
  * 耳1つ。
  *
+ * @property folder 子フォルダの名前。直下のノートの耳では空。**耳を覚えるのはこれで行う** — 番号も表示の名前も、隣の耳の増減で替わる
  * @property label 閉じた耳に出す短い文字。子フォルダの無いまとまりでは空
  * @property name 開いた耳と読み上げに出す名前
  */
-internal data class FolderTab(val label: String, val name: String, val pages: List<FolderPage>)
+internal data class FolderTab(val folder: String, val label: String, val name: String, val pages: List<FolderPage>)
 
 /** 紙1枚。[number] はファイル名の先頭の番号で、無ければ null。 */
 internal data class FolderPage(val number: String?, val title: String, val note: RelatedNote)
@@ -76,17 +77,18 @@ private fun tabsOf(root: String, notes: List<NoteFile>): List<FolderTab> {
         .groupBy { it.vaultRelativePath.removePrefix("$root/").substringBefore('/', missingDelimiterValue = "") }
     val folders = byFolder.filterKeys { it.isNotEmpty() }
     val loose = byFolder[""].orEmpty()
-    if (folders.isEmpty()) return listOf(FolderTab(label = "", name = "", pages = pagesOf(root, loose)))
+    if (folders.isEmpty()) return listOf(FolderTab(folder = "", label = "", name = "", pages = pagesOf(root, loose)))
     val names = folders.keys.map(::splitNumber)
     val shared = sharedNumbers(names)
     return folders.entries.zip(names) { (folderName, pages), name ->
         val number = name.numbers.drop(shared).joinToString("_")
         FolderTab(
+            folder = folderName,
             label = number.ifEmpty { CHAPTER.find(folderName)?.value ?: name.words.split('_', ' ', '.').firstOrNull { it.isNotEmpty() } ?: folderName },
             name = listOf(number, name.words).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { folderName },
             pages = pagesOf(root, pages)
         )
-    } + listOfNotNull(loose.takeIf { it.isNotEmpty() }?.let { FolderTab(LOOSE_PAGES, LOOSE_PAGES, pagesOf(root, it)) })
+    } + listOfNotNull(loose.takeIf { it.isNotEmpty() }?.let { FolderTab("", LOOSE_PAGES, LOOSE_PAGES, pagesOf(root, it)) })
 }
 
 /** 番号は耳ごとに共通の先頭を落とす。番号の体系が違う耳が混ざっても、ほかの耳の番号が長くならない。 */
