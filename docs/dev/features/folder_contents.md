@@ -1,7 +1,7 @@
 # 配下だけの目次 — フォルダを開いて中の紙を見渡す
 
-**状態:** 1段目（一覧と移る操作）を実装済み。「目次へ戻る」からの一覧は実機で確認し、**フォルダのボタン・シートのバー・横の払いは実機未確認**（→ §10）。2段目（本文を縮めた絵）は未実装
-**最終検証:** 2026-12-20（机上の検査・エミュレータ・実機。実機の範囲は §10）
+**状態:** 1段目（一覧と移る操作）を実装済み・実機検証済み（2026-12-20。確かめていない範囲は §10）。2段目（本文を縮めた絵）は未実装
+**最終検証:** 2026-12-20 / `3ce65692`（入口・シートのバー・横の払い）。ほかのケースは `52fecc03`
 **関連コード:** `domain/FolderContents.kt` / `domain/NoteLinks.kt`（`returnsToContents`） / `ui/screen/FolderContentsPane.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `NoteViewModel.kt`（`folderContentsPlace`） / `ui/theme/AccentTones.kt`（`FolderTones`）
 **関連テスト:** `FolderContentsTest` / `FolderContentsPaneTest` / `NoteLoadTest` / `AppColorContrastTest` / androidTest: `FolderContentsSheetUiTest`・`NoteReadingFlowTest`（机の目次）
 **正本:** この文書（まとまりの決め方・入口・面の優先）。リンクの引き方は [note_links](note_links.md)、補助の面の約束は [desk_foundation](desk_foundation.md) と [fold_experience](../system/fold_experience.md) が持つ
@@ -129,7 +129,7 @@ Controller は増やさない。2段目の縮めた絵で本文を読むとき�
   画面の作り直しと走査のし直しをまたいで、開いていた耳と一覧が正しく続くこと
 - **instrumentation:** フォルダのボタンで「目次へ戻る」の無いノートから開け、まとまりの無いノートでは出ないこと。シートで紙の上を横に払っても開かないこと。机で紙を押しても目次が残り、要約を頼むと余白へ戻ること。シートで紙を押した後にシートが残らず、今の紙では開き直さないこと。
   シートに隠れた本文を読んだことに数えないこと、端末AIの理由と読み込みの失敗で目次が消えないこと、耳を送る指と机の横の払いが取り合わないこと
-- **実機確認（「目次へ戻る」からの一覧は2026-12-20に実施。フォルダのボタン・シートのバー・横の払いは未実施）:** [folder_contents のケース](../../review/device_validation/folder_contents.md)。スマホ・全画面・開いた Fold で開いて移る、Fold の開閉、耳の横送り、文字の拡大
+- **実機確認（2026-12-20に実施。読み上げと、画面を作り直さない Fold の開閉は未確認）:** [folder_contents のケース](../../review/device_validation/folder_contents.md)。スマホ・全画面・開いた Fold で開いて移る、Fold の開閉、耳の横送り、文字の拡大
 - **実機で起こせないので自動テストが持つ順序:** シートが下がる途中の画面の作り直し（`FolderContentsSheetUiTest`）、取り消した読み込みが後から失敗すること（`NoteLoadTest`）
 - **保証していないこと:** 目次ノートに書かれた順と、紙の並びが一致すること。プロセスが終わった後の復元。
   目次ノートを今のノートにしたまま画面を作り直したとき（回転・全画面との往復）に、前のまとまりを保つこと。

@@ -17,9 +17,9 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
-| 2026-12-20 | 見出しにフォルダのボタンを足して「目次へ戻る」の無いノートからも目次を開けるようにし、シートのバーと横の払いを直した（実機未確認） | [folder_contents](features/folder_contents.md) |
-| 2026-12-20 | 配下だけの目次の、落ちる・閉じたのに出直す・隠れた本文を読了に数える所と、ノートを続けて替えたときの偽の失敗を直した（実機未確認） | [folder_contents](features/folder_contents.md) |
-| 2026-12-20 | 本文の「目次へ戻る」で、同じフォルダの配下だけをフォルダと紙の形で見渡し、紙を押して移れるようにした（実機未確認） | [folder_contents](features/folder_contents.md) |
+| 2026-12-20 | 見出しにフォルダのボタンを足して「目次へ戻る」の無いノートからも目次を開けるようにし、シートのバーと横の払いを直した | [folder_contents](features/folder_contents.md) |
+| 2026-12-20 | 配下だけの目次の、落ちる・閉じたのに出直す・隠れた本文を読了に数える所と、ノートを続けて替えたときの偽の失敗を直した | [folder_contents](features/folder_contents.md) |
+| 2026-12-20 | 本文の「目次へ戻る」で、同じフォルダの配下だけをフォルダと紙の形で見渡し、紙を押して移れるようにした | [folder_contents](features/folder_contents.md) |
 | 2026-12-20 | 配下だけの目次の設計書を起こし、余白メモの保護より先に作る順番へ直した（実装はまだ） | [folder_contents](features/folder_contents.md) |
 | 2026-12-19 | 押した手触りとタブバーの退避を実機で確かめ、課題10件を閉じた（判定は Codex、範囲は短い版） | [レビュー一覧](../review/README.md) |
 | 2026-12-19 | 本文が見えない間の送りを読んだ所に数えないようにし、押した姿とフォーカスの印を字の読みやすさの基準に合わせた | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断10・11 |
