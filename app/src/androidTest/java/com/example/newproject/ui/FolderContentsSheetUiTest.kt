@@ -38,7 +38,7 @@ class FolderContentsSheetUiTest {
         AppTheme(darkTheme = false) {
             if (open) FolderContentsSheet(
                 shown = ShownContents(
-                    FolderContents("まとまり", null, listOf(FolderTab("", "", listOf(here, next).map { FolderPage(null, it.title, it) }))),
+                    FolderContents("F", "まとまり", null, listOf(FolderTab("", "", listOf(here, next).map { FolderPage(null, it.title, it) }))),
                     here.ref
                 ),
                 onOpen = { opened += it },

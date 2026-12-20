@@ -41,8 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,6 +102,7 @@ import com.example.newproject.ui.theme.FolderFace
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceMuted
 import com.example.newproject.ui.theme.ReadingCard
+import java.io.Serializable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -206,9 +207,9 @@ internal fun FolderContentsFace(
     swipe: Modifier = Modifier
 ) {
     val (contents, current) = shown
-    var selected by rememberSaveable(contents.title, contents.tabs.size) { mutableIntStateOf(contents.tabOf(current) ?: 0) }
-    // 今のノートが替わったら、その耳を開く。まとまりの外（目次ノート）へ移ったときは替えない。
-    LaunchedEffect(contents, current) { contents.tabOf(current)?.let { selected = it } }
+    var last by rememberSaveable { mutableStateOf<OpenedTab?>(null) }
+    val selected = openTabFor(contents, current, last)
+    SideEffect { last = OpenedTab(contents.folder, current.value, selected) }
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Column(modifier = swipe) {
             if (onBack != null) {
@@ -221,11 +222,11 @@ internal fun FolderContentsFace(
             ContentsHeader(contents, current, onOpen, onClose)
         }
         val tabbed = contents.tabs.size > 1 || contents.tabs.single().name.isNotEmpty()
-        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { selected = it }) else FolderStub()
+        if (tabbed) FolderTabs(contents.tabs, selected, onSelect = { last = OpenedTab(contents.folder, current.value, it) }) else FolderStub()
         FolderBody(
             tab = contents.tabs[selected],
             current = current,
-            gridKey = "${contents.title}:$selected",
+            gridKey = "${contents.folder}:$selected",
             tabbed = tabbed,
             currentPressable = currentPressable,
             onOpen = onOpen,
@@ -233,6 +234,18 @@ internal fun FolderContentsFace(
         )
         Spacer(modifier = Modifier.height(12.dp))
     }
+}
+
+/** 最後に開いていた耳。[current] はそのときの今のノート。 */
+internal data class OpenedTab(val folder: String, val current: String, val tab: Int) : Serializable
+
+/**
+ * 開く耳。今のノートが替わったらその耳、まとまりの外（目次ノート）へ移ったときは開いていた耳のまま。
+ * **必ず [contents] にある番号を返す** — 画面の作り直しで戻る [last] は、耳の数が違う前のまとまりの番号でありうる。
+ */
+internal fun openTabFor(contents: FolderContents, current: DocumentRef, last: OpenedTab?): Int {
+    val kept = last?.takeIf { it.folder == contents.folder && it.tab in contents.tabs.indices }
+    return kept?.takeIf { it.current == current.value }?.tab ?: contents.tabOf(current) ?: kept?.tab ?: 0
 }
 
 /** 開いたフォルダの絵と題名。目次ノートが見つかっていて今のノートでなければ、題名を押すとそのノートを開く。 */

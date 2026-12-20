@@ -2241,7 +2241,7 @@ class NoteReadingFlowTest {
         val here = RelatedNote("今の紙", DocumentRef(NOTE_A), isWikilinked = false)
         val next = RelatedNote("次の紙", DocumentRef(NOTE_B), isWikilinked = false)
         val folder = FolderContents(
-            title = "まとまり", contentsNote = null,
+            folder = "F", title = "まとまり", contentsNote = null,
             tabs = listOf(FolderTab("", "", listOf(FolderPage(null, here.title, here), FolderPage(null, next.title, next))))
         )
         var state by mutableStateOf(loadedNote(body, NOTE_A).withMemos())

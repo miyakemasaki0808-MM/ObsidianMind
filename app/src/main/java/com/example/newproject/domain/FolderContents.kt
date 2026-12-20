@@ -12,10 +12,12 @@ import com.example.newproject.model.RelatedNote
 /**
  * 今のノートのまとまり。
  *
+ * @property folder まとまりの根（Vault 相対）
  * @property contentsNote 目次ノート。見つからなければ null
  * @property tabs 子フォルダの耳。子フォルダが無ければ、文字の無い耳1つ
  */
 internal data class FolderContents(
+    val folder: String,
     val title: String,
     val contentsNote: RelatedNote?,
     val tabs: List<FolderTab>
@@ -50,6 +52,7 @@ internal fun folderContentsFor(current: DocumentRef, index: NoteLinkIndex): Fold
     if (notes.size < 2) return null
     val contentsNote = contentsNoteOf(root, notes, index)
     return FolderContents(
+        folder = root,
         title = bundleTitleOf(root, contentsNote),
         contentsNote = contentsNote?.toRelatedNote(),
         tabs = tabsOf(root, notes)
