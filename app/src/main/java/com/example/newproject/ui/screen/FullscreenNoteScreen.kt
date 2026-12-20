@@ -213,7 +213,7 @@ internal fun FullscreenNoteScreen(
     val keyboardInsets = WindowInsets.ime
     val readingHold = rememberReadingHold(
         listState = listState,
-        covered = sheetShown,
+        covered = sheetShown || contents != null,
         coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
         request = { position.lastRequest.request },
         onReturn = position::returnTo

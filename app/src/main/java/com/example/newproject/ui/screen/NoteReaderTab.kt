@@ -837,7 +837,7 @@ internal fun NoteReaderTab(
         @OptIn(ExperimentalMaterial3Api::class)
         val readingHold = rememberReadingHold(
             listState = listState,
-            covered = hideControls || uiState.isMarginMemoSheetVisible,
+            covered = hideControls || uiState.isMarginMemoSheetVisible || (contents != null && contentsPlace == FolderContentsPlace.Sheet),
             coveredNow = remember(memoSheetState, keyboardInsets, density) {
                 { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
             },

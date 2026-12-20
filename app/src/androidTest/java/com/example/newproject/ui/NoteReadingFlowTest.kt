@@ -2231,6 +2231,42 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithText(SIDE_PARAGRAPH).assertIsDisplayed()
     }
 
+    /** 数えると、次の再会で、読んでいない末尾まで「最後まで読みました」と出る。シートを閉じて見えた分は数える（対照）。 */
+    @Test
+    fun 目次のシートの間に窓が広がっても_見ていない末尾は読了にならない() {
+        val model = buildNoteSectionModel(LONG_WITH_SHORT_TAIL)
+        var place by mutableStateOf(FolderContentsPlace.Closed)
+        var height by mutableStateOf(480.dp)
+        var deepest = 0f
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                Box(modifier = Modifier.requiredSize(width = 400.dp, height = height)) {
+                    ReaderTab(
+                        remember { loadedNote(LONG_WITH_SHORT_TAIL).withMemos() },
+                        model,
+                        rememberLazyListState(),
+                        onReadingProgress = { block, fraction, _, _ -> deepest = maxOf(deepest, block + fraction) },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = deepest
+
+        place = FolderContentsPlace.Sheet
+        composeRule.waitForIdle()
+        height = 800.dp
+        composeRule.waitForIdle()
+        assertEquals("シートに隠れた本文の到達点が進んだ", before, deepest)
+
+        place = FolderContentsPlace.Closed
+        composeRule.waitForIdle()
+        assertTrue("シートを閉じても到達点が進まない", deepest > before)
+    }
+
     /**
      * **配下だけの目次は紙を押しても補助の面に残り、余白を見せる入口が閉じる。** 残らないとノートごとに目次を開き直すことになり、
      * 閉じないと、頼んだ要約が目次に隠れて何も起きないように見える（→ features/folder_contents.md §5）。
@@ -2238,12 +2274,6 @@ class NoteReadingFlowTest {
     @Test
     fun 目次へ戻るで机に目次を出し_紙を押しても残り_要約を頼むと余白へ戻る() {
         val body = "[[一覧|目次へ戻る]]\n\n$SHORT_TWO_SECTIONS"
-        val here = RelatedNote("今の紙", DocumentRef(NOTE_A), isWikilinked = false)
-        val next = RelatedNote("次の紙", DocumentRef(NOTE_B), isWikilinked = false)
-        val folder = FolderContents(
-            folder = "F", title = "まとまり", contentsNote = null,
-            tabs = listOf(FolderTab("", "", listOf(FolderPage(null, here.title, here), FolderPage(null, next.title, next))))
-        )
         var state by mutableStateOf(loadedNote(body, NOTE_A).withMemos())
         var paneOpen by mutableStateOf(false)
         var place by mutableStateOf(FolderContentsPlace.Closed)
@@ -2260,23 +2290,23 @@ class NoteReadingFlowTest {
                         onOpenNote = { note -> state = loadedNote(body, note.ref.value).withMemos() },
                         contentsPlace = place,
                         onContentsPlaceChange = { place = it },
-                        onFindContents = { folder }
+                        onFindContents = { TWO_PAGES }
                     )
                 }
             }
         }
         composeRule.onNodeWithText("目次へ戻る").performClick()
-        composeRule.onNodeWithText(next.title).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
         assertEquals(NOTE_B, (state.noteState as NoteState.Success).targetUri)
-        composeRule.onNodeWithText(here.title).assertIsDisplayed()
+        composeRule.onNodeWithText(HERE_PAGE.title).assertIsDisplayed()
 
         openDeskBar()
         composeRule.onNodeWithContentDescription("全節を要約").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(here.title).assertDoesNotExist()
+        composeRule.onNodeWithText(HERE_PAGE.title).assertDoesNotExist()
         assertEquals(FolderContentsPlace.Closed, place)
     }
 
@@ -4919,6 +4949,15 @@ class NoteReadingFlowTest {
     )
 
     private companion object {
+        val HERE_PAGE = RelatedNote("今の紙", DocumentRef(NOTE_A), isWikilinked = false)
+        val NEXT_PAGE = RelatedNote("次の紙", DocumentRef(NOTE_B), isWikilinked = false)
+
+        /** 子フォルダの無い、紙2枚のまとまり。 */
+        val TWO_PAGES = FolderContents(
+            folder = "F", title = "まとまり", contentsNote = null,
+            tabs = listOf(FolderTab("", "", listOf(HERE_PAGE, NEXT_PAGE).map { FolderPage(null, it.title, it) }))
+        )
+
         const val TITLE = "テスト用ノート"
         const val NOTE_A = "content://vault/a.md"
         const val NOTE_B = "content://vault/b.md"
