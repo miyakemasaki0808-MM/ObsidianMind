@@ -3,7 +3,7 @@
 **状態:** 1段目（一覧と移る操作）を実装済み・**実機未確認**。2段目（本文を縮めた絵）は未実装
 **最終検証:** 2026-12-20（机上の検査とエミュレータ。実機では確かめていない）
 **関連コード:** `domain/FolderContents.kt` / `domain/NoteLinks.kt`（`returnsToContents`） / `ui/screen/FolderContentsPane.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `NoteViewModel.kt`（`folderContentsPlace`） / `ui/theme/AccentTones.kt`（`FolderTones`）
-**関連テスト:** `FolderContentsTest` / `AppColorContrastTest` / androidTest: `FolderContentsSheetUiTest`・`NoteReadingFlowTest`（机の目次）
+**関連テスト:** `FolderContentsTest` / `FolderContentsPaneTest` / `NoteLoadTest` / `AppColorContrastTest` / androidTest: `FolderContentsSheetUiTest`・`NoteReadingFlowTest`（机の目次）
 **正本:** この文書（まとまりの決め方・入口・面の優先）。リンクの引き方は [note_links](note_links.md)、補助の面の約束は [desk_foundation](desk_foundation.md) と [fold_experience](../system/fold_experience.md) が持つ
 
 ---
@@ -113,17 +113,20 @@ Controller は増やさない。2段目の縮めた絵で本文を読むとき�
 ## 9. 品質要件
 
 - **アクセシビリティ:** 耳はタブとして名前と枚数を、紙は番号と題名を読む。今の紙は「今のノート」と添える。押せる範囲は48dp以上
-- **性能:** まとまりを作るのは開いたときと今のノートが替わったときだけで、押した所と面で同じ結果を使う。Vault 全体を見るのは、パスの頭と名前の頭の比較だけ
+- **性能:** まとまりを作るのは開いたとき・今のノートが替わったとき・走査の結果が替わったときだけで、押した所と面で同じ結果を使う。Vault 全体を見るのは、パスの頭と名前の頭の比較だけ
 - **プライバシー:** ネットワークにも AI にも渡さない
 
 ## 10. 検証と受け入れ条件
 
-- **JVMテスト:** まとまりの3つの規則と根のノート、耳と番号、目次ノートの特定、「目次へ戻る」の判定。壊れると、違うフォルダの紙が並ぶか、リンクが目次に化ける。4組の色で耳と紙の字が読めること
-- **instrumentation:** 机で紙を押しても目次が残り、要約を頼むと余白へ戻ること。シートで紙を押した後にシートが残らず、今の紙では開き直さないこと
+- **JVMテスト:** まとまりの3つの規則と根のノート、耳と番号、目次ノートの特定、「目次へ戻る」の判定。壊れると、違うフォルダの紙が並ぶか、リンクが目次に化ける。4組の色で耳と紙の字が読めること。
+  画面の作り直しと走査のし直しをまたいで、開いていた耳と一覧が正しく続くこと
+- **instrumentation:** 机で紙を押しても目次が残り、要約を頼むと余白へ戻ること。シートで紙を押した後にシートが残らず、今の紙では開き直さないこと。
+  シートに隠れた本文を読んだことに数えないこと、端末AIの理由と読み込みの失敗で目次が消えないこと、耳を送る指と机の横の払いが取り合わないこと
 - **実機確認（未実施）:** [folder_contents のケース](../../review/device_validation/folder_contents.md)。スマホ・全画面・開いた Fold で開いて移る、Fold の開閉、耳の横送り、文字の拡大
-- **実機で起こせないので自動テストが持つ順序:** 該当なし（非同期の処理を持たない）
+- **実機で起こせないので自動テストが持つ順序:** シートが下がる途中の画面の作り直し（`FolderContentsSheetUiTest`）、取り消した読み込みが後から失敗すること（`NoteLoadTest`）
 - **保証していないこと:** 目次ノートに書かれた順と、紙の並びが一致すること。プロセスが終わった後の復元。
-  目次ノートを今のノートにしたまま画面を作り直したとき（回転・全画面との往復）に、前のまとまりを保つこと
+  目次ノートを今のノートにしたまま画面を作り直したとき（回転・全画面との往復）に、前のまとまりを保つこと。
+  シートが開き始める瞬間か、指で引いている途中に画面を作り直したときに、開いたままであること。出したまま走査し直して、まとまりのノートが1枚だけになったときに、消えた紙が除かれること
 
 ## 11. 既知の制約・未解決事項
 
