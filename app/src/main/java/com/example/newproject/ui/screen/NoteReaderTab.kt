@@ -641,11 +641,14 @@ internal fun NoteReaderTab(
             regionStartDp = regionStartDp ?: 0f
         )
         val spreadFit = spreadFitFor(spreadSelected, hasNote, spreadBlockChars, density.fontScale)
+        // ペインが余白の代わりに目次を出すか。
+        val contentsInPane = contentsPlace == FolderContentsPlace.Pane && contents != null && !reading
         val layout = readerLayoutFor(
             widthDp = maxWidth.value,
             heightDp = regionHeight.value,
             // ノートが無いときはペインに置くものが無い。読み込み中は枠を保ち、ノートを引くたびに並びを揺らさない。
-            paneOpen = marginPaneOpen && (hasNote || isLoading),
+            // 目次は読み込みに失敗しても残す。消すと、元のノートへ戻る紙ごと無くなる。
+            paneOpen = marginPaneOpen && (hasNote || isLoading || contentsInPane),
             expandedWidth = expandedWidth,
             fold = foldInfo.fold,
             regionStartDp = regionStartDp ?: 0f,
@@ -811,8 +814,6 @@ internal fun NoteReaderTab(
         }
         // ペインが見えているか。本文だけにしている間は、組んだまま隠れている。
         val paneShown = paneVisible && deskSpread.shows(DeskFace.Supporting)
-        // ペインが余白の代わりに目次を出しているか。
-        val contentsInPane = contentsPlace == FolderContentsPlace.Pane && contents != null && !reading
         // 並べた相手として見えていた時間を数える（→ features/desk_memory.md §5）。この画面が外れるときも見えなくなったと知らせる。
         val besideShown = besideShownNote(sideReading, paneShown)
         val currentOnBesideShownChange by rememberUpdatedState(onBesideShownChange)

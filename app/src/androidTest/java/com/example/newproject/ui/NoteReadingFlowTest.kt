@@ -2310,6 +2310,40 @@ class NoteReadingFlowTest {
         assertEquals(FolderContentsPlace.Closed, place)
     }
 
+    /** 消えると、開けなかったノートから元のノートへ戻るのに、別の入口から探し直すことになる。 */
+    @Test
+    fun 机の目次から開いたノートを読み込めなくても_目次が残り元の紙で戻れる() {
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        val opened = mutableListOf<RelatedNote>()
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(Posture.Book) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = true,
+                        window = window,
+                        onOpenNote = { note ->
+                            opened += note
+                            state = state.copy(noteState = NoteState.Loading)
+                        },
+                        contentsPlace = FolderContentsPlace.Pane,
+                        onFindContents = { TWO_PAGES }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText(NEXT_PAGE.title).performClick()
+        composeRule.waitForIdle()
+        state = state.copy(noteState = NoteState.Error("読み込めませんでした"))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(HERE_PAGE.title).assertIsDisplayed().performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(NEXT_PAGE, HERE_PAGE), opened) }
+    }
+
     /**
      * **右が資料のときに見出しの印を押しても、並べ読みを閉じず、右を書きかけ（余白の面）へ替えてその節のメモまで送る。**
      * 「書きかけ｜資料」の切替が残り、資料へ替えると同じ右のノートが出る（→ features/margin_quote.md §5.6）。
