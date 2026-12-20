@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -390,7 +391,13 @@ private fun FolderTabEar(tab: FolderTab, selected: Boolean, closedColor: Color, 
     val tones = FolderFace
     val source = remember { MutableInteractionSource() }
     val requester = remember { BringIntoViewRequester() }
-    LaunchedEffect(selected) { if (selected) requester.bringIntoView() }
+    LaunchedEffect(selected) {
+        if (selected) {
+            // 開いた耳は名前の分だけ広がる。広がった後の幅で寄せる。
+            withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
     val color = if (selected) tones.front else closedColor
     Box(
         modifier = Modifier
@@ -405,7 +412,8 @@ private fun FolderTabEar(tab: FolderTab, selected: Boolean, closedColor: Color, 
             .selectable(selected = selected, interactionSource = source, indication = FocusRing(RoundedCornerShape(13.dp)), role = Role.Tab, onClick = onClick)
             .clearAndSetSemantics { contentDescription = "${tab.name}、${tab.pages.size}枚" }
             .heightIn(min = 48.dp)
-            .widthIn(min = 52.dp, max = 240.dp),
+            // 開いた耳の名前は略さない。入りきらなければ耳の行を送って読む。
+            .widthIn(min = 52.dp, max = if (selected) Dp.Unspecified else 240.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
