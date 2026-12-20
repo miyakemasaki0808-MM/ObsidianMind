@@ -133,16 +133,18 @@ internal data class ShownContents(val contents: FolderContents, val current: Doc
 /**
  * 出す目次。閉じている間は null。今のノート [noteUri] が替わったらそのノートのまとまりへ替え、まとまりが無ければ [onNothing] で閉じる。
  * **[onFind] が替わっても引き直す** — 走査の結果が替わったことは、呼ぶ側が [onFind] を作り直して伝える。
+ * [place] が替わったら開き直しとして今のノートから引く。机に預けた目次は、目次ノートへ移る前のまとまりを保っているので引き継がない。
  */
 @Composable
 internal fun rememberShownContents(
-    open: Boolean,
+    place: FolderContentsPlace,
     noteUri: String?,
     onFind: (DocumentRef) -> FolderContents?,
     onNothing: () -> Unit
 ): ShownContents? {
-    val last = remember { LastShown() }
-    val shown = remember(open, noteUri, onFind) {
+    val open = place != FolderContentsPlace.Closed
+    val last = remember(place) { LastShown() }
+    val shown = remember(place, noteUri, onFind) {
         (if (open) contentsToShow(last.value, noteUri?.let(::DocumentRef), onFind) else null).also { last.value = it }
     }
     val currentOnNothing by rememberUpdatedState(onNothing)

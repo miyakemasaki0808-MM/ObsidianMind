@@ -2392,6 +2392,47 @@ class NoteReadingFlowTest {
         composeRule.onNodeWithContentDescription("配下の目次をひらく").assertDoesNotExist()
     }
 
+    /** 引き継ぐと、今読んでいるノートと違うフォルダの紙が並び、今の紙がどこにも無い。 */
+    @Test
+    fun 机の目次から目次ノートへ移って閉じ_ボタンでシートを開くと今のノートのまとまりが出る() {
+        val indexes = FolderContents("Indexes", "索引", contentsNote = null, tabs = listOf(FolderTab("", "", "", listOf(FolderPage(null, "索引の紙", RelatedNote("索引の紙", DocumentRef(NOTE_B), isWikilinked = false))))))
+        val book = TWO_PAGES.copy(contentsNote = RelatedNote("目次ノート", DocumentRef(NOTE_B), isWikilinked = false))
+        var state by mutableStateOf(loadedNote(SHORT_TWO_SECTIONS, NOTE_A).withMemos())
+        var place by mutableStateOf(FolderContentsPlace.Pane)
+        var posture by mutableStateOf(Posture.Book)
+        var paneOpen by mutableStateOf(true)
+        composeRule.setContent {
+            AppTheme(darkTheme = false) {
+                PostureBox(posture) { window ->
+                    ReaderTab(
+                        state,
+                        remember { buildNoteSectionModel(SHORT_TWO_SECTIONS) },
+                        rememberLazyListState(),
+                        marginPaneOpen = paneOpen,
+                        onSetMarginPaneOpen = { paneOpen = it },
+                        window = window,
+                        onOpenNote = { note -> state = loadedNote(SHORT_TWO_SECTIONS, note.ref.value).withMemos() },
+                        contentsPlace = place,
+                        onContentsPlaceChange = { place = it },
+                        onFindContents = { note -> if (note.value == NOTE_A) book else indexes }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText(book.title).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertIsDisplayed()
+
+        posture = Posture.Closed
+        paneOpen = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("配下の目次をひらく").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("索引の紙").assertIsDisplayed()
+        composeRule.onNodeWithText(NEXT_PAGE.title).assertDoesNotExist()
+    }
+
     /** 取り合うと、画面の外の耳へ手が届かないか、目次の端から払っても面が替わらない。 */
     @Test
     fun 机の目次は_耳の行では耳だけが送られ_端の余白からは面が替わる() {

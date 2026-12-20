@@ -377,7 +377,7 @@ internal fun NoteReaderTab(
     var sideLinkHandled by rememberSaveable { mutableLongStateOf(0L) }
     // 配下だけの目次（→ features/folder_contents.md）。**補助の面は1つ** — 余白を見せる入口と、右でノートを開く操作は目次を閉じる。
     val closeContents: () -> Unit = { if (contentsPlace != FolderContentsPlace.Closed) onContentsPlaceChange(FolderContentsPlace.Closed) }
-    val contents = rememberShownContents(contentsPlace != FolderContentsPlace.Closed, currentNoteUri, onFindContents, closeContents)
+    val contents = rememberShownContents(contentsPlace, currentNoteUri, onFindContents, closeContents)
     // 目次の入口を出すか。**開けないノートでは出さない** — 押しても何も起きないボタンになる。
     val hasContents = remember(currentNoteUri, onFindContents) { currentNoteUri?.let { onFindContents(DocumentRef(it)) } != null }
     // 右で開く。**書いているつもりは落とす** — 入力欄は面ごと隠れるので、戻ったときに頼んでいないキーボードを出さない。

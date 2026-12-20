@@ -186,7 +186,7 @@ internal fun FullscreenNoteScreen(
     // 配下だけの目次。**全画面の間だけのシート**で、机に出している目次とは別に持つ。
     val contentsClosing = remember { SheetClosing() }
     var contentsOpen by rememberSaveable(stateSaver = contentsClosing.openSaver()) { mutableStateOf(false) }
-    val contents = rememberShownContents(contentsOpen, currentNoteUri, onFindContents) { contentsOpen = false }
+    val contents = rememberShownContents(if (contentsOpen) FolderContentsPlace.Sheet else FolderContentsPlace.Closed, currentNoteUri, onFindContents) { contentsOpen = false }
     val openLink: (NoteLink) -> Unit = { link ->
         if (link.returnsToContents && currentNoteUri != null && onFindContents(DocumentRef(currentNoteUri)) != null) {
             onMemoFocusIntentChange(false)
