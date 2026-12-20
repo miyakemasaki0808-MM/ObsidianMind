@@ -9,13 +9,21 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.FolderContents
@@ -55,14 +63,14 @@ class FolderContentsSheetUiTest {
 
     /** [saved] なら全画面と同じく画面の保存値に、でなければノートのタブと同じく画面の外に、開いているかを置く。 */
     @Composable
-    private fun Sheet(saved: Boolean = false) {
+    private fun Sheet(saved: Boolean = false, of: ShownContents = shown) {
         val closing = remember { SheetClosing() }
         var savedOpen by rememberSaveable(stateSaver = closing.openSaver()) { mutableStateOf(true) }
         val open = if (saved) savedOpen else heldOpen
         AppTheme(darkTheme = false) {
             if (open) {
                 FolderContentsSheet(
-                    shown = shown,
+                    shown = of,
                     onOpen = { opened += it },
                     onDismiss = { if (saved) savedOpen = false else heldOpen = false },
                     closing = closing
@@ -83,6 +91,23 @@ class FolderContentsSheetUiTest {
 
         waitUntilGone()
         composeRule.runOnIdle { assertEquals(listOf(next), opened) }
+    }
+
+    /** 開くと、読んでいたノートが、触れただけの別のノートに替わる。 */
+    @Test
+    fun 紙の上を横に払っても開かず_耳の行は送れる() {
+        val tabs = (0..11).map { tab -> FolderTab("耳$tab", "耳$tab", "耳$tab", listOf(page("紙$tab")).map { FolderPage(null, it.title, it) }) }
+        composeRule.setContent { Sheet(of = ShownContents(FolderContents("F", "まとまり", contentsNote = null, tabs = tabs), DocumentRef("別"))) }
+
+        composeRule.onNodeWithText("紙0").performTouchInput { swipe(Offset(width * 0.2f, centerY), Offset(width * 0.8f, centerY), durationMillis = 200) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals(emptyList<RelatedNote>(), opened) }
+
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsNotDisplayed()
+        repeat(6) {
+            composeRule.onNodeWithContentDescription("耳2、1枚").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 240.dp.toPx(), durationMillis = 200) }
+        }
+        composeRule.onNodeWithContentDescription("耳11、1枚").assertIsDisplayed()
     }
 
     /** 開き直すと、読んでいた位置が先頭へ戻る。 */

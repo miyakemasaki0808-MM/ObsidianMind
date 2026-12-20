@@ -76,8 +76,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -202,6 +204,8 @@ internal fun FolderContentsSheet(
             closing.now = { false }
         }
     }
+    val ears = remember { ContentsEars() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
     val close: () -> Unit = {
         pressed = true
         // 動きが途中で止められても、時間で必ず閉じる。
@@ -225,7 +229,12 @@ internal fun FolderContentsSheet(
             },
             onClose = { if (!pressed) close() },
             currentPressable = true,
-            modifier = Modifier.fillMaxHeight(0.9f)
+            ears = ears,
+            // 横に払った指を押したことにしない。使い切らないと、同じ紙の上で離れた指が押下になり、ノートが替わる。
+            modifier = Modifier
+                .fillMaxHeight(0.9f)
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .pointerInput(ears) { detectDeskSpread(leaves = { at -> ears.scrollAt(at + origin) }) {} }
         )
     }
 }
@@ -236,7 +245,7 @@ private const val SHEET_HIDE_LIMIT_MILLIS = 600L
  * 目次の中身。**[onBack]（余白へ戻る）は補助の面、[onClose]（閉じる）はシートだけが渡す。**
  *
  * - [currentPressable] は今の紙を押せるか。補助の面では、本文に出ているノートを開き直すと読んでいた位置を失うので押せない
- * - [ears] は耳の行の場所を伝える先。机の横の払いが、耳を送る指と取り合わないために要る
+ * - [ears] は耳の行の場所を伝える先。面の横の払いが、耳を送る指と取り合わないために要る
  */
 @Composable
 internal fun FolderContentsFace(
