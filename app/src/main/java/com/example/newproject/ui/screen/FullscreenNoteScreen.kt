@@ -301,16 +301,14 @@ internal fun FullscreenNoteScreen(
                 ) { leaveWith(onExit) }
             }
         }
-        if (contents != null && !leaving) {
-            FolderContentsSheet(
-                shown = contents,
-                onOpen = { note ->
-                    onOpenNote(note)
-                    startNote(PendingNoteStart(note.ref.value, block = 0))
-                },
-                onDismiss = { contentsOpen = false }
-            )
-        }
+        FolderContentsSheet(
+            shown = contents.takeIf { !leaving },
+            onOpen = { note ->
+                onOpenNote(note)
+                startNote(PendingNoteStart(note.ref.value, block = 0))
+            },
+            onDismiss = { contentsOpen = false }
+        )
         // **全画面に置く入口は書くためのものだけ。** ✎ の規則は通常画面と同じで、出ている面をしまうか、シートを出す。
         // 本文の領域ではなく画面に付け、シートより手前に描く — シートが出ても押した位置に残り、指を動かさずにしまえる。
         // キーボードの間は隠す。真上に浮くと入力欄や「置く」に重なる。

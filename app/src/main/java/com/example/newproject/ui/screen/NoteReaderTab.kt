@@ -986,9 +986,11 @@ internal fun NoteReaderTab(
             LaunchedEffect(successState?.targetUri, memoNotLoaded) { onLoadMarginMemoForPane() }
         }
 
-        if (contentsPlace == FolderContentsPlace.Sheet && contents != null) {
-            FolderContentsSheet(shown = contents, onOpen = openFromContents, onDismiss = closeContents)
-        }
+        FolderContentsSheet(
+            shown = contents.takeIf { contentsPlace == FolderContentsPlace.Sheet },
+            onOpen = openFromContents,
+            onDismiss = closeContents
+        )
 
         Box(modifier = Modifier.fillMaxSize().imePadding()) {
             // スマホのシートは本文と併存させる。**キーボードを避けた領域に置く**ので、半分はこの領域の半分になる。
