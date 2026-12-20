@@ -1,7 +1,7 @@
 # この部分 — 余白のペインとシート
 
 **状態:** 実装済み・稼働中・実機確認済み（実機で確かめなかった順序と面は §10）。
-**入り方の変更 — ✎ でだけ机に入り、ペインの開閉を覚えない（2026-10-21、オーナー判断 → §5.4・判断6）— は実装済み・実機検証済み（2026-10-24。`RM02-07` は実機未確認）**
+**入り方の変更 — 操作でだけ机に入り（✎・別のノートへのリンク・目次の入口）、ペインの開閉を覚えない（2026-10-21、オーナー判断 → §5.4・判断6）— は実装済み・実機検証済み（2026-10-24。`RM02-07` は実機未確認）**
 **最終検証:** 2026-11-03 / `6dd72062`（つまみと帯の場所 `RM00-05`〜`11`・`RM01-01`・`04`・`08`〜`10`。実際の読み上げ音声は未確認）。入り方は 2026-10-24 / `386fea2e`（分割窓で高さだけを往復する `RM02-07` は実機未確認）
 **関連コード:** 段1〜3 — `ui/screen/ReaderLayout.kt` / `ui/screen/MarginSurface.kt` / `ui/screen/MarginFace.kt` / `ui/screen/ReaderFoldState.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/MarginMemoDrafts.kt` / `ui/markdown/MarkdownRenderer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `domain/PreviousReading.kt` / `domain/markdown/NoteSections.kt` / `model/SectionRef.kt` / `model/MarginMemoDraftStore.kt` / `model/state/MarginMemoDraft.kt` / `model/state/SectionChatState.kt` / `domain/SectionSummaries.kt` / `ui/screen/SectionSummaryRow.kt` / `controller/SectionChatController.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `controller/NoteSessionCoordinator.kt` / `NoteViewModel.kt` / `data/AppPreferences.kt`。
 段5 — `controller/SideReadingController.kt` / `model/state/SideReadingState.kt` / `ui/screen/SideReadingPane.kt` / `ui/screen/NoteStart.kt`。机の画面 — `ui/screen/DeskControls.kt` / `ui/screen/DeskSpread.kt` / `ui/AppScaffold.kt`
@@ -568,7 +568,7 @@
   - つまみと帯の左端（`ReaderLayoutTest`）。折り目の右の面の左端から始まり、幅のある折り目にもかからない
     本文だけで頼んだ要約は背景で始めるだけで並べ読みの右を替えず、見に行くときは書きかけへ替える（`MarginSurfaceTest` の `showsSummaryRow` と同）。理由を見せるとき、隠したペインは数えないが、並べ読みを隠しているなら数える
   - 入口の遷移。狭い分割窓・低い横長・横の折り目・下限の幅の前後で、各入口が出せる面を開く。閉じる設定でシートを出したまま Fold を開き、✎ を2回押すと、1回目でシートをしまい、2回目でペインを出して設定を開くへ変える。✎ では生成は0回
-  - **ペインを出せる窓の値と、閉じる判定**（→ §5.4。`ReaderLayoutTest`）。横幅の区分と折り目が同じまま高さを 700→400→700dp と替えると、400で閉じ、700へ戻しても開かない（✎ でだけ開く）。
+  - **ペインを出せる窓の値と、閉じる判定**（→ §5.4。`ReaderLayoutTest`）。横幅の区分と折り目が同じまま高さを 700→400→700dp と替えると、400で閉じ、700へ戻しても開かない（開くのは利用者の操作だけ → §5.4 の入口の表）。
     下限の幅の前後で、値と並べ方（机を組めるか）が一致する。入力が揃っていない間は閉じない。キーボードの高さは入力に入らない。レールを畳んだ間もレールがある状態の寸法で同じ値になる
   - 見出しの要約ボタン。面が無ければ、作る押下では面を出さず、⏳ か ✓ ではシートを出す。面を出さずに頼んだ要約は、端末AIが使えない理由が届いたときだけ面を出す
   - 理由を見せる節（`SectionSummaryNoticeTest`）。頼んだ節の状態確認中に読み進めると、先の節（未要求・要約あり）では開かず、頼んだ節へ戻ると開く。見せた後と、ノート切替・解析し直しの後は開かない。シートで書いている間に届いた理由は見せたことにならず、閉じると同じ節で開く
