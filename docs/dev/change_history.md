@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-25 | owner/ の解析書・テスト報告・目録・教訓・年表・日誌を今の実装まで通しで見直し、12月の日誌を足した | [owner](../owner/README.md) |
 | 2026-12-25 | Fable の課題候補の検討枠から、対応まで済んだ5件を落とした（残り16件） | [検討枠](../_wip/fable51_triage.md) |
 | 2026-12-25 | README の機能一覧を今のアプリに合わせ、実機ケースと設計書に残っていた古い画面の文・テスト名・関数名を直した | [文書の地図](document_map.md) |
 | 2026-12-24 | 全画面の ✕ と ✎ を濃い丸からほかの画面と同じ淡い丸へ替え、✎ も押すと縮み物理キーボードで押せるようにした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md)・[note_fullscreen](features/note_fullscreen.md) |
