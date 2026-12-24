@@ -15,7 +15,7 @@
 ## 1. 全体
 
 **追跡対象の Markdown は 163本・約31,300行。** `CLAUDE.md`・`README.md` と `docs/` 配下の161本を数えた。
-作業ツリーにはこの他に、git で管理しない評価の報告書が2つのフォルダにある。実機検証の引き継ぎメモとレビュー本文は今は無い。
+作業ツリーにはこの他に、git で管理しない Fable 5.1 の報告書がある。実機検証の引き継ぎメモとレビュー本文は今は無い。
 `.claude/skills/` の作業手順3本は Markdown だが、`docs/` の外に置く作業標準書なので数に入れず、§2 の表に置き場として載せる。`.claude/eval/problems/` の過去問の課題文は、測定の入力であって文書ではない。
 `app/src/androidTest/assets/` の固定コーパス9本と README 3本は、テストの入力であって文書ではないので数に入れない。
 
@@ -26,8 +26,7 @@ docs/
 ├── README.md              文書の入口
 ├── owner/     (18本)      オーナーが読む俯瞰。検査に載せない
 │   ├── journal/  (7本)    開発日誌。README＋月別6本
-│   ├── Fable5.1_report/   Fable の評価の課題一覧。git 管理外の特別枠
-│   └── Codex_report/      Codex の評価の報告。git 管理外
+│   └── Fable5.1_report/   Fable の評価の課題一覧。git 管理外の特別枠
 ├── dev/       (101本)      判断の正本。ここが古くなると実害が出る
 │   ├── features/  (32本)  ユーザーから見える機能。README・様式＋仕様30本
 │   ├── system/    (16本)  横断的な基盤。README＋15本
@@ -204,7 +203,7 @@ docs/
 | — | [journal/](journal/) | どんな日々だったか。2026-07〜12 |
 | — | [design_takeaways](design_takeaways.md) | 外部のデザイン壁打ちから、規約の内側に収まる装飾と手触りをどう持ち帰るか。**持ち帰り切ったら役目が終わる帳なので、番号列に入れない** |
 
-`Fable5.1_report/` と `Codex_report/` は git 管理外の評価の報告で、本書の数には入れない。
+`Fable5.1_report/` は git 管理外の評価の報告で、本書の数には入れない。
 
 ---
 
