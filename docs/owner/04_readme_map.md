@@ -1,7 +1,7 @@
 # README の地図
 
 **プロジェクト:** Vigilith AI
-**作成:** 2026-09-08 / **更新:** 2026-11-22
+**作成:** 2026-09-08 / **更新:** 2026-12-25
 
 **位置づけ:** 15本ある `README.md` がそれぞれ何をしているかを一望する1枚。
 「どこに何が書いてあるか」は [document_inventory](03_document_inventory.md) が持ち、
@@ -33,42 +33,39 @@
 
 | 場所 | 見出し | 行数 | 何を案内するか | 追跡 | 検査 |
 |---|---|---:|---|:--:|---|
-| [`README.md`](../../README.md) | Vigilith AI | 48 | リポジトリの入口。何ができるアプリか＋`docs/` の4フォルダ | ✅ | — |
+| [`README.md`](../../README.md) | Vigilith AI | 53 | リポジトリの入口。何ができるアプリか＋`docs/` の4フォルダ | ✅ | — |
 | [`docs/README.md`](../README.md) | ドキュメントの入口 | 37 | 分類の軸は「その文書が答える問い」。4フォルダへ振り分ける | ✅ | — |
 | [`docs/dev/README.md`](../dev/README.md) | 開発知識 | 23 | features・system・decisions・lessons への道標 | ✅ | — |
 | [`docs/dev/features/README.md`](../dev/features/README.md) | 機能仕様 | 12 | 様式とヘッダ5行の決まり | ✅ | — |
 | [`docs/dev/system/README.md`](../dev/system/README.md) | 基盤設計 | 13 | 「全機能に効くもの」だけを置く基準 | ✅ | — |
-| [`docs/dev/decisions/README.md`](../dev/decisions/README.md) | 重大判断 | 52 | ADRの様式の正本。30行以内・設計の写しを置かない | ✅ | 間接 |
+| [`docs/dev/decisions/README.md`](../dev/decisions/README.md) | 重大判断 | 47 | ADRの様式の正本。30行以内・設計の写しを置かない | ✅ | — |
 | [`docs/dev/harness/experiments/README.md`](../dev/harness/experiments/README.md) | 実験の記録 | 20 | 開発の仕組みを変えて試した記録の置き場。1本に書く6つの見出し | ✅ | — |
-| [`docs/owner/README.md`](README.md) | アプリ俯瞰 | 141 | `owner/` の索引（番号＝読む順）＋アプリの機能一覧そのもの | ✅ | — |
-| [`docs/owner/journal/README.md`](journal/README.md) | 開発日誌 | 54 | 月別索引＋「現在状態の正本ではない」警告 | ✅ | — |
+| [`docs/owner/README.md`](README.md) | アプリ俯瞰 | 145 | `owner/` の索引（番号＝読む順）＋アプリの機能一覧そのもの | ✅ | — |
+| [`docs/owner/journal/README.md`](journal/README.md) | 開発日誌 | 55 | 月別索引＋「現在状態の正本ではない」警告 | ✅ | — |
 
 `dev/README.md` は自分で「道標にすぎない」と書いている。索引の正本は
 [document_map.md](../dev/document_map.md) で、パッケージから引く逆引き表はそちらが持つ。
 同じフォルダに入口が2つある形だが、片方が「正本はあちら」と明示しているので迷わない。
 
-`decisions/README.md` の「間接」は、`AdrShapeTest` がエラーメッセージで「様式は `decisions/README.md`」と案内し、
-README 自身は ADR の形の検査から除外している関係を指す。中身は検査していない。
+ADR の30行の目安を見る検査は消したので、`decisions/README.md` の決まりは読んで守るものになった。
 
 ### B. それ自体が正本。3本
 
 | 場所 | 見出し | 行数 | 何を持つか | 追跡 | 検査 |
 |---|---|---:|---|:--:|---|
-| [`docs/review/README.md`](../review/README.md) | レビュー | 66 | レビュー運用の正本＋今の作業のレビュー一覧。本文が消えても結果が追える。別の作業へ移ると前の行を消す | ✅ | **`ReviewFindingsLedgerTest`** |
-| [`docs/review/device_validation/README.md`](../review/device_validation/README.md) | Codex実機検証手順 | 308 | 権限範囲・準備・検証中・後処理・記録・**誰が行うか**。実機作業の唯一の手順書 | ✅ | **`DeviceValidationDocsTest`** |
-| [`docs/dev/harness/README.md`](../dev/harness/README.md) | 開発の仕組み（ハーネス） | 242 | コミット前のゲート・手順の置き場・レビューの往復・過去問での測定が、何をどう機械で守っているか。続けるか戻すかを決める試行の記録は `experiments/` が持つ | ✅ | 一部 |
+| [`docs/review/README.md`](../review/README.md) | レビュー | 62 | レビュー運用の正本＋今の作業のレビュー一覧。本文が消えても結果が追える。別の作業へ移ると前の行を消す | ✅ | **`ReviewFindingsLedgerTest`** |
+| [`docs/review/device_validation/README.md`](../review/device_validation/README.md) | Codex実機検証手順 | 315 | 権限範囲・準備・検証中・後処理・記録・**誰が行うか**。実機作業の唯一の手順書 | ✅ | — |
+| [`docs/dev/harness/README.md`](../dev/harness/README.md) | 開発の仕組み（ハーネス） | 249 | コミット前のゲート・手順の置き場・レビューの往復・過去問での測定が、何をどう機械で守っているか。続けるか戻すかを決める試行の記録は `experiments/` が持つ | ✅ | 一部 |
 
 この3本だけは「開いたら別の場所へ行く」文書ではない。読んでそのとおりに動くための規則である。
-だから検査も中身を見ている。
+2本は検査が中身を見ていて、実機検証の手順書だけは読んで守る。
 
 - `ReviewFindingsLedgerTest` — レビュー本文が一覧に載っていること。載せずに本文を消すと結果が失われる
-- `DeviceValidationDocsTest` — 権限範囲・実機検証前・実機検証中・実機検証後・記録の5節が存在すること。
-  `CLAUDE.md` からこの README へ到達できることも見ている
 - `ProjectSkillShapeTest` — 開発の仕組みの README が名指す Skill が実在すること。仕組みそのものは `CommitGateHookTest`・`CodexReviewScriptTest` が動かして確かめる
 
 分担そのものは `CLAUDE.md` の「作業の進め方」が正本で、`review/README.md` は Codex の手順だけを持つ。
 2箇所に書くと必ず片方が古くなる。
-実機検証は区間で割ってある。組み立てと片付けはこちら、ケースの判定は Codex で、`device_validation/README.md` の「誰が行うか」の節がその割りを持つ。
+実機検証は区間で割ってある。準備から判定までは Codex が1回の依頼で通し、片付けと記録の確定は Claude が行う。`device_validation/README.md` の「誰が行うか」の節がその割りを持ち、渡す依頼文は同じ場所の `codex_run.md` にある。
 
 > スクリーンショットの扱いもここにある。実機検証で何をどの道具で見るかは「実機検証中」節の表が持ち、
 > 「スクリーンショットは原則として検証NG時のみ取得する」が中心の1行である。外観の合否に画像が要るケースだけを例外にする。
@@ -125,10 +122,10 @@ app/src/androidTest/assets/ai_corpus/README.md ─── references/nano/README.
 分けると今度は「README を開いても機能が分からない」ので、どちらが良いかは読み方次第。
 **保留のまま。** 判断はオーナーに預ける。
 
-### 検査があるのは、規則を持つ3本だけ
+### 検査があるのは、規則を持つ3本のうち2本だけ
 
 `owner/` は方針として検査に載せない。`dev/` 側の索引5本は規則を持たないので、載せる対象が無い。
-C の3本は正本の設計書側が検査を持つ。**規則を持つ README だけが検査を持っている**という形になっていて、これは意図と一致している。
+C の3本は正本の設計書側が検査を持つ。実機検証の手順書は節の有無を数える検査を外した。節が欠ければ、手順を読んだ人がその場で気づくためである。
 
 ### README が「入口」以外の意味で増え始めた
 
