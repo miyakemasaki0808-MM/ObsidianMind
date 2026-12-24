@@ -116,11 +116,11 @@
 | [folder_contents.md](features/folder_contents.md) | 配下だけの目次 — 今のノートと同じフォルダの配下だけを、フォルダを開いて中の紙を見渡す形で出し、紙を押して移る |
 | [desk_foundation.md](features/desk_foundation.md) | 机の土台 — 右（補助の面）のノートの中のリンクを右のまま辿り、Fold を閉じても並べ読みを保って開き直すと戻す |
 | [note_spread.md](features/note_spread.md) | 本文の見開き — 開いた Fold の本の形で、左のレールの見開きのタブを選ぶと本文を左右2ページに組み、横に払ってめくる |
-| [margin_quote.md](features/margin_quote.md) | 面を越える引用（構想） — 本文の一節を選択メニューか机の札で余白メモへ移し、引用つきのメモにする。引用の無いメモも書いた頃に読んでいた位置を控える |
+| [margin_quote.md](features/margin_quote.md) | 面を越える引用 — 本文の一節を選択メニューか机の札で余白メモへ移し、引用つきのメモにする。引用の無いメモも書いた頃に読んでいた位置を控える |
 | [desk_memory.md](features/desk_memory.md) | 机の記憶 — 机で右に並べて読んだ相手を訪問の痕跡に1件控え、次の再会で名前を添え、開いた Fold ではその名前を押して開き直す |
 | [rebuttal_sentence.md](features/rebuttal_sentence.md) | 反証の一文（関連ノートの本文から、今のノートと食い違う1文をAIが選んで原文のまま出す） |
 | [backlinks.md](features/backlinks.md) | このノートのバックナンバー — 今のノートへリンクしているのに久しく読んでいないノートを、リンクを含む1文つきで余白ペインと関連タブに出す（再会の入口） |
-| [note_typesetting.md](features/note_typesetting.md) | 読む面の組版の型（構想） — 本文をプレートに組み、ノートの型（技術書・読書ノート・標準）で中の組み方を変える。型は本文から表示の前に決める |
+| [note_typesetting.md](features/note_typesetting.md) | 読む面の組版の型 — 本文をプレートに組み、ノートの型（技術書・読書ノート・標準）で中の組み方を変える。型は本文から表示の前に決める |
 
 ### 基盤（`system/`）
 
@@ -178,6 +178,8 @@
 | [roadmap.md](../_wip/roadmap.md) | Now / Next / Later。日付を切らず優先度と成熟度で3段。**使い捨て**（完了項目は取り消し線を残さず削除する） |
 | [feature_ideas.md](../_wip/feature_ideas.md) | 未実装の採用候補（使い捨て。実装済み・却下は残さない） |
 | [fable51_triage.md](../_wip/fable51_triage.md) | Fable 5.1 の課題候補の処遇（今回限りの特別枠。処遇が決まり切ったら消す） |
+| [cloud_teacher.md](../_wip/cloud_teacher.md) | クラウドAIの先生の構想。`feature_ideas.md` の1項目の詳細を、長さのために分けたもの |
+| [ios_style_ui_mock_plan.md](../_wip/ios_style_ui_mock_plan.md) | 外殻の刷新の計画とオーナーの決定。[分析](../_wip/ios_style_ui_analysis_report.md)と[比較モック](../_wip/ios_style_ui_mock.html)が付く。刷新の残りが片付いたら3つとも消す |
 | `plan_*.md` | **特定作業の実装計画**（使い捨て。着手して終わったら削除する）。必要なときだけ置く |
 
 ---

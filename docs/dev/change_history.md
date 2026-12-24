@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-25 | README の機能一覧を今のアプリに合わせ、実機ケースと設計書に残っていた古い画面の文・テスト名・関数名を直した | [文書の地図](document_map.md) |
 | 2026-12-24 | 全画面の ✕ と ✎ を濃い丸からほかの画面と同じ淡い丸へ替え、✎ も押すと縮み物理キーボードで押せるようにした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md)・[note_fullscreen](features/note_fullscreen.md) |
 | 2026-12-20 | 見出しにフォルダのボタンを足して「目次へ戻る」の無いノートからも目次を開けるようにし、シートのバーと横の払いを直した | [folder_contents](features/folder_contents.md) |
 | 2026-12-20 | 配下だけの目次の、落ちる・閉じたのに出直す・隠れた本文を読了に数える所と、ノートを続けて替えたときの偽の失敗を直した | [folder_contents](features/folder_contents.md) |

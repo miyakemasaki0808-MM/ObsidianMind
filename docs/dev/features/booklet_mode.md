@@ -3,7 +3,7 @@
 **状態:** 実装済み・稼働中・実機確認済み
 **最終検証:** 2026-09-08（未確認の範囲 → 判断12）
 **関連コード:** `domain/BookletCoverLine.kt` / `controller/BookletController.kt` / `model/BookletTypes.kt` / `model/BookletWeave.kt` / `model/state/BookletState.kt` / `ui/screen/BookletScreen.kt` / `ui/screen/BookletSheet.kt` / `ui/screen/BookletSheetGeometry.kt` / `MainActivity.kt`（`booklet` ルート）
-**関連テスト:** `BookletCoverLineTest` / `BookletControllerTest` / `BookletWeaveTest`（編む束の中身）/ `BookletScreenTest`（描画）/ `BookletNavigationTest`（実NavHost往復）/ `BearingChannelTest`（形の役割）/ `BookletTurnGeometryTest`（繰りの向き）/ `BookletCurlGeometryTest`（曲がりの幾何）/ `BookletSheetPerspectiveTest`（画素）／実機は [booklet_mode ケース](../../review/device_validation/booklet_mode.md)
+**関連テスト:** `BookletCoverLineTest` / `BookletControllerTest` / `BookletWeaveTest`（編む束の中身）/ `BookletScreenTest`（描画）/ `BookletNavigationTest`（実NavHost往復）/ `BearingChannelTest`（形の役割）/ `BookletTurnGeometryTest`（繰りの向き）/ `BookletPeelGeometryTest`（めくりの幾何）/ `BookletSheetPerspectiveTest`（画素）／実機は [booklet_mode ケース](../../review/device_validation/booklet_mode.md)
 **正本:** この文書
 
 **対象領域:** ランダム提示の入口・冊子ルート・扉（1行の代表文）・**編む束（済んだAI推薦から作る2つ目の束）**
@@ -71,8 +71,8 @@
 
 ## 6. 状態とデータ
 
-**束は `BookletEntry(ref, title, coverLine)` の列**として持つ。本文は持たず、**抽出後の1行だけ**を持つ
-（→ §8 判断4・判断7）。`coverLine` は現在ページと前後1ページを遅延読込し、読めたものからキャッシュする。
+**束は `BookletEntry(ref, title, cover)` の列**として持つ。本文は持たず、**抽出後の1行だけ**を持つ
+（→ §8 判断4・判断7）。`cover` は読み込み中・読めた1行・失敗の3つで、現在ページと前後1ページを遅延読込し、読めたものからキャッシュする。
 
 **束は2つある**（引く束と編む束）。それぞれが `BookletBundle`（10枚・ページ位置・世代）で、
 **行き来しても両方残る**（→ §8 判断12）。

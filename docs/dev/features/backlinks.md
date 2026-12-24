@@ -2,7 +2,7 @@
 
 **状態:** 実装済み（知識索引の区切り2を、2026-11-21 のオーナー判断で再会の入口へ作り直した）。端末で確認済み（2026-11-22、通し版）。
 **最終検証:** 2026-11-22 / `2f457fcb`（Pixel 10 Pro Fold で通し版。3件と「ほか N 件」・1行・✎・互いのリンクの除外・久しく読んでいない順・ペインの並び・開閉・読み上げ・リンクの多いノートで節が出るまでの時間）
-**関連コード:** `controller/BacklinksController.kt` / `domain/Backlinks.kt`（`backlinkSources`・`backlinkRows`・`sentenceForCurrent`）・`NoteLinks.kt`（`resolveNoteLink`・`headingBlockIndex`）・`KnowledgeIndexLinks.kt` / `data/KnowledgeIndexStore.kt`（`backlinkCandidates`）・`KnowledgeIndexDatabase.kt`・`ReadingTraceStore.kt` / `model/state/BacklinksState.kt` / `ui/screen/BacklinksSection.kt`（`backlinksSectionFor`・`backlinkLine`・`BacklinkRowList`）・`MarginMemoSheet.kt`・`RelatedTab.kt`・`NoteReaderTab.kt`・`NoteStart.kt`（`openNoteAt`） / `MainActivity.kt` / `controller/NoteSessionCoordinator.kt`（配線）
+**関連コード:** `controller/BacklinksController.kt` / `domain/Backlinks.kt`（`backlinkSources`・`backlinkRows`・`sentenceForCurrent`）・`NoteLinks.kt`（`resolveNoteLink`・`headingBlockIndex`）・`KnowledgeIndexLinks.kt` / `data/KnowledgeIndexStore.kt`（`backlinkLinks`）・`KnowledgeIndexDatabase.kt`・`ReadingTraceStore.kt` / `model/state/BacklinksState.kt` / `ui/screen/BacklinksSection.kt`（`backlinksSectionFor`・`backlinkLine`・`BacklinkRowList`）・`MarginMemoSheet.kt`・`RelatedTab.kt`・`NoteReaderTab.kt`・`NoteStart.kt`（`openNoteAt`） / `MainActivity.kt` / `controller/NoteSessionCoordinator.kt`（配線）
 **関連テスト:** `BacklinksTest` / `BacklinksControllerTest` / `BacklinksSectionTest` / `KnowledgeIndexLinksTest` / `NoteLinksTest` / `NoteLinkActionsTest` / `NoteSessionCoordinatorTest` / `NoteUiStateStoreTest` / `NoteOpenRouteContractTest`。androidTest: `BacklinksUiTest`・`KnowledgeIndexDaoTest`（端末で実行済み）
 **正本:** この文書（何を、どこに、どの順で出すか）。索引の作り方と寿命は [knowledge_index](../system/knowledge_index.md)
 
