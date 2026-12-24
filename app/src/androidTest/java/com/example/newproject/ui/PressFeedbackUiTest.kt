@@ -12,6 +12,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.InputMode
@@ -155,5 +161,52 @@ class PressFeedbackUiTest {
             composeRule.waitForIdle()
             assertEquals("押し直したのに1回ずつ働かない", listOf(to, from), pressed)
         }
+    }
+
+    /** 通知シェードなどへ移って離すと、離した知らせもフォーカスが外れた知らせも届かない。縮んだまま残ると、押されているように見える。 */
+    @OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
+    @Test
+    fun Enterを押したまま別の窓へ移ると_戻ったときには元の大きさで_押されていない() {
+        var clicks = 0
+        var otherWindow by mutableStateOf(false)
+        val focus = FocusRequester()
+        lateinit var input: InputModeManager
+        lateinit var window: WindowInfo
+        composeRule.setContent {
+            input = LocalInputModeManager.current
+            window = LocalWindowInfo.current
+            AppTheme(darkTheme = false) {
+                IconPill(icon = AppIcons.Memo, contentDescription = "丸", modifier = Modifier.focusRequester(focus)) { clicks++ }
+                if (otherWindow) Dialog(onDismissRequest = {}) { Text("別の窓") }
+            }
+        }
+        val pill = composeRule.onNodeWithContentDescription("丸")
+        // 見える丸の左の端。縮むと面が無くなる。
+        fun edge() = pill.captureToImage().toPixelMap().let { it[with(composeRule.density) { 5.dp.roundToPx() }, it.height / 2] }
+        composeRule.runOnIdle {
+            input.requestInputMode(InputMode.Keyboard)
+            focus.requestFocus()
+        }
+        composeRule.waitForIdle()
+        val resting = edge()
+        pill.performKeyInput { keyDown(Key.Enter) }
+        composeRule.waitForIdle()
+        assertNotEquals("押している間に縮んでいない", resting, edge())
+
+        otherWindow = true
+        composeRule.waitUntil(5_000) { !window.isWindowFocused }
+        pill.assertIsFocused()
+        otherWindow = false
+        composeRule.waitUntil(5_000) { window.isWindowFocused }
+        composeRule.waitForIdle()
+        assertEquals("戻ったのに縮んだまま", resting, edge())
+
+        pill.performKeyInput { keyUp(Key.Enter) }
+        composeRule.waitForIdle()
+        assertEquals("別の窓へ移る前の押下で動いた", 0, clicks)
+        pill.performKeyInput { pressKey(Key.Enter) }
+        composeRule.waitForIdle()
+        assertEquals("押し直しても1回だけ働かない", 1, clicks)
+        assertEquals("押し直した後に戻っていない", resting, edge())
     }
 }
