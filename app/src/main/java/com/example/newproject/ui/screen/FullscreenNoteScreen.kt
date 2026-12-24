@@ -18,7 +18,6 @@ import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +28,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,15 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -71,11 +62,8 @@ import com.example.newproject.model.MemoPassage
 import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.domain.markdown.NoteSectionModel
-import com.example.newproject.ui.theme.AccentGlass
-import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.notePaperColor
 import kotlin.math.roundToInt
-import androidx.compose.material3.Icon
 import com.example.newproject.ui.component.rememberReadingHold
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.newproject.ui.icon.AppIcons
@@ -297,8 +285,7 @@ internal fun FullscreenNoteScreen(
                     icon = AppIcons.Close,
                     contentDescription = "全画面表示を閉じる",
                     modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(4.dp),
-                    // 紙の上に浮くので、紙と同じ明るさの面にしない。
-                    look = IconPillLook.Solid
+                    look = IconPillLook.Floating
                 ) { leaveWith(onExit) }
             }
         }
@@ -330,8 +317,8 @@ internal fun FullscreenNoteScreen(
 }
 
 /**
- * 全画面の ✎。通常FABの立体グラスは使わず小さなフラット円にする。
- * **指で動かせる** — 本文の右下に固定すると、その位置の文字を隠し続ける。
+ * 全画面の ✎。✕ と同じ丸で、**指で動かせる** — 本文の右下に固定すると、その位置の文字を隠し続ける。
+ * 動かし始めると、押した扱いは丸の側で取り消される。
  */
 @Composable
 private fun BoxScope.FullscreenMemoButton(
@@ -342,35 +329,23 @@ private fun BoxScope.FullscreenMemoButton(
     onTap: () -> Unit
 ) {
     val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnTap by rememberUpdatedState(onTap)
-    Box(
+    IconPill(
+        icon = icon,
+        contentDescription = description,
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
             .safeDrawingPadding()
             .padding(end = 20.dp, bottom = 20.dp)
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(AccentGlass)
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
                     currentOnDrag(dragAmount)
                 }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { currentOnTap() })
-            }
-            // pointerInput はSemanticsを持たないため、スクリーンリーダー用に明示する。
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-                onClick { currentOnTap(); true }
             },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = OnVibrant, modifier = Modifier.size(22.dp))
-    }
+        look = IconPillLook.Floating,
+        onClick = onTap
+    )
 }
 
 internal fun Context.findActivity(): Activity? {

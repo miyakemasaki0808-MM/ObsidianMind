@@ -130,6 +130,7 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
 
 /**
  * 押している間だけ、少し縮める。面 [face] を渡すとここで描き、押している間だけ薄くする。**字は薄くしない** — 淡い面の上では、字まで薄くすると読みやすさの基準を割る。
+ * 本文の上に浮く部品は、薄くした面から下の字が透けないよう [behind] に不透明な色を渡す。
  * **押せる範囲の修飾子より内側に付ける** — 外側に付けると押せる範囲も一緒に縮み、端を押した指が範囲の外に出て押下が取り消される。
  */
 @Composable
@@ -137,7 +138,8 @@ internal fun Modifier.pressShrink(
     source: InteractionSource,
     scale: Float = PRESSED_SCALE_SMALL,
     face: Color = Color.Transparent,
-    shape: Shape = RectangleShape
+    shape: Shape = RectangleShape,
+    behind: Color = Color.Transparent
 ): Modifier {
     val press = remember(source) { PressAmount(ShrinkReturn) }
     LaunchedEffect(press) { press.follow(source) }
@@ -147,6 +149,7 @@ internal fun Modifier.pressShrink(
     }.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         onDrawBehind {
+            if (behind.alpha > 0f && press.value > 0f) drawOutline(outline, behind)
             if (face.alpha > 0f) drawOutline(outline, face, alpha = (1f - (1f - PRESSED_FACE_ALPHA) * press.value).coerceAtMost(1f))
         }
     }

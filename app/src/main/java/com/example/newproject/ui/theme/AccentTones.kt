@@ -8,12 +8,11 @@ import com.example.newproject.model.AppAccent
  *
  * - [accent] は文字・記号・塗りに使う1色。[onAccent] は塗りの上の字
  * - [tint] は補助のボタンと選択中の面。上の字は [accent]。地とパネルのどちらに置いても面と分かる濃さにしてある
- * - [glass] は白い字を載せる面（全画面の浮かぶボタンと名前の札）
  *
  * `AppColors.kt` の定数を引かない。あちらが読み込まれるときにここを呼ぶので、引き合うと初期化の順で空になる。
  * 載せる面の上で文字が 4.5:1 を保つことは `AppColorContrastTest` が4つの組すべてで見る。
  */
-internal class AccentTones(val accent: Color, val onAccent: Color, val tint: Color, val glass: Color, val folder: FolderTones)
+internal class AccentTones(val accent: Color, val onAccent: Color, val tint: Color, val folder: FolderTones)
 
 /**
  * 配下だけの目次のフォルダの色（→ docs/dev/features/folder_contents.md §5）。アクセントの色相で、プラムは藍の組の明度と彩度を保って色相だけを回した値。
@@ -43,7 +42,6 @@ private val LightIndigo = AccentTones(
     accent = Color(0xFF4D3DFF),
     onAccent = Color.White,
     tint = Color(0xFFDFDDFF),
-    glass = Color(0xFF4D3DFF),
     folder = FolderTones(
         front = Color(0xFFD6D2FF),
         frontLow = Color(0xFFC9C4FF),
@@ -59,7 +57,6 @@ private val DarkIndigo = AccentTones(
     accent = Color(0xFF9E97FF),
     onAccent = OnDarkAccent,
     tint = Color(0xFF292C4B),
-    glass = Color(0xFF4A4480),
     folder = FolderTones(
         front = Color(0xFF3B3674),
         frontLow = Color(0xFF322D65),
@@ -76,7 +73,6 @@ private val LightPlum = AccentTones(
     accent = Color(0xFF8E2F7F),
     onAccent = Color.White,
     tint = Color(0xFFF5DDF1),
-    glass = Color(0xFF8E2F7F),
     folder = FolderTones(
         front = Color(0xFFF8C8DF),
         frontLow = Color(0xFFF5B7D6),
@@ -92,7 +88,6 @@ private val DarkPlum = AccentTones(
     accent = Color(0xFFE08FD3),
     onAccent = OnDarkAccent,
     tint = Color(0xFF34263F),
-    glass = Color(0xFF7A3A6F),
     folder = FolderTones(
         front = Color(0xFF5E2859),
         frontLow = Color(0xFF51214C),

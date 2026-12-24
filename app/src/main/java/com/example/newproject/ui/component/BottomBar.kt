@@ -155,8 +155,7 @@ internal fun FloatingBottomBar(tabs: List<BottomBarTab>, modifier: Modifier = Mo
         val sideGap = ((maxWidth - MIN_TAB_WIDTH * tabs.size - BAR_PADDING_HORIZONTAL * 2 - 2.dp) / 2).coerceIn(0.dp, 16.dp)
         BoxWithConstraints(modifier = Modifier.padding(horizontal = sideGap).widthIn(max = 480.dp)) {
             val labelSize = tabLabelSize(tabs.map { it.label }, (maxWidth - BAR_PADDING_HORIZONTAL * 2) / tabs.size)
-            // 影は帯の外にだけ描く。半透明の帯の下にも影が描かれると、帯の内側が黒ずむ。
-            Box(modifier = Modifier.matchParentSize().clipOutCapsule().shadow(elevation = 12.dp, shape = CircleShape, ambientColor = BarShadow, spotColor = BarShadow))
+            Box(modifier = Modifier.matchParentSize().floatingShadow(12.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,6 +236,10 @@ private val BAR_PADDING_HORIZONTAL = 6.dp
 private val TAB_LABEL_GAP = 2.dp
 
 private val BarShadow = Color.Black.copy(alpha = 0.35f)
+
+/** 紙や画面の上に浮く、端の丸い部品の影。**部品の外にだけ描く** — 面の内側にも描かれると、半透明の面や押して薄くなった面が黒ずむ。 */
+internal fun Modifier.floatingShadow(elevation: Dp): Modifier =
+    clipOutCapsule().shadow(elevation = elevation, shape = CircleShape, ambientColor = BarShadow, spotColor = BarShadow)
 
 private fun Modifier.clipOutCapsule(): Modifier = drawWithContent {
     val capsule = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.height / 2))) }

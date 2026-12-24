@@ -449,20 +449,6 @@ class AppColorContrastTest {
         }
     }
 
-    /**
-     * グラデーション直上の文字は、**全ての停止色**の上で読めなければならない。
-     * どの停止色が最悪かは色を変えれば入れ替わるので、代表を選ばずに総当たりする。
-     */
-    @Test
-    fun `ダークのグラデーション上の文字は全ての停止色の上で読める`() {
-        val c = DarkAppColors
-        c.gradients().forEach { (gradient, stops) ->
-            stops.forEach { stop ->
-                assertAtLeast(4.5, contrast(c.onVibrant, stop), "ダーク onVibrant（$gradient $stop 上）")
-            }
-        }
-    }
-
     /** コードの枠は、テーマに関わらず暗い窓（→ features/note_typesetting.md 判断14）。字と言語の札は窓の上で読める。 */
     @Test
     fun `コードの窓の字と札は窓の上で読める`() {
@@ -551,20 +537,6 @@ class AppColorContrastTest {
             .forEach { (name, color) -> assertAtLeast(4.5, contrast(color, c.readingCard), "再会カードの $name") }
     }
 
-    /**
-     * `onVibrant` を許した部品が持つ面の上でも読めること。
-     *
-     * [VibrantTextUsageTest] の許可リストと対になる。あちらへ部品を足したら、
-     * その面の比をここへ足す。**許可だけ増やして検証を増やさないと穴になる。**
-     */
-    @Test
-    fun `onVibrantを許した部品の面でも文字が読める`() {
-        schemes.forEach { (name, c) ->
-            // 全画面FAB・Vigilithのラベル（accentGlass を直接背景に敷く）
-            assertAtLeast(4.5, contrast(c.onVibrant, c.accentGlass), "$name onVibrant（accentGlass 上）")
-        }
-    }
-
     /** 半透明の帯は、後ろを何が通ってもタブの字が読める。後ろに来うるいちばん暗い面（コードの窓）といちばん明るい面まで見る。 */
     @Test
     fun `浮かぶタブバーとレールの字は後ろに何が来ても読める`() {
@@ -604,27 +576,17 @@ class AppColorContrastTest {
     // -- テーマ構造 -----------------------------------------------------------
 
     @Test
-    fun `ライトとダークで全トークンが別の値を持つか意図的に共有している`() {
-        // 片方だけ定義し忘れる事故を防ぐ。共有してよいのは、明暗どちらでも成立すると
-        // 判断した色（白文字）だけ。
-        val intentionallyShared = setOf("onVibrant")
+    fun `ライトとダークで別の値を持つ`() {
+        // 片方だけ定義し忘れる事故を防ぐ。
         val pairs = mapOf(
             "panel" to (LightAppColors.panel to DarkAppColors.panel),
             "onSurface" to (LightAppColors.onSurface to DarkAppColors.onSurface),
-            "onVibrant" to (LightAppColors.onVibrant to DarkAppColors.onVibrant),
             "readingAccent" to (LightAppColors.readingAccent to DarkAppColors.readingAccent),
             "errorText" to (LightAppColors.errorText to DarkAppColors.errorText),
             "accentText" to (LightAppColors.accentText to DarkAppColors.accentText),
             "accentTint" to (LightAppColors.accentTint to DarkAppColors.accentTint),
             "onAccentSurface" to (LightAppColors.onAccentSurface to DarkAppColors.onAccentSurface)
         )
-        pairs.forEach { (name, pair) ->
-            val (light, dark) = pair
-            if (name in intentionallyShared) {
-                assertEquals("$name は明暗で共有する想定", light, dark)
-            } else {
-                assertNotEquals("$name にダーク専用の値が入っていない", light, dark)
-            }
-        }
+        pairs.forEach { (name, pair) -> assertNotEquals("$name にダーク専用の値が入っていない", pair.first, pair.second) }
     }
 }
