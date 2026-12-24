@@ -2,7 +2,7 @@
 
 **プロジェクト:** Vigilith AI
 **この文書が答える問い:** いまコードがどうなっているか。構成・状態・データの流れ・検証の状態を、コードを開かずに見渡すための地図である。
-**測定日:** 2026-11-22。基準は `d8bcab11` で、作業ツリーは clean。測った値は §0 に集め、ほかの章には日付を書かない
+**測定日:** 2026-12-25。基準は `d3533190` で、作業ツリーは clean。測った値は §0 に集め、ほかの章には日付を書かない
 
 > **`owner/` の文書に出る規模と検証の数字は、この §0 だけが持つ。** ほかの文書は数字を書き写さず、ここへリンクする。
 
@@ -19,6 +19,7 @@
   - [6.6 部分要約](#66-部分要約) ・ [6.7 余白メモと「この部分」](#67-余白メモとこの部分) ・ [6.8 当日閲覧履歴](#68-当日閲覧履歴) ・ [6.9 蒸留](#69-蒸留) ・ [6.10 読書痕跡と再会カード](#610-読書痕跡と再会カード)
   - [6.11 読書痕跡の退避と読み戻し](#611-読書痕跡の退避と読み戻し) ・ [6.12 冊子](#612-冊子) ・ [6.13 分野判定](#613-分野判定) ・ [6.14 結晶](#614-結晶) ・ [6.15 ノート内のリンク](#615-ノート内のリンク)
   - [6.16 反証の一文](#616-反証の一文) ・ [6.17 本文の見開き](#617-本文の見開き) ・ [6.18 面を越える引用](#618-面を越える引用) ・ [6.19 机の記憶](#619-机の記憶) ・ [6.20 知識索引とバックナンバー](#620-知識索引とバックナンバー)
+  - [6.21 ノートの組版](#621-ノートの組版) ・ [6.22 配下だけの目次](#622-配下だけの目次)
 - [7. SAF・Vaultアクセス層](#7-safvaultアクセス層) ・ [8. AI層](#8-ai層) ・ [9. Markdown解析・描画](#9-markdown解析描画)
 - [10. 並行処理・ライフサイクル・キャッシュ](#10-並行処理ライフサイクルキャッシュ) ・ [11. エラー処理とフォールバック](#11-エラー処理とフォールバック) ・ [12. データ保護・プライバシー](#12-データ保護プライバシー)
 - [13. テスト状況](#13-テスト状況) ・ [14. この文書の更新](#14-この文書の更新)
@@ -29,36 +30,32 @@
 
 ### 0.1 規模
 
-| 指標 | 値 |
-|---|---:|
-| 本番コードのファイル数 | **232** |
-| 本番コードの行数 | **42,877** |
-| JVMテストのファイル数 | **213** |
-| JVMテストの行数 | **50,148** |
-| JVMテストの件数 | **2,640** |
-| instrumentation のファイル数 | **32** |
-| instrumentation の行数 | **13,581** |
-| instrumentation の件数 | **361** |
-| debug ソースセット | **4ファイル・825行** |
+| | ファイル | 行 | テストの件数 |
+|---|---:|---:|---:|
+| 本番コード | **267** | **52,354** | — |
+| JVMテスト | **252** | **53,998** | **2,929** |
+| instrumentation | **51** | **18,590** | **475** |
+| debug ソースセット | 4 | 825 | — |
 
 行数は空行とコメントを含む `wc -l` で数え、生成物と Gradle スクリプトは含まない。
-本番42,877行の内訳はコメント12,074行・空行3,309行・本体27,494行で、コメントの比率は28%。
+本番52,354行の内訳はコメント13,800行・空行4,128行・本体34,426行で、コメントの比率は26%。
 テスト件数は行頭の `@Test` を数える。ファイルは `find app/src/main -name "*.kt"` のように置き場ごとに数える。
 
 ### 0.2 検証状態
 
 | | 結果 |
 |---|---|
-| `testDebugUnitTest` | **2,640件すべて成功。** 200クラス、failure 0、skip 0 |
+| `testDebugUnitTest` | **2,886件すべて成功。** 237クラス、failure 0、skip 0 |
+| `scriptTest` | **43件すべて成功。** 2クラス。ゲートとレビュー依頼のスクリプトを見る別のタスクで、手元ではスクリプトが変わったときだけ、CI では毎回走る |
 | `lintDebug` | **Error 0 / Warning 0。** 依存更新の催促は hint として出るがゲートに載せない。件数は Lint の最新版情報のキャッシュ次第で揺れる |
 | Kotlin のコンパイル警告 | 0。警告があるとビルドが落ちる設定 |
 | マージ後マニフェストの権限 | 期待する2件と一致する。AICore への接続と、自己定義の受信権限 |
 | `assembleDebugAndroidTest` | CI で通す |
-| instrumentation の実行 | 着手した機能のテストを実機で直接走らせる。全件を通すのは前回から100件以上増えた回の通し版で、最後は2026-11-22の361件すべて成功。手順は `docs/review/device_validation/` が持つ |
+| instrumentation の実行 | 着手した機能のテストを実機で直接走らせる。全件を通すのは前回から100件以上増えた回の通し版で、最後は2026-11-22の361件すべて成功。今の475件はそこから114件増えていて、次の通し版が全件の番になる。手順は `docs/review/device_validation/` が持つ |
 
 実機で確かめていない範囲は、各機能の正本の §10 が持つ。
 
-未対応の課題は [_wip/current_issues.md](../_wip/current_issues.md) が正本で、測定日の時点で中4件・低6件・超低1件ある。高は無い。
+未対応の課題は [_wip/current_issues.md](../_wip/current_issues.md) が正本で、測定日の時点で中4件・低21件ある。高は無い。
 
 ---
 
@@ -102,13 +99,13 @@ Vigilith AI は、Obsidian の Vault を読み、AI をすべて端末内の Gem
 
 | パッケージ | 責務 | 境目になる主なクラス |
 |---|---|---|
-| ルート | 画面の入口と Android 境界 | `MainActivity`：NavHost・起動OP・Vault選択・テーマ。`NoteViewModel`：`Uri`・`ContentResolver`・設定を扱う窓口。`NoteViewModelDependencies`：本番依存の組み立て。`NoteScanCache`：Vault全体のノート一覧とリンクの索引。走査は1本に束ねる |
+| ルート | 画面の入口と Android 境界 | `MainActivity`：NavHost・起動OP・Vault選択・テーマ。`NoteViewModel`：`Uri`・`ContentResolver`・設定を扱う窓口。`NoteViewModelDependencies`：本番依存の組み立て。`NoteScanCache`：Vault全体のノート一覧とリンクの索引。走査は1本に束ねる。`NoteLoad`：取り消された読み込みの失敗を画面へ出さない |
 | `ai/` | 端末AIへの接続とプロンプト | `AICoreClient`：Gemini Nano・`Mutex`・タイムアウト。`PromptBuilder`：10本のプロンプト。`PromptBudget`：完成プロンプトの上限 |
 | `controller/` | 機能の実装と横断調停。Android API を呼ばない | `NoteSessionCoordinator`：17の Controller の生成・切替の調停・Vault世代・門番。Controller は要約・検索・部分要約・並べ読み・余白メモ・蒸留・読書痕跡・再会カード・痕跡の整理・痕跡の退避・冊子・分野判定・結晶・本文の解析・反証の一文・知識索引・バックナンバーの17本。`NoteDwellGate`：自動生成の3秒の門番。`NoteReadGate`：結晶の材料の30秒の線。`BesideTally`：並べた相手が右に見えていた時間 |
 | `data/` | SAF と端末内の保存 | `NoteRepository`：走査と読み書き。`VaultBrowser`：Vault スコープの操作を `ContentResolver` の裏へ束ねる。`DistillWriteRepository`：蒸留の安全な書き込み。`ReadingTraceStore`：痕跡のサイドカー。`CrystalStore`：結晶のファイル。`FileSummaryCache`：要約の保存。`KnowledgeIndexStore`：知識索引の口で、Room の実装 `RoomKnowledgeIndexStore` と `KnowledgeIndexDatabase` が裏にある |
-| `domain/` | Android 非依存の純関数 | 採点・抜粋・解析・照合。`markdown/` の `InlineSyntax` がインライン記法の唯一の解釈器で、表示と蒸留が共有する。`NoteSections` が見出し単位の節を作る。`MemoPassages` が引用と控えた位置を本文へ照らし直す。`MarkdownQuotation` が引用と箇条の入れ物を追い、引用の中の行を見分ける。`KnowledgeIndexLinks` が本文から索引に入れるリンクと1文を取り出し、`Backlinks` が解いて並べる |
-| `model/` | 依存グラフの葉。他パッケージも `android.*` も import しない | `NoteUiState`：全UI状態。`NoteUiStateStore`：状態の唯一の所有者・機能別の Writer・リセット契約。`state/` に機能ごとの sealed state。`ExploreQueryStore`：さがすで打った言葉の口。日本語の変換を崩さないよう `NoteUiState` の外に置く。`NoteLoadId`：ノートを開くたびに進む番号 |
-| `ui/` | Compose の画面 | `AppScaffold`：タブとレール、本文領域とレールの右端を測る外殻。`screen/` に各画面と、本文の位置の口 `BodyPosition`・並べ方の `ReaderLayout`・見開きの `NoteSpread`・`SpreadPagination`・`SpreadTurnGeometry`・机の札の `QuoteChip`。`BacklinksSection` がバックナンバーの節を組む。`markdown/` に本文の描画と、描画と計測が共有する書式 `MarkdownBodyStyle`・見開きの計測 `SpreadBlocks`・選択メニューの `QuoteTextToolbar`・見出しを上端に置く末尾の余白 `EndSpace`。`theme/` に配色と形の役割、`vigilith/` に起動OP |
+| `domain/` | Android 非依存の純関数 | 採点・抜粋・解析・照合。`markdown/` の `InlineSyntax` がインライン記法の唯一の解釈器で、表示と蒸留が共有する。`NoteSections` が見出し単位の節を作る。`MemoPassages` が引用と控えた位置を本文へ照らし直す。`MarkdownQuotation` が引用と箇条の入れ物を追い、引用の中の行を見分ける。`KnowledgeIndexLinks` が本文から索引に入れるリンクと1文を取り出し、`Backlinks` が解いて並べる。`NoteFormJudge`・`FormParts`・`ReadingNoteParts` がノートの型と部品の役を決め、`CodeTokens` がコードを色分けの切れ目へ割る。`FolderContents` が配下だけの目次を組む。`FailureText` が失敗を画面の文へ変える |
+| `model/` | 依存グラフの葉。他パッケージも `android.*` も import しない | `NoteUiState`：全UI状態。`NoteUiStateStore`：状態の唯一の所有者・機能別の Writer・リセット契約。`state/` に機能ごとの sealed state。`ExploreQueryStore`：さがすで打った言葉の口。日本語の変換を崩さないよう `NoteUiState` の外に置く。`NoteLoadId`：ノートを開くたびに進む番号。`NoteForm`・`AppAccent`：ノートの型とアクセントの色の列挙 |
+| `ui/` | Compose の画面 | `AppScaffold`：タブとレール、本文領域とレールの右端を測る外殻。`component/` に浮くタブバー `BottomBar`・その退避 `ReadingRetreat`・押した手触り `PressFeedback`・1枚の面 `GroupedList` などの共有部品。`icon/AppIcons` に線画の記号。`Crystal*` に宝石と動きの幾何。`screen/` に各画面と、本文の位置の口 `BodyPosition`・並べ方の `ReaderLayout`・見開きの `NoteSpread`・`SpreadPagination`・`SpreadTurnGeometry`・机の札の `QuoteChip`・目次の面 `FolderContentsPane`。`BacklinksSection` がバックナンバーの節を組む。`markdown/` に本文の描画と、題の欄 `NoteTitleBlock`・コールアウトの頭 `CalloutLabel`・部品の文字 `FormPartText`・描画と計測が共有する書式 `MarkdownBodyStyle`・見開きの計測 `SpreadBlocks`・選択メニューの `QuoteTextToolbar`・見出しを上端に置く末尾の余白 `EndSpace`。`theme/` に配色と形の役割、`vigilith/` に起動OP |
 | `res/xml/` | バックアップ除外 | `backup_rules`・`data_extraction_rules` |
 
 ---
@@ -163,7 +160,7 @@ Controller は独自の Flow を作らず、受け取った Writer で担当の�
 | `ReadingTraceBackupController` | `ReadingTraceBackupStateWriter` | `readingTraceBackupState` |
 | `BookletController` | `BookletStateWriter` | `bookletState` |
 | `NoteFieldController` | `NoteFieldStateWriter` | `noteFields` |
-| `CrystalController` | `CrystalStateWriter` | `crystalLog`・`crystalNotePath` |
+| `CrystalController` | `CrystalStateWriter` | `crystalLog`・`crystalJustFormed` |
 | `SideReadingController` | `SideReadingStateWriter` | `sideReading`。本文の解析結果は `NoteUiState` の外の `StateFlow` に持つ |
 | `RebuttalController` | `RebuttalStateWriter` | `rebuttalSentence` |
 | `BacklinksController` | `BacklinksStateWriter` | `backlinks` |
@@ -176,14 +173,14 @@ Writer を持たない `noteState`・`relatedNotesState`・`wikilinkTitles`・`t
 
 `NoteUiState` の外にあるのは次のものである。
 
-- 設定の `darkTheme`・`notePaperAging` は、`NoteViewModel` が独立の `StateFlow<Boolean>` で持つ。変わったときにアプリの最上位まで組み直さないため
-- ペインの開閉 `marginPaneOpen` と、読む形が見開きかの `spreadSelected` も `NoteViewModel` の `StateFlow` だが、端末に保存しない。Activity の作り直しはまたぎ、プロセスが終われば消える
+- 設定の `darkTheme`・`notePaperAging`・`accent` は、`NoteViewModel` が独立の `StateFlow` で持つ。変わったときにアプリの最上位まで組み直さないため
+- ペインの開閉 `marginPaneOpen`、読む形が見開きかの `spreadSelected`、目次を出す場所の `folderContentsPlace` も `NoteViewModel` の `StateFlow` だが、端末に保存しない。Activity の作り直しはまたぎ、プロセスが終われば消える
 - 本文の位置の口 `BodyPosition` は、`MainActivity` が本文の一覧の状態と一緒に作り、ノートの画面・全画面・見開きが共有する
 - `NoteSectionModel` は `NoteSectionController` が持つ。解析の開始点は Coordinator の `setNoteState()` と `applyReloadedBody()` の2箇所
 - 並べ読みで右に出す本文の解析結果は `SideReadingController.blocks` が持つ。`NoteSectionModel` と同じく `domain` の型なので外に出し、読み込み中・読めた・失敗の状態だけを `NoteUiState` の `sideReading` に置く
 - 余白メモの書きかけは、`NoteViewModel` が `ComposeMarginMemoDrafts` に Compose の状態で持つ。文字・書き込み先・未確定の送信・引用・控えた位置を一組にしてノートごとに持ち、`MarginMemoController` は `MarginMemoDraftStore` の口だけを通す。入力中の文字を StateFlow 経由で描くと、日本語の変換中に入力が崩れやすいため
 - 入力欄のカーソル・選択・変換中の範囲は、画面の `MemoField` がノートごとに持つ。文字の正本は書きかけで、こちらは入力欄の側の写し。面が組み直されても保つため
-- `knownNotes` は走査の結果にあるノートの相対パスと参照の対応で、`NoteScanCache` から配る。結晶の一覧で、根拠のノート名を押せるかを決め、宝石を塗る分野を引く
+- `knownNotes` は走査の結果にあるノートの相対パスと参照の対応で、`NoteScanCache` から配る。結晶の一覧で、根拠のノート名を押せるかを決め、宝石を塗る分野を引く。目次のボタンを出すかも、この公開に合わせて決め直す
 
 ### 4.3 状態モデル
 
@@ -198,7 +195,7 @@ Writer を持たない `noteState`・`relatedNotesState`・`wikilinkTitles`・`t
 | `distillState` | Idle / Analyzing / AiNotice / Downloading / Unavailable / Candidates / Saving / Saved / Conflict / RecoveryRequired / RecoveryResolved / Error。AiNotice は端末AIの状態、Unavailable はノート側の理由。Candidates は候補ごとの範囲調整も持つ |
 | `bookletState` | Idle / Loading / Open / Failed。Open は引く束と編む束の2つを持ち、それぞれがページ位置を持つ。編む側は種なし・編めない・編めるの3状態 |
 | `noteFields` | 分野の索引A。`DocumentRef` ごとに未判定・暫定・確定の3値 |
-| `crystalLog`・`crystalNotePath` | NotLoaded / Loading / Loaded。Loaded はこの Vault の結晶を新しい順に持つ。パスは ✨タブで結晶を絞り込む今のノート |
+| `crystalLog`・`crystalJustFormed` | NotLoaded / Loading / Loaded。Loaded はこの Vault の結晶を新しい順に持つ。もう1つは、一覧でまだ見せていない、できたばかりの結晶のファイル名の集合 |
 | `readingTraceCleanupState`・`readingTraceBackupState` | 整理は Idle / Loading / Success / Blocked / Error、退避は Idle / Working / Exported / Planned / Imported / Error |
 | `notePaperTone` | 放置期間から決めた紙の地色の段階 |
 | `readingTraceCard` | 再会カード。Rediscover で過去の痕跡が見つかったときだけ入る。前回並べた相手も持つ |
@@ -214,8 +211,8 @@ Writer を持たない `noteState`・`relatedNotesState`・`wikilinkTitles`・`t
 
 | 契機 | 落とすもの |
 |---|---|
-| ノート切替。`withNoteScopedReset()` | 紙の地色・要約・関連・反証の一文・バックナンバー・余白メモの一覧とシート・部分要約・並べ読み・再会カード・結晶の絞り込みのパス |
-| Vault 切替。`withVaultScopedReset()` を追加で当てる | さがすの範囲と結果・閲覧履歴・痕跡の整理と退避・冊子の束・分野の索引・結晶の一覧・索引の進み具合 |
+| ノート切替。`withNoteScopedReset()` | 紙の地色・要約・関連・反証の一文・バックナンバー・余白メモの一覧とシート・部分要約・並べ読み・再会カード |
+| Vault 切替。`withVaultScopedReset()` を追加で当てる | さがすの範囲と結果・閲覧履歴・痕跡の整理と退避・冊子の束・分野の索引・結晶の一覧とできたばかりの印・索引の進み具合 |
 | 状態変換の外で落とすもの | 蒸留の状態は `DistillController` が自分で扱う。余白メモの書きかけは `NoteUiState` の外にあるので、Vault 切替でだけ `MarginMemoController.clearVaultScoped()` が捨てる。ノートを替えても書きかけは残る。並べ読みの本文の解析結果は、ジョブを止める `cancelNoteScopedJobs()` が一緒に消す |
 | どちらでも残すもの | `noteState` と `wikilinkTitles`。Vault 切替の直後に新しいノートで差し替わる |
 
@@ -240,14 +237,14 @@ Writer を持たない `noteState`・`relatedNotesState`・`wikilinkTitles`・`t
 
 ### 5.2 並べ方
 
-`AppScaffold` は Expanded 幅で左のレール、それ以外で下のバーを出し、全画面ルートではタブを出さない。縦の折り目のある窓のレールには、ノートのすぐ下に見開きのタブが出る。本文はどの形でも最初の子として組むので、Fold の開閉で作り直しても保存値が同じ位置へ戻る。
+`AppScaffold` は Expanded 幅で左のレール、それ以外で下のバーを出し、全画面ルートではタブを出さない。下のバーは本文に重なって浮く半透明の帯で、読み進めると退き、戻すと出る。縦の折り目のある窓のレールには、ノートのすぐ下に見開きのタブが出る。本文はどの形でも最初の子として組むので、Fold の開閉で作り直しても保存値が同じ位置へ戻る。
 
 ノートタブの並べ方は `readerLayoutFor` が上から決める。
 
 | 並べ方 | いつ | 中身 |
 |---|---|---|
 | 左右2列 | 低い横長 | 左に見出し・操作・再会カード、右に本文 |
-| 余白ペイン | ✎ でペインを開いていて、縦の折り目があるか、横幅が Expanded | 左に本文、右に「この部分」。ペインが出ている間は机の画面になる |
+| 余白ペイン | ✎ か目次の入口でペインを開いていて、縦の折り目があるか、横幅が Expanded | 左に本文、右に「この部分」か配下だけの目次。ペインが出ている間は机の画面になる |
 | 見開き | 見開きのタブを選び、ペインを閉じていて、縦の折り目が本文領域にあり、1行の字数・行数・巨大なブロックの条件を満たす | 本文を左右2ページに組む → §6.17 |
 | 縦積み | それ以外。横の折り目も | 見出し・操作・再会カード・本文 |
 
@@ -257,14 +254,21 @@ Writer を持たない `noteState`・`relatedNotesState`・`wikilinkTitles`・`t
 **机の画面。** 余白ペインが出ている間は、レール・見出し・操作の行をしまい、本文とペインを同じ大きさで並べる。
 操作は折り目の右の面の上のつまみを下へ払って出す帯に入り、横に払うと片側を1画面にできる。つまみは面の外に重ねるので片側を1画面にしても残り、見開きでも同じ場所にある。帯が出ている間はレールが左端に重なって出る。操作の判定と動きは [margin_pane](../dev/features/margin_pane.md) §5.1、面の契約は [fold_experience](../dev/system/fold_experience.md) が持つ。
 
-### 5.3 画面ごとの責務
+### 5.3 外殻の見た目
 
-- **ノート**: ランダム表示と `📚` で冊子。開いた Fold ではレールの `📖` で見開き。本文と文字の選択。見出しの右に `💬`・`✎`・`⛶`、机の画面では帯の中。本文の見出しの脇にメモの件数の印。Rediscover で痕跡があれば再会カード。本文のリンクを押して開く。文字を選ぶと「引用して書く」。読書位置を痕跡へ報告する
-- **全画面**: 読むための面。入口は右下の `✎` だけで、シートより手前に描き、シートが出ている間は同じ位置でしまう記号 `▾` になる
+場は淡い3色か夜の紺の1つで、強い色は利用者が選ぶアクセント1色だけに使う。関連する行は1枚の面にまとめ、見出しも面の中に置く。押すと部品は縮んで戻り、行は面の色だけが変わる。
+タブバーが退いて空いた所まで本文は伸びるが、伸びた分だけで見えた段落は読んだ所に数えない → [theme_and_ui_refactor](../dev/system/theme_and_ui_refactor.md) 判断3・8〜11
+
+記号はすべて `AppIcons` の線画で描く。この文書の `✎` と `💬` は、メモのボタンと要約のボタンを指す呼び名である。
+
+### 5.4 画面ごとの責務
+
+- **ノート**: ランダム表示と冊子のボタン。開いた Fold ではレールのタブで見開き。本文と文字の選択。見出しの右にフォルダ・`💬`・`✎`・全画面、机の画面では帯の中。本文の見出しの脇にメモの件数の印。Rediscover で痕跡があれば再会カード。本文のリンクを押して開く。文字を選ぶと「引用して書く」。読書位置を痕跡へ報告する
+- **全画面**: 読むための面。置く入口は閉じる `✕` と、書くための `✎` だけ。`✎` は指で動かせ、シートより手前に描き、シートが出ている間は同じ位置でしまう記号になる
 - **さがす**: タイトル｜AI の2モード。開くといつもタイトルのモードで、打つ前は今日読んだノートを出す。AI のモードは範囲のチップと自然文で3件を選ぶ
 - **関連**: 規則の候補と AI 推薦を別の節に出し、AI の状態を出し分ける。その下に反証の一文とバックナンバーの枠
-- **AI**: 要約、今のノートを根拠に含む結晶と一覧への入口、蒸留の起点、モデルのダウンロードの進捗
-- **オプション**: Vault の変更、データ管理、ダークモード。ダークモードは OS に追従しない
+- **AI**: 要約、結晶の一覧への入口、蒸留の起点、モデルのダウンロードの進捗
+- **オプション**: Vault の変更、データ管理、ダークモード、アクセントの色、ノートの紙色。ダークモードは OS に追従しない
 - **通知**: Snackbar で知らせる機能は無い。バックグラウンドの AI は記号と面の中身で静かに示す
 
 ---
@@ -319,7 +323,6 @@ Vault の全 `.md` から1件を引いて開き、ノートに結び付く処理
 `Downloading` は何もしない。`Unsupported`・`TemporarilyUnavailable` は `AiUnavailable` で、要約パネルを出さない。失敗は `Error`。
 
 - 保存済みを引くところまでは門番の手前で行う。開き直したノートの要約は待たされない
-- 古い要求の結果は requestId で捨てる
 
 ### 6.4 関連ノート
 
@@ -348,16 +351,13 @@ AI推薦の行には、並べ直しで計算した近さのうち最も効いた
 AI のモードは受け取った一覧を範囲で絞り、40件を超えたら拡張子を除いた名前の文字の重なりで絞ってから Nano が3件を選ぶ。同じ名前の候補には、予算の残る限り場所を添えて渡し、結果の行にも場所を出す。Nano が使えないか、候補のIDを1件も返さなかったら、文字の重なりの順で選んで注記を添える。
 
 - 打った言葉・範囲・AI の結果は、タブを離れても残し、Vault を替えたときだけ捨てる。走行中の AI の検索も、タブを離れただけでは止めない。範囲に選んだフォルダが外で消えていたら、開き直したときに「すべて」へ戻す
-- 一覧は頼んだ順番で受け取り、遅れて届いた古い一覧で新しい一覧を上書きしない
-- タイトルの照合と AI の検索はそれぞれジョブ1本と要求の番号を持ち、新しい要求が前を止める
-- `CancellationException` は結果型に畳まずに投げ直す
 
 ### 6.6 部分要約
 
 節を2〜4文に要約し、「この部分」の面に出す。見出しの `💬` は全節を作り、面の「この節を要約」は今の節を1本作る。
 
 - **入口**: 見出しの右の `💬`、面の中の「この節を要約」。全画面には置かない
-- **状態**: `sectionChat`。入口の記号は `sectionBatchStatus` が全節の状態から導き、`💬`・`⏳` と数・`✓`・`!` に変わる
+- **状態**: `sectionChat`。入口の記号は `sectionBatchStatus` が全節の状態から導き、要約・作業中と数・済み・注意に変わる
 - **AI**: 1節につき1回。節の本文は1,500文字まで。全節は1回に15節まで
 - **正本**: [section_ai_chat](../dev/features/section_ai_chat.md)、[margin_pane](../dev/features/margin_pane.md)
 
@@ -365,8 +365,7 @@ AI のモードは受け取った一覧を範囲で絞り、40件を超えたら
 面が出ていれば要約の行へ送り、出ていなければ面を出さずに裏で作る。読み進めると作った節の要約が押さずに面に出て、まだの節は次に作る。15節で止まったら、押し直すと続きを作る。
 端末AIが `Ready` でなければ全節を始めず、理由を押した時点の今の節に出す。面を出さずに頼んだときは、その節を本文が映したときに面を出して一度だけ見せる。
 
-- 1つの生成係が作る節の列を順に消化する。要求ごとに番号を振り、番号が一致する要約にだけ書く
-- 全節の外で別の節を頼むと前を取り消し、全節の間は取り消さず次に作る
+- 1つの生成係が作る節の列を順に消化する。全節の間に別の節を頼むと、取り消さず次に作る
 - AICore に断られたら10秒待って同じ節をやり直し、3回続けて断られたら止める。背面の間は次の節を始めない。失敗が3節続いても止める
 - ノート切替・Vault 切替と、蒸留で本文を読み直したときに全部捨てる
 
@@ -422,9 +421,8 @@ AI が原文の重要箇所を選び、ユーザーが確認した箇所だけ�
   → DistillWriteRepository が保存し、本文だけを読み直す
 ```
 
-- 保存は原バイトの SHA-256 を二重に照合し、復旧レコードを原子的に確定してから書き、出力のハッシュを確かめる。元のファイルの BOM は戻す
+- 保存は原バイトの SHA-256 を二重に照合し、復旧レコードを `noBackupFilesDir` へ原子的に確定してから書き、出力のハッシュを確かめる。元のファイルの BOM は戻す
 - 中断したら起動時に復旧を判定する。復旧はノートをまたいで残す
-- インライン記法の解釈は表示と同じ `scanInlineSyntax` を使う
 - 太字率30%は保存を止めない目安で、超えたら候補一覧・調整シート・保存確認に警告を出す
 
 ### 6.10 読書痕跡と再会カード
@@ -451,7 +449,6 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 - 1回目の再会から枠を出す。照合が待つのは同じ痕跡への保存だけで、別の痕跡の保存が止まっていても待たない
 - 問いの候補は書き手の文だけで、素の引用と quote・cite のコールアウトの中の文は外す
 - 読書時間は背面と冊子の間を数えない。止める理由は `ReadingPauseReason` の集合で持つ
-- 保存と照合の要求は開いた時点の Vault キーを運び、書く直前に今の Vault と照合する
 
 ### 6.11 読書痕跡の退避と読み戻し
 
@@ -464,14 +461,12 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 **流れ**: 書き出しは痕跡を全部まとめて1つの JSON にする。読み戻しは下見を出し、ユーザーが適用を選んで初めて書く。適用中は中止できる。
 
 - 端末に無かった痕跡を受け入れる形で併合し、既存を黙って上書きしない。メモは欄ごとに合流し、上限を超えるノートは保留する。引用と並べた相手も一緒に運ぶ
-- 走査と JSON の処理は Main の外で行う
 
 ### 6.12 冊子
 
 ランダムを1回押して10枚の束を作り、上へ繰る。冊子の中では AI も訪問の記録も走らない。
 
-- **入口**: ノートタブの `📚`。**状態**: `bookletState`。Vault 単位
-- **AI**: 呼ばない
+- **入口**: ノートタブの冊子のボタン。**状態**: `bookletState`。Vault 単位。**AI**: 呼ばない
 - **正本**: [booklet_mode](../dev/features/booklet_mode.md)
 
 **流れ**: 束は参照・タイトル・扉の1行だけを持ち、本文は持たない。扉は今のページと前後1ページだけを境界付きで読み、本文から代表の1行を選ぶ。生成はしない。
@@ -479,7 +474,6 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 **編む束**は、冊子へ入る直前のノートを種に、済んだ AI 推薦から2つ目の束を作る。追加の AI 呼び出しも I/O も無い。
 
 - 束の寿命は Vault 単位で、ノートから戻れば同じ束が同じページ位置で残る
-- 冊子へ戻ったときは、走っている「これを読む」を取り消す
 
 ### 6.13 分野判定
 
@@ -500,11 +494,11 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 
 読んできたノートの要約から、別々のノートに共通する筋を AI が1文にまとめ、Vault に溜める。
 
-- **入口**: ノートを開いて相対パスが確定したとき。✨タブと結晶の一覧
-- **状態**: `crystalLog` は Vault 単位、`crystalNotePath` はノート単位
+- **入口**: ノートを開いて相対パスが確定したとき。見るのは結晶の一覧で、AIタブにはそこへの1行だけがある
+- **状態**: `crystalLog`・`crystalJustFormed`。どちらも Vault 単位
 - **書く先**: `_ReadingTraces/crystals/` に1件1ファイルで、既存は書き換えない。材料の控えは `noBackupFilesDir`
 - **AI**: 1日に多くて1回。今のノートと他の最大5件の要約の断片を渡す
-- **正本**: [reflect_crystal](../dev/features/reflect_crystal.md)
+- **正本**: 作り方は [reflect_crystal](../dev/features/reflect_crystal.md)、見せ方は [crystal_gallery](../dev/features/crystal_gallery.md)
 
 ```text
 冊子と背面を除いて合計30秒読むのを待つ（NoteReadGate）→ 要約を待つ → 材料を控える
@@ -513,11 +507,12 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
   → 保存が成功し、Vault の世代が同じなら一覧へ1回だけ足す
 ```
 
-**一覧**は月の棚に宝石を新しい順に並べる。宝石の色は冊子と同じ分野の索引から引くので、新しい AI 呼び出しは無い。
+**一覧**は夜の展示室で、月ごとのガラスのケースに宝石を新しい順に並べ、押すと額に1文と根拠を開く。地はテーマに関わらず夜の色。宝石の色は冊子と同じ分野の索引から引くので、新しい AI 呼び出しは無い。
+このアプリが足したばかりの結晶は、一覧で全体が見えたときに一度だけ、2片が寄って宝石になる動きで見せる。常時の動きは画面に1つの時計から導き、見えていない間とアニメーションを切った端末では止める。
 
 - 試す条件の判定・送信・記録は、予算で落とした後の同じ候補の集合で行う
-- 生成は requestId、一覧への反映は `vaultGeneration` で照合する。守るものが違う
 - 一覧の読み込みは、その Vault への保存が終わるのを待ってから列挙する
+- できたばかりの印は一覧へ足すのと同じ `update` で付け、ノートを替えても残す。落とすのは一覧が動かし始めたときと Vault 切替だけ
 
 ### 6.15 ノート内のリンク
 
@@ -544,7 +539,7 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 **流れ**: 関連ノートが届くと、候補から本文を読み直すノートを最大8本選ぶ。本文に見えるとおりの文字で文へ割り、12〜120字の文を1ノート3件、総数12件まで並べて Nano に渡す。許可したIDが返ったら、その原文と出どころを書く。
 
 - 候補の文字と文の切り方は、本文の画面と同じ解釈器で決める
-- 古い要求の結果は requestId で捨てる。失敗・非対応・空振りは何も出さず、モデルのダウンロードを始めない
+- 失敗・非対応・空振りは何も出さず、モデルのダウンロードを始めない
 - 蒸留で本文を差し替えても残す。一文は他ノートの原文なので有効なまま
 
 ### 6.17 本文の見開き
@@ -552,15 +547,14 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 開いた Fold の本の形で、本文を左右2ページに組む。行は折り目をまたがない。
 
 - **入口**: 左のレールの見開きのタブ。縦の折り目のある窓だけに出る
-- **状態**: 読む形の `spreadSelected` は保存しない。読む位置はノートの画面の保存値に置き、位置の正本は本文の一覧の状態のまま
-- **AI**: 呼ばない。保存するデータも増えない
+- **状態**: 読む形の `spreadSelected` は保存しない。読む位置はノートの画面の保存値に置き、位置の正本は本文の一覧の状態のまま。**AI**: 呼ばない
 - **正本**: [note_spread](../dev/features/note_spread.md)、[fold_experience](../dev/system/fold_experience.md) §6
 
 **流れ**: タブを選ぶと入れるかを決める。条件はペインを閉じている・縦の折り目・1行16字以上・12行以上・8,000字を超えるブロックが無いこと。
-ブロックを描画と同じ書式で測り、約4msごとにフレームへ譲って、組めた見開きから出す。割った段落は表示文字列の切れ端を同じ幅で組み直して描く。めくりが止まったら、読む位置をその見開きの左ページの先頭にして一覧へ書き戻す。
+ブロックを描画と同じ書式で測り、約4msごとにフレームへ譲って、組めた見開きから出す。割った段落は表示文字列の切れ端を同じ幅で組み直して描く。
+見開きの境目では、見出しの節・箇条・表・引用・コードを割らずに次の見開きへ送る。左右のページの間では割ってよく、段落と、1見開きに入らないまとまりは割る。めくりが止まったら、読む位置をその見開きの左ページの先頭にして一覧へ書き戻す。
 
 - 読む位置はブロックと文字の位置で持ち、組み直しでは動かさない。変わるのはめくりが決まったときと外からの送りだけ
-- 本文の位置を書く経路は `BodyPosition` の1つに集め、要求の番号と出どころで、外からの送りと自分の書き戻しを見分ける
 - 縦の流しとはブロック単位で受け渡し、ブロックの中の位置は渡さない。見開きを離れて戻ったときは、一覧のブロックを先に照らす
 - 組版の結果は、出す直前に今のノートと解析結果の鍵で照合する
 
@@ -570,8 +564,7 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 
 - **入口**: 今のノートの本文の選択メニューの「引用して書く」。開いた Fold の机で2面が並んでいるときは、選んだ範囲の端に出る札も。右のノートからは引かない
 - **状態**: 置く前は書きかけの `MarginMemoDraft`、置いた後はメモの `passage`。札は画面だけが持つ。右の面の出し分けは `sideReading` の `SideFace`
-- **書く先**: `_ReadingTraces/*.json` のメモの欄。本文には触れない
-- **AI**: 呼ばない
+- **書く先**: `_ReadingTraces/*.json` のメモの欄。本文には触れない。**AI**: 呼ばない
 - **正本**: [margin_quote](../dev/features/margin_quote.md)
 
 **流れ**: 選んだ位置で引用元を決め、前後の文字を各32バイト控える。決まらなければ付ける場で候補から選ぶ。書きかけに引用が付き、書き込み先は引用した段落の節になる。
@@ -589,8 +582,7 @@ Rediscover    同じ痕跡への保存が走っていれば待つ → 見出し�
 
 - **入口**: 開いた Fold の並べ読み。再会カードの名前の行
 - **状態**: 数えている間は読書の区間の `BesideTally`。カードは `readingTraceCard` の `lastBeside`
-- **書く先**: `_ReadingTraces/*.json` の訪問の欄
-- **AI**: 呼ばない
+- **書く先**: `_ReadingTraces/*.json` の訪問の欄。**AI**: 呼ばない
 - **正本**: [desk_memory](../dev/features/desk_memory.md)、[fold_experience](../dev/system/fold_experience.md) の契約3
 
 **流れ**: 右に資料として見えていた時間を相手ごとに足し、ノートを離れるときに30秒以上の中で最も長い1件を訪問に載せる。
@@ -616,6 +608,35 @@ Vault のノートのリンクを端末内の DB に持ち、今のノートへ�
 - 突き合わせは Vault ごとに1本ずつ走り、DB へ書くのは書き換えの番号が最新のときだけ。読み切れない走査では行を消さない
 - 索引が今のノートをまだ読んでいなければ出さずに待つ。突き合わせが途中で止まっても引く側へ知らせる
 - 痕跡は読むだけで錠を取らない。結果は照会がまだ取り消されていないときだけ書く
+
+### 6.21 ノートの組版
+
+本文の書き方からノートの型を技術書・読書ノート・標準の3つに分け、型に合った部品で組む。本文の字は変えない。
+
+- **入口**: 本文の解析。設定も操作も無い
+- **状態**: `NoteUiState` には足さない。型と部品の役は `NoteSectionModel` の `form` と `formParts`。**AI**: 呼ばない
+- **正本**: [note_typesetting](../dev/features/note_typesetting.md)
+
+**流れ**: `cssclasses`、見出しの骨格、コードの枠の順に当てて型を決め、続けてブロックごとに部品の役を1つ決める。
+どの型にも効くのは、浮く紙・行の幅の上限・題とタグの札・コードの枠と色分け・コールアウトの面・表。技術書には目的と注意点の箱・レベルの札・用語集、読書ノートには情報カード・紹介文の帯・要点カード・関連の札・章の番号が加わる。
+
+- 型と役は本文と同じ解析で作り、別々に届けない。遅れて届くと、出した紙面が組み替わる
+- 部品はブロックの並びと番号を変えない。節・到達率・読む位置・引用の照らし直しは、組版を知らずに動く
+- 縦の流し・全画面・見開きは同じ書式と部品で組み、見開きの計測も同じ高さを数える。並べ読みだけは型の部品を持たない
+
+### 6.22 配下だけの目次
+
+今のノートと同じまとまりのノートだけを、フォルダと紙の形で見渡して移る。Vault 全体の木は出さない。
+
+- **入口**: 見出しのフォルダのボタンと、本文の「目次へ戻る」のリンク。スマホと全画面ではシート、余白ペインを出せる窓では補助の面に出る
+- **状態**: 出す場所は保存しない `folderContentsPlace`。全画面のシートだけは画面が持つ。**AI**: 呼ばない
+- **正本**: [folder_contents](../dev/features/folder_contents.md)
+
+**流れ**: ノートは読まず、走査の結果のパスだけから作る。今のノートの親フォルダからまとまりを決め、子フォルダを耳、ノートを紙にする。番号は耳ごとに共通の先頭を落とす。紙を押すと普通のリンクと同じ経路で開き、シートは閉じ、補助の面は残る。
+
+- まとまりはリンクの行き先ではなくフォルダで決める。まとまりが無いノートではボタンを出さず、「目次へ戻る」は普通のリンクとして開く
+- 補助の面は1つなので、目次と並べ読みは片方を開くともう片方を閉じる
+- 読み込み中と、走査が読めなかったときは、出している一覧を保つ
 
 ---
 
@@ -643,7 +664,7 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 - **直列化。** `generate()` は共有の `Mutex` で1件ずつ実行する。どの機能が同時に来ても、生成は1本ずつ
 - **タイムアウト。** 60秒で、錠を取った後から数える。先の生成が長いと、後の機能はその分だけ待つ
 - **門番。** 自動で走る5本は、本文が出てから続けて3秒表示されるまで生成を呼ばない。反証の一文は関連ノートの完了から始まるので、ほぼ素通りになる。結晶はその代わりに、冊子と背面を除いて合計30秒読む線を待つ。押して使う機能は待たせない → [background_ai_ux](../dev/system/background_ai_ux.md) §7
-- **回数制限。** 錠の外側に AICore 自身の短期の回数制限がある。断られたときに日本語の案内へ置き換えるのは要約だけで、部分要約と蒸留は例外のメッセージをそのまま出す。全節の要約だけは断られても節を失敗にせず、待ってやり直す → §6.6
+- **回数制限。** 錠の外側に AICore 自身の短期の回数制限がある。断られたら、どの機能でも少し待てば使えることを言う → §11。全節の要約だけは断られても節を失敗にせず、待ってやり直す → §6.6
 - **途切れ。** 応答が `MAX_TOKENS` で終わったら `AiTruncatedException` を投げ、途切れた文章を保存も表示もしない
 - **出力の上限。** `maxOutputTokens` は1〜256しか受け付けないので設定せず、各プロンプトの側で256トークン程度に収まる要求にする
 
@@ -670,14 +691,14 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 
 ## 9. Markdown解析・描画
 
-- **ブロック。** 見出し・段落・リスト・コード・水平線・引用・パイプテーブル・1行だけの画像。リストは入れ子の段数・番号の原文・タスクのチェックを持つ。段数の出し方は独自の寛容な規則 → [markdown_rendering](../dev/system/markdown_rendering.md)
+- **ブロック。** 見出し・段落・リスト・コード・水平線・引用・パイプテーブル・1行だけの画像。引用とコールアウトは原文の行を残したまま、中の表や箇条も描くために解析する。AI へ渡す文と索引は原文の行だけを読む。コードは言語の札と色分けの切れ目を持つ。リストは入れ子の段数・番号の原文・タスクのチェックを持つ。段数の出し方は独自の寛容な規則 → [markdown_rendering](../dev/system/markdown_rendering.md)
 - **インライン。** 太字・斜体・打ち消し線・インラインコード・`[[wikilink]]`・`[ラベル](URL)`。解釈するのは `domain/markdown/InlineSyntax.kt` だけで、蒸留も同じ関数を呼ぶ。記法を足すときは解釈器へ足す
 - **リンク。** ノートと見出しへのリンクだけが押せる → §6.15。外部URLは押せない。ノートの埋め込み・脚注・HTML・数式は専用の対応が無い
-- **防御。** 先頭の frontmatter は描かない。表の空セルを保ち、エスケープした縦棒でセルを割らない。強調は中身が空でなく両端が空白でないときだけ成り立つ。CRLF は LF にそろえる
+- **防御。** 先頭の frontmatter は描かず、タグだけを本文の末尾に札で並べる。表の空セルを保ち、エスケープした縦棒でセルを割らない。強調は中身が空でなく両端が空白でないときだけ成り立つ。CRLF は LF にそろえる
 - **描画。** 解析は `NoteSectionController` が Main の外で1回だけ行い、通常表示と全画面が共有する。結果が届くまで本文は描かない。描くと最大1MBの本文を Main の上で解析し直すことになる
 - **選択。** 今のノートの本文だけ、選択メニューに「引用して書く」を足す。右のノートと余白の面の中には出ない → §6.18
 - **位置。** 通常表示と全画面は別々の `LazyListState` を持つ。全画面は入るときにタブ側の位置から始め、離れるときにタブ側へ書き戻す。本文の位置を書く経路はすべて `BodyPosition` を通り、配置を待たない書き込みと要求の番号を持つ
-- **見開き。** 描画と同じ書式 `MarkdownBodyStyle` で、ブロックを `TextMeasurer` で測る。計測は Main で行い、1回の計測は途中で止められないので、8,000字を超えるブロックのあるノートは見開きにしない → §6.17
+- **見開き。** 描画と同じ書式 `MarkdownBodyStyle` と部品の寸法で、ブロックを `TextMeasurer` で測る。計測は Main で行い、1回の計測は途中で止められないので、8,000字を超えるブロックのあるノートは見開きにしない → §6.17
 - **画像。** `![[...]]` は Vault 全体の画像索引で、完全パス、次にファイル名の順で解決する。1枚ごとに入力と復号の予算を当て、出せない理由は8通りに分けて表示側が文言を選ぶ → [note_image_rendering](../dev/features/note_image_rendering.md)
 
 ---
@@ -738,8 +759,7 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 
 ## 11. エラー処理とフォールバック
 
-- ノート読込の失敗、AI 生成の失敗、モデルのダウンロードの失敗は sealed state で UI へ伝える
-- 関連ノートは AI が失敗しても規則ベースの結果を保つ
+- ノート読込の失敗、AI 生成の失敗、モデルのダウンロードの失敗は sealed state で UI へ伝える。画面の文は `failureText` が場面ごとの日本語に変える1か所で、例外の文は画面に出さない → [ui_copy](../dev/system/ui_copy.md)
 - AI の空応答は、要約文・部分要約・分野判定の応答読み取りで受け止める。プロンプトに書いた契約は検査に移す。分野判定は行の全体がIDのときだけ受け付け、蒸留は許可集合の外のIDを捨てる
 - フォルダ一覧の取得に失敗したらチップの下に注記を出し、「すべて」は使える。さがすの一覧が読めないときは、前に読めた一覧で照らし続ける。閲覧履歴の JSON が読めなければ空の履歴として扱う
 - `openInputStream()` が `null` なら空文字として読む。読込の失敗と空のノートは同じに見える
@@ -751,10 +771,9 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 - ノートの本文はアプリの中で読み、AI 生成は端末内の Gemini Nano で行う。クラウドAI API・独自サーバー・解析SDKへ送るコードは無い
 - 成果物にネットワーク権限が無い。ML Kit GenAI が推移的に引く `transport-backend-cct` が持ち込む `INTERNET`・`ACCESS_NETWORK_STATE` を、マージ後マニフェストから除いている。モデルのダウンロードと生成は AICore アプリが別プロセスで行うので、こちら側に権限は要らない。初回のモデル取得には ML Kit 側のダウンロードが要る
 - Vault へ書くのは3つだけ。蒸留による既存ノートへの `**` の挿入、`_ReadingTraces/` への痕跡JSONの保存、`_ReadingTraces/crystals/` への結晶JSONの追加。結晶のファイルには読んだノートの名前と要約が入り、Vault の同期先へそのまま出る
-- 蒸留の上書きは原バイトの SHA-256 の二重照合と出力ハッシュの検証を通し、中断したら `noBackupFilesDir` の復旧レコードから起動時に判定する
 - 読書痕跡はユーザーの `.md` に触れないベストエフォートの設計で、checksum で破損を検知するが、復旧ファイルと原子的な更新は持たない。痕跡のファイルには余白メモ・本文の引用・並べた相手の相対パスが入り、Vault の同期先へそのまま出る
-- 痕跡の書き出しファイルは平文で、Vault 内へ保存すると Obsidian の同期でクラウドへ渡る。保存の前にそう伝える
-- `android:allowBackup="true"` のまま、`random_note_prefs` はバックアップと端末移行の両方から除いている。中身は Vault の SAF URI・テーマ・紙の年代の設定・当日の閲覧履歴・分野の確定。API 31以上は `dataExtractionRules`、API 30以下は `fullBackupContent` で覆う。要約と再会カードの前後の要約の保存、結晶の材料の控え、知識索引の DB、蒸留の復旧レコードは `noBackupFilesDir` に置く。知識索引にはリンクを含む1文が入る
+- 痕跡の書き出しファイルは平文で、Vault 内へ保存すると Obsidian の同期でクラウドへ渡る。既定の置き場は Vault の外にしてある
+- `android:allowBackup="true"` のまま、`random_note_prefs` はバックアップと端末移行の両方から除いている。中身は Vault の SAF URI・テーマ・アクセントの色・紙の年代の設定・当日の閲覧履歴・分野の確定。API 31以上は `dataExtractionRules`、API 30以下は `fullBackupContent` で覆う。要約と再会カードの前後の要約の保存、結晶の材料の控え、知識索引の DB、蒸留の復旧レコードは `noBackupFilesDir` に置く。知識索引にはリンクを含む1文が入る
 - 端末に残す置き場を足したら除外に載っていることを、`BackupExclusionTest` が走査で数える
 - 本番にログ出力は無く、ノート本文やプロンプトを logcat へ出さない。例外は debug ソースセットの計測器と instrumentation で、固定コーパスの応答を logcat へ出す。デバッグ可能な APK だけ、実機ケース用に走査と要約生成の印を出すが、Vault もノートも載せない
 
@@ -766,10 +785,10 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 
 | 置き場 | ファイル | 件数 | 何を見ているか |
 |---|---:|---:|---|
-| `test/.../` の直下 | 58 | 1,131 | Controller・保存と読込・パーサ |
-| `test/.../domain/` | 62 | 857 | 純関数。採点・抜粋・スコアリング・解析・照合 |
-| `test/.../ui/` | 41 | 425 | 表示ロジックを数値として固定する。色・幾何・派生状態・余白の面と机の画面の判定・見開きの組版とめくり |
-| `test/.../architecture/` | 33 | 150 | コードではなく規約と文書を守る検査。コミット前のゲート・Skill・レビューの依頼の仕組みもここが見る |
+| `test/.../` の直下 | 59 | 1,148 | Controller・保存と読込・パーサ |
+| `test/.../domain/` | 69 | 958 | 純関数。採点・抜粋・スコアリング・解析・照合・ノートの型と部品 |
+| `test/.../ui/` | 69 | 598 | 表示ロジックを数値として固定する。色・幾何・派生状態・余白の面と机の画面の判定・見開きの組版とめくり・宝石の形と動きの時間割・画面の文 |
+| `test/.../architecture/` | 36 | 148 | コードではなく規約と文書を守る検査。コミット前のゲート・Skill・レビューの依頼の仕組みもここが見る |
 | `test/.../ai/` | 9 | 38 | プロンプトの組み立てと生成失敗の判定。端末AIは呼ばない |
 | `test/.../testing/` | 5 | 39 | 要約の採点器そのものの検査 |
 | `test/.../fakes/` | 5 | — | 共有のフェイク |
@@ -778,7 +797,7 @@ ML Kit の状態はアプリ内の5状態 `Ready`・`NeedsDownload`・`Downloadi
 
 ### 13.2 実行と CI
 
-手元では `testDebugUnitTest lintDebug --offline` を通す。JDK は Android Studio 同梱の JBR を `JAVA_HOME` へ明示する。
+手元では `.claude/gate/gate.sh` が、Android Studio 同梱の JBR を指定して `testDebugUnitTest scriptTest lintDebug --offline` を流す。通ると記録が残り、コミットの前に pre-commit がコミットされるコードと照らす。
 Lint の hint の件数を数えるときは、`--rerun-tasks` を付けて解析が走ったことを確かめる。走査テストは文書・`androidTest`・`res/xml`・`src/main/java` を入力に載せてあるので、コメントだけを直してもテストが飛ばない。
 CI は PR と `main` への push で、JVM テスト・Lint・マージ後マニフェストの権限検査・`assembleDebugAndroidTest` を走らせる。
 instrumentation は CI で実行せず、実機で走らせる → [instrumentation_testing](../dev/system/instrumentation_testing.md) の判断4。
@@ -787,11 +806,11 @@ instrumentation は CI で実行せず、実機で走らせる → [instrumentat
 
 | 領域 | 件数 | 主なクラス | なぜ実機か |
 |---|---:|---|---|
-| UI・Compose の描画と操作 | 298 | `NoteReadingFlowTest`・`MarginMemoSheetUiTest`・`BookletScreenTest`・`QuoteChipUiTest`・`SearchTabTest`・`NoteLinkTapUiTest`・`SpreadReducedMotionTest`・`BacklinksUiTest` ほか | レイアウトの実測・可視判定・押下の配送・画素・アニメーションの倍率 |
+| UI・Compose の描画と操作 | 411 | `NoteReadingFlowTest`・`MarginMemoSheetUiTest`・`BookletScreenTest`・`FormPartsUiTest`・`BacklinksUiTest`・`QuoteChipUiTest`・`CrystalFormationUiTest`・`SearchTabTest` ほか | レイアウトの実測・可視判定・押下の配送・画素・アニメーションの倍率 |
 | SAF と画像 | 22 | `VaultScanInstrumentationTest`・`NoteImageGatewayInstrumentationTest` | 実物の `ContentResolver`・`DocumentsContract`・`BitmapFactory` |
 | 端末内の DB | 10 | `KnowledgeIndexDaoTest` | 実物の Room と SQLite のトランザクション。照会の途中に別の接続から書き込む |
 | 端末AI | 13 | `OnDeviceGenerationTest`・`PromptTokenBudgetTest`・`SummaryCoverageBaselineTest` | Gemini Nano の実生成とトークン計測 |
-| ライフサイクルとナビゲーション | 18 | `ActivityRecreationTest`・`AppScaffoldStateRestorationTest`・`TabNavigationTest`・`BookletNavigationTest`・`ReaderWindowShellTest` | Activity の作り直し・`NavHost` のバックスタック・外殻が測る窓の値 |
+| ライフサイクルとナビゲーション | 19 | `ActivityRecreationTest`・`AppScaffoldStateRestorationTest`・`TabNavigationTest`・`BookletNavigationTest`・`ReaderWindowShellTest` | Activity の作り直し・`NavHost` のバックスタック・外殻が測る窓の値 |
 
 土台は debug ソースセットの `FakeVaultDocumentsProvider` で、`NoteRepository` と `SafVaultBrowser` を本番のまま動かす。
 `connectedDebugAndroidTest` は対象アプリを消すので実機では使わず、APK を入れて `am instrument` で直接走らせる → [device_validation](../review/device_validation/README.md)。
