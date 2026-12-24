@@ -45,6 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -154,6 +160,32 @@ internal fun Modifier.pressShrink(
         }
     }
 }
+
+/**
+ * 物理キーボードの決定のキーを、この部品で押し始め、フォーカスを保ったまま離したときだけ届ける。
+ * `clickable` は、よその部品で押し始めたキーを離した知らせでも `onClick` を呼ぶ。隣り合うボタンの間を移っただけで、移った先が押される。
+ * **`clickable` より外側に付ける。**
+ */
+@Composable
+internal fun Modifier.ownKeyPressOnly(): Modifier {
+    val held = remember { mutableSetOf<Key>() }
+    return onFocusChanged { if (!it.isFocused) held.clear() }
+        .onPreviewKeyEvent { event ->
+            when {
+                event.key !in ClickKeys -> false
+                event.type == KeyEventType.KeyDown -> {
+                    // 押し続けている間も届くので、押し始めだけを数える。
+                    if (event.nativeKeyEvent.repeatCount == 0) held += event.key
+                    event.key !in held
+                }
+                event.type == KeyEventType.KeyUp -> !held.remove(event.key)
+                else -> false
+            }
+        }
+}
+
+/** `clickable` が押した扱いにするキー。 */
+private val ClickKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 /** 押すと中身が縮む、行ではない小さな部品。面が無い・地が暗いなどで [PressTint] が見えない所にも使う。[ring] はフォーカスの縁の色。 */
 @Composable

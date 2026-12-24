@@ -4,7 +4,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertNotEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -117,5 +119,41 @@ class PressFeedbackUiTest {
         composeRule.mainClock.advanceTimeBy(96)
         assertNotEquals("戻ってもう一度押したのに縮まない", focused.first, look("元").first)
         composeRule.mainClock.autoAdvance = true
+    }
+
+    /** 全画面の ✕ と ✎ が当たる。移った先が押されると、選び直しただけで全画面を抜けたりシートが開いたりする。 */
+    @OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
+    @Test
+    fun Enterを押したまま隣の丸へ移って離しても_どちらも押されない() {
+        val pressed = mutableListOf<String>()
+        lateinit var input: InputModeManager
+        val focus = mapOf("左" to FocusRequester(), "右" to FocusRequester())
+        composeRule.setContent {
+            input = LocalInputModeManager.current
+            AppTheme(darkTheme = false) {
+                Column {
+                    focus.forEach { (name, requester) ->
+                        IconPill(icon = AppIcons.Memo, contentDescription = name, modifier = Modifier.focusRequester(requester)) { pressed += name }
+                    }
+                }
+            }
+        }
+        composeRule.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        listOf("左" to "右", "右" to "左").forEach { (from, to) ->
+            pressed.clear()
+            composeRule.runOnIdle { focus.getValue(from).requestFocus() }
+            composeRule.onNodeWithContentDescription(from).performKeyInput { keyDown(Key.Enter) }
+            composeRule.runOnIdle { focus.getValue(to).requestFocus() }
+            composeRule.onNodeWithContentDescription(to).assertIsFocused()
+            composeRule.onNodeWithContentDescription(to).performKeyInput { keyUp(Key.Enter) }
+            composeRule.waitForIdle()
+            assertEquals("$from で押して $to で離した", emptyList<String>(), pressed)
+
+            composeRule.onNodeWithContentDescription(to).performKeyInput { pressKey(Key.Enter) }
+            composeRule.runOnIdle { focus.getValue(from).requestFocus() }
+            composeRule.onNodeWithContentDescription(from).performKeyInput { pressKey(Key.Enter) }
+            composeRule.waitForIdle()
+            assertEquals("押し直したのに1回ずつ働かない", listOf(to, from), pressed)
+        }
     }
 }

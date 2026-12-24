@@ -236,6 +236,7 @@ internal fun IconPill(
             .widthIn(min = ICON_PILL_TOUCH_SIZE)
             // 影は押せる範囲の外まで広がるので、浮く丸は切り抜かない。
             .then(if (look == IconPillLook.Floating) Modifier else Modifier.clip(CircleShape))
+            .ownKeyPressOnly()
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
