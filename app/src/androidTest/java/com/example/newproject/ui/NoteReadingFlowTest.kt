@@ -367,10 +367,15 @@ class NoteReadingFlowTest {
         assertTogglesInPlace()
         assertEquals(1, openCalls)
 
+        val before = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
         composeRule.onNodeWithContentDescription("このノートのメモ").performTouchInput {
             swipe(start = center, end = center + Offset(-100.dp.toPx(), -200.dp.toPx()), durationMillis = 300)
         }
         composeRule.waitForIdle()
+        // 動き始めるまでの遊びがあるので、指の動いた分とは少しずれる。
+        val after = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+        assertTrue("✎ を指で動かせず、下の字を読めない", before.left - after.left > 60.dp && before.top - after.top > 150.dp)
+        assertEquals("動かして離しただけでシートが出た", 1, openCalls)
         assertTogglesInPlace()
 
         // 物理キーボードでも選んで押せる。押せなくても見た目は変わらず、全画面から書く手段が無くなる。
