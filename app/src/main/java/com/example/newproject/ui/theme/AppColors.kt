@@ -261,6 +261,8 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     controlOff = Color(0xFF767680),
     segmentTray = Color(0xFFE0E1E6),
     segmentThumb = LightPanel,
+    dialogButtonFace = Color(0xFFEFEFF4),
+    dialogInset = Color(0xFFEFEFF4),
     onSurface = Color(0xFF202124),
     // 弱い文字の基準面は `panel` ではなく **`panelChip`**（文字を載せる面のうち
     // 最も暗い）。`panel` で測ると、同じトークンが別の面へ載った瞬間に基準を割る。
@@ -300,7 +302,7 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     introBand = Color(0xFF2B2470),
     onIntroBand = Color(0xFFFFFFFF),
     errorText = Color(0xFFCC0000),
-    dangerAction = Color(0xFFD32F2F),
+    dangerAction = Color(0xFFCC0000),
     accentText = accent.accent,
     accentSurface = accent.accent,
     onAccentSurface = accent.onAccent,
@@ -339,6 +341,9 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     controlOff = Color(0xFF6E748A),
     segmentTray = Color(0xFF161B2E),
     segmentThumb = Color(0xFF2E3448),
+    // ダークの窓は `panelChip` で出るので、ボタンはそこから浮かせ、一覧は沈める。
+    dialogButtonFace = Color(0xFF2E3448),
+    dialogInset = Color(0xFF161B2E),
     onSurface = Color(0xFFE6EAF2),
     onSurfaceMuted = Color(0xFFC3C9DA),
     onSurfaceSubtle = Color(0xFFB4BACD),
@@ -426,10 +431,12 @@ internal val ChatDivider: Color @Composable @ReadOnlyComposable get() = current.
 internal val ContentDivider: Color @Composable @ReadOnlyComposable get() = current.contentDivider
 internal val CheckboxOutline: Color @Composable @ReadOnlyComposable get() = current.checkboxOutline
 
-/** 選んでいない操作部品の色（スイッチのオフの溝・入力欄の枠）。パネルとその上の面の上で 3:1。 */
+/** 選んでいない操作部品の色（スイッチのオフの溝・選ぶ前のチェックの輪）。パネルとその上の面の上で 3:1。 */
 internal val ControlOff: Color @Composable @ReadOnlyComposable get() = current.controlOff
 internal val SegmentTray: Color @Composable @ReadOnlyComposable get() = current.segmentTray
 internal val SegmentThumb: Color @Composable @ReadOnlyComposable get() = current.segmentThumb
+internal val DialogButtonFace: Color @Composable @ReadOnlyComposable get() = current.dialogButtonFace
+internal val DialogInset: Color @Composable @ReadOnlyComposable get() = current.dialogInset
 
 // -- 文字 --
 // 地に直に置けるのは OnSurface と OnSurfaceMuted だけ。これより弱い文字は、淡い地の上で 4.5:1 を割るので面に載せる。

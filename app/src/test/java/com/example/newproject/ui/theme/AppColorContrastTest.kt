@@ -151,6 +151,18 @@ class AppColorContrastTest {
         }
     }
 
+    /** 確認の窓の一覧は、これから書き換わる文そのもの。読めないまま決定させない。押している間は、窓の面が下から透ける。 */
+    @Test
+    fun `確認の窓のボタンと一覧の字が読める`() {
+        schemes.forEach { (name, c) ->
+            assertAtLeast(4.5, contrast(c.onSurface, c.dialogInset), "$name 一覧の文")
+            listOf(c.panel, c.panelChip).forEach { window ->
+                val pressed = blend(c.dialogButtonFace, window, PRESSED_FACE_ALPHA)
+                listOf("onSurface", "dangerAction").forEach { assertAtLeast(4.5, contrast(c.textToken(it), pressed), "$name 押している間の字 $it") }
+            }
+        }
+    }
+
     @Test
     fun `切り替えの帯の字は選んだ側も選んでいない側も読める`() {
         schemes.forEach { (name, c) ->
@@ -159,7 +171,7 @@ class AppColorContrastTest {
         }
     }
 
-    /** チェック・スイッチ・入力欄の枠は言葉を持たないので、形だけで見つけられる必要がある。 */
+    /** チェックとスイッチは言葉を持たないので、形だけで見つけられる必要がある。 */
     @Test
     fun `言葉の無い操作部品は面から見つけられる`() {
         schemes.forEach { (name, c) ->
@@ -237,7 +249,7 @@ class AppColorContrastTest {
         )
         return when (token) {
             // 本文Markdown（NoteComponents と FullscreenNoteScreen は**紙の地色**＝全段階）＋各パネルの本文
-            "onSurface" -> listOf(panelS, chip, row, code, "readingChip" to readingChip) + paper // インラインのコードの字
+            "onSurface" -> listOf(panelS, chip, row, code, "readingChip" to readingChip, "dialogButtonFace" to dialogButtonFace) + paper // インラインのコードの字
             // Markdown の h5以深＋RelatedTab／AiTab／SearchScreen の状態表示
             "onSurfaceMuted" -> listOf(panelS, chip, "readingChip" to readingChip) + paper // 題の欄のタグの札も
             // Markdown の引用・打ち消し線・完了タスク＋蒸留の候補の行（panelChip）
@@ -248,7 +260,7 @@ class AppColorContrastTest {
             "accentText" -> listOf(panelS, chip, "accentTint" to accentTint, "readingCard" to readingCard) // 押せる言葉・設定の行の記号・選択中の面・再会カード
             "readingAccent" -> listOf(panelS, "readingBadge" to readingBadge) + paper // 本文のリンク・見出しの線・箇条の点・番号の札の字
             "errorText" -> listOf(panelS)
-            "dangerAction" -> listOf(panelS)
+            "dangerAction" -> listOf(panelS, "dialogButtonFace" to dialogButtonFace) // 確認の窓の「削除」
             else -> error("面の対応表に $token がない。使用箇所を確認して追加すること")
         }
     }

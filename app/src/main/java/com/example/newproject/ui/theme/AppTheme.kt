@@ -168,11 +168,14 @@ internal class AppColorScheme(
     val chatDivider: Color,
     val contentDivider: Color,
     val checkboxOutline: Color,
-    // 選んでいない操作部品（スイッチのオフの溝・入力欄の枠）。面の上で 3:1。
+    // 選んでいない操作部品（スイッチのオフの溝・選ぶ前のチェックの輪）。面の上で 3:1。
     val controlOff: Color,
     // 切り替えの帯と、その上で動くつまみ（→ SegmentedSwitch）。
     val segmentTray: Color,
     val segmentThumb: Color,
+    // 確認の窓の、塗らないボタンの面と、一覧を沈める面（→ ConfirmDialog）。
+    val dialogButtonFace: Color,
+    val dialogInset: Color,
     // 文字。弱さは3段階だけ持つ（本文に次ぐ／弱い／最も弱い）。
     // ライトは白面に対し4.5:1が要るため、最も弱い側は #757575 より暗くできない。
     // この床があるので4段階以上は「意味の違う名前で同じ濃さ」になる。
