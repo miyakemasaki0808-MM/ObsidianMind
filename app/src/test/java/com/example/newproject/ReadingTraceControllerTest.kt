@@ -1782,6 +1782,56 @@ class ReadingTraceControllerTest {
         assertEquals(listOf("残すメモ"), third.loadMemos("ideas/habit.md").memos.map { it.text })
     }
 
+    /** 書けなかったメモを預かる途中で Vault を替えても、前から預かっていたメモを控えから落とさない。 */
+    @Test
+    fun `預かる途中でVaultを替えても前から預かっていたメモが残る`() = runTest {
+        val clock = TestClock()
+        val vault = FakeVault()
+        val persistence = FakePersistence()
+        persistence.put(storedTrace(count = 1))
+        persistence.failSave = true
+        val device = emptyDeviceFolder()
+        val first = controller(persistence, clock, vault, heldStore = HeldMemoStore(device))
+        first.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        first.appendMemo("ideas/habit.md", memoOf("前から預かっていたメモ", at = 1_000L))
+        persistence.onLoad = {
+            persistence.onLoad = null
+            vault.key = VAULT_B
+            first.discard()
+        }
+        first.appendMemo("ideas/habit.md", memoOf("替える途中のメモ", at = 2_000L))
+
+        vault.key = VAULT_A
+        val restarted = controller(persistence, clock, vault, heldStore = HeldMemoStore(device))
+        assertEquals(
+            setOf("前から預かっていたメモ", "替える途中のメモ"),
+            restarted.loadMemos("ideas/habit.md").memos.map { it.text }.toSet()
+        )
+    }
+
+    /** 書けていたのに失敗と返った保存の控えを残さない。残すと、別の端末で消したメモが次の起動で戻る。 */
+    @Test
+    fun `ファイルに在ると分かったメモは控えからも外れる`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        persistence.put(storedTrace(count = 1))
+        persistence.failSave = true
+        val device = emptyDeviceFolder()
+        val controller = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        val memo = memoOf("書けていたメモ")
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.appendMemo("ideas/habit.md", memo)
+        persistence.failSave = false
+        persistence.put(storedTrace(count = 1).copy(memos = listOf(memo)))
+
+        controller.onNoteOpened("ideas/other.md", "別のノート", "doc-2")
+        controller.appendMemo("ideas/other.md", memoOf("次の書き込み"))
+
+        persistence.put(storedTrace(count = 1))
+        val restarted = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        assertTrue(restarted.loadMemos("ideas/habit.md").memos.isEmpty())
+    }
+
     /** 控えは Vault ごとに分かれる。同じ相対パスのノートへ混ざらず、元の Vault へ戻れば読める。 */
     @Test
     fun `控えたメモは別のVaultの同じ名前のノートに出ない`() = runTest {

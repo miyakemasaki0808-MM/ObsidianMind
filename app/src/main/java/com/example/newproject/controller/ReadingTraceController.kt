@@ -709,8 +709,8 @@ internal class ReadingTraceController(
                 // 合流が上限を超えるなら書かない。**退避は残す** — 捨てるとメモが消える。
                 if (next.memos.size > ReadingTraceLimits.MAX_MEMOS) return@withLock false
                 // 内容が既に反映されていれば書き直す必要はない。
-                if (existing != null && existing.memos == next.memos) return@withLock true
-                val saved = persistence.save(next, pending.vaultKey) is ReadingTraceSaveResult.Success
+                val saved = (existing != null && existing.memos == next.memos) ||
+                    persistence.save(next, pending.vaultKey) is ReadingTraceSaveResult.Success
                 // 離れたノートの預かりはここで片付く。残すと、別の端末で消したメモが次の起動で戻る。
                 if (saved) forgetHeldMemos(pending.vaultKey, next.vaultRelativePath, next.memos)
                 saved
@@ -1000,12 +1000,8 @@ internal class ReadingTraceController(
         pendingWrites.keys.removeAll(
             pendingWrites.filterValues { it.vaultKey != current }.keys.toSet()
         )
-        // **預かりも同じ扱い。** セッションの外へ出したぶん、Vault切替で明示的に捨てる
-        // 端末内の控えには触らない。Vault ごとに分かれていて、その Vault へ戻って読んだときに合流し直す。
-        heldMemos.keys.removeAll(
-            heldMemos.keys.filterNot { current != null && it.startsWith("$current\n") }.toSet()
-        )
-        heldRestored = false
+        // **預かりは捨てない。** 鍵に Vault が入っているので別の Vault へは混ざらない。捨てると、走っている
+        // 書き込みが空の預かりを元に端末内の控えを書き換え、控えに在った別のメモを消す。
         session = null
     }
 
