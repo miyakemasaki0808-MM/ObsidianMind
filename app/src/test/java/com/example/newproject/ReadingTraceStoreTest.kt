@@ -1,5 +1,6 @@
 package com.example.newproject
 
+import com.example.newproject.data.DeviceFolder
 import com.example.newproject.data.NoteFileTooLargeException
 import com.example.newproject.data.ReadingTraceDocumentGateway
 import com.example.newproject.data.ReadingTraceFolderStatus
@@ -15,17 +16,97 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.ReunionKind
 import com.example.newproject.model.withVisit
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadingTraceStoreTest {
 
+    /** 書き込みの途中で落ちても、置いたメモは次の起動で読める。どこまで書けていても同じ。 */
+    @Test
+    fun `書き込みの途中で落ちても前のメモも新しいメモも残る`() {
+        val before = trace().copy(memos = listOf(MarginMemo("前から在るメモ", 1_000L)))
+        val after = before.copy(memos = before.memos + MarginMemo("書いている途中のメモ", 2_000L))
+        val size = ReadingTraceJson.encode(after).size
+
+        for (written in listOf(0, 1, size / 2, size - 1)) {
+            val gateway = FakeGateway()
+            val journal = emptyJournal()
+            store(gateway, journal).save(before, VAULT)
+            gateway.dieAfterBytes = written
+            assertThrows(ProcessDied::class.java) { store(gateway, journal).save(after, VAULT) }
+            gateway.dieAfterBytes = null
+
+            // 起動し直した。端末に残っているのは、壊れたファイルと控えだけ。
+            val restarted = store(gateway, journal)
+            assertEquals("$written バイトで落ちた", ReadingTraceReadResult.Valid(after), restarted.load(after.vaultRelativePath, VAULT))
+
+            // 次の保存でファイルも直る。控えが無くても読める。
+            assertEquals(ReadingTraceSaveResult.Success, restarted.save(after, VAULT))
+            assertEquals(ReadingTraceReadResult.Valid(after), store(gateway).load(after.vaultRelativePath, VAULT))
+        }
+    }
+
+    /** 控えられないのに書くと、途中で落ちたときに前のメモまで失う。端末の空きが無いときに起きる。 */
+    @Test
+    fun `控えられないときはファイルに触らない`() {
+        val gateway = FakeGateway()
+        val saved = trace().copy(memos = listOf(MarginMemo("前から在るメモ", 1_000L)))
+        store(gateway).save(saved, VAULT)
+        val notADirectory = File.createTempFile("trace-journal", null).apply { deleteOnExit() }
+
+        val result = store(gateway, DeviceFolder(notADirectory)).save(saved.copy(memos = emptyList()), VAULT)
+
+        assertTrue(result is ReadingTraceSaveResult.Failure)
+        assertEquals(1, gateway.writeCount)
+        assertEquals(ReadingTraceReadResult.Valid(saved), store(gateway).load(saved.vaultRelativePath, VAULT))
+    }
+
+    /** 控えが残ると、消したメモの言葉が端末内に残り、後でファイルが壊れたときに古い中身が戻る。 */
+    @Test
+    fun `書けた後と消した後には控えが残らない`() {
+        val gateway = FakeGateway()
+        val journal = emptyJournal()
+        val trace = trace()
+        val key = ReadingTraceStore.keyFor(trace.vaultRelativePath)
+
+        store(gateway, journal).save(trace, VAULT)
+        assertTrue("書けた後", journal.readAll().isEmpty())
+
+        gateway.dieAfterBytes = 1
+        assertThrows(ProcessDied::class.java) { store(gateway, journal).save(trace, VAULT) }
+        assertEquals("前提: 落ちたので控えが在る", 1, journal.readAll().size)
+        assertTrue(store(gateway, journal).deleteByKey(key, VAULT))
+        assertTrue("消した後", journal.readAll().isEmpty())
+    }
+
+    /** 別の端末が後から書いた正しいファイルを、古い控えで隠さない。別の Vault の控えも使わない。 */
+    @Test
+    fun `正しく読めるファイルと別のVaultには控えを当てない`() {
+        val gateway = FakeGateway()
+        val journal = emptyJournal()
+        val trace = trace()
+        val key = ReadingTraceStore.keyFor(trace.vaultRelativePath)
+        gateway.dieAfterBytes = 1
+        assertThrows(ProcessDied::class.java) { store(gateway, journal).save(trace, VAULT) }
+
+        val fromOtherDevice = trace.copy(memos = listOf(MarginMemo("別の端末のメモ", 3_000L)))
+        gateway.syncFromOutside(key, ReadingTraceJson.encode(fromOtherDevice))
+        assertEquals(ReadingTraceReadResult.Valid(fromOtherDevice), store(gateway, journal).load(trace.vaultRelativePath, VAULT))
+
+        gateway.currentVaultKey = "content://other-vault"
+        gateway.syncFromOutside(key, "壊れた".toByteArray())
+        assertTrue(store(gateway, journal).load(trace.vaultRelativePath, gateway.currentVaultKey) is ReadingTraceReadResult.Corrupt)
+    }
+
     @Test
     fun `saves then loads a trace`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         val trace = trace()
 
         assertEquals(ReadingTraceSaveResult.Success, store.save(trace, VAULT))
@@ -34,7 +115,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `unknown note reports none`() {
-        val store = ReadingTraceStore(FakeGateway())
+        val store = store(FakeGateway())
 
         assertEquals(ReadingTraceReadResult.None, store.load("never/read.md", VAULT))
     }
@@ -43,7 +124,7 @@ class ReadingTraceStoreTest {
     fun `corrupt bytes report corrupt without touching the note`() {
         val gateway = FakeGateway()
         gateway.files[ReadingTraceStore.keyFor("ideas/habit.md")] = "これはJSONではない".toByteArray()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
 
         assertTrue(store.load("ideas/habit.md", VAULT) is ReadingTraceReadResult.Corrupt)
         assertEquals(0, gateway.writeCount)
@@ -57,21 +138,21 @@ class ReadingTraceStoreTest {
         // "other/note.md" の痕跡を "ideas/habit.md" のキーの位置へ置く
         gateway.files[ReadingTraceStore.keyFor("ideas/habit.md")] =
             ReadingTraceJson.encode(trace(path = "other/note.md"))
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
 
         assertTrue(store.load("ideas/habit.md", VAULT) is ReadingTraceReadResult.Corrupt)
     }
 
     @Test
     fun `folder status reports ready when the sidecar folder exists`() {
-        assertEquals(ReadingTraceFolderStatus.Ready, ReadingTraceStore(FakeGateway()).folderStatus())
+        assertEquals(ReadingTraceFolderStatus.Ready, store(FakeGateway()).folderStatus())
     }
 
     @Test
     fun `folder status reports unavailable when the folder cannot be made`() {
         val gateway = FakeGateway().apply { folderAvailable = false }
 
-        val status = ReadingTraceStore(gateway).folderStatus()
+        val status = store(gateway).folderStatus()
 
         assertTrue(status is ReadingTraceFolderStatus.Unavailable)
     }
@@ -80,7 +161,7 @@ class ReadingTraceStoreTest {
     fun `save fails when the folder cannot be made`() {
         val gateway = FakeGateway().apply { folderAvailable = false }
 
-        val result = ReadingTraceStore(gateway).save(trace(), VAULT)
+        val result = store(gateway).save(trace(), VAULT)
 
         assertTrue(result is ReadingTraceSaveResult.Failure)
     }
@@ -89,7 +170,7 @@ class ReadingTraceStoreTest {
     fun `write failure is reported without throwing`() {
         val gateway = FakeGateway().apply { writeError = IOException("書き込めませんでした") }
 
-        val result = ReadingTraceStore(gateway).save(trace(), VAULT)
+        val result = store(gateway).save(trace(), VAULT)
 
         assertEquals("書き込めませんでした", (result as ReadingTraceSaveResult.Failure).message)
     }
@@ -108,7 +189,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `encode後に上限を超える痕跡は書かずに失敗を返す`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         store.save(trace(), VAULT)
         val writesBefore = gateway.writeCount
         // 制御文字は1バイトが `\u0001` の6バイトへ広がる。正規化を通らない欄で再現する。
@@ -178,7 +259,7 @@ class ReadingTraceStoreTest {
         val bytes = ReadingTraceJson.encode(saved)
         assertTrue("前提: 288KB の近くの大きさになっていない（${bytes.size}）", bytes.size in 272 * 1024 + 1..288 * 1024)
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         gateway.syncFromOutside(ReadingTraceStore.keyFor(saved.vaultRelativePath), bytes)
 
         assertEquals(ReadingTraceReadResult.Valid(saved), store.load(saved.vaultRelativePath, VAULT))
@@ -188,7 +269,7 @@ class ReadingTraceStoreTest {
     fun `invalid trace is rejected before any write`() {
         val gateway = FakeGateway()
 
-        val result = ReadingTraceStore(gateway).save(trace(visits = emptyList()), VAULT)
+        val result = store(gateway).save(trace(visits = emptyList()), VAULT)
 
         assertTrue(result is ReadingTraceSaveResult.Failure)
         assertEquals(0, gateway.writeCount)
@@ -197,7 +278,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `saving twice overwrites the same file`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         val first = trace()
         val second = first.withVisit(ReadingVisit(2_000L, "まとめ", 100))
 
@@ -234,7 +315,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `vault key is forwarded to the gateway`() {
         val gateway = FakeGateway().apply { currentVaultKey = "content://old-vault" }
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
 
         store.save(trace(), "content://old-vault")
         store.load("ideas/habit.md", "content://old-vault")
@@ -247,7 +328,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `save for a stale vault is rejected`() {
         val gateway = FakeGateway().apply { currentVaultKey = "content://new-vault" }
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
 
         val result = store.save(trace(), "content://old-vault")
 
@@ -258,7 +339,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `load for a stale vault reports none`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         store.save(trace(), VAULT)
         gateway.currentVaultKey = "content://new-vault"
 
@@ -273,7 +354,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `listKeys returns the key of every saved trace`() {
-        val store = ReadingTraceStore(FakeGateway())
+        val store = store(FakeGateway())
         store.save(trace(path = "ideas/habit.md"), VAULT)
         store.save(trace(path = "journal/2026.md"), VAULT)
 
@@ -291,7 +372,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `listKeys reports unavailable instead of an empty set when listing fails`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         store.save(trace(), VAULT)
         gateway.listingUnreadable = true
 
@@ -301,7 +382,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `listKeys returns an empty set when nothing has been saved`() {
-        val store = ReadingTraceStore(FakeGateway())
+        val store = store(FakeGateway())
 
         // 「本当に0件」は Available(empty)。Unavailable と混ぜない。
         assertEquals(
@@ -313,7 +394,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `listKeys is unavailable for a different vault`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         store.save(trace(), VAULT)
         gateway.currentVaultKey = "content://new-vault"
 
@@ -322,7 +403,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `listKeys surfaces gateway exceptions as unavailable`() {
-        val store = ReadingTraceStore(ThrowingListGateway())
+        val store = store(ThrowingListGateway())
 
         assertTrue(store.listKeys(VAULT) is ReadingTraceKeyListing.Unavailable)
     }
@@ -331,7 +412,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `loadByKey reads a trace when only the key is known`() {
-        val store = ReadingTraceStore(FakeGateway())
+        val store = store(FakeGateway())
         store.save(trace(path = "ideas/habit.md"), VAULT)
 
         val result = store.loadByKey(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT)
@@ -344,7 +425,7 @@ class ReadingTraceStoreTest {
 
     @Test
     fun `loadByKey returns none for an unknown key`() {
-        val store = ReadingTraceStore(FakeGateway())
+        val store = store(FakeGateway())
 
         assertEquals(
             ReadingTraceReadResult.None,
@@ -519,7 +600,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `loadByKey rejects a file whose contents do not match its key`() {
         val gateway = FakeGateway()
-        val store = ReadingTraceStore(gateway)
+        val store = store(gateway)
         // 中身は habit.md のまま、別キーのファイルとして置く（改名・取り違えの再現）。
         // 索引を作る前に置くのは、**この検査が索引の作り直しに依存しないようにする**ため。
         gateway.files[ReadingTraceStore.keyFor("journal/other.md")] =
@@ -559,7 +640,7 @@ private class ElapsedClock {
 }
 
 private fun store(gateway: FakeGateway, clock: ElapsedClock) =
-    ReadingTraceStore(gateway, clock::now, REFRESH_INTERVAL)
+    ReadingTraceStore(gateway, emptyJournal(), clock::now, REFRESH_INTERVAL)
 
 /**
  * SAF実装の構造を写したFake。**`files`（ディスク）と `indexedKeys`（索引）を分ける**のが要点で、
@@ -569,12 +650,23 @@ private fun store(gateway: FakeGateway, clock: ElapsedClock) =
  * 読み書きは索引経由。索引が null なら次の読み書きが `files` から作り直す
  * （SAF実装の `folderIndexOf` と同じく遅延再構築）。
  */
+private fun store(gateway: ReadingTraceDocumentGateway, journal: DeviceFolder = emptyJournal()) =
+    ReadingTraceStore(gateway, journal)
+
+private fun emptyJournal() = DeviceFolder(Files.createTempDirectory("trace-journal").toFile().apply { deleteOnExit() })
+
+/** プロセスの死。**`Exception` にしない** — 本番の `catch (error: Exception)` は、死んだプロセスでは走らない。 */
+private class ProcessDied : Error()
+
 private class FakeGateway : ReadingTraceDocumentGateway {
     val files = mutableMapOf<String, ByteArray>()
     val readVaultKeys = mutableListOf<String>()
     val writtenVaultKeys = mutableListOf<String>()
     var folderAvailable = true
     var writeError: Exception? = null
+
+    /** 次の [write] が、前の中身を消してここまで書いたところでプロセスごと落ちる。 */
+    var dieAfterBytes: Int? = null
     /** SAF実装と同じく、要求のVaultキーが現在のVaultと違えば拒む。 */
     var currentVaultKey = VAULT
     var readCount = 0
@@ -680,6 +772,11 @@ private class FakeGateway : ReadingTraceDocumentGateway {
         writtenVaultKeys += vaultKey
         if (vaultKey != currentVaultKey) {
             throw IOException("Vaultが切り替わったため痕跡を保存しませんでした。")
+        }
+        dieAfterBytes?.let { written ->
+            index().add(key)
+            files[key] = bytes.copyOf(minOf(written, bytes.size))
+            throw ProcessDied()
         }
         writeError?.let { throw it }
         if (!folderAvailable) throw IOException("痕跡の保存先を用意できませんでした。")

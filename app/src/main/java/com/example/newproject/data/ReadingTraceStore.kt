@@ -6,7 +6,10 @@ import com.example.newproject.model.READING_TRACE_FOLDER_NAME
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
+import java.io.SyncFailedException
 
 // ---------------------------------------------------------------------------
 // ReadingTrace のサイドカー永続化。
@@ -14,9 +17,9 @@ import java.io.IOException
 // 置き場は Vault内の `_ReadingTraces/`（アンダースコア始まりの可視フォルダ）。
 // `.` 始まりの隠しフォルダは、SAFプロバイダによって作成そのものが失敗する。
 //
-// 書き込みは "wt"（write-truncate）の直接上書きで、原子性はない。書込中にプロセスが死ぬと
-// 部分破損が残り、ReadingTraceJson の checksum 検証で孤立扱いになる。SAF では atomic-rename が
-// 成立しないので割り切っている。失われるのは痕跡だけで、ノート(.md)には触れない。
+// 書き込みは "wt"（write-truncate）の直接上書きで、原子性はない。SAF では atomic-rename が成立しない。
+// 書込中にプロセスが死ぬと部分破損が残るので、書く前に端末内へ控え、壊れた痕跡は控えから読み直す。
+// 控えの無い破損は checksum 検証で孤立扱いになる。ノート(.md)には触れない。
 // 端末間の同時編集は last-writer-wins（マージや世代解決はしない）。
 // 理由の正本は features/reflect_reading_trace.md 判断6・判断8。
 // ---------------------------------------------------------------------------
@@ -131,6 +134,11 @@ internal interface ReadingTraceDocumentGateway {
 internal class ReadingTraceStore(
     private val gateway: ReadingTraceDocumentGateway,
     /**
+     * これから書く中身の、端末内の控え（→ features/reflect_reading_trace.md 判断8）。
+     * 書き込みの途中で落ちて壊れた痕跡を、ここから読み直す。**既定値を置かない** — 渡し忘れると守りが黙って外れる。
+     */
+    private val journal: DeviceFolder,
+    /**
      * 経過時間の測定源。**壁時計を使わない** — 測りたいのは「前回の作り直しから何ミリ秒経ったか」
      * だけで、`currentTimeMillis` は時刻同期や手動変更で後退しうる。
      * `SystemClock.elapsedRealtime()` は `android.*` なのでこの層には置けない。
@@ -193,22 +201,32 @@ internal class ReadingTraceStore(
         return readAndDecode(key, vaultKey)
     }
 
-    private fun readAndDecode(key: String, vaultKey: String): ReadingTraceReadResult = try {
-        val bytes = gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)
-        if (bytes == null) {
-            ReadingTraceReadResult.None
-        } else {
-            val result = ReadingTraceJson.decode(bytes)
-            // 中身のパスからキーを作り直して照合する。プロバイダの改名やファイルの
-            // 取り違えで、キーと中身が対応しないファイルを掴んでいないことを確かめる。
-            if (result is ReadingTraceReadResult.Valid && keyFor(result.trace.vaultRelativePath) != key) {
-                ReadingTraceReadResult.Corrupt("痕跡ファイルの対象ノートが一致しません。")
-            } else {
-                result
-            }
+    /**
+     * 読めないときだけ控えを見る。**正しく読めたファイルには控えを混ぜない** — 別の端末が後から書いた中身かもしれない。
+     * 直した中身はここでは書き戻さない。次の保存が、読み直した中身を元にして書く。
+     */
+    private fun readAndDecode(key: String, vaultKey: String): ReadingTraceReadResult {
+        val result = try {
+            gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)?.let { decodeFor(key, it) }
+                ?: ReadingTraceReadResult.None
+        } catch (error: Exception) {
+            ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
         }
-    } catch (error: Exception) {
-        ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
+        if (result !is ReadingTraceReadResult.Corrupt) return result
+        return journal.read(journalName(key, vaultKey))?.let { decodeFor(key, it) } as? ReadingTraceReadResult.Valid ?: result
+    }
+
+    /**
+     * 中身のパスからキーを作り直して照合する。プロバイダの改名やファイルの
+     * 取り違えで、キーと中身が対応しないファイルを掴んでいないことを確かめる。
+     */
+    private fun decodeFor(key: String, bytes: ByteArray): ReadingTraceReadResult {
+        val result = ReadingTraceJson.decode(bytes)
+        return if (result is ReadingTraceReadResult.Valid && keyFor(result.trace.vaultRelativePath) != key) {
+            ReadingTraceReadResult.Corrupt("痕跡ファイルの対象ノートが一致しません。")
+        } else {
+            result
+        }
     }
 
     /**
@@ -235,8 +253,10 @@ internal class ReadingTraceStore(
         return true
     }
 
+    /** 消した痕跡の控えも消す。**残すと、消した言葉が端末内に残り続ける。** */
+    @Synchronized
     override fun deleteByKey(key: String, vaultKey: String): Boolean = try {
-        gateway.delete(key, vaultKey)
+        gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.delete(journalName(key, vaultKey)) }
     } catch (error: Exception) {
         false
     }
@@ -259,7 +279,12 @@ internal class ReadingTraceStore(
      *
      * 上限超過は書かずに失敗を返す。`"wt"` の truncate へ入る前に止めるので
      * **既存のファイルは無傷のまま残り**、呼び出し側の預かりと退避がユーザーの言葉を保つ。
+     *
+     * **控えてから書き、書けたら控えを消す。控えられなければ書かない** — `"wt"` は開いた時点で前の中身を消すので、
+     * 控えの無い書き込みが途中で落ちると、前のメモも新しいメモも残らない。端末の空きが無いときがこれに当たる。
+     * [loadByKey] と同じ錠を取るのは、書いている途中のファイルと消す直前の控えを、続けて読ませないため。
      */
+    @Synchronized
     override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = try {
         val bytes = ReadingTraceJson.encode(trace)
         if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
@@ -267,7 +292,11 @@ internal class ReadingTraceStore(
                 "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。"
             )
         } else {
-            gateway.write(keyFor(trace.vaultRelativePath), bytes, vaultKey)
+            val key = keyFor(trace.vaultRelativePath)
+            val journalName = journalName(key, vaultKey)
+            journal.write(journalName, bytes)
+            gateway.write(key, bytes, vaultKey)
+            journal.delete(journalName)
             ReadingTraceSaveResult.Success
         }
     } catch (error: Exception) {
@@ -290,6 +319,13 @@ internal class ReadingTraceStore(
          */
         internal fun keyFor(vaultRelativePath: String): String =
             sha256Hex(vaultRelativePath.toByteArray(Charsets.UTF_8))
+
+        /** `noBackupFilesDir` の下の、控えの置き場。 */
+        const val JOURNAL_DIRECTORY_NAME = "trace_journal"
+
+        /** 同じ相対パスのノートは別の Vault にもありうるので、控えの名前には Vault も入れる。 */
+        private fun journalName(key: String, vaultKey: String): String =
+            sha256Hex("$vaultKey\n$key".toByteArray(Charsets.UTF_8)) + ".json"
     }
 }
 
@@ -393,11 +429,24 @@ internal class SafReadingTraceDocumentGateway(
             contentResolver.openOutputStream(target, "wt")?.use { output ->
                 output.write(bytes)
                 output.flush()
+                syncToDevice(output)
             } ?: throw IOException("痕跡ファイルへ書き込めませんでした。")
         } catch (error: Exception) {
             // キャッシュ済みUriが無効だった可能性があるので捨てて作り直させる。
             index = null
             throw error
+        }
+    }
+
+    /**
+     * 端末へ落とし終える。**この後で呼び出し側が控えを消す**ので、落とす前に電源が切れると両方を失う。
+     * 遠いプロバイダのパイプは落とせないが、書き込みそのものは渡し終えているので失敗にしない。
+     */
+    private fun syncToDevice(output: OutputStream) {
+        try {
+            (output as? FileOutputStream)?.fd?.sync()
+        } catch (_: SyncFailedException) {
+            // パイプ。
         }
     }
 

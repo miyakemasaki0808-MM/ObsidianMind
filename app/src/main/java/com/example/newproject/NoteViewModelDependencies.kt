@@ -25,6 +25,7 @@ import com.example.newproject.data.NoteFieldStore
 import com.example.newproject.data.SharedNoteFieldStore
 import com.example.newproject.data.NoteHistoryStore
 import com.example.newproject.data.NoteRepository
+import com.example.newproject.data.DeviceFolder
 import com.example.newproject.data.ReadingTracePersistence
 import com.example.newproject.data.ReadingTraceStore
 import com.example.newproject.data.SafDistillDocumentGateway
@@ -136,7 +137,8 @@ internal class NoteViewModelDependencies(
                     cacheDirectory = File(application.cacheDir, "distill")
                 ),
                 readingTracePersistence = ReadingTraceStore(
-                    SafReadingTraceDocumentGateway(application.contentResolver) { vaultLocation.uri }
+                    SafReadingTraceDocumentGateway(application.contentResolver) { vaultLocation.uri },
+                    journal = DeviceFolder(File(application.noBackupFilesDir, ReadingTraceStore.JOURNAL_DIRECTORY_NAME))
                 ),
                 crystalPersistence = CrystalStore(
                     SafCrystalDocumentGateway(application.contentResolver) { vaultLocation.uri }
