@@ -1784,6 +1784,46 @@ class ReadingTraceControllerTest {
         assertTrue("書けたメモの控えは残さない", device.readAll().isEmpty())
     }
 
+    /**
+     * 戻したメモは、読み進めなくても・すぐに離れても、ファイルへ載る。載らないと、画面には在るのに
+     * Obsidian や別の端末からは見えず、アプリを消すと失われる。
+     */
+    @Test
+    fun `戻したメモは、読み進めずにすぐ離れてもファイルへ載る`() = runTest {
+        for (listShown in listOf(true, false)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            val device = emptyDeviceFolder()
+            val died = controller(persistence, clock, heldStore = HeldMemoStore(device))
+            died.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            died.appendMemo("ideas/habit.md", memoOf("戻したメモ"))
+
+            val restarted = controller(persistence, clock, heldStore = HeldMemoStore(device))
+            restarted.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            if (listShown) restarted.loadMemos("ideas/habit.md")
+            clock.advance(1_000L)
+            restarted.flush()
+            advanceUntilIdle()
+
+            assertEquals("一覧を読んだ=$listShown", listOf("戻したメモ"), persistence.stored("ideas/habit.md")?.memos?.map { it.text })
+            assertTrue(device.readAll().isEmpty())
+        }
+    }
+
+    /** 預かりが無ければ、控えを読む前に離れたノートも、これまでどおり一瞬の表示を訪問に数えない。 */
+    @Test
+    fun `預かりが無ければ、すぐに離れたノートを記録しない`() = runTest {
+        val persistence = FakePersistence()
+        val controller = controller(persistence, TestClock())
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 10, sectionTitle = null)
+        controller.flush()
+        advanceUntilIdle()
+
+        assertTrue(persistence.saved.isEmpty())
+        assertEquals(null, controller.loadMemos("ideas/habit.md").previousVisit)
+    }
+
     /** ファイルへ書けなかったメモは、そのときもう別のノートへ移っていても、プロセスの終了をまたいで残る。 */
     @Test
     fun `書けなかったメモはノートを移った後でもプロセスの終了をまたいで残る`() = runTest {

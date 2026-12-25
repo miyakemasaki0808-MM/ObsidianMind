@@ -751,23 +751,37 @@ internal class ReadingTraceController(
      */
     private fun recordVisit() {
         val active = session ?: return
-        // 前回の書き込みから何も変わっていなければ、SAF書込を出さない。
-        // 並べた相手の時間は書いた後は止まっていて、数え直すのは [resume] からなので、相手だけが替わることは無い。
-        if (!active.dirty) return
         // 相対パスが最後まで分からなかったノート（走査に失敗した等）は記録しない。
         val path = active.vaultRelativePath ?: return
-        // **メモを預かっているときは読書量の門番を通す。**
-        // 10秒・1ブロックは「一瞬引いてすぐ送った表示を訪問に数えない」ための条件だが、
-        // ユーザーがメモを置いたなら、それはスクロールより強い関与である。
-        // ここを通さないと、条件未達で離れた瞬間に**預かったメモが消える**
-        // （画面には「保存中」と出たまま）。
-        val holdsMemos = heldStore.knownMemos(active.vaultKey, path).orEmpty().isNotEmpty()
-        if (!holdsMemos) {
-            if (active.elapsedMillis(clock()) < MIN_READING_MILLIS) return
+        val held = heldStore.knownMemos(active.vaultKey, path)
+        when {
+            isWorthRecording(active, holdsMemos = !held.isNullOrEmpty()) -> recordVisit(active, path)
+            // 起動の直後で、前のプロセスの預かりをまだ読んでいない。**無いとは言えないので、読んでから決め直す。**
+            held == null -> persistScope.launch {
+                val restored = withContext(ioDispatcher) { heldStore.memos(active.vaultKey, path) }
+                if (isWorthRecording(active, holdsMemos = restored.isNotEmpty())) recordVisit(active, path)
+            }
+        }
+    }
+
+    /**
+     * この閲覧を書き出すか。前回の書き込みから何も変わっていなければ、SAF書込を出さない。
+     * 並べた相手の時間は書いた後は止まっていて、数え直すのは [resume] からなので、相手だけが替わることは無い。
+     *
+     * **メモを預かっているときは読書量の門番を通す。** 10秒・1ブロックは「一瞬引いてすぐ送った表示を訪問に数えない」
+     * ための条件だが、ユーザーがメモを置いたなら、それはスクロールより強い関与である。
+     * 前のプロセスから戻った預かりでは、この閲覧で何も変わっていなくても1度は書く —
+     * どちらも通さないと、**預かったメモがファイルに載らないまま**になる。
+     */
+    private fun isWorthRecording(active: Session, holdsMemos: Boolean): Boolean =
+        if (holdsMemos) {
+            active.dirty || active.recordedVisit == null
+        } else {
             // 本文がまだ描画されていない（進捗報告が来ていない）場合は読んだと見なさない。
-            if (active.totalBlocks <= 0) return
+            active.dirty && active.elapsedMillis(clock()) >= MIN_READING_MILLIS && active.totalBlocks > 0
         }
 
+    private fun recordVisit(active: Session, path: String) {
         val visit = ReadingVisit(
             atEpochMillis = clock(),
             // **メモの見出しと同じ整形をかける。** 生の見出しは上限を超えうるので、そのまま渡すと
