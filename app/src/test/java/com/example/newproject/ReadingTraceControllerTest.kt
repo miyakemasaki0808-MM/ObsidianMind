@@ -8,6 +8,7 @@ import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTraceJson
 import com.example.newproject.data.ReadingTraceReadResult
 import com.example.newproject.data.ReadingTracePersistence
+import com.example.newproject.data.ReadingTraceStore
 import com.example.newproject.domain.composeMemoSectionTitle
 import com.example.newproject.model.BesideNote
 import com.example.newproject.model.ReadingTrace
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -1861,6 +1863,32 @@ class ReadingTraceControllerTest {
 
         val third = controller(persistence, clock, heldStore = HeldMemoStore(device))
         assertEquals(listOf("残すメモ"), third.loadMemos("ideas/habit.md").memos.map { it.text })
+    }
+
+    /** 整理で痕跡を消したのに、まだ書けていなかったメモが残ると、同じ名前のノートを作ったときに消したはずの言葉が戻る。 */
+    @Test
+    fun `整理で消した痕跡のメモは戻らず、消せなかったときは残る`() = runTest {
+        val persistence = FakePersistence()
+        val device = emptyDeviceFolder()
+        val controller = controller(persistence, TestClock(), heldStore = HeldMemoStore(device))
+        for (path in listOf("ideas/deleted.md", "ideas/kept.md")) {
+            if (path == "ideas/deleted.md") persistence.put(storedTrace(count = 1).copy(vaultRelativePath = path))
+            controller.onNoteOpened(path, "ノート", "doc-1")
+            persistence.failSave = true
+            assertEquals(MemoSaveOutcome.Held, controller.appendMemo(path, memoOf("まだ書けていないメモ")))
+            persistence.failSave = false
+        }
+
+        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/deleted.md"), VAULT_A, "ideas/deleted.md"))
+        assertFalse("前提: ファイルが無いので消せない", controller.deleteTrace(ReadingTraceStore.keyFor("ideas/kept.md"), VAULT_A, "ideas/kept.md"))
+
+        // 次の書き込みのついでに、書けなかった分の書き直しが走る。
+        controller.onNoteOpened("ideas/other.md", "別のノート", "doc-2")
+        controller.appendMemo("ideas/other.md", memoOf("次の書き込み"))
+        assertEquals(null, persistence.stored("ideas/deleted.md"))
+        val restarted = controller(persistence, TestClock(), heldStore = HeldMemoStore(device))
+        assertTrue(restarted.loadMemos("ideas/deleted.md").memos.isEmpty())
+        assertEquals(1, restarted.loadMemos("ideas/kept.md").memos.size)
     }
 
     /** 書けなかったメモを預かる途中で Vault を替えても、前から預かっていたメモを控えから落とさない。 */

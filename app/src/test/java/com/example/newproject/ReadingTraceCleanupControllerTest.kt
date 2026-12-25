@@ -544,6 +544,7 @@ class ReadingTraceCleanupControllerTest {
             scope = scope,
             vault = vault,
             persistence = persistence,
+            deleteTrace = { key, vaultKey, _ -> persistence.deleteByKey(key, vaultKey) },
             state = state,
             currentVaultKey = { vaultKey },
             vaultGeneration = { generation },

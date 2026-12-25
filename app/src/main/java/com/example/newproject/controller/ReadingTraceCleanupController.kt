@@ -42,6 +42,8 @@ internal class ReadingTraceCleanupController(
     private val scope: CoroutineScope,
     private val vault: VaultBrowser,
     private val persistence: ReadingTracePersistence,
+    /** 1件消す。まだ書けていないメモも一緒に捨てるので、[persistence] を直に呼ばない（→ [ReadingTraceController.deleteTrace]）。 */
+    private val deleteTrace: suspend (key: String, vaultKey: String, vaultRelativePath: String) -> Boolean,
     private val state: ReadingTraceCleanupStateWriter,
     /** ノートを開いた時点ではなく、**この操作を始めた時点**のVault識別子。 */
     private val currentVaultKey: () -> String?,
@@ -244,7 +246,7 @@ internal class ReadingTraceCleanupController(
             NotePresence.PRESENT -> DeleteOutcome.NOT_ORPHAN_ANYMORE
             NotePresence.INDETERMINATE -> DeleteOutcome.UNVERIFIED
             NotePresence.MISSING ->
-                if (withContext(ioDispatcher) { persistence.deleteByKey(target.key, vaultKey) }) {
+                if (deleteTrace(target.key, vaultKey, target.vaultRelativePath)) {
                     DeleteOutcome.DELETED
                 } else {
                     DeleteOutcome.FAILED

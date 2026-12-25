@@ -254,7 +254,7 @@ internal class ReadingTraceController(
         pendingMutex.withLock { pendingWrites[pendingKey(vaultKey, path)]?.trace?.memos }.orEmpty()
 
     /**
-     * 退避を捨てる。**中身がファイルに在ることを確かめた呼び出し側だけが呼ぶ**
+     * 退避を捨てる。**中身がファイルに在ると確かめたか、痕跡ごと消した呼び出し側だけが呼ぶ**
      * （→ 契約3）。ノート単位で無条件に捨てると、書けていないメモを道連れにする。
      */
     private suspend fun forgetPendingWrite(vaultKey: String, path: String) {
@@ -612,6 +612,21 @@ internal class ReadingTraceController(
                     }
                 }
                 MemoDeleteOutcome.Deleted
+            }
+        }
+    }
+
+    /**
+     * 整理画面から痕跡を1件消す。**まだ書けていないメモも、同じ錠の内側で捨てる** —
+     * 残すと、次の書き込みのついでに痕跡が作り直され、消した言葉が同じ名前のノートへ戻る。
+     * 消せなかったら何も捨てない。
+     */
+    suspend fun deleteTrace(key: String, vaultKey: String, vaultRelativePath: String): Boolean = withContext(ioDispatcher) {
+        writeMutex.withLock {
+            persistence.deleteByKey(key, vaultKey).also { deleted ->
+                if (!deleted) return@also
+                forgetPendingWrite(vaultKey, vaultRelativePath)
+                heldStore.drop(vaultKey, vaultRelativePath) { true }
             }
         }
     }

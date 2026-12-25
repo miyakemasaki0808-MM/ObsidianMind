@@ -374,6 +374,7 @@ internal class NoteSessionCoordinator(
         scope = scope,
         vault = vaultBrowser,
         persistence = readingTracePersistence,
+        deleteTrace = readingTrace::deleteTrace,
         state = stateStore.readingTraceCleanupWriter,
         currentVaultKey = currentVaultKey,
         vaultGeneration = { vaultGeneration }
