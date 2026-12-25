@@ -12,6 +12,7 @@ import com.example.newproject.model.NoteFolder
 import com.example.newproject.model.NotePaperTone
 import com.example.newproject.data.NoteRepository
 import com.example.newproject.data.VaultBrowser
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTracePersistence
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ExploreQueryStore
@@ -75,6 +76,8 @@ internal class NoteSessionCoordinator(
     searchPickerUseCase: SearchPickerUseCase,
     distillPersistence: DistillPersistence,
     readingTracePersistence: ReadingTracePersistence,
+    /** 置いたがまだ痕跡ファイルに無い余白メモの、端末内の控え（→ features/reflect_margin_memo.md 判断12）。 */
+    heldMemoStore: HeldMemoStore,
     /**
      * 再会カードの前後の要約の保存（→ features/reunion_card.md 判断6）。
      * **既定値を置かない** — 配線を落とすと、前後の要約が再会のたびに作り直されるだけで何も落ちない。
@@ -296,6 +299,7 @@ internal class NoteSessionCoordinator(
     private val readingTrace = ReadingTraceController(
         persistScope = persistScope,
         persistence = readingTracePersistence,
+        heldStore = heldMemoStore,
         currentVaultKey = currentVaultKey,
         clock = clock,
         elapsedMillis = elapsedMillis,

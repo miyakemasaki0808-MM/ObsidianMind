@@ -1,5 +1,7 @@
 package com.example.newproject
 
+import com.example.newproject.data.DeviceFolder
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTraceFolderStatus
 import com.example.newproject.data.ReadingTraceJson
 import com.example.newproject.data.ReadingTraceKeyListing
@@ -12,6 +14,7 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ReunionKind
+import java.nio.file.Files
 
 // 読書痕跡の2つの Controller（訪問と再会カード）のテストが共有する足場。
 /** 現在選択中のVault。切替を再現するために書き換えられる。 */
@@ -50,6 +53,11 @@ internal fun ReadingTrace.withMark(summary: String, kind: ReunionKind, atEpochMi
     markedSummary = summary,
     markedKind = kind
 )
+
+/** 端末内のフォルダ。**同じものを2つの Controller へ順に渡すと、プロセスが終わって起動し直した形になる。** */
+internal fun emptyDeviceFolder() = DeviceFolder(Files.createTempDirectory("device-folder").toFile().apply { deleteOnExit() })
+
+internal fun emptyHeldMemos() = HeldMemoStore(emptyDeviceFolder())
 
 internal class TestClock(private var current: Long = 1_000_000L) {
     fun now(): Long = current

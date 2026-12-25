@@ -1096,6 +1096,7 @@ private fun TestScope.visitController(
 ): ReadingTraceController = ReadingTraceController(
     persistScope = this,
     persistence = persistence,
+    heldStore = emptyHeldMemos(),
     currentVaultKey = { FakeVault().key },
     clock = clock::now,
     ioDispatcher = StandardTestDispatcher(testScheduler),

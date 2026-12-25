@@ -18,7 +18,6 @@ import com.example.newproject.model.ReunionKind
 import com.example.newproject.model.withVisit
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -35,7 +34,7 @@ class ReadingTraceStoreTest {
 
         for (written in listOf(0, 1, size / 2, size - 1)) {
             val gateway = FakeGateway()
-            val journal = emptyJournal()
+            val journal = emptyDeviceFolder()
             store(gateway, journal).save(before, VAULT)
             gateway.dieAfterBytes = written
             assertThrows(ProcessDied::class.java) { store(gateway, journal).save(after, VAULT) }
@@ -70,7 +69,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `書けた後と消した後には控えが残らない`() {
         val gateway = FakeGateway()
-        val journal = emptyJournal()
+        val journal = emptyDeviceFolder()
         val trace = trace()
         val key = ReadingTraceStore.keyFor(trace.vaultRelativePath)
 
@@ -88,7 +87,7 @@ class ReadingTraceStoreTest {
     @Test
     fun `正しく読めるファイルと別のVaultには控えを当てない`() {
         val gateway = FakeGateway()
-        val journal = emptyJournal()
+        val journal = emptyDeviceFolder()
         val trace = trace()
         val key = ReadingTraceStore.keyFor(trace.vaultRelativePath)
         gateway.dieAfterBytes = 1
@@ -640,7 +639,7 @@ private class ElapsedClock {
 }
 
 private fun store(gateway: FakeGateway, clock: ElapsedClock) =
-    ReadingTraceStore(gateway, emptyJournal(), clock::now, REFRESH_INTERVAL)
+    ReadingTraceStore(gateway, emptyDeviceFolder(), clock::now, REFRESH_INTERVAL)
 
 /**
  * SAF実装の構造を写したFake。**`files`（ディスク）と `indexedKeys`（索引）を分ける**のが要点で、
@@ -650,10 +649,8 @@ private fun store(gateway: FakeGateway, clock: ElapsedClock) =
  * 読み書きは索引経由。索引が null なら次の読み書きが `files` から作り直す
  * （SAF実装の `folderIndexOf` と同じく遅延再構築）。
  */
-private fun store(gateway: ReadingTraceDocumentGateway, journal: DeviceFolder = emptyJournal()) =
+private fun store(gateway: ReadingTraceDocumentGateway, journal: DeviceFolder = emptyDeviceFolder()) =
     ReadingTraceStore(gateway, journal)
-
-private fun emptyJournal() = DeviceFolder(Files.createTempDirectory("trace-journal").toFile().apply { deleteOnExit() })
 
 /** プロセスの死。**`Exception` にしない** — 本番の `catch (error: Exception)` は、死んだプロセスでは走らない。 */
 private class ProcessDied : Error()

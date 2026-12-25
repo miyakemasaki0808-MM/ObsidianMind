@@ -4,6 +4,7 @@ import com.example.newproject.controller.ReadingPauseReason
 import com.example.newproject.controller.ReadingTraceController
 import com.example.newproject.controller.MemoDeleteOutcome
 import com.example.newproject.controller.MemoSaveOutcome
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTraceJson
 import com.example.newproject.data.ReadingTraceReadResult
 import com.example.newproject.data.ReadingTracePersistence
@@ -14,6 +15,8 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.MemoFileRead
+import com.example.newproject.model.MemoPassage
+import com.example.newproject.model.QuoteContext
 import com.example.newproject.model.withVisit
 import com.example.newproject.model.state.PreviousVisit
 import kotlinx.coroutines.CoroutineScope
@@ -1714,6 +1717,88 @@ class ReadingTraceControllerTest {
         )
     }
 
+    // ── 預かりの控え（→ features/reflect_margin_memo.md 判断12）──────────────
+
+    /** 初読で置いたメモは、離れる前にプロセスが終わっても残り、次に読んで離れたときにファイルへ書かれる。 */
+    @Test
+    fun `初読で置いたメモはプロセスが終わっても次の起動で書かれる`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val device = emptyDeviceFolder()
+        val memo = memoOf("初読のメモ", section = "導入").copy(
+            passage = MemoPassage.Quoted("引いた一節", QuoteContext(before = "前", after = ""), truncated = true)
+        )
+        val died = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        died.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        assertEquals(MemoSaveOutcome.Held, died.appendMemo("ideas/habit.md", memo))
+
+        val restarted = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        restarted.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        assertEquals(listOf(memo), restarted.loadMemos("ideas/habit.md").memos)
+        restarted.onReadingProgress(blockIndex = 0, blockFraction = 1f, totalBlocks = 10, sectionTitle = null)
+        restarted.flush()
+        advanceUntilIdle()
+
+        assertEquals(listOf(memo), persistence.stored("ideas/habit.md")!!.memos)
+        assertTrue("書けたメモの控えは残さない", device.readAll().isEmpty())
+    }
+
+    /** ファイルへ書けなかったメモは、そのときもう別のノートへ移っていても、プロセスの終了をまたいで残る。 */
+    @Test
+    fun `書けなかったメモはノートを移った後でもプロセスの終了をまたいで残る`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        persistence.put(storedTrace(count = 1))
+        val device = emptyDeviceFolder()
+        val died = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        died.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        persistence.failSave = true
+        persistence.onLoad = {
+            persistence.onLoad = null
+            died.onNoteOpened("ideas/other.md", "別のノート", "doc-2")
+        }
+        assertEquals(MemoSaveOutcome.Held, died.appendMemo("ideas/habit.md", memoOf("書けなかったメモ")))
+
+        val restarted = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        assertEquals(listOf("書けなかったメモ"), restarted.loadMemos("ideas/habit.md").memos.map { it.text })
+    }
+
+    /** 消したメモが、次の起動で控えから戻ってこない。 */
+    @Test
+    fun `消したメモは次の起動でも戻らない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val device = emptyDeviceFolder()
+        val first = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        first.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        first.appendMemo("ideas/habit.md", memoOf("残すメモ", at = 1_000L))
+        first.appendMemo("ideas/habit.md", memoOf("消すメモ", at = 2_000L))
+
+        // 起動し直して、一覧を読む前に消す。もう1件の控えを巻き込まない。
+        val second = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        assertEquals(MemoDeleteOutcome.Deleted, second.deleteMemo("ideas/habit.md", memoOf("消すメモ", at = 2_000L)))
+
+        val third = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        assertEquals(listOf("残すメモ"), third.loadMemos("ideas/habit.md").memos.map { it.text })
+    }
+
+    /** 控えは Vault ごとに分かれる。同じ相対パスのノートへ混ざらず、元の Vault へ戻れば読める。 */
+    @Test
+    fun `控えたメモは別のVaultの同じ名前のノートに出ない`() = runTest {
+        val vault = FakeVault()
+        val controller = controller(FakePersistence(), TestClock(), vault)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.appendMemo("ideas/habit.md", memoOf("VaultAのメモ"))
+
+        controller.discard()
+        vault.key = VAULT_B
+        assertTrue(controller.loadMemos("ideas/habit.md").memos.isEmpty())
+
+        controller.discard()
+        vault.key = VAULT_A
+        assertEquals(listOf("VaultAのメモ"), controller.loadMemos("ideas/habit.md").memos.map { it.text })
+    }
+
     // ── 並べた相手（→ features/desk_memory.md §5）─────────────────────────────
 
     @Test
@@ -1913,12 +1998,14 @@ private fun TestScope.controller(
     clock: TestClock,
     vault: FakeVault = FakeVault(),
     persistScope: CoroutineScope = this,
-    writeMutex: Mutex = Mutex()
+    writeMutex: Mutex = Mutex(),
+    heldStore: HeldMemoStore = emptyHeldMemos()
 ): ReadingTraceController {
     val dispatcher = StandardTestDispatcher(testScheduler)
     return ReadingTraceController(
         persistScope = persistScope,
         persistence = persistence,
+        heldStore = heldStore,
         currentVaultKey = { vault.key },
         clock = clock::now,
         // 並べた相手の時間も同じ時計で進める（本番は単調な時計を別に渡す）。

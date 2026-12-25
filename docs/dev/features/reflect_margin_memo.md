@@ -2,7 +2,7 @@
 
 **状態:** 実装済み・稼働中・実機確認済み
 **最終検証:** 2026-10-04 / `9e377cf5`（障害・競合・長い見出しの境界は未突合 → §10）
-**関連コード:** `model/ReadingTrace.kt` / `model/state/MarginMemoState.kt` / `domain/MarginMemoComposer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `ui/screen/MarginMemoDrafts.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `data/ReadingTraceJson.kt` / `data/ReadingTraceStore.kt` / `domain/ReadingTraceMerge.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/component/ReadingTraceCard.kt`
+**関連コード:** `model/ReadingTrace.kt` / `model/state/MarginMemoState.kt` / `domain/MarginMemoComposer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `ui/screen/MarginMemoDrafts.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `data/ReadingTraceJson.kt` / `data/ReadingTraceStore.kt` / `data/HeldMemoStore.kt` / `domain/ReadingTraceMerge.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/component/ReadingTraceCard.kt`
 **関連テスト:** `MarginMemoComposerTest` / `MarginMemoDraftRulesTest` / `MarginMemoSectionsTest` / `MarginMemoControllerTest` / `ReadingTraceJsonTest` / `ReadingTraceMergeTest` / `ReadingTraceLimitsTest` / `ReadingTraceControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceBackupControllerTest`
 **正本:** この文書
 
@@ -213,7 +213,7 @@ NoteReaderTab（ヘッダの ✎）／ReadingTraceCard（前回のメモを見�
 | 状況 | 結果 | 次に何が起きるか |
 |---|---|---|
 | 痕跡ファイルがある | `Saved` | その場でサイドカーへ書けた |
-| **痕跡ファイルがまだ無い**（初読の最中） | `Held` | セッションが預かり、離脱・背面化時の書き込みに載る |
+| **痕跡ファイルがまだ無い**（初読の最中） | `Held` | メモリと端末内の控えに預かり、離脱・背面化時の書き込みに載る（→ 判断12） |
 | 預ける先も無い（Vault未選択・別ノートへ移った後） | `Lost` | 画面は未保存のまま。書き直せる |
 
 ### 預かり・退避・ファイルの合流（**判定条件の差し替えでは済まない**）
@@ -433,6 +433,22 @@ v3 は実機へ書き出された版で、`ReadingTraceJsonTest` に実ファイ
 
 **「数えるのをやめて計算で固定する」の次は「計算をやめて実測で固定する」である。**
 
+### 判断12: 置いたがまだファイルに無いメモは、端末内にも控える
+
+**置いた時点で入力欄は空になる。** 初読のノートで置いたメモ（`Held`）と、書き込みに失敗したメモは、
+離れるときの書き込みまで痕跡ファイルに載らない。その間にプロセスが終わると、利用者の手元にもファイルにも残らない。
+
+- **預かりを書き換えるたびに、端末内の控えも置き換える**（[`HeldMemoStore`](../../../app/src/main/java/com/example/newproject/data/HeldMemoStore.kt)。
+  `noBackupFilesDir` の下に、Vault とノートの組ごとに1ファイル）。ファイルに在ることを確かめて預かりから外したときと、メモを消したときは、控えからも外れる
+- **起動した後の最初の読み書きで、控えを預かりへ戻す。** 戻したメモは普通の預かりと同じ扱いで、一覧に出て、次に離れるときにファイルへ載る。
+  戻す前に預かりを書き換えると、控えに在った別のメモを消すので、読む・置く・消す・訪問を書くの入口で必ず通す
+- **書き込みに失敗したメモは、もう別のノートへ移っていても預かる。** 退避（`pendingWrites`）はメモリにしか無い
+- Vault を替えても控えは消さない。その Vault へ戻って読んだときに出る
+- 控えられなくても失敗にしない。メモリの預かりは生きていて、離れるときに書ける
+
+**痕跡ファイルの書き込みの途中で落ちたときの控え**（→ [reflect_reading_trace](reflect_reading_trace.md) 判断8）**とは別に持つ。**
+あちらは書き込みに入った後を、こちらは書き込みに入る前を守る。
+
 ## 9. 品質要件
 
 - **性能:** AI生成が無いので待ち時間は**サイドカー1件の読み書き**だけ。
@@ -511,8 +527,7 @@ v3 は実機へ書き出された版で、`ReadingTraceJsonTest` に実ファイ
   - **破損した痕跡は上書きで直さなくなった。** v7 からはユーザーが書いた言葉が入っているので、
     読めないファイルへ書くと保存済みのメモを消す。このアプリの書き込みの途中で壊れた痕跡は端末内の控えから読み直す
     （→ [reflect_reading_trace](reflect_reading_trace.md) 判断8）。**控えの無い壊れ方はそのノートの記録を止める**ので、整理画面から手で消してもらう
-  - **プロセス死亡時の預かりは保証しない。** 預かり（`Held`）はプロセスメモリにしかない。
-    保証するにはアプリ内部の回復ファイルが要る（蒸留が復旧レコードで同じことをしている）
+  - **退避（`pendingWrites`）が持つ訪問は、プロセスの終了で消える。** 同じ退避のメモは預かりの控えに在る（→ 判断12）。訪問はもう一度読めば付き直る
   - **v7 を旧版のアプリが読むと破損扱いになる。** 対策は取らない（→ §11）
   - **削除は同期しない。** 別端末の退避ファイルから読み戻すと、そちらに残っているメモは復活する
   - **`MAX_MEMOS = 20` はまだ実測で裏を取っていない。** 「エスケープで最悪2倍」という

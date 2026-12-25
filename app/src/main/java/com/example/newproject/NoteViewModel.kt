@@ -115,6 +115,7 @@ class NoteViewModel internal constructor(
         searchPickerUseCase = dependencies.searchPickerUseCase,
         distillPersistence = dependencies.distillPersistence,
         readingTracePersistence = dependencies.readingTracePersistence,
+        heldMemoStore = dependencies.heldMemoStore,
         reunionPassageCache = dependencies.reunionPassageCache,
         crystalPersistence = dependencies.crystalPersistence,
         crystalMaterials = dependencies.crystalMaterials,

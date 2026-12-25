@@ -2614,6 +2614,7 @@ class NoteSessionCoordinatorTest {
             searchPickerUseCase = SearchPickerUseCase(ai),
             distillPersistence = distill,
             readingTracePersistence = trace,
+            heldMemoStore = emptyHeldMemos(),
             reunionPassageCache = passageCache,
             crystalPersistence = crystals,
             crystalMaterials = crystalMaterials,
