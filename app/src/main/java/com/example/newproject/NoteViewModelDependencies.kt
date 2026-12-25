@@ -27,6 +27,7 @@ import com.example.newproject.data.NoteHistoryStore
 import com.example.newproject.data.NoteRepository
 import com.example.newproject.data.DeviceFolder
 import com.example.newproject.data.HeldMemoStore
+import com.example.newproject.data.MarginMemoDraftFiles
 import com.example.newproject.data.ReadingTracePersistence
 import com.example.newproject.data.ReadingTraceStore
 import com.example.newproject.data.SafDistillDocumentGateway
@@ -80,6 +81,8 @@ internal class NoteViewModelDependencies(
     val readingTracePersistence: ReadingTracePersistence,
     /** 置いたがまだ痕跡ファイルに無い余白メモの控え（端末内 `noBackupFilesDir`）。 */
     val heldMemoStore: HeldMemoStore,
+    /** 余白メモの書きかけの控え（端末内 `noBackupFilesDir`）。 */
+    val marginMemoDraftFiles: MarginMemoDraftFiles,
     /** 結晶の置き場（Vault 内 `_ReadingTraces/crystals/`）。 */
     val crystalPersistence: CrystalPersistence,
     /** 結晶の材料の控え（端末内 `noBackupFilesDir`）。Vault には書かない。 */
@@ -144,6 +147,8 @@ internal class NoteViewModelDependencies(
                     journal = DeviceFolder(File(application.noBackupFilesDir, ReadingTraceStore.JOURNAL_DIRECTORY_NAME))
                 ),
                 heldMemoStore = HeldMemoStore(DeviceFolder(File(application.noBackupFilesDir, HeldMemoStore.DIRECTORY_NAME))),
+                marginMemoDraftFiles =
+                    MarginMemoDraftFiles(DeviceFolder(File(application.noBackupFilesDir, MarginMemoDraftFiles.DIRECTORY_NAME))),
                 crystalPersistence = CrystalStore(
                     SafCrystalDocumentGateway(application.contentResolver) { vaultLocation.uri }
                 ),

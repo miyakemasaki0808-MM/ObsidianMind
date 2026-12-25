@@ -3,9 +3,9 @@
 **状態:** 実装済み・稼働中・実機確認済み（実機で確かめなかった順序と面は §10）。
 **入り方の変更 — 操作でだけ机に入り（✎・別のノートへのリンク・目次の入口）、ペインの開閉を覚えない（2026-10-21、オーナー判断 → §5.4・判断6）— は実装済み。✎ とリンクは実機検証済み（2026-10-24。`RM02-07` は実機未確認）、目次の入口は2026-12-20に検証済み（→ [folder_contents](folder_contents.md) §10）**
 **最終検証:** 2026-11-03 / `6dd72062`（つまみと帯の場所 `RM00-05`〜`11`・`RM01-01`・`04`・`08`〜`10`。実際の読み上げ音声は未確認）。入り方は 2026-10-24 / `386fea2e`（分割窓で高さだけを往復する `RM02-07` は実機未確認）
-**関連コード:** 段1〜3 — `ui/screen/ReaderLayout.kt` / `ui/screen/MarginSurface.kt` / `ui/screen/MarginFace.kt` / `ui/screen/ReaderFoldState.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/MarginMemoDrafts.kt` / `ui/markdown/MarkdownRenderer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `domain/PreviousReading.kt` / `domain/markdown/NoteSections.kt` / `model/SectionRef.kt` / `model/MarginMemoDraftStore.kt` / `model/state/MarginMemoDraft.kt` / `model/state/SectionChatState.kt` / `domain/SectionSummaries.kt` / `ui/screen/SectionSummaryRow.kt` / `controller/SectionChatController.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `controller/NoteSessionCoordinator.kt` / `NoteViewModel.kt` / `data/AppPreferences.kt`。
+**関連コード:** 段1〜3 — `ui/screen/ReaderLayout.kt` / `ui/screen/MarginSurface.kt` / `ui/screen/MarginFace.kt` / `ui/screen/ReaderFoldState.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/MarginMemoDrafts.kt` / `ui/markdown/MarkdownRenderer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `domain/PreviousReading.kt` / `domain/markdown/NoteSections.kt` / `model/SectionRef.kt` / `model/MarginMemoDraftStore.kt` / `model/state/MarginMemoDraft.kt` / `controller/KeptMarginMemoDrafts.kt` / `data/MarginMemoDraftFiles.kt` / `model/state/SectionChatState.kt` / `domain/SectionSummaries.kt` / `ui/screen/SectionSummaryRow.kt` / `controller/SectionChatController.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `controller/NoteSessionCoordinator.kt` / `NoteViewModel.kt` / `data/AppPreferences.kt`。
 段5 — `controller/SideReadingController.kt` / `model/state/SideReadingState.kt` / `ui/screen/SideReadingPane.kt` / `ui/screen/NoteStart.kt`。机の画面 — `ui/screen/DeskControls.kt` / `ui/screen/DeskSpread.kt` / `ui/AppScaffold.kt`
-**関連テスト:** 段1〜5 と机の画面 — `ReaderLayoutTest` / `DeskControlsTest` / `DeskBackdropTest` / `DiagonalGradientTest` / `DeskSpreadTest` / `AppScaffoldRailTest` / `MarginSurfaceTest` / `MarginMemoCaptionTest` / `MarginMemoDraftRulesTest` / `MarginMemoSectionsTest` / `PreviousReadingTest` / `SectionRefTest` / `MarginMemoControllerTest` / `ReadingTraceControllerTest` / `NoteSessionCoordinatorTest` / `SectionChatControllerTest` / `SectionSummariesTest` / `SideReadingControllerTest` / `ThreadingScanTest` / androidTest: `MarginMemoSheetUiTest` / `NoteReadingFlowTest`
+**関連テスト:** 段1〜5 と机の画面 — `ReaderLayoutTest` / `DeskControlsTest` / `DeskBackdropTest` / `DiagonalGradientTest` / `DeskSpreadTest` / `AppScaffoldRailTest` / `MarginSurfaceTest` / `MarginMemoCaptionTest` / `MarginMemoDraftRulesTest` / `KeptMarginMemoDraftsTest` / `MarginMemoSectionsTest` / `PreviousReadingTest` / `SectionRefTest` / `MarginMemoControllerTest` / `ReadingTraceControllerTest` / `NoteSessionCoordinatorTest` / `SectionChatControllerTest` / `SectionSummariesTest` / `SideReadingControllerTest` / `ThreadingScanTest` / androidTest: `MarginMemoSheetUiTest` / `NoteReadingFlowTest`
 **正本:** この文書
 
 **関連:** [余白メモ](reflect_margin_memo.md)（中身の主役）・[部分要約](section_ai_chat.md)（中身の1つ）・
@@ -448,7 +448,15 @@
 - **だから一組ごと `NoteUiState` の外に置く**（2026-10-02、オーナー判断）。一組で持つ以上、文字だけを Compose の状態にして
   残りを `NoteUiState` に置くことはできない。実体は ViewModel が持つ `ComposeMarginMemoDrafts` で、
   Android 非依存の `MarginMemoController` は `MarginMemoDraftStore` の口だけを通して読み書きする。書くのは Main からだけ
-- **ノートごとに持つ。** 別のノートへ移っても、同じ Vault の間はメモリに預かり、戻れば書き込み先ごと復元する。Vault を替えると捨てる。プロセスが終わったときの保護は範囲外
+- **ノートごとに持つ。** 別のノートへ移っても、同じ Vault の間はメモリに預かり、戻れば書き込み先ごと復元する。Vault を替えると捨てる
+- **プロセスが終わっても残す。** 端末内（`noBackupFilesDir` の下、ノートごとに1ファイル）へ控え、次に起動したときに戻す。
+  置き場の外側に [`KeptMarginMemoDrafts`](../../../app/src/main/java/com/example/newproject/controller/KeptMarginMemoDrafts.kt) を1枚足し、画面が読む置き場は変えない
+  - **打つたびには書かない。** 書き換えから0.5秒ごとにまとめて控え、背面へ回るときはすぐに控える。落ちたときに失うのは、長くても最後の0.5秒に打った分である。
+    手を止めるまで待つ形にはしない — 続けて打っている間に落ちると全部を失う
+  - **保存を頼む前に、送信を控え終えるまで待つ。** 控える前に保存が済んで落ちると、置けたメモの文字が、まだ送っていない書きかけとして戻り、もう一度置けてしまう。
+    送信ごと控えてあれば、戻ったときの照合（§6.2 の②）が受理と分かって空にする
+  - **引用の結果を待っている印は控えない。** 待っている仕事はプロセスと一緒に終わるので、戻すと「置く」が押せないままになる
+  - 戻し終える前に打った文字は、控えで上書きしない。Vault を替えたときは控えも捨てる
 
 ### 6.2 送信と受理の照合
 
@@ -598,7 +606,8 @@
 - **実機確認:** 開いた Fold で窓の dp と折り目の報告値を測り、折り目に文字と操作が重ならないこと。開閉の往復。カバー画面で、キーボードを出したまま本文の一文を読んでメモを書き、もう一文を確かめて書き足せること。全画面の ✎ から書け、書いたまま戻った先の面で書き続けられること。TalkBack
 - **保証していないこと:**
   - **体感。** 並び順、再会カードの長さ、節の切り替わりの時機、シートの高さ、並べ読みが閉じると終わること、は内容を入れた試作と実機で調整する。調整しても機能の範囲は変えない
-  - プロセスが終わったときの書きかけの保護
+  - **書きかけの、最後の0.5秒ほどに打った分。** 控えが追いつく前にプロセスが終わると戻らない（→ §6.1）。
+    書きかけが強制終了をまたぐことはエミュレータで確かめた（2026-12-26）。実機では確かめていない（ケース `MEMO-15`）
   - 遠いプロバイダでのメモの読み込み待ち。本文は待たせないが、ペインと印は遅れて出る
   - **保存中（Saving）に面を替える交錯の実機確認。** 端末内の保存は数十ミリ秒で終わり、実機の操作では保存中を捉えられない。
     この順序は `MarginMemoSheetUiTest` と JVM の検査が持つ（オーナー判断 2026-10-01）

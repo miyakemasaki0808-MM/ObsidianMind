@@ -306,6 +306,7 @@ internal class MarginMemoController(
         val memo = submission.memo
         launchWrite {
             val outcome = try {
+                drafts.awaitKept()
                 appendMemo(path, memo)
             } catch (e: CancellationException) {
                 throw e

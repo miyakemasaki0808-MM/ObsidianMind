@@ -166,7 +166,7 @@ internal class ReadingTraceController(
      * 既存の痕跡へ載せ直すことしかできず、初読で痕跡の新規作成が失敗した回を復旧できない。
      *
      * **ノート単位で持つ**（キーは Vault＋相対パス）。単一スロットだと、Aが退避中にBで返事を
-     * 書いた瞬間にAが消える。プロセスが死ねば失われるが、それは全ての未保存データと同じ条件である。
+     * 書いた瞬間にAが消える。プロセスが終わると訪問は失われる。メモは [heldStore] の控えに残る。
      */
     private val pendingWrites = LinkedHashMap<String, PendingWrite>()
 

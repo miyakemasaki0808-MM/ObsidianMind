@@ -6,6 +6,7 @@ import com.example.newproject.domain.resolveBesideNote
 import com.example.newproject.model.AppAccent
 import com.example.newproject.model.BesideNote
 import com.example.newproject.controller.NoteSessionCoordinator
+import com.example.newproject.controller.KeptMarginMemoDrafts
 import com.example.newproject.controller.ReadingPauseReason
 import com.example.newproject.data.NoteImageGateway
 import com.example.newproject.data.VaultImageIndexStore
@@ -99,6 +100,10 @@ class NoteViewModel internal constructor(
      */
     private val marginMemoDrafts = ComposeMarginMemoDrafts()
 
+    /** [marginMemoDrafts] に端末内の控えを添えたもの。**書き換えは必ずこちらを通す** — 直接書くと控えに残らない。 */
+    private val keptMarginMemoDrafts =
+        KeptMarginMemoDrafts(marginMemoDrafts, dependencies.marginMemoDraftFiles, scope = readingTraceWriteScope)
+
     /**
      * Explore の打った言葉。**ViewModel が持つ**ので、タブを離れて戻っても範囲と結果と一緒に残る
      * （→ features/ai_picker.md §6）。入力欄が直接読み書きし、Vault 切替で捨てる。
@@ -119,7 +124,7 @@ class NoteViewModel internal constructor(
         reunionPassageCache = dependencies.reunionPassageCache,
         crystalPersistence = dependencies.crystalPersistence,
         crystalMaterials = dependencies.crystalMaterials,
-        marginMemoDrafts = marginMemoDrafts,
+        marginMemoDrafts = keptMarginMemoDrafts,
         exploreQuery = exploreQuery,
         history = dependencies.history,
         currentVaultKey = { vaultLocation.uri?.toString() },
@@ -221,6 +226,7 @@ class NoteViewModel internal constructor(
 
     init {
         restoreVault()
+        keptMarginMemoDrafts.restore()
         session.checkDistillRecovery()
     }
 
@@ -526,7 +532,10 @@ class NoteViewModel internal constructor(
     ) = session.reportReadingProgress(blockIndex, blockFraction, totalBlocks, sectionTitle)
 
     /** アプリが背面へ回るときに呼ぶ（ノート表示中のまま離れた訪問を取りこぼさないため）。 */
-    internal fun pauseReadingTrace(reason: ReadingPauseReason) = session.pauseReadingTrace(reason)
+    internal fun pauseReadingTrace(reason: ReadingPauseReason) {
+        session.pauseReadingTrace(reason)
+        keptMarginMemoDrafts.keepNow()
+    }
 
     /** 背面から復帰したときに呼ぶ（背面にいた時間を読書時間に含めないため）。 */
     internal fun resumeReadingTrace(reason: ReadingPauseReason) = session.resumeReadingTrace(reason)

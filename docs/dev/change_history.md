@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-26 | 保存の途中・置いた直後・書きかけのどこでアプリが落ちても、余白メモが端末内の控えから戻るようにした | [reflect_margin_memo](features/reflect_margin_memo.md) 判断12・[margin_pane](features/margin_pane.md) §6.1 |
 | 2026-12-26 | 確認の窓を1つの部品にまとめ、余白メモの入力欄の枠を外し、蒸留のチェックを丸くし、引用の札を押すと縮むようにした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) 判断12 |
 | 2026-12-25 | 保証する文字の大きさを1.3倍までと決め、課題の受理条件と実機ケースの倍率を合わせた（オーナー判断） | [UI の指針](system/ui_design_principles.md) §1 |
 | 2026-12-25 | Codex のレビューの記録を、往復のたびではなく頼み方を変えたときだけ1本置く決まりにした（オーナー判断） | [harness](harness/README.md) §3.4 |
