@@ -1850,6 +1850,33 @@ class ReadingTraceControllerTest {
         )
     }
 
+    /**
+     * 履歴から消してすぐ開き直すと、プロセスは同じまま画面だけが作り直される。
+     * 前の画面の片付けが、次の画面で置いたばかりのメモの控えまで消すと、そこで落ちたときに失う。
+     */
+    @Test
+    fun `前の画面の片付けは、次の画面で置いたメモの控えを消さない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val device = emptyDeviceFolder()
+        val held = HeldMemoStore(device)
+        val closing = controller(persistence, clock, heldStore = held)
+        closing.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        closing.appendMemo("ideas/habit.md", memoOf("前の画面で置いたメモ", at = 1_000L))
+        val reopened = controller(persistence, clock, heldStore = held)
+        reopened.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        reopened.appendMemo("ideas/habit.md", memoOf("次の画面で置いたメモ", at = 2_000L))
+
+        closing.flush()
+        advanceUntilIdle()
+
+        val restarted = controller(persistence, clock, heldStore = HeldMemoStore(device))
+        assertEquals(
+            listOf("前の画面で置いたメモ", "次の画面で置いたメモ"),
+            restarted.loadMemos("ideas/habit.md").memos.map { it.text }
+        )
+    }
+
     /** 書けていたのに失敗と返った保存の控えを残さない。残すと、別の端末で消したメモが次の起動で戻る。 */
     @Test
     fun `ファイルに在ると分かったメモは控えからも外れる`() = runTest {

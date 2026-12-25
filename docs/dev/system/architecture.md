@@ -255,9 +255,9 @@ Snackbar通知＋`isViewed` の未確認管理を持つ Controller は**0件**�
 - **同じファイルを read-modify-write する経路が2つ以上あるなら、錠は共有物として上から配る。**
   痕跡サイドカーは訪問の追記（`ReadingTraceController`）・選別結果の書き戻し（`ReunionCardController`）・
   読み戻しの適用（`ReadingTraceBackupController`）が同じ形で書くので、`NoteSessionCoordinator` が
-  1つの `Mutex` を作って3つへ渡す。**クラスごとに錠を持つと「錠はあるのに守られない」**
-  という、最も気づきにくい形になる
-- **自動で走る生成は、生成の直前に調停側の門番（`NoteDwellGate`）を待つ。** 痕跡の錠と同じく
+  1つの `Mutex` を3つへ渡す。**クラスごとに錠を持つと「錠はあるのに守られない」**
+  という、最も気づきにくい形になる。錠は訪問の書き出しと同じくプロセスの寿命で持つ（画面が作り直されても、前の画面の書き出しは走り続ける）
+- **自動で走る生成は、生成の直前に調停側の門番（`NoteDwellGate`）を待つ。**
   `NoteSessionCoordinator` が1つ作って自動起動の機能にだけ配る（→ [background_ai_ux](background_ai_ux.md) §7）。
   結晶の材料だけは、同じく調停側が持つ別の線（`NoteReadGate`、足し算で30秒）を待つ（→ [reflect_crystal](../features/reflect_crystal.md) 判断4）
 - ノート・Vault単位のジョブは追跡してキャンセルする

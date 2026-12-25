@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -33,12 +32,11 @@ internal class KeptMarginMemoDrafts(
     private val editedBeforeRestore = HashSet<String>()
     private var restoreJob: Job? = null
     private var delayedWrite: Job? = null
-    private val writeMutex = Mutex()
 
     /** 前のプロセスの書きかけを戻す。**起動時に1回だけ呼ぶ。** */
     fun restore() {
         restoreJob = scope.launch {
-            val kept = withContext(ioDispatcher) { files.loadAll() }
+            val kept = files.turn.withLock { withContext(ioDispatcher) { files.loadAll() } }
             kept.forEach { (noteKey, draft) ->
                 // 引用の結果を待つ印は今のものを残す。消すと、届いた引用が捨てられる。
                 if (noteKey !in editedBeforeRestore) memory.update(noteKey) { now -> draft.copy(quoting = now.quoting) }
@@ -69,7 +67,7 @@ internal class KeptMarginMemoDrafts(
         restoreJob?.cancel()
         waiting.clear()
         memory.clear()
-        scope.launch { writeMutex.withLock { withContext(ioDispatcher) { files.clear() } } }
+        scope.launch { files.turn.withLock { withContext(ioDispatcher) { files.clear() } } }
     }
 
     /** 間隔を待たずに控える。背面へ回るときに呼ぶ — この後はいつ終了させられてもおかしくない。 */
@@ -80,7 +78,7 @@ internal class KeptMarginMemoDrafts(
     /** 待つ側が取り消されても、控えは書き終える。 */
     override suspend fun awaitKept() = scope.launch { writeWaiting() }.join()
 
-    private suspend fun writeWaiting() = writeMutex.withLock {
+    private suspend fun writeWaiting() = files.turn.withLock {
         while (waiting.isNotEmpty()) {
             val noteKey = waiting.first()
             waiting -= noteKey

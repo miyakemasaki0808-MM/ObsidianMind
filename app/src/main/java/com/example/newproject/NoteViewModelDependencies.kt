@@ -113,6 +113,7 @@ internal class NoteViewModelDependencies(
             )
             val vaultLocation = VaultLocation()
             val repository = NoteRepository()
+            val deviceCopies = DeviceCopies.of(application.noBackupFilesDir)
             return NoteViewModelDependencies(
                 preferences = SharedAppPreferences(prefs),
                 history = NoteHistoryStore(prefs),
@@ -144,11 +145,10 @@ internal class NoteViewModelDependencies(
                 ),
                 readingTracePersistence = ReadingTraceStore(
                     SafReadingTraceDocumentGateway(application.contentResolver) { vaultLocation.uri },
-                    journal = DeviceFolder(File(application.noBackupFilesDir, ReadingTraceStore.JOURNAL_DIRECTORY_NAME))
+                    journal = deviceCopies.traceJournal
                 ),
-                heldMemoStore = HeldMemoStore(DeviceFolder(File(application.noBackupFilesDir, HeldMemoStore.DIRECTORY_NAME))),
-                marginMemoDraftFiles =
-                    MarginMemoDraftFiles(DeviceFolder(File(application.noBackupFilesDir, MarginMemoDraftFiles.DIRECTORY_NAME))),
+                heldMemoStore = deviceCopies.heldMemos,
+                marginMemoDraftFiles = deviceCopies.memoDrafts,
                 crystalPersistence = CrystalStore(
                     SafCrystalDocumentGateway(application.contentResolver) { vaultLocation.uri }
                 ),
@@ -190,5 +190,24 @@ internal class NoteViewModelDependencies(
         /** 実機ケース `docs/review/device_validation/note_summary.md` が数えるタグと本文。 */
         const val SUMMARY_GENERATION_LOG_TAG = "VigilithSummaryGen"
         const val SUMMARY_GENERATION_LOG_MESSAGE = "generate"
+    }
+}
+
+/**
+ * 余白メモを守る端末内の控えの一式。**プロセスに1組だけ作る。**
+ *
+ * 履歴から消してすぐ開き直すと、プロセスは同じまま [NoteViewModel] だけが作り直され、前の画面の最後の書き出しが
+ * 次の画面の読み書きと重なる。それぞれが作ると錠も中身も別になり、置いたメモや直前に打った文字の控えを消し合う。
+ */
+private class DeviceCopies(directory: File) {
+    val traceJournal = DeviceFolder(File(directory, ReadingTraceStore.JOURNAL_DIRECTORY_NAME))
+    val heldMemos = HeldMemoStore(DeviceFolder(File(directory, HeldMemoStore.DIRECTORY_NAME)))
+    val memoDrafts = MarginMemoDraftFiles(DeviceFolder(File(directory, MarginMemoDraftFiles.DIRECTORY_NAME)))
+
+    companion object {
+        private var shared: DeviceCopies? = null
+
+        @Synchronized
+        fun of(directory: File): DeviceCopies = shared ?: DeviceCopies(directory).also { shared = it }
     }
 }

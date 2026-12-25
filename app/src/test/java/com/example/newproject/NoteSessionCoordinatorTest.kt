@@ -98,6 +98,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -2615,6 +2616,7 @@ class NoteSessionCoordinatorTest {
             distillPersistence = distill,
             readingTracePersistence = trace,
             heldMemoStore = emptyHeldMemos(),
+            traceWriteMutex = Mutex(),
             reunionPassageCache = passageCache,
             crystalPersistence = crystals,
             crystalMaterials = crystalMaterials,

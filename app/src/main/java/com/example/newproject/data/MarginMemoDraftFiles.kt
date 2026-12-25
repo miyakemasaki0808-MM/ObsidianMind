@@ -5,6 +5,7 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.DraftQuote
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.model.state.MemoSubmission
+import kotlinx.coroutines.sync.Mutex
 import org.json.JSONObject
 
 /**
@@ -14,6 +15,12 @@ import org.json.JSONObject
  * 戻すと、届かない結果を待って「置く」が押せないままになる。
  */
 internal class MarginMemoDraftFiles(private val folder: DeviceFolder) {
+
+    /**
+     * 読むと書くを1列に並べる錠。**持ち主ごとに持たない** — 画面が作り直されると新旧2つの持ち主が同時に居て、
+     * 前の画面の最後の控えより先に次の画面が読むと、直前に打った文字が戻らない。
+     */
+    val turn = Mutex()
 
     /** 1ノート分を置き換える。空なら消す。**控えられなくても投げない** — 画面の書きかけは生きている。 */
     fun save(noteKey: String, draft: MarginMemoDraft) {

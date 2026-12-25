@@ -162,6 +162,33 @@ class KeptMarginMemoDraftsTest {
         assertEquals("引いた一節", restarted.draft(NOTE).quote?.passage?.text)
     }
 
+    /**
+     * 履歴から消してすぐ開き直すと、プロセスは同じまま画面だけが作り直される。
+     * 前の画面の最後の控えより先に読むと、直前に打った文字が消えて戻る。
+     */
+    @Test
+    fun `前の画面の控えが書き終わってから次の画面が戻す`() = runTest {
+        val files = MarginMemoDraftFiles(device)
+        val slowDevice = StoppedDispatcher(StandardTestDispatcher(testScheduler))
+        val closing = drafts(files, ioDispatcher = slowDevice)
+        closing.update(NOTE) { MarginMemoDraft(text = "直前に打った文字") }
+        closing.keepNow()
+        testScheduler.runCurrent()
+
+        val reopened = drafts(files)
+        reopened.restore()
+        testScheduler.runCurrent()
+        slowDevice.start()
+        testScheduler.runCurrent()
+        assertEquals("直前に打った文字", reopened.draft(NOTE).text)
+
+        // 前の画面の0.5秒ごとの控えが後から動いても、次の画面で打った文字を古い文字へ戻さない。
+        reopened.update(NOTE) { it.copy(text = "次の画面で打った文字") }
+        reopened.keepNow()
+        advanceUntilIdle()
+        assertEquals("次の画面で打った文字", files.loadAll().getValue(NOTE).text)
+    }
+
     /** 保存が済んだ直後に落ちても、置けたメモの文字が書きかけとして戻って、2件目を置かせない。 */
     @Test
     fun `置いた直後に落ちても同じメモを2件にしない`() = runTest {
@@ -188,9 +215,12 @@ class KeptMarginMemoDraftsTest {
         died.cancelAndClear()
     }
 
-    private fun TestScope.drafts(ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)) = KeptMarginMemoDrafts(
+    private fun TestScope.drafts(
+        files: MarginMemoDraftFiles = MarginMemoDraftFiles(device),
+        ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)
+    ) = KeptMarginMemoDrafts(
         memory = InMemoryMarginMemoDrafts(),
-        files = MarginMemoDraftFiles(device),
+        files = files,
         scope = this,
         ioDispatcher = ioDispatcher
     )

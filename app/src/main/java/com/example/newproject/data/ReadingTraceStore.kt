@@ -188,25 +188,27 @@ internal class ReadingTraceStore(
     }
 
     /**
-     * **メソッドごと `@Synchronized` にしてある。** 索引の作り直しは
+     * **始めから終わりまで [journal] の錠の内側で走る。** 索引の作り直しは
      * 「読む → 捨てる → もう一度読む」の3手で、[lastIndexRefreshAtMillis] はその途中で
      * 読み書きされる。再会時の照合（`revealTrace`）は `ReadingTraceController` の Mutex の
      * **外側**を走るので、訪問の書き出しと並行しうる。3手を1操作にし、素の `var` の
      * 可視性も同じロックで保証する。
      *
-     * Gateway 側の各メソッドも `@Synchronized` だが、ロックの取得は Store → Gateway の
+     * **錠を自分ではなく控えの置き場に取る。** 画面が作り直されると、前の画面の Store の書き込みと重なる。
+     * 別々の錠だと、書き始める直前の控えを、こちらが「正しく読めたので用済み」と消す。
+     *
+     * Gateway 側の各メソッドは `@Synchronized` だが、ロックの取得は Store → Gateway の
      * 一方向しかない（Gateway から Store を呼ぶ経路が無い）ので、順序が逆転しない。
      */
-    @Synchronized
-    override fun loadByKey(key: String, vaultKey: String): ReadingTraceReadResult {
+    override fun loadByKey(key: String, vaultKey: String): ReadingTraceReadResult = synchronized(journal) {
         val first = readAndDecode(key, vaultKey)
         // 見つからなかった時だけ索引を疑う。壊れていた（Corrupt）場合はファイル自体は
         // 見えているので、索引が古いことの証拠にならない。
-        if (first != ReadingTraceReadResult.None) return first
+        if (first != ReadingTraceReadResult.None) return@synchronized first
         // 読み直す価値が無い（＝要求が旧Vault向け）なら、そこで終える。枠も消費しない。
-        if (!refreshIndex(vaultKey)) return first
+        if (!refreshIndex(vaultKey)) return@synchronized first
         // 読み直しは1回だけ。回数を構造で固定して、ループになり得ないようにする。
-        return readAndDecode(key, vaultKey)
+        readAndDecode(key, vaultKey)
     }
 
     /**
@@ -271,11 +273,12 @@ internal class ReadingTraceStore(
     }
 
     /** 消した痕跡の控えも消す。**残すと、消した言葉が端末内に残り続ける。** */
-    @Synchronized
-    override fun deleteByKey(key: String, vaultKey: String): Boolean = try {
-        gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.delete(journalName(key, vaultKey)) }
-    } catch (error: Exception) {
-        false
+    override fun deleteByKey(key: String, vaultKey: String): Boolean = synchronized(journal) {
+        try {
+            gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.delete(journalName(key, vaultKey)) }
+        } catch (error: Exception) {
+            false
+        }
     }
 
     override fun listKeys(vaultKey: String): ReadingTraceKeyListing = try {
@@ -304,30 +307,31 @@ internal class ReadingTraceStore(
      * **控えが残っていれば、先にそれを書き終える。** 残っているのは、ファイルがその控えの書きかけかもしれないということ。
      * 直す前に新しい控えへ置き換えると、そこで止まったときに、書きかけのファイルの続きがどこにも無くなる。
      */
-    @Synchronized
-    override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = try {
-        val bytes = ReadingTraceJson.encode(trace)
-        if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
-            ReadingTraceSaveResult.Failure(
-                "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。",
-                tooLarge = true
-            )
-        } else {
-            val key = keyFor(trace.vaultRelativePath)
-            val journalName = journalName(key, vaultKey)
-            journal.read(journalName)?.let { unfinished -> gateway.write(key, unfinished, vaultKey) }
-            journal.write(journalName, bytes)
-            try {
-                gateway.write(key, bytes, vaultKey)
-            } catch (error: ReadingTraceUntouchedException) {
+    override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = synchronized(journal) {
+        try {
+            val bytes = ReadingTraceJson.encode(trace)
+            if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
+                ReadingTraceSaveResult.Failure(
+                    "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。",
+                    tooLarge = true
+                )
+            } else {
+                val key = keyFor(trace.vaultRelativePath)
+                val journalName = journalName(key, vaultKey)
+                journal.read(journalName)?.let { unfinished -> gateway.write(key, unfinished, vaultKey) }
+                journal.write(journalName, bytes)
+                try {
+                    gateway.write(key, bytes, vaultKey)
+                } catch (error: ReadingTraceUntouchedException) {
+                    journal.delete(journalName)
+                    throw error
+                }
                 journal.delete(journalName)
-                throw error
+                ReadingTraceSaveResult.Success
             }
-            journal.delete(journalName)
-            ReadingTraceSaveResult.Success
+        } catch (error: Exception) {
+            ReadingTraceSaveResult.Failure(error.message ?: error::class.java.simpleName)
         }
-    } catch (error: Exception) {
-        ReadingTraceSaveResult.Failure(error.message ?: error::class.java.simpleName)
     }
 
     companion object {

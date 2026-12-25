@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 // 状態定義は NoteUiState.kt を参照。
 
@@ -121,6 +122,7 @@ class NoteViewModel internal constructor(
         distillPersistence = dependencies.distillPersistence,
         readingTracePersistence = dependencies.readingTracePersistence,
         heldMemoStore = dependencies.heldMemoStore,
+        traceWriteMutex = readingTraceWriteMutex,
         reunionPassageCache = dependencies.reunionPassageCache,
         crystalPersistence = dependencies.crystalPersistence,
         crystalMaterials = dependencies.crystalMaterials,
@@ -915,6 +917,9 @@ class NoteViewModel internal constructor(
          */
         private val readingTraceWriteScope =
             CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        /** 痕跡を読んで書き直す間の錠。[readingTraceWriteScope] の書き出しは画面の作り直しをまたぐので、錠も同じ寿命で持つ。 */
+        private val readingTraceWriteMutex = Mutex()
 
         private const val DISTILL_OUTPUT_GROWTH_BYTES = DistillLimits.FINAL_SELECTION_LIMIT * 4
     }
