@@ -42,9 +42,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +59,8 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,7 +97,7 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
     private val amount = Animatable(0f)
     val value: Float get() = amount.value
 
-    suspend fun follow(source: InteractionSource) = coroutineScope {
+    suspend fun follow(source: InteractionSource, window: WindowInfo) = coroutineScope {
         var pressing: Job? = null
         var returning: Job? = null
         // 続いている押下と、それがフォーカスのある間に始まったか。
@@ -108,6 +117,10 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
                 amount.animateTo(0f, returnSpec)
             }
         }
+        // キーを離した知らせは、フォーカスのある部品にだけ届く。
+        fun liftKeys() = held.filterValues { it }.keys.toList().forEach { lift(it, wait = true) }
+        // 別の窓へ移っても部品はフォーカスを持ったままで、離した知らせも外れた知らせも届かない。
+        launch { snapshotFlow { window.isWindowFocused }.collect { if (!it) liftKeys() } }
         source.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> press(interaction)
@@ -121,7 +134,7 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
                 // キーを押したままフォーカスが移ると、離した知らせは移った先へ行き、ここには届かない。
                 is FocusInteraction.Unfocus -> {
                     focused = false
-                    held.filterValues { it }.keys.toList().forEach { lift(it, wait = true) }
+                    liftKeys()
                 }
             }
         }
@@ -130,6 +143,7 @@ private class PressAmount(private val returnSpec: AnimationSpec<Float>) {
 
 /**
  * 押している間だけ、少し縮める。面 [face] を渡すとここで描き、押している間だけ薄くする。**字は薄くしない** — 淡い面の上では、字まで薄くすると読みやすさの基準を割る。
+ * 本文の上に浮く部品は、薄くした面から下の字が透けないよう [behind] に不透明な色を渡す。
  * **押せる範囲の修飾子より内側に付ける** — 外側に付けると押せる範囲も一緒に縮み、端を押した指が範囲の外に出て押下が取り消される。
  */
 @Composable
@@ -137,20 +151,51 @@ internal fun Modifier.pressShrink(
     source: InteractionSource,
     scale: Float = PRESSED_SCALE_SMALL,
     face: Color = Color.Transparent,
-    shape: Shape = RectangleShape
+    shape: Shape = RectangleShape,
+    behind: Color = Color.Transparent
 ): Modifier {
     val press = remember(source) { PressAmount(ShrinkReturn) }
-    LaunchedEffect(press) { press.follow(source) }
+    val window = LocalWindowInfo.current
+    LaunchedEffect(press, window) { press.follow(source, window) }
     return graphicsLayer {
         scaleX = 1f - (1f - scale) * press.value
         scaleY = scaleX
     }.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         onDrawBehind {
+            if (behind.alpha > 0f && press.value > 0f) drawOutline(outline, behind)
             if (face.alpha > 0f) drawOutline(outline, face, alpha = (1f - (1f - PRESSED_FACE_ALPHA) * press.value).coerceAtMost(1f))
         }
     }
 }
+
+/**
+ * 物理キーボードの決定のキーを、この部品で押し始め、部品も窓もフォーカスを保ったまま離したときだけ届ける。
+ * `clickable` は、よその部品で押し始めたキーを離した知らせでも `onClick` を呼ぶ。隣り合うボタンの間を移っただけで、移った先が押される。
+ * **`clickable` より外側に付ける。**
+ */
+@Composable
+internal fun Modifier.ownKeyPressOnly(): Modifier {
+    val held = remember { mutableSetOf<Key>() }
+    val window = LocalWindowInfo.current
+    LaunchedEffect(window) { snapshotFlow { window.isWindowFocused }.collect { if (!it) held.clear() } }
+    return onFocusChanged { if (!it.isFocused) held.clear() }
+        .onPreviewKeyEvent { event ->
+            when {
+                event.key !in ClickKeys -> false
+                event.type == KeyEventType.KeyDown -> {
+                    // 押し続けている間も届くので、押し始めだけを数える。
+                    if (event.nativeKeyEvent.repeatCount == 0) held += event.key
+                    event.key !in held
+                }
+                event.type == KeyEventType.KeyUp -> !held.remove(event.key)
+                else -> false
+            }
+        }
+}
+
+/** `clickable` が押した扱いにするキー。 */
+private val ClickKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 /** 押すと中身が縮む、行ではない小さな部品。面が無い・地が暗いなどで [PressTint] が見えない所にも使う。[ring] はフォーカスの縁の色。 */
 @Composable
@@ -199,7 +244,8 @@ private class MarkNode(private val source: InteractionSource, private val tintsP
         val press = PressAmount(TintReturn).also { press = it }
         focuses = 0
         hovers = 0
-        if (tintsPress) coroutineScope.launch { press.follow(source) }
+        val window = currentValueOf(LocalWindowInfo)
+        if (tintsPress) coroutineScope.launch { press.follow(source, window) }
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {

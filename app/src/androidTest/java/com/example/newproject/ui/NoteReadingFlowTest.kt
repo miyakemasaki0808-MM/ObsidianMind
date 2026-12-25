@@ -75,9 +75,13 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -165,6 +169,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -304,6 +309,7 @@ class NoteReadingFlowTest {
      * **シートに要約の行を出さない** — 要約は全画面に入る前のおさらい（→ features/note_fullscreen.md）。
      * **✎ は押した位置に残り、そこを押すとしまう**（判断5）。指で動かした後の位置でも同じ。シートの上端に「閉じる」は無い。
      */
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun 全画面の書く入口はシートを出しそこで書けて要約の行は出ない() {
         val model = buildNoteSectionModel(LONG_BODY)
@@ -361,14 +367,32 @@ class NoteReadingFlowTest {
         assertTogglesInPlace()
         assertEquals(1, openCalls)
 
+        val before = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
         composeRule.onNodeWithContentDescription("このノートのメモ").performTouchInput {
             swipe(start = center, end = center + Offset(-100.dp.toPx(), -200.dp.toPx()), durationMillis = 300)
         }
         composeRule.waitForIdle()
+        // 動き始めるまでの遊びがあるので、指の動いた分とは少しずれる。
+        val after = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+        assertTrue("✎ を指で動かせず、下の字を読めない", before.left - after.left > 60.dp && before.top - after.top > 150.dp)
+        assertEquals("動かして離しただけでシートが出た", 1, openCalls)
         assertTogglesInPlace()
 
-        composeRule.onNodeWithContentDescription("このノートのメモ").performClick()
-        composeRule.waitForIdle()
+        // 物理キーボードでも選んで押せる。押せなくても見た目は変わらず、全画面から書く手段が無くなる。
+        // 端末がタッチ操作の状態だと、押せる部品はフォーカスを受けない。
+        try {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            composeRule.waitForIdle()
+            val memo = composeRule.onNodeWithContentDescription("このノートのメモ")
+            memo.performSemanticsAction(SemanticsActions.RequestFocus)
+            memo.assertIsFocused()
+            memo.performKeyInput { pressKey(Key.Enter) }
+            composeRule.waitForIdle()
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
+        assertEquals("キーボードで押してもシートが出ない", 3, openCalls)
+        composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
         composeRule.onNodeWithText("この節を要約").assertDoesNotExist()
         composeRule.onNodeWithText("閉じる").assertDoesNotExist()
     }

@@ -181,7 +181,6 @@ internal class AppColorScheme(
     val onSurfaceSubtle: Color,
     val onSurfaceFaint: Color,
     val onSurfaceMetaBlue: Color,
-    val onVibrant: Color,
     // 読む面のアクセント（本文のリンク・見出しの線・箇条の点）。選んだアクセントに付いて動かさない（→ docs/dev/features/note_typesetting.md §5.2）。
     val readingAccent: Color,
     /** 紙の上で選んだ範囲に重ねる色。半透明で、紙にも色の付いた枠にも重なる。暗いコードの窓は別の色を持つ（→ [CodeWindowSelection]）。 */
@@ -221,8 +220,6 @@ internal class AppColorScheme(
     val onAccentSurface: Color,
     // 補助のボタンと選択中の面。上の字は accentText。
     val accentTint: Color,
-    // 白い字を載せる面（全画面の浮かぶボタンと名前の札）。下地で字の読みやすさが動かないよう不透明にする。
-    val accentGlass: Color,
     val folder: FolderTones,
     // 浮かぶタブバー・レール・縮んだ題名の帯の半透明の面と、その縁・境の細い線。
     // **不透明度は 0.9 を割らない** — 後ろに暗いコードの窓が来ても、上の字が 4.5:1 を保つ。

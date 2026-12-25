@@ -17,6 +17,12 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-25 | 保証する文字の大きさを1.3倍までと決め、課題の受理条件と実機ケースの倍率を合わせた（オーナー判断） | [UI の指針](system/ui_design_principles.md) §1 |
+| 2026-12-25 | Codex のレビューの記録を、往復のたびではなく頼み方を変えたときだけ1本置く決まりにした（オーナー判断） | [harness](harness/README.md) §3.4 |
+| 2026-12-25 | owner/ の解析書・テスト報告・目録・教訓・年表・日誌を今の実装まで通しで見直し、12月の日誌を足した | [owner](../owner/README.md) |
+| 2026-12-25 | Fable の課題候補の検討枠から、対応まで済んだ5件を落とした（残り16件） | [検討枠](../_wip/fable51_triage.md) |
+| 2026-12-25 | README の機能一覧を今のアプリに合わせ、実機ケースと設計書に残っていた古い画面の文・テスト名・関数名を直した | [文書の地図](document_map.md) |
+| 2026-12-24 | 全画面の ✕ と ✎ を濃い丸からほかの画面と同じ淡い丸へ替え、✎ も押すと縮み物理キーボードで押せるようにした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md)・[note_fullscreen](features/note_fullscreen.md) |
 | 2026-12-20 | 見出しにフォルダのボタンを足して「目次へ戻る」の無いノートからも目次を開けるようにし、シートのバーと横の払いを直した | [folder_contents](features/folder_contents.md) |
 | 2026-12-20 | 配下だけの目次の、落ちる・閉じたのに出直す・隠れた本文を読了に数える所と、ノートを続けて替えたときの偽の失敗を直した | [folder_contents](features/folder_contents.md) |
 | 2026-12-20 | 本文の「目次へ戻る」で、同じフォルダの配下だけをフォルダと紙の形で見渡し、紙を押して移れるようにした | [folder_contents](features/folder_contents.md) |

@@ -19,11 +19,14 @@ import com.example.newproject.ui.READING_FRACTION_STEPS
 import com.example.newproject.ui.screen.FullscreenNoteScreen
 import com.example.newproject.ui.screen.NoteReaderTab
 import com.example.newproject.ui.theme.AccentText
+import com.example.newproject.ui.theme.BarGlassRim
 import com.example.newproject.ui.theme.CrystalNightPill
 import com.example.newproject.ui.theme.CrystalNightText
 import com.example.newproject.ui.theme.Panel
+import com.example.newproject.ui.theme.ReadingGroundStops
 import com.example.newproject.ui.theme.ReadingSurfaceOpenEndShape
 import com.example.newproject.ui.visibleFractionOfBlock
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,9 +88,7 @@ import com.example.newproject.ui.markdown.NoteImageMeasurements
 import com.example.newproject.ui.markdown.firstUnmeasuredImageIndex
 import com.example.newproject.ui.markdown.imageBlockRefs
 import com.example.newproject.ui.shouldReportReadingProgress
-import com.example.newproject.ui.theme.AccentGlass
 import com.example.newproject.ui.theme.OnSurface
-import com.example.newproject.ui.theme.OnVibrant
 import com.example.newproject.ui.theme.ReadingSurfaceShape
 import com.example.newproject.ui.theme.notePaperColor
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -190,8 +191,8 @@ internal enum class IconPillLook {
     /** 面の色の丸にアクセントの線画。見出しの操作に使う。 */
     Quiet,
 
-    /** 濃い丸に白い線画。**下に紙が来る画面**（全画面）で使う。 */
-    Solid,
+    /** [Quiet] に細い縁と薄い影を足した丸。**本文の上に浮く**（全画面）ので、紙と同じ明るさの面でも輪郭が見えるようにする。 */
+    Floating,
 
     /** 夜の面の丸に夜の文字の色の線画。**テーマで変わらない夜の地**（結晶の一覧）で使う。 */
     Night
@@ -220,21 +221,22 @@ internal fun IconPill(
     // contentDescription は面へ設定し、記号と添えた文字は読み上げ対象から外す。
     val description = contentDescription
     val tint = when (look) {
-        IconPillLook.Quiet -> AccentText
-        IconPillLook.Solid -> OnVibrant
+        IconPillLook.Quiet, IconPillLook.Floating -> AccentText
         IconPillLook.Night -> CrystalNightText
     }
     val plate = when (look) {
-        IconPillLook.Quiet -> Panel
-        IconPillLook.Solid -> AccentGlass
+        IconPillLook.Quiet, IconPillLook.Floating -> Panel
         IconPillLook.Night -> CrystalNightPill
     }
     val source = remember { MutableInteractionSource() }
+    val behind = if (look == IconPillLook.Floating) ReadingGroundStops.first() else Color.Transparent
     Box(
         modifier = modifier
             .height(ICON_PILL_TOUCH_SIZE)
             .widthIn(min = ICON_PILL_TOUCH_SIZE)
-            .clip(CircleShape)
+            // 影は押せる範囲の外まで広がるので、浮く丸は切り抜かない。
+            .then(if (look == IconPillLook.Floating) Modifier else Modifier.clip(CircleShape))
+            .ownKeyPressOnly()
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 this.contentDescription = description
@@ -244,13 +246,15 @@ internal fun IconPill(
     ) {
         Box(
             modifier = Modifier
-                .pressShrink(source, face = plate, shape = CircleShape)
+                .pressShrink(source, face = plate, shape = CircleShape, behind = behind)
                 .height(ICON_PILL_SIZE)
                 .widthIn(min = ICON_PILL_SIZE)
+                .then(if (look == IconPillLook.Floating) Modifier.border(1.dp, BarGlassRim, CircleShape) else Modifier)
                 .indication(source, FocusRing(CircleShape, tint))
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center
         ) {
+            if (look == IconPillLook.Floating) Box(modifier = Modifier.matchParentSize().floatingShadow(PILL_SHADOW))
             if (label == null) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
             } else {
@@ -275,6 +279,9 @@ internal val ICON_PILL_TOUCH_SIZE = 48.dp
 
 /** [IconPill] の中の記号の大きさ。 */
 private val ICON_PILL_ICON_SIZE = 20.dp
+
+/** 本文の上に浮く [IconPill] の影の高さ。 */
+private val PILL_SHADOW = 4.dp
 
 /** プレートの中の余白（→ features/note_typesetting.md §5.1）。 */
 private val PLATE_PADDING_TOP = 26.dp

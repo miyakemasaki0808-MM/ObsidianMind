@@ -270,7 +270,6 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     onSurfaceFaint = Color(0xFF6D6D6D),   // 4.51
     // 一覧の更新日時。青みは残したいので色相228を保ったまま明度だけ下げた。
     onSurfaceMetaBlue = Color(0xFF656C85), // 4.54
-    onVibrant = Color.White,
     readingAccent = Color(0xFF6054DE),
     // リンクと済んだタスクの字が、紙とその上の枠のどこでも 4.5:1 を保つ色。暗い水色や濃い重ねにすると割る。
     readingSelection = Color(0xFF99FFFF).copy(alpha = 0.34f),
@@ -306,7 +305,6 @@ private fun lightColors(accent: AccentTones) = AppColorScheme(
     accentSurface = accent.accent,
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
-    accentGlass = accent.glass,
     folder = accent.folder,
     barGlass = Color.White.copy(alpha = 0.92f),
     // 白い紙の上に重なるので、白い縁では輪郭が消える。
@@ -348,7 +346,6 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     // ここへ寄せた。暗面では床が無いぶん余裕があるが、明暗で段数を揃える。
     onSurfaceFaint = Color(0xFFA6ADC2),
     onSurfaceMetaBlue = Color(0xFF9AA2BC),
-    onVibrant = Color.White,
     readingAccent = Color(0xFFA79EFF),
     readingSelection = Indigo.copy(alpha = 0.3f),
     readingPlateRim = Color(0x0FFFFFFF),
@@ -385,7 +382,6 @@ private fun darkColors(accent: AccentTones) = AppColorScheme(
     accentSurface = accent.accent,
     onAccentSurface = accent.onAccent,
     accentTint = accent.tint,
-    accentGlass = accent.glass,
     folder = accent.folder,
     barGlass = Color(0xFF1A2138).copy(alpha = 0.92f),
     barGlassRim = Color.White.copy(alpha = 0.16f),
@@ -442,7 +438,6 @@ internal val OnSurfaceMuted: Color @Composable @ReadOnlyComposable get() = curre
 internal val OnSurfaceSubtle: Color @Composable @ReadOnlyComposable get() = current.onSurfaceSubtle
 internal val OnSurfaceFaint: Color @Composable @ReadOnlyComposable get() = current.onSurfaceFaint
 internal val OnSurfaceMetaBlue: Color @Composable @ReadOnlyComposable get() = current.onSurfaceMetaBlue
-internal val OnVibrant: Color @Composable @ReadOnlyComposable get() = current.onVibrant
 internal val ReadingAccent: Color @Composable @ReadOnlyComposable get() = current.readingAccent
 
 /** 本文で選んだ範囲の色。**選んだアクセントに付いて動かさない** — リンクの字が読める濃さが、色ごとに変わってしまう。 */
@@ -475,7 +470,6 @@ internal val AccentTint: Color @Composable @ReadOnlyComposable get() = current.a
 
 /** 配下だけの目次のフォルダの色の組。 */
 internal val FolderFace: FolderTones @Composable @ReadOnlyComposable get() = current.folder
-internal val AccentGlass: Color @Composable @ReadOnlyComposable get() = current.accentGlass
 
 // -- ナビゲーション --
 internal val BarGlass: Color @Composable @ReadOnlyComposable get() = current.barGlass
