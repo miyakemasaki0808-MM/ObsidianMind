@@ -90,6 +90,9 @@ internal interface ReadingTracePersistence {
     fun deleteByKey(key: String, vaultKey: String): Boolean
 }
 
+/** **ファイルに触る前に**書くのをやめた。前の中身は残っている。 */
+internal class ReadingTraceUntouchedException(message: String) : IOException(message)
+
 /**
  * サイドカー1ファイルの読み書き。[key] は相対パスから導いた安全なファイル名の素。
  * Uri を扱わないので、この境界より上（[ReadingTraceStore]）は素のJVMテストで検証できる。
@@ -101,7 +104,10 @@ internal interface ReadingTraceDocumentGateway {
     /** 該当ファイルが無ければ null。[vaultKey] が現在のVaultと違う場合も null。 */
     fun read(key: String, maximumBytes: Int, vaultKey: String): ByteArray?
 
-    /** [vaultKey] が現在のVaultと違う場合は書き込まず例外を投げる。 */
+    /**
+     * 丸ごと書き換える。書けなければ投げる。**前の中身に触る前にやめたと言い切れるときだけ
+     * [ReadingTraceUntouchedException] にする**（[vaultKey] が現在のVaultと違うときもこれ）。
+     */
     fun write(key: String, bytes: ByteArray, vaultKey: String)
 
     /**
@@ -202,19 +208,28 @@ internal class ReadingTraceStore(
     }
 
     /**
-     * 読めないときだけ控えを見る。**正しく読めたファイルには控えを混ぜない** — 別の端末が後から書いた中身かもしれない。
-     * 直した中身はここでは書き戻さない。次の保存が、読み直した中身を元にして書く。
+     * 控えを当てるのは、ファイルの中身が控えの書きかけ（先頭の一部。空を含む）のときだけ。**ほかの壊れ方には当てない** —
+     * 別の端末から届く途中の新しい痕跡かもしれず、当てると次の保存が古い中身で上書きする。
+     * 直した中身はここでは書き戻さない。次の [save] が書き終える。
      */
     private fun readAndDecode(key: String, vaultKey: String): ReadingTraceReadResult {
-        val result = try {
-            gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)?.let { decodeFor(key, it) }
-                ?: ReadingTraceReadResult.None
+        val bytes = try {
+            gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)
         } catch (error: Exception) {
-            ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
+            return ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
+        } ?: return ReadingTraceReadResult.None
+        val journalName = journalName(key, vaultKey)
+        val result = decodeFor(key, bytes)
+        if (result is ReadingTraceReadResult.Valid) {
+            journal.delete(journalName)
+            return result
         }
-        if (result !is ReadingTraceReadResult.Corrupt) return result
-        return journal.read(journalName(key, vaultKey))?.let { decodeFor(key, it) } as? ReadingTraceReadResult.Valid ?: result
+        val unfinished = journal.read(journalName)?.takeIf { it.startsWith(bytes) } ?: return result
+        return decodeFor(key, unfinished) as? ReadingTraceReadResult.Valid ?: result
     }
+
+    private fun ByteArray.startsWith(head: ByteArray): Boolean =
+        size >= head.size && head.indices.all { this[it] == head[it] }
 
     /**
      * 中身のパスからキーを作り直して照合する。プロバイダの改名やファイルの
@@ -283,6 +298,9 @@ internal class ReadingTraceStore(
      * **控えてから書き、書けたら控えを消す。控えられなければ書かない** — `"wt"` は開いた時点で前の中身を消すので、
      * 控えの無い書き込みが途中で落ちると、前のメモも新しいメモも残らない。端末の空きが無いときがこれに当たる。
      * [loadByKey] と同じ錠を取るのは、書いている途中のファイルと消す直前の控えを、続けて読ませないため。
+     *
+     * **控えが残っていれば、先にそれを書き終える。** 残っているのは、ファイルがその控えの書きかけかもしれないということ。
+     * 直す前に新しい控えへ置き換えると、そこで止まったときに、書きかけのファイルの続きがどこにも無くなる。
      */
     @Synchronized
     override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = try {
@@ -294,8 +312,14 @@ internal class ReadingTraceStore(
         } else {
             val key = keyFor(trace.vaultRelativePath)
             val journalName = journalName(key, vaultKey)
+            journal.read(journalName)?.let { unfinished -> gateway.write(key, unfinished, vaultKey) }
             journal.write(journalName, bytes)
-            gateway.write(key, bytes, vaultKey)
+            try {
+                gateway.write(key, bytes, vaultKey)
+            } catch (error: ReadingTraceUntouchedException) {
+                journal.delete(journalName)
+                throw error
+            }
             journal.delete(journalName)
             ReadingTraceSaveResult.Success
         }
@@ -414,7 +438,7 @@ internal class SafReadingTraceDocumentGateway(
         // [folderIndex] の中へ寄せているのは、そこが vaultUri() を読む唯一の場所であることを
         // 保証するため（→ [folderIndex] のコメント）。
         val current = folderIndex(vaultKey)
-            ?: throw IOException("痕跡の保存先を用意できませんでした（Vault切替またはフォルダ作成失敗）。")
+            ?: throw ReadingTraceUntouchedException("痕跡の保存先を用意できませんでした（Vault切替またはフォルダ作成失敗）。")
         // 索引が不完全なら、キーが載っていなくても「まだ無い」とは言えない。
         // ここで作ると同じキーのファイルが2つでき、次回どちらを採るかが列挙順依存になる。
         // 書けなかった訪問は消費済みの印が巻き戻されて次の契機で書き直される
@@ -423,7 +447,7 @@ internal class SafReadingTraceDocumentGateway(
             ?: if (current.isComplete) {
                 createFile(current, key)
             } else {
-                throw IOException("痕跡フォルダの一覧を読めなかったため、新規作成を見送りました。")
+                throw ReadingTraceUntouchedException("痕跡フォルダの一覧を読めなかったため、新規作成を見送りました。")
             }
         try {
             contentResolver.openOutputStream(target, "wt")?.use { output ->
@@ -456,7 +480,7 @@ internal class SafReadingTraceDocumentGateway(
             current.folder,
             MIME_TYPE_JSON,
             "$key.json"
-        ) ?: throw IOException("痕跡ファイルを作成できませんでした。")
+        ) ?: throw ReadingTraceUntouchedException("痕跡ファイルを作成できませんでした。")
         current.files.getOrPut(key) { mutableListOf() } += created
         return created
     }

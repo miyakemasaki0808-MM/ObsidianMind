@@ -9,6 +9,7 @@ import com.example.newproject.data.ReadingTraceKeyListing
 import com.example.newproject.data.ReadingTraceReadResult
 import com.example.newproject.data.ReadingTraceSaveResult
 import com.example.newproject.data.ReadingTraceStore
+import com.example.newproject.data.ReadingTraceUntouchedException
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.MemoPassage
 import com.example.newproject.model.ReadingTrace
@@ -100,6 +101,83 @@ class ReadingTraceStoreTest {
         gateway.currentVaultKey = "content://other-vault"
         gateway.syncFromOutside(key, "壊れた".toByteArray())
         assertTrue(store(gateway, journal).load(trace.vaultRelativePath, gateway.currentVaultKey) is ReadingTraceReadResult.Corrupt)
+    }
+
+    /** 正しく読めたら控えは用済み。残すと、後でそのファイルが壊れたときに古い中身が戻る。 */
+    @Test
+    fun `正しく読めた後には控えが残らない`() {
+        val gateway = FakeGateway()
+        val journal = emptyDeviceFolder()
+        val trace = trace()
+        gateway.dieAfterBytes = 1
+        assertThrows(ProcessDied::class.java) { store(gateway, journal).save(trace, VAULT) }
+
+        gateway.syncFromOutside(ReadingTraceStore.keyFor(trace.vaultRelativePath), ReadingTraceJson.encode(trace))
+        store(gateway, journal).load(trace.vaultRelativePath, VAULT)
+
+        assertTrue(journal.readAll().isEmpty())
+    }
+
+    /** 書きかけの跡でないファイルに控えを当てると、別の端末から届く途中の新しいメモを、次の保存が古い中身で上書きする。 */
+    @Test
+    fun `自分の書きかけでない壊れ方には控えを当てない`() {
+        val gateway = FakeGateway()
+        val journal = emptyDeviceFolder()
+        val trace = trace()
+        gateway.dieAfterBytes = 1
+        assertThrows(ProcessDied::class.java) { store(gateway, journal).save(trace, VAULT) }
+
+        val arriving = ReadingTraceJson.encode(trace.copy(memos = listOf(MarginMemo("別の端末のメモ", 3_000L))))
+        gateway.syncFromOutside(ReadingTraceStore.keyFor(trace.vaultRelativePath), arriving.copyOf(arriving.size - 1))
+
+        assertTrue(store(gateway, journal).load(trace.vaultRelativePath, VAULT) is ReadingTraceReadResult.Corrupt)
+    }
+
+    /** ファイルに触る前に止まった保存の控えは、ファイルの中身と関係が無い。残すと、後の壊れ方に古い中身が当たる。 */
+    @Test
+    fun `ファイルに触る前に止まった保存の控えは残らない`() {
+        val gateway = FakeGateway()
+        val journal = emptyDeviceFolder()
+        store(gateway, journal).save(trace(), VAULT)
+        gateway.folderAvailable = false
+
+        assertTrue(store(gateway, journal).save(trace().copy(noteTitle = "改名"), VAULT) is ReadingTraceSaveResult.Failure)
+
+        assertTrue(journal.readAll().isEmpty())
+    }
+
+    /**
+     * 壊れたファイルを直す保存も途中で落ちうる。ファイルの中身を言えるのは前の控えだけなので、
+     * ファイルが直る前に次の控えへ置き換えると、前のメモまで読めなくなる。
+     */
+    @Test
+    fun `壊れたファイルを直す保存がまた止まっても前のメモは読める`() {
+        val before = trace().copy(memos = listOf(MarginMemo("前から在るメモ", 1_000L)))
+        val after = before.copy(memos = before.memos + MarginMemo("新しいメモ", 2_000L))
+        val half = ReadingTraceJson.encode(before).size / 2
+
+        val stops = mapOf<String, FakeGateway.() -> Unit>(
+            "触る前に断られた" to { folderAvailable = false },
+            "開く前に落ちた" to { dieBeforeWrite = 1 },
+            "直した後、開く前に落ちた" to { dieBeforeWrite = 2 },
+            "書きかけで落ちた" to { dieAfterBytes = half }
+        )
+        for ((name, stop) in stops) {
+            val gateway = FakeGateway()
+            val journal = emptyDeviceFolder()
+            gateway.dieAfterBytes = half
+            assertThrows(ProcessDied::class.java) { store(gateway, journal).save(before, VAULT) }
+            gateway.dieAfterBytes = null
+
+            gateway.stop()
+            runCatching { store(gateway, journal).save(after, VAULT) }
+            gateway.folderAvailable = true
+            gateway.dieBeforeWrite = null
+            gateway.dieAfterBytes = null
+
+            val loaded = store(gateway, journal).load(before.vaultRelativePath, VAULT)
+            assertTrue(name, (loaded as? ReadingTraceReadResult.Valid)?.trace?.memos.orEmpty().containsAll(before.memos))
+        }
     }
 
     @Test
@@ -664,6 +742,9 @@ private class FakeGateway : ReadingTraceDocumentGateway {
 
     /** 次の [write] が、前の中身を消してここまで書いたところでプロセスごと落ちる。 */
     var dieAfterBytes: Int? = null
+
+    /** この回数目の [write] で、ファイルに触る前にプロセスごと落ちる。 */
+    var dieBeforeWrite: Int? = null
     /** SAF実装と同じく、要求のVaultキーが現在のVaultと違えば拒む。 */
     var currentVaultKey = VAULT
     var readCount = 0
@@ -767,16 +848,20 @@ private class FakeGateway : ReadingTraceDocumentGateway {
     override fun write(key: String, bytes: ByteArray, vaultKey: String) {
         writeCount++
         writtenVaultKeys += vaultKey
-        if (vaultKey != currentVaultKey) {
-            throw IOException("Vaultが切り替わったため痕跡を保存しませんでした。")
+        dieBeforeWrite?.let { remaining ->
+            if (remaining <= 1) throw ProcessDied()
+            dieBeforeWrite = remaining - 1
         }
+        if (vaultKey != currentVaultKey) {
+            throw ReadingTraceUntouchedException("Vaultが切り替わったため痕跡を保存しませんでした。")
+        }
+        if (!folderAvailable) throw ReadingTraceUntouchedException("痕跡の保存先を用意できませんでした。")
         dieAfterBytes?.let { written ->
             index().add(key)
             files[key] = bytes.copyOf(minOf(written, bytes.size))
             throw ProcessDied()
         }
         writeError?.let { throw it }
-        if (!folderAvailable) throw IOException("痕跡の保存先を用意できませんでした。")
         // 索引に無ければ新規作成。SAF実装ではここで createDocument が走り、
         // 実体が既にディスクにあれば同じキーのファイルが2つできる。
         if (index().add(key)) createCount++
