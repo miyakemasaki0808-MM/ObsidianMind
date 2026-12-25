@@ -2,6 +2,7 @@ package com.example.newproject.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -45,7 +47,7 @@ import com.example.newproject.ui.theme.PanelDivider
 /**
  * 操作の前に出す確認の窓（→ docs/dev/system/theme_and_ui_refactor.md 判断12）。左が取り消し、右が決定。
  *
- * [items] は決める対象の文の一覧で、多いときはその中だけを送る。**[messages]・[caution]・ボタンは送らなくても見えるままにする** —
+ * [items] は決める対象の文の一覧で、多いときはその中を送る。**[caution] とボタンは、窓がどれだけ低くても送らずに見える** —
  * 取り消せないことに気づかずに決定できてしまう。
  * [destructive] は消す操作。アクセントで塗ると、消すことを勧めているように見える。
  */
@@ -63,32 +65,78 @@ internal fun ConfirmDialog(
     destructive: Boolean = false
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.widthIn(max = DIALOG_WIDTH).fillMaxWidth()) {
-        Surface(color = AlertDialogDefaults.containerColor, contentColor = OnSurface, shape = RoundedCornerShape(24.dp)) {
+        ConfirmPanel(title, messages, confirmLabel, onConfirm, onDismiss, caution, items, destructive)
+    }
+}
+
+/** 窓の中身。**低い窓で縮むのは題と文の側**で、[caution] とボタンの高さを先に取る。 */
+@Composable
+internal fun ConfirmPanel(
+    title: String,
+    messages: List<String>,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    caution: String?,
+    items: List<String>,
+    destructive: Boolean
+) {
+    Surface(color = AlertDialogDefaults.containerColor, contentColor = OnSurface, shape = RoundedCornerShape(24.dp)) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, top = 22.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
             Column(
-                modifier = Modifier.padding(start = 16.dp, top = 22.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(DIALOG_TEXT_GAP)
             ) {
-                // 高さが足りないときに縮むのは文の側。先にボタンの高さを取る。
-                val scroll = if (items.isEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                Column(
-                    modifier = Modifier.weight(1f, fill = false).then(scroll).padding(horizontal = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(title, style = TitleStyle, modifier = Modifier.semantics { heading() })
-                    if (items.isNotEmpty()) DialogItems(items, Modifier.weight(1f, fill = false).padding(vertical = 4.dp))
-                    messages.forEach { Text(it, color = OnSurfaceMuted, style = MessageStyle) }
-                    caution?.let { Text(it, fontWeight = FontWeight.Bold, style = MessageStyle) }
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    DialogBody(
+                        room = constraints.maxHeight,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        title = { Text(title, style = TitleStyle, modifier = Modifier.semantics { heading() }) },
+                        items = { if (items.isNotEmpty()) DialogItems(items, Modifier.padding(vertical = 4.dp)) },
+                        messages = { messages.forEach { Text(it, color = OnSurfaceMuted, style = MessageStyle) } }
+                    )
                 }
-                // 文字を大きくして片方だけが2行になっても、2つの高さをそろえる。
-                Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DialogChoice(onDismiss, filledButtonColors(DialogButtonFace, OnSurface)) {
-                        Text("キャンセル", fontSize = 16.sp, textAlign = TextAlign.Center)
-                    }
-                    DialogChoice(onConfirm, if (destructive) filledButtonColors(DialogButtonFace, DangerAction) else accentButtonColors()) {
-                        Text(confirmLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    }
+                caution?.let { Text(it, fontWeight = FontWeight.Bold, style = MessageStyle) }
+            }
+            // 文字を大きくして片方だけが2行になっても、2つの高さをそろえる。
+            Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogChoice(onDismiss, filledButtonColors(DialogButtonFace, OnSurface)) {
+                    Text("キャンセル", fontSize = 16.sp, textAlign = TextAlign.Center)
+                }
+                DialogChoice(onConfirm, if (destructive) filledButtonColors(DialogButtonFace, DangerAction) else accentButtonColors()) {
+                    Text(confirmLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             }
+        }
+    }
+}
+
+/**
+ * 題・一覧・説明を縦に並べる。見せられる高さ [room] に足りなければ**一覧から縮め**、1文も読めない低さになる手前で止めて、
+ * 残りは全体を送らせる。説明を先に切ると、行の境目で切れて別の意味に読める。
+ */
+@Composable
+private fun DialogBody(
+    room: Int,
+    modifier: Modifier,
+    title: @Composable () -> Unit,
+    items: @Composable () -> Unit,
+    messages: @Composable () -> Unit
+) = Layout(contents = listOf(title, items, messages), modifier = modifier) { (titles, lists, texts), constraints ->
+    val gap = DIALOG_TEXT_GAP.roundToPx()
+    val top = titles.map { it.measure(constraints) }
+    val bottom = texts.map { it.measure(constraints) }
+    val rest = (top + bottom).sumOf { it.height + gap }
+    val listHeight = (room - rest).coerceIn(DIALOG_ITEMS_MIN_HEIGHT.roundToPx(), DIALOG_ITEMS_HEIGHT.roundToPx())
+    val all = top + lists.map { it.measure(constraints.copy(maxHeight = listHeight)) } + bottom
+    layout(constraints.maxWidth, all.sumOf { it.height } + gap * (all.size - 1)) {
+        var y = 0
+        all.forEach {
+            it.place(0, y)
+            y += it.height + gap
         }
     }
 }
@@ -109,7 +157,6 @@ private fun DialogItems(items: List<String>, modifier: Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = DIALOG_ITEMS_HEIGHT)
             .clip(RoundedCornerShape(10.dp))
             .background(DialogInset)
             .verticalScroll(rememberScrollState())
@@ -131,6 +178,10 @@ private val DIALOG_WIDTH = 312.dp
 
 /** 一覧の最大の高さ。2行の文が並んだとき、行の途中で切れる高さにする — 行の境目で切れると、続きがあると気づけない。 */
 private val DIALOG_ITEMS_HEIGHT = 284.dp
+
+/** 低い窓で一覧を縮める下限。文字が1.3倍でも、2行の文が1つ読める。 */
+private val DIALOG_ITEMS_MIN_HEIGHT = 80.dp
+private val DIALOG_TEXT_GAP = 8.dp
 
 // 語の途中で折ると、最後の1〜2文字だけが次の行へ落ちる。語の区切りは日本語と分かっている文でだけ効くので、端末の言語に任せない。
 private val Japanese = LocaleList("ja")
