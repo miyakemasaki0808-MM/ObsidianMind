@@ -1,8 +1,5 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.FocusCircle
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.newproject.ui.component.AppButton
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.newproject.ui.component.AppOutlinedButton
@@ -50,6 +46,7 @@ import com.example.newproject.ui.component.GROUP_GAP
 import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GroupBodyPadding
 import com.example.newproject.ui.component.GroupPanel
+import com.example.newproject.ui.component.RoundCheck
 import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
@@ -370,15 +367,13 @@ private fun DistillCandidateRow(
 ) {
     Surface(color = PanelChip, shape = RoundedCornerShape(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top) {
-            // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
+            // **チェックと調整で押す場所を分ける。** 丸いチェックは自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
             // チェックは本文と別の対象なので、読み上げでどの候補かが分かる名前を自分で持つ。
-            val checkSource = remember { MutableInteractionSource() }
-            Checkbox(
-                interactionSource = checkSource,
+            RoundCheck(
                 checked = item.isSelected,
                 onCheckedChange = { onToggle(item.id) },
-                modifier = Modifier.indication(checkSource, FocusCircle).semantics { contentDescription = distillCandidateCheckLabel(item.text) }
+                modifier = Modifier.semantics { contentDescription = distillCandidateCheckLabel(item.text) }
             )
             Column(
                 modifier = Modifier

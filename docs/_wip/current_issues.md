@@ -231,25 +231,25 @@
 
 ## UI-49. 確認の窓が、Android の標準の形のまま残っている
 
-- **状態:** 未着手（2026-12-19 起票）。外殻の刷新の残りを洗い出して見つけた。余白メモを消す窓はエミュレータで見た。残りは同じ部品を使うことをコードで確かめた。
-- **現状:** 確認の窓は5か所あり、どれも M3 の `AlertDialog` をそのまま使う — 余白メモを消す（[`MarginMemoSheet.kt`](../../app/src/main/java/com/example/newproject/ui/screen/MarginMemoSheet.kt)）、読書痕跡の整理で消す（[`ReadingTraceCleanupScreen.kt`](../../app/src/main/java/com/example/newproject/ui/screen/ReadingTraceCleanupScreen.kt)）、蒸留の太字化・復元・維持（[`AiTab.kt`](../../app/src/main/java/com/example/newproject/ui/screen/AiTab.kt)）。
+- **状態:** 実装済み・**実機検証待ち**（2026-12-26）。別の目のレビューはまだ受けていない（Codex のトークンが無く、今回は頼んでいない）。ケースは [app_chrome](../review/device_validation/app_chrome.md) の `CHROME-36`。
+- **直す前:** 確認の窓は5か所あり、どれも M3 の `AlertDialog` をそのまま使っていた — 余白メモを消す（[`MarginMemoSheet.kt`](../../app/src/main/java/com/example/newproject/ui/screen/MarginMemoSheet.kt)）、読書痕跡の整理で消す（[`ReadingTraceCleanupScreen.kt`](../../app/src/main/java/com/example/newproject/ui/screen/ReadingTraceCleanupScreen.kt)）、蒸留の太字化・復元・維持（[`AiTab.kt`](../../app/src/main/java/com/example/newproject/ui/screen/AiTab.kt)）。
   大きく細い題名が左に寄り、ボタンは右下に並ぶ。蒸留の3つだけ、決める側が塗りのボタンになっている。
 - **問題:** 刷新した画面の上に、刷新前の形の窓が出る。窓どうしでもボタンの形がそろっていない。
-- **対応候補:** 確認の窓を1つの部品にまとめ、題名と説明を中央に置き、ボタンを細い線で仕切って幅いっぱいに並べる。**形は見本で決める。** 蒸留の太字化の窓は選んだ文の一覧を持つので、長い中身でも使える形にする。
+- **対応:** 確認の窓を1つの部品（`ConfirmDialog`）にまとめ、題名と説明を左寄せに、丸いボタンを2つ横に並べた。形はオーナーが見本から選んだ（→ [theme_and_ui_refactor](../dev/system/theme_and_ui_refactor.md) 判断12）。
 - **受理条件:** 5か所が同じ形になる。消す操作は赤のままで、取り消す側と押し間違えない。文字を1.3倍にしても、長い中身でも、ボタンが見えて押せる。
 - **規模感:** 小〜中。
 
 ## UI-50. 余白メモの入力欄・蒸留のチェック・引用の札が、刷新前の形のまま残っている
 
-- **状態:** 未着手（2026-12-19 起票）。外殻の刷新の残りを洗い出して見つけた。入力欄はエミュレータで見た。チェックと札はコードで確かめただけで、画面では見ていない。
-- **現状:**
-  - 余白メモの入力欄（[`MemoInputField.kt`](../../app/src/main/java/com/example/newproject/ui/screen/MemoInputField.kt)）は、濃い細枠の四角い欄である。さがすの検索欄は、枠の無い丸い帯に替えた
-  - 蒸留の候補を選ぶ印（[`AiTab.kt`](../../app/src/main/java/com/example/newproject/ui/screen/AiTab.kt)）は、M3 の四角いチェックである
-  - 机で引用を運ぶ札（[`QuoteChip.kt`](../../app/src/main/java/com/example/newproject/ui/screen/QuoteChip.kt)）は、押しても縮まない
+- **状態:** 実装済み・**実機検証待ち**（2026-12-26）。3つとも直すとオーナーが決めた。別の目のレビューはまだ受けていない（Codex のトークンが無く、今回は頼んでいない）。ケースは [app_chrome](../review/device_validation/app_chrome.md) の `CHROME-37`。
+- **直す前:**
+  - 余白メモの入力欄（[`MemoInputField.kt`](../../app/src/main/java/com/example/newproject/ui/screen/MemoInputField.kt)）は、濃い細枠の四角い欄だった。さがすの検索欄は、枠の無い丸い帯に替えた
+  - 蒸留の候補を選ぶ印（[`AiTab.kt`](../../app/src/main/java/com/example/newproject/ui/screen/AiTab.kt)）は、M3 の四角いチェックだった
+  - 机で引用を運ぶ札（[`QuoteChip.kt`](../../app/src/main/java/com/example/newproject/ui/screen/QuoteChip.kt)）は、押しても縮まなかった
 - **問題:** 古い形が部分的に残り、刷新した部品の隣で目に付く。
-- **対応候補:** 入力欄は枠を外して淡い面にする。選ぶ印は丸いチェックにする。札は押すと縮むようにする。**直すかどうかも1つずつオーナーが決める** — 入力欄は書く場所だと分かることが、枠をそろえることより大事かもしれない。
+- **対応:** 入力欄は枠を外して淡い面だけにし、選ぶ印は丸いチェックにし、札は押すと縮むようにした（→ [theme_and_ui_refactor](../dev/system/theme_and_ui_refactor.md) 判断12）。
 - **範囲に入れないもの:** ノートの本文のチェックボックス（読む面の側で決めてある）と、冊子の「引く／編む」の切り替え（押せない状態と長い名前があるので、従来のチップのままと決めてある）。
-- **受理条件:** 直すと決めたものがほかの画面とそろい、書く場所・選んだ状態・運べることが見て分かる。
+- **受理条件:** 3つがほかの画面とそろい、書く場所・選んだ状態・運べることが見て分かる。
 - **規模感:** 小。
 
 ## UI-57. 「目次へ戻る」を含むだけの別のリンクが目次になり、見出しへのリンクでは目次にならない

@@ -1,10 +1,14 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.PressGestureScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.example.newproject.ui.component.pressShrink
 import com.example.newproject.ui.icon.AppIcons
 import com.example.newproject.ui.markdown.QuoteOffers
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -286,10 +290,9 @@ internal fun QuoteChipLayer(
             }
         }
         if (home != null) {
-            Surface(
-                color = PanelChip,
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = if (pointer != null) 6.dp else 2.dp,
+            // 押している間だけ縮める（→ docs/dev/system/theme_and_ui_refactor.md 判断12）。運び始めると、押した知らせは取り消されて元の大きさへ戻る。
+            val press = remember { MutableInteractionSource() }
+            Box(
                 modifier = Modifier
                     .offset { (home - origin + dragged).round() }
                     .size(QUOTE_CHIP_WIDTH, QUOTE_CHIP_HEIGHT)
@@ -298,7 +301,7 @@ internal fun QuoteChipLayer(
                         contentDescription = QUOTE_CHIP_DESCRIPTION
                         onClick { held()?.let(::attach); true }
                     }
-                    .pointerInput(Unit) { detectTapGestures(onTap = { held()?.let(::attach) }) }
+                    .pointerInput(Unit) { detectTapGestures(onPress = { showPress(press, it) }, onTap = { held()?.let(::attach) }) }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -333,17 +336,36 @@ internal fun QuoteChipLayer(
                         }
                     }
             ) {
-                // 名前は面が持つので、中の記号と文字は読み上げに出さない。
-                Row(
-                    modifier = Modifier.clearAndSetSemantics {},
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                Surface(
+                    color = PanelChip,
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = if (pointer != null) 6.dp else 2.dp,
+                    modifier = Modifier.pressShrink(press).fillMaxSize()
                 ) {
-                    Icon(AppIcons.Quote, contentDescription = null, tint = OnSurface, modifier = Modifier.size(16.dp))
-                    Text("引用", color = OnSurface, fontSize = 14.sp)
+                    // 名前は外側の押せる範囲が持つので、中の記号と文字は読み上げに出さない。
+                    Row(
+                        modifier = Modifier.clearAndSetSemantics {},
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(AppIcons.Quote, contentDescription = null, tint = OnSurface, modifier = Modifier.size(16.dp))
+                        Text("引用", color = OnSurface, fontSize = 14.sp)
+                    }
                 }
             }
         }
+    }
+}
+
+/** 押している間の印を [source] へ流す。**途中で処理ごと取り消されても、押し終えた知らせを必ず出す** — 出さないと縮んだまま残る。 */
+private suspend fun PressGestureScope.showPress(source: MutableInteractionSource, at: Offset) {
+    val press = PressInteraction.Press(at)
+    source.tryEmit(press)
+    var released = false
+    try {
+        released = tryAwaitRelease()
+    } finally {
+        source.tryEmit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
     }
 }
 
