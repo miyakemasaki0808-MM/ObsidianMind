@@ -35,8 +35,10 @@ internal sealed interface ReadingTraceSaveResult {
      * 保存できなかった。Vault未選択・フォルダ作成不可・書込失敗を区別しないのは、
      * 呼び出し側の扱いが同じ（黙って諦める）ため。利用可否の事前判定は
      * [ReadingTracePersistence.folderStatus] が担う。
+     *
+     * [tooLarge] だけは分ける。**待っても直らない**ので、預かって書き直しを待つ扱いにできない。
      */
-    data class Failure(val message: String) : ReadingTraceSaveResult
+    data class Failure(val message: String, val tooLarge: Boolean = false) : ReadingTraceSaveResult
 }
 
 /**
@@ -293,7 +295,7 @@ internal class ReadingTraceStore(
      * （→ features/reflect_margin_memo.md 判断11）。
      *
      * 上限超過は書かずに失敗を返す。`"wt"` の truncate へ入る前に止めるので
-     * **既存のファイルは無傷のまま残り**、呼び出し側の預かりと退避がユーザーの言葉を保つ。
+     * **既存のファイルは無傷のまま残り**、呼び出し側は待っても直らない失敗だと分かる。
      *
      * **控えてから書き、書けたら控えを消す。控えられなければ書かない** — `"wt"` は開いた時点で前の中身を消すので、
      * 控えの無い書き込みが途中で落ちると、前のメモも新しいメモも残らない。端末の空きが無いときがこれに当たる。
@@ -307,7 +309,8 @@ internal class ReadingTraceStore(
         val bytes = ReadingTraceJson.encode(trace)
         if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
             ReadingTraceSaveResult.Failure(
-                "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。"
+                "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。",
+                tooLarge = true
             )
         } else {
             val key = keyFor(trace.vaultRelativePath)

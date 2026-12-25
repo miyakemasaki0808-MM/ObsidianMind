@@ -17,7 +17,6 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.ReunionKind
 import com.example.newproject.model.withVisit
-import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -57,9 +56,8 @@ class ReadingTraceStoreTest {
         val gateway = FakeGateway()
         val saved = trace().copy(memos = listOf(MarginMemo("前から在るメモ", 1_000L)))
         store(gateway).save(saved, VAULT)
-        val notADirectory = File.createTempFile("trace-journal", null).apply { deleteOnExit() }
 
-        val result = store(gateway, DeviceFolder(notADirectory)).save(saved.copy(memos = emptyList()), VAULT)
+        val result = store(gateway, unwritableDeviceFolder()).save(saved.copy(memos = emptyList()), VAULT)
 
         assertTrue(result is ReadingTraceSaveResult.Failure)
         assertEquals(1, gateway.writeCount)
@@ -300,7 +298,7 @@ class ReadingTraceStoreTest {
 
         val result = store.save(huge, VAULT)
 
-        assertTrue("上限超過を書き込んだ", result is ReadingTraceSaveResult.Failure)
+        assertTrue("上限超過を書き込んだか、直らない失敗だと伝えていない", (result as? ReadingTraceSaveResult.Failure)?.tooLarge == true)
         assertEquals("既存のファイルへ触れた", writesBefore, gateway.writeCount)
     }
 

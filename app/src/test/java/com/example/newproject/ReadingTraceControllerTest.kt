@@ -1160,6 +1160,47 @@ class ReadingTraceControllerTest {
         )
     }
 
+    /**
+     * 端末にもファイルにも書けないのに受け取ると、入力欄が空になり、アプリが終わった時点でメモが消える。
+     * 受け取らないなら一覧にも後の書き込みにも載せない — 入力欄に残った文字を置き直したとき2件になる。
+     */
+    @Test
+    fun `控えられないメモは受け取らず、どこにも残さない`() = runTest {
+        for (firstReading in listOf(true, false)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            if (!firstReading) persistence.put(storedTrace(count = 1))
+            val controller = controller(persistence, clock, heldStore = HeldMemoStore(unwritableDeviceFolder()))
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
+
+            persistence.failSave = true
+            val outcome = controller.appendMemo("ideas/habit.md", memoOf("控えられないメモ", at = 1_000L))
+            assertEquals("初読=$firstReading", MemoSaveOutcome.Lost, outcome)
+            assertTrue(controller.loadMemos("ideas/habit.md").memos.isEmpty())
+
+            persistence.failSave = false
+            clock.advance(10_000L)
+            controller.flush()
+            advanceUntilIdle()
+            assertTrue("前提: 訪問は書けた", persistence.stored("ideas/habit.md") != null)
+            assertTrue(persistence.stored("ideas/habit.md")?.memos.orEmpty().isEmpty())
+        }
+    }
+
+    /** 大きさの上限は、待っても直らない。預かると「離れるときに置きます」のまま、二度とファイルに載らない。 */
+    @Test
+    fun `ファイルに入りきらないメモは預からず、いっぱいだと返す`() = runTest {
+        val persistence = FakePersistence().apply { saveTooLarge = true }
+        persistence.put(storedTrace(count = 1))
+        val controller = controller(persistence, TestClock())
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+
+        assertEquals(MemoSaveOutcome.Full, controller.appendMemo("ideas/habit.md", memoOf("入りきらないメモ", at = 1_000L)))
+
+        assertTrue(controller.loadMemos("ideas/habit.md").memos.isEmpty())
+    }
+
     // ── 3箇所の合流（§7 の契約）──────────────────────────────────────────
 
     /**

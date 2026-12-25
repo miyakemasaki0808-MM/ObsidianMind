@@ -15,16 +15,18 @@ internal data class HeldMemos(val vaultKey: String, val vaultRelativePath: Strin
  */
 internal class HeldMemoStore(private val folder: DeviceFolder) {
 
-    /**
-     * 1ノート分を置き換える。空なら消す。
-     * **控えられなくても投げない** — メモリの預かりは生きていて、離れるときに書ける。
-     */
-    fun save(held: HeldMemos) {
+    /** 1ノート分を置き換える。空なら消す。**置き換えられなければ false** で、前の控えが残っている。 */
+    fun save(held: HeldMemos): Boolean {
         val name = nameFor(held)
-        try {
-            if (held.memos.isEmpty()) folder.delete(name) else folder.write(name, encode(held))
+        return try {
+            if (held.memos.isEmpty()) {
+                folder.delete(name)
+            } else {
+                folder.write(name, encode(held))
+                true
+            }
         } catch (_: Exception) {
-            // 控えが古いまま残っても、合流は同じメモを1件に畳む。
+            false
         }
     }
 

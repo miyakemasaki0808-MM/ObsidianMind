@@ -493,17 +493,31 @@ internal class ReadingTraceController(
         heldRestored = true
     }
 
-    /** 預かりを書き換え、端末内にも控える。**[pendingMutex] の内側で、I/O のディスパッチャから呼ぶ。** */
-    private fun putHeldMemos(vaultKey: String, vaultRelativePath: String, memos: List<MarginMemo>) {
-        val key = pendingKey(vaultKey, vaultRelativePath)
-        if (memos == heldMemos[key].orEmpty()) return
-        if (memos.isEmpty()) heldMemos.remove(key) else heldMemos[key] = memos
-        heldStore.save(HeldMemos(vaultKey, vaultRelativePath, memos))
-    }
+    /**
+     * 預かる。**端末内に控えられたときだけ預かり、控えられなければ false。**
+     * 受け取ると入力欄は空になるので、メモリだけで預かると、プロセスが終わった時点でどこにも残らない。
+     */
+    private suspend fun holdMemo(vaultKey: String, vaultRelativePath: String, memo: MarginMemo): Boolean =
+        pendingMutex.withLock {
+            val next = mergeMarginMemos(heldMemosFor(vaultKey, vaultRelativePath), listOf(memo))
+            heldStore.save(HeldMemos(vaultKey, vaultRelativePath, next)).also { kept ->
+                if (kept) heldMemos[pendingKey(vaultKey, vaultRelativePath)] = next
+            }
+        }
 
-    private suspend fun holdMemo(vaultKey: String, vaultRelativePath: String, memo: MarginMemo) = pendingMutex.withLock {
-        putHeldMemos(vaultKey, vaultRelativePath, mergeMarginMemos(heldMemosFor(vaultKey, vaultRelativePath), listOf(memo)))
-    }
+    /**
+     * [dropped] に当たるメモを預かりと控えから外す。控えを置き換えられなくても預かりからは外す —
+     * 古い控えが次の起動で戻っても、合流が同じメモを1件に畳む。
+     */
+    private suspend fun dropHeldMemos(vaultKey: String, vaultRelativePath: String, dropped: (MarginMemo) -> Boolean) =
+        pendingMutex.withLock {
+            val key = pendingKey(vaultKey, vaultRelativePath)
+            val held = heldMemos[key].orEmpty()
+            val next = held.filterNot(dropped)
+            if (next == held) return@withLock
+            if (next.isEmpty()) heldMemos.remove(key) else heldMemos[key] = next
+            heldStore.save(HeldMemos(vaultKey, vaultRelativePath, next))
+        }
 
     /**
      * 余白メモを**即時に**書き足す。
@@ -574,15 +588,19 @@ internal class ReadingTraceController(
                     forgetHeldMemos(vaultKey, vaultRelativePath, next)
                     forgetPendingWrite(vaultKey, vaultRelativePath)
                     MemoSaveOutcome.Saved
-                } else {
-                    // **書けなかったぶんを必ず退避する。** ここを握り潰すと、
-                    // 画面に「保存済み」と出たままメモが消える。
+                } else if ((saved as? ReadingTraceSaveResult.Failure)?.tooLarge == true) {
+                    // 件数の上限と同じ。待っても直らず、1件消せば置ける。
+                    MemoSaveOutcome.Full
+                } else if (
+                    holdOrLose(ownerSessionId, vaultKey, vaultRelativePath, memo) == MemoSaveOutcome.Held ||
+                    // もう別のノートへ移っていても預かる。
+                    holdMemo(vaultKey, vaultRelativePath, memo)
+                ) {
                     rememberPendingWrite(vaultKey, attempted)
-                    // もう別のノートへ移っていても預かる。退避はメモリにしか無く、受理で入力欄は空になる。
-                    if (holdOrLose(ownerSessionId, vaultKey, vaultRelativePath, memo) == MemoSaveOutcome.Lost) {
-                        holdMemo(vaultKey, vaultRelativePath, memo)
-                    }
                     MemoSaveOutcome.Held
+                } else {
+                    // **預かれなかったメモは退避にも積まない。** 入力欄に残るので、置き直すと2件になる。
+                    MemoSaveOutcome.Lost
                 }
             }
         }
@@ -749,7 +767,7 @@ internal class ReadingTraceController(
         val active = session ?: return MemoSaveOutcome.Lost
         if (active.id != ownerSessionId) return MemoSaveOutcome.Lost
         if (active.vaultRelativePath != vaultRelativePath) return MemoSaveOutcome.Lost
-        holdMemo(vaultKey, vaultRelativePath, memo)
+        if (!holdMemo(vaultKey, vaultRelativePath, memo)) return MemoSaveOutcome.Lost
         active.dirty = true
         // ここでは完成した痕跡を作れない（訪問がまだ無い）ので、退避には積まない。
         // 離脱時に痕跡ごと組み立てて保存を試み、そこで失敗したら丸ごと退避される。
@@ -788,9 +806,7 @@ internal class ReadingTraceController(
         vaultRelativePath: String,
         stored: List<MarginMemo>
     ) {
-        pendingMutex.withLock {
-            putHeldMemos(vaultKey, vaultRelativePath, heldMemosFor(vaultKey, vaultRelativePath).filterNot { it in stored })
-        }
+        dropHeldMemos(vaultKey, vaultRelativePath) { it in stored }
     }
 
     /** 消されたメモを預かりから外す（→ §7 の契約5）。 */
@@ -799,9 +815,7 @@ internal class ReadingTraceController(
         vaultRelativePath: String,
         memo: MarginMemo
     ) {
-        pendingMutex.withLock {
-            putHeldMemos(vaultKey, vaultRelativePath, heldMemosFor(vaultKey, vaultRelativePath).filterNot { it == memo })
-        }
+        dropHeldMemos(vaultKey, vaultRelativePath) { it == memo }
     }
 
     /**

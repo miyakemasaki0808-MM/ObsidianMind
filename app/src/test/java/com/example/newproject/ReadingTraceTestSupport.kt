@@ -14,6 +14,7 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ReunionKind
+import java.io.File
 import java.nio.file.Files
 
 // 読書痕跡の2つの Controller（訪問と再会カード）のテストが共有する足場。
@@ -59,6 +60,10 @@ internal fun emptyDeviceFolder() = DeviceFolder(Files.createTempDirectory("devic
 
 internal fun emptyHeldMemos() = HeldMemoStore(emptyDeviceFolder())
 
+/** 端末の空きが無いときのように、何も書けない置き場。 */
+internal fun unwritableDeviceFolder(): DeviceFolder =
+    DeviceFolder(File.createTempFile("device-folder", null).apply { deleteOnExit() })
+
 internal class TestClock(private var current: Long = 1_000_000L) {
     fun now(): Long = current
     fun advance(millis: Long) {
@@ -82,6 +87,9 @@ internal class FakePersistence : ReadingTracePersistence {
     /** 置き場を列挙できない状態。**痕跡が無いことを意味しない。** */
     var listable = true
     var failSave = false
+
+    /** 書く中身がファイルの上限を超えた。**何度試しても書けない。** */
+    var saveTooLarge = false
 
     /**
      * 本物の Store と同じく、書く前に実物のエンコーダ（検証つき）とファイルの上限を通し、**書いたバイト列を読み直した値を持つ**。
@@ -163,6 +171,7 @@ internal class FakePersistence : ReadingTracePersistence {
         if (failSave || failSaveOnAttempt == saveAttempts) {
             return ReadingTraceSaveResult.Failure("書き込めませんでした")
         }
+        if (saveTooLarge) return ReadingTraceSaveResult.Failure("上限を超えます", tooLarge = true)
         val stored = if (encodeLikeStore) {
             val bytes = try {
                 ReadingTraceJson.encode(trace)
