@@ -123,9 +123,9 @@ internal object ReadingTraceJson {
                 // v7 で追加。旧版の checksum はこの値を含まないので、
                 // 書かれていても読まない（totalVisitCount と同じ理由）。
                 memos = (0 until memosJson.length()).map { index ->
-                    memoFromJson(memosJson.getJSONObject(index))
-                        // v8 で追加。旧版の checksum はこの値を含まないので、書かれていても使わない。
-                        .let { if (version >= 8) it else it.copy(passage = null) }
+                    // 引用は v8 で追加。旧版の checksum はこの値を含まないので、書かれていても**読まない** —
+                    // 読んでから捨てると、形が違うだけで痕跡ごと破損になる。
+                    memoFromJson(memosJson.getJSONObject(index), withPassage = version >= 8)
                 },
                 // v5 までの `aiSummary` はすべて俯瞰要約なので、種別を補って読む。
                 // **補わないと種別と訪問数の対の検証で既存ファイルが全部破損扱いになる。**
@@ -163,11 +163,11 @@ internal object ReadingTraceJson {
         .put(KEY_MEMO_SECTION, memo.sectionTitle ?: JSONObject.NULL)
         .put(KEY_MEMO_PASSAGE, memo.passage?.let(::passageToJson) ?: JSONObject.NULL)
 
-    internal fun memoFromJson(memo: JSONObject): MarginMemo = MarginMemo(
+    internal fun memoFromJson(memo: JSONObject, withPassage: Boolean = true): MarginMemo = MarginMemo(
         text = memo.getString(KEY_MEMO_TEXT),
         writtenAtEpochMillis = memo.getLong(KEY_MEMO_WRITTEN_AT),
         sectionTitle = memo.stringOrNull(KEY_MEMO_SECTION),
-        passage = if (memo.isNull(KEY_MEMO_PASSAGE)) null else passageFromJson(memo.getJSONObject(KEY_MEMO_PASSAGE))
+        passage = if (!withPassage || memo.isNull(KEY_MEMO_PASSAGE)) null else passageFromJson(memo.getJSONObject(KEY_MEMO_PASSAGE))
     )
 
     /**
