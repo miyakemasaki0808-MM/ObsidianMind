@@ -16,6 +16,12 @@ interface MarginMemoDraftStore {
     fun update(noteKey: String, transform: (MarginMemoDraft) -> MarginMemoDraft)
 
     /**
+     * 前のプロセスの書きかけを戻し終えるまで待つ。**送信の照合と、遅れて届く引用は、これを待ってから書きかけを見る** —
+     * 起動の直後はまだ空なので、照合する送信を見落とし、引用は戻した控えとぶつかる。
+     */
+    suspend fun awaitRestored() = Unit
+
+    /**
      * 今の書きかけを端末内に控え終えるまで待つ。控えられなくても返る。**保存を頼む直前に呼ぶ** —
      * 送信を控える前に保存が済んで落ちると、置けたメモの文字が、送っていない書きかけとして戻る。
      */

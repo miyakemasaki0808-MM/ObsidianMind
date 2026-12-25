@@ -130,10 +130,13 @@ internal class MarginMemoController(
         loadWhenPathBound = false
         // **照合する送信は、頼んだ時点で決める**（→ lessons L26）。無いことの確認（全列挙）もそのときだけ頼む。
         val noteKey = currentNoteKey()
-        val pending = noteKey?.let { drafts.draft(it).pending }
+        val pendingAtRequest = noteKey?.let { drafts.draft(it).pending }
         state.update { it.copy(marginMemoState = MarginMemoState.Loading) }
         loadJob?.cancel()
         loadJob = scope.launch {
+            drafts.awaitRestored()
+            // 頼んだときに無くても、前のプロセスの送信が戻っていれば照合する。読み込み中は新しく送れないので、ほかの送信とは混ざらない。
+            val pending = pendingAtRequest ?: noteKey?.let { drafts.draft(it).pending }
             val loaded = try {
                 loadMemos(path, pending != null)
             } catch (e: CancellationException) {
@@ -260,7 +263,10 @@ internal class MarginMemoController(
         val request = ++quoteRequest
         drafts.update(noteKey) { it.quoteRequested(request) }
         quoteJob?.cancel()
-        quoteJob = scope.launch { block(request) }.apply {
+        quoteJob = scope.launch {
+            drafts.awaitRestored()
+            block(request)
+        }.apply {
             invokeOnCompletion { drafts.update(noteKey) { it.quoteAbandoned(request) } }
         }
     }

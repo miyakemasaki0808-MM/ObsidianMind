@@ -39,8 +39,15 @@ internal class KeptMarginMemoDrafts(
     fun restore() {
         restoreJob = scope.launch {
             val kept = withContext(ioDispatcher) { files.loadAll() }
-            kept.forEach { (noteKey, draft) -> if (noteKey !in editedBeforeRestore) memory.update(noteKey) { draft } }
+            kept.forEach { (noteKey, draft) ->
+                // 引用の結果を待つ印は今のものを残す。消すと、届いた引用が捨てられる。
+                if (noteKey !in editedBeforeRestore) memory.update(noteKey) { now -> draft.copy(quoting = now.quoting) }
+            }
         }
+    }
+
+    override suspend fun awaitRestored() {
+        restoreJob?.join()
     }
 
     override fun draft(noteKey: String): MarginMemoDraft = memory.draft(noteKey)

@@ -6,6 +6,7 @@ import com.example.newproject.controller.MemoDeleteOutcome
 import com.example.newproject.controller.MemoLoad
 import com.example.newproject.controller.MemoSaveOutcome
 import com.example.newproject.data.MarginMemoDraftFiles
+import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.MemoFileRead
 import com.example.newproject.model.MemoPassage
@@ -16,6 +17,9 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.DraftQuote
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.model.state.MemoSubmission
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -116,6 +120,48 @@ class KeptMarginMemoDraftsTest {
         assertEquals("別のノートの書きかけ", restarted.draft("other").text)
     }
 
+    /** 起動するとすぐに前のノートが開く。戻し終える前の照合を飛ばすと、置けたメモの文字が入力欄に残り、2件目を置かせる。 */
+    @Test
+    fun `控えを戻し終える前にノートを開いても、置けたメモの文字は残らない`() = runTest {
+        val memo = MarginMemo("置けたメモ", 5_000L)
+        val died = drafts()
+        died.update(NOTE) { MarginMemoDraft(text = memo.text, pending = MemoSubmission(memo.text, memo, wasTruncated = false)) }
+        advanceUntilIdle()
+
+        val restarted = drafts()
+        restarted.restore()
+        controller(restarted, listOf(memo)) {}.open(PATH)
+        advanceUntilIdle()
+
+        assertTrue(restarted.draft(NOTE).isEmpty)
+    }
+
+    /** 起動の直後に付けた引用も、控えていた文字も失わない。 */
+    @Test
+    fun `控えを戻し終える前に引用しても、引用と前の文字の両方が残る`() = runTest {
+        val died = drafts()
+        died.update(NOTE) { MarginMemoDraft(text = "前の書きかけ", target = SectionRef("導入")) }
+        advanceUntilIdle()
+
+        // 端末の読み込みだけを遅らせ、引用元が先に決まる順を作る。
+        val slowDevice = StoppedDispatcher(StandardTestDispatcher(testScheduler))
+        val restarted = drafts(ioDispatcher = slowDevice)
+        restarted.restore()
+        controller(restarted, emptyList()) {}.quote(
+            selected = "引いた一節",
+            sourceBlock = null,
+            hintBlock = null,
+            bodySection = SectionRef("導入"),
+            passages = buildNoteSectionModel("引いた一節").passages
+        )
+        advanceUntilIdle()
+        slowDevice.start()
+        advanceUntilIdle()
+
+        assertEquals("前の書きかけ", restarted.draft(NOTE).text)
+        assertEquals("引いた一節", restarted.draft(NOTE).quote?.passage?.text)
+    }
+
     /** 保存が済んだ直後に落ちても、置けたメモの文字が書きかけとして戻って、2件目を置かせない。 */
     @Test
     fun `置いた直後に落ちても同じメモを2件にしない`() = runTest {
@@ -142,11 +188,11 @@ class KeptMarginMemoDraftsTest {
         died.cancelAndClear()
     }
 
-    private fun TestScope.drafts() = KeptMarginMemoDrafts(
+    private fun TestScope.drafts(ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)) = KeptMarginMemoDrafts(
         memory = InMemoryMarginMemoDrafts(),
         files = MarginMemoDraftFiles(device),
         scope = this,
-        ioDispatcher = StandardTestDispatcher(testScheduler)
+        ioDispatcher = ioDispatcher
     )
 
     private fun TestScope.restarted() = drafts().also {
@@ -165,8 +211,24 @@ class KeptMarginMemoDraftsTest {
         currentNoteKey = { NOTE },
         loadMemos = { _, _ -> MemoLoad(file.toList(), MemoFileRead.Read) },
         appendMemo = { _, memo -> append(memo).let { MemoSaveOutcome.Saved } },
-        deleteMemo = { _, _ -> MemoDeleteOutcome.Deleted }
+        deleteMemo = { _, _ -> MemoDeleteOutcome.Deleted },
+        quoteDispatcher = StandardTestDispatcher(testScheduler)
     )
+
+    /** 頼まれた仕事を [start] まで溜めておく。その後は [next] へそのまま渡す。 */
+    private class StoppedDispatcher(private val next: CoroutineDispatcher) : CoroutineDispatcher() {
+        private var waiting: MutableList<Pair<CoroutineContext, Runnable>>? = mutableListOf()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            waiting?.add(context to block) ?: next.dispatch(context, block)
+        }
+
+        fun start() {
+            val stopped = waiting.orEmpty()
+            waiting = null
+            stopped.forEach { (context, block) -> next.dispatch(context, block) }
+        }
+    }
 
     private companion object {
         const val NOTE = "content://vault/ideas/habit.md"
