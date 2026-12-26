@@ -15,6 +15,9 @@ import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ReunionKind
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import java.nio.file.Files
 
 // 読書痕跡の2つの Controller（訪問と再会カード）のテストが共有する足場。
@@ -66,6 +69,30 @@ internal fun emptyHeldMemos() = HeldMemoStore(emptyDeviceFolder())
 /** 端末の空きが無いときのように、何も書けない置き場。 */
 internal fun unwritableDeviceFolder(): DeviceFolder =
     DeviceFolder(File.createTempFile("device-folder", null).apply { deleteOnExit() })
+
+/** [hold] の間に頼まれた仕事だけを [release] まで溜めておく。ほかは [next] へそのまま渡す。 */
+internal class HoldingDispatcher(private val next: CoroutineDispatcher) : CoroutineDispatcher() {
+    private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
+    private var holding = false
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (holding) held += context to block else next.dispatch(context, block)
+    }
+
+    fun hold() {
+        holding = true
+    }
+
+    /** これから頼まれる仕事は通す。溜めた分は止めたまま。 */
+    fun passOthers() {
+        holding = false
+    }
+
+    fun release() {
+        holding = false
+        held.toList().also { held.clear() }.forEach { (context, block) -> next.dispatch(context, block) }
+    }
+}
 
 internal class TestClock(private var current: Long = 1_000_000L) {
     fun now(): Long = current
@@ -159,8 +186,14 @@ internal class FakePersistence : ReadingTracePersistence {
             ?.let { load(it, vaultKey) }
             ?: ReadingTraceReadResult.None
 
+    /** 痕跡のファイルを消せない状態にして、その直前に走る。 */
+    var beforeFailedDelete: (() -> Unit)? = null
+
     override fun deleteByKey(key: String, vaultKey: String): Boolean =
-        files.keys.firstOrNull { ReadingTraceStore.keyFor(it) == key }
+        if (beforeFailedDelete != null) {
+            beforeFailedDelete?.invoke()
+            false
+        } else files.keys.firstOrNull { ReadingTraceStore.keyFor(it) == key }
             ?.let { files.remove(it) != null } ?: false
 
     /**

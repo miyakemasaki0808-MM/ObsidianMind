@@ -20,9 +20,7 @@ import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.model.state.MarginMemoState
 import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.MemoSubmission
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,6 +29,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,7 +184,7 @@ class KeptMarginMemoDraftsTest {
         advanceUntilIdle()
 
         // 端末の読み込みだけを遅らせ、引用元が先に決まる順を作る。
-        val slowDevice = StoppedDispatcher(StandardTestDispatcher(testScheduler))
+        val slowDevice = HoldingDispatcher(StandardTestDispatcher(testScheduler)).also { it.hold() }
         val restarted = drafts(ioDispatcher = slowDevice)
         restarted.restore()
         controller(restarted, emptyList()) {}.quote(
@@ -196,7 +195,7 @@ class KeptMarginMemoDraftsTest {
             passages = buildNoteSectionModel("引いた一節").passages
         )
         advanceUntilIdle()
-        slowDevice.start()
+        slowDevice.release()
         advanceUntilIdle()
 
         assertEquals("前の書きかけ", restarted.draft(NOTE).text)
@@ -210,7 +209,7 @@ class KeptMarginMemoDraftsTest {
     @Test
     fun `前の画面の控えが書き終わってから次の画面が戻す`() = runTest {
         val files = MarginMemoDraftFiles(device)
-        val slowDevice = StoppedDispatcher(StandardTestDispatcher(testScheduler))
+        val slowDevice = HoldingDispatcher(StandardTestDispatcher(testScheduler)).also { it.hold() }
         val closing = drafts(files, ioDispatcher = slowDevice)
         closing.update(NOTE) { MarginMemoDraft(text = "直前に打った文字") }
         closing.keepNow()
@@ -219,7 +218,7 @@ class KeptMarginMemoDraftsTest {
         val reopened = drafts(files)
         reopened.restore()
         testScheduler.runCurrent()
-        slowDevice.start()
+        slowDevice.release()
         testScheduler.runCurrent()
         assertEquals("直前に打った文字", reopened.draft(NOTE).text)
 
@@ -252,6 +251,36 @@ class KeptMarginMemoDraftsTest {
         advanceUntilIdle()
 
         assertEquals("次の画面で打った文字", restarted().draft(NOTE).text)
+    }
+
+    /** 前の画面が控え損ねた文字は、画面が替わると誰も書き直さない。空きが戻っても、最後に打った文字が消える。 */
+    @Test
+    fun `前の画面が控え損ねた文字を、次の画面が引き継いで控え直す`() = runTest {
+        val files = MarginMemoDraftFiles(device)
+        val closing = drafts(files)
+        closing.restore()
+        closing.update(NOTE) { MarginMemoDraft(text = "古い文字") }
+        closing.update("emptied") { MarginMemoDraft(text = "消す文字") }
+        advanceUntilIdle()
+        directory.setWritable(false)
+        closing.update(NOTE) { MarginMemoDraft(text = "最新の文字") }
+        closing.update("emptied") { MarginMemoDraft() }
+        closing.keepNow()
+        testScheduler.runCurrent()
+
+        val reopened = drafts(files)
+        reopened.restore()
+        testScheduler.runCurrent()
+        assertEquals("最新の文字", reopened.draft(NOTE).text)
+        assertTrue(reopened.draft("emptied").isEmpty)
+        assertFalse("引き渡した後は、前の画面から置かせない", closing.awaitKept(NOTE))
+
+        directory.setWritable(true)
+        reopened.keepNow()
+        testScheduler.runCurrent()
+        val restarted = restarted()
+        assertEquals("最新の文字", restarted.draft(NOTE).text)
+        assertTrue(restarted.draft("emptied").isEmpty)
     }
 
     /** 端末の空きが無いなどで一度控え損ねても、書けるようになったら背面へ回るときに控え直す。 */
@@ -348,21 +377,6 @@ class KeptMarginMemoDraftsTest {
         deleteMemo = { _, _ -> MemoDeleteOutcome.Deleted },
         quoteDispatcher = StandardTestDispatcher(testScheduler)
     )
-
-    /** 頼まれた仕事を [start] まで溜めておく。その後は [next] へそのまま渡す。 */
-    private class StoppedDispatcher(private val next: CoroutineDispatcher) : CoroutineDispatcher() {
-        private var waiting: MutableList<Pair<CoroutineContext, Runnable>>? = mutableListOf()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            waiting?.add(context to block) ?: next.dispatch(context, block)
-        }
-
-        fun start() {
-            val stopped = waiting.orEmpty()
-            waiting = null
-            stopped.forEach { (context, block) -> next.dispatch(context, block) }
-        }
-    }
 
     private companion object {
         const val NOTE = "content://vault/ideas/habit.md"

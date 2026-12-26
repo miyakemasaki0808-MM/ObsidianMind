@@ -26,7 +26,12 @@ internal class MarginMemoDraftFiles(private val folder: DeviceFolder) {
      * 控えを読み戻した持ち主。**以後はこの持ち主だけが書く。** 前の画面には保存の結果が後から届くことがあり、
      * それで前の画面が書くと、次の画面で打った文字の控えを消す。[turn] の中でだけ触る。null は、まだ誰も読んでいない。
      */
-    var owner: Any? = null
+    var owner: Owner? = null
+
+    interface Owner {
+        /** 控えがまだ追いついていない書きかけ（ノートの識別 → 書きかけ）を渡し、自分ではもう書かない。 */
+        fun handOver(): Map<String, MarginMemoDraft>
+    }
 
     /** 1ノート分を置き換える。空なら消す。**控えられなければ false** で、前の控えが残っている。 */
     fun save(noteKey: String, draft: MarginMemoDraft): Boolean {

@@ -26,7 +26,7 @@ internal class KeptMarginMemoDrafts(
     private val files: MarginMemoDraftFiles,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-) : MarginMemoDraftStore {
+) : MarginMemoDraftStore, MarginMemoDraftFiles.Owner {
     /** 控えがまだ追いついていないノート。控え損ねたノートも残り、次に書くときにやり直す。 */
     private val waiting = LinkedHashSet<String>()
     private var restoreJob: Job? = null
@@ -37,13 +37,17 @@ internal class KeptMarginMemoDrafts(
         restoreJob = scope.launch {
             // **順番を持ったまま合わせる。** 離すと、合わせる前の書きかけが先に控えへ書かれる。
             files.turn.withLock {
+                val kept = withContext(ioDispatcher) { files.loadAll() }
+                val unkept = files.owner?.handOver().orEmpty()
                 files.owner = this@KeptMarginMemoDrafts
-                withContext(ioDispatcher) { files.loadAll() }.forEach { (noteKey, kept) ->
-                    memory.update(noteKey) { it.withRestored(kept) }
-                }
+                (kept + unkept).forEach { (noteKey, draft) -> memory.update(noteKey) { it.withRestored(draft) } }
+                unkept.keys.forEach(::keepLater)
             }
         }
     }
+
+    override fun handOver(): Map<String, MarginMemoDraft> =
+        waiting.associateWith(memory::draft).also { waiting.clear() }
 
     override suspend fun awaitRestored() {
         restoreJob?.join()
@@ -54,7 +58,10 @@ internal class KeptMarginMemoDrafts(
     override fun update(noteKey: String, transform: (MarginMemoDraft) -> MarginMemoDraft) {
         val before = memory.draft(noteKey).withoutWait()
         memory.update(noteKey, transform)
-        if (memory.draft(noteKey).withoutWait() == before) return
+        if (memory.draft(noteKey).withoutWait() != before) keepLater(noteKey)
+    }
+
+    private fun keepLater(noteKey: String) {
         waiting += noteKey
         if (delayedWrite?.isActive == true) return
         delayedWrite = scope.launch {
@@ -78,11 +85,13 @@ internal class KeptMarginMemoDrafts(
     /** 待つ側が取り消されても、控えは書き終える。 */
     override suspend fun awaitKept(noteKey: String): Boolean = scope.async {
         writeWaiting()
-        noteKey !in waiting
+        canWrite() && noteKey !in waiting
     }.await()
 
+    private fun canWrite(): Boolean = files.owner == null || files.owner === this
+
     private suspend fun writeWaiting() = files.turn.withLock {
-        if (files.owner != null && files.owner !== this) return@withLock
+        if (!canWrite()) return@withLock
         // 控え損ねたノートは [waiting] へ戻す。**この回では試し直さない** — 書けない間、終わらなくなる。
         val failed = HashSet<String>()
         while (true) {
