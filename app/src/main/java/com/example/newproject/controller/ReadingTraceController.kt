@@ -418,7 +418,7 @@ internal class ReadingTraceController(
      * 「置けない」「どこにも残っていない」で**呼び出し側の次の行動が違う**ため
      * （→ lessons L28）。とくに [MemoSaveOutcome.Full] を
      * [MemoSaveOutcome.Lost] へ畳まない — 再試行で直るものと、
-     * 1件消さなければ直らないものは別である。
+     * メモを減らさなければ直らないものは別である。
      *
      * **保存の可否を「生成物があるか」で決めない**（→ features/reflect_margin_memo.md 判断3）。
      * ここには組の相手を確かめる分岐が無い。
@@ -846,11 +846,11 @@ internal class ReadingTraceController(
  *
  * - [Saved] … サイドカーへ書けた。画面は「保存済み」でよい
  * - [Held]  … まだ書けていないが預かった。離脱時に書かれるので、失敗として見せない
- * - [Full]  … 上限に達して置けない。**入力欄の文字は消さない** — 1件消せばそのまま置ける
+ * - [Full]  … 上限に達して置けない。**入力欄の文字は消さない** — メモを減らせばそのまま置ける
  * - [Lost]  … どこにも残っていない。**画面は未保存として見せ、書き直せる状態を保つ**
  *
  * **[Full] を [Lost] へ畳まない。** 再試行で直るものと、
- * 1件消さなければ直らないものは、ユーザーの次の行動が違う。
+ * メモを減らさなければ直らないものは、ユーザーの次の行動が違う。
  */
 internal enum class MemoSaveOutcome { Saved, Held, Full, Lost }
 

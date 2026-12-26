@@ -1090,8 +1090,8 @@ private fun StatusText(state: MarginMemoState) {
         MemoSaveStatus.Saving -> "置いています…"
         MemoSaveStatus.Held -> "離れるときに置きます"
         MemoSaveStatus.Saved -> if (ready.wasTruncated) "長すぎたので、ここまでを置きました" else "置きました"
-        // **入力は消えていない**ことまで言う。消えたと思わせない。
-        MemoSaveStatus.Full -> "このノートのメモがいっぱいです。1件消すと置けます"
+        // 置けるようになる件数は言わない。大きさの上限のときは、短いメモを1件消しても足りないことがある。
+        MemoSaveStatus.Full -> "このノートのメモがいっぱいです。メモを減らすと置けます"
         MemoSaveStatus.Failed -> "置けませんでした"
         // **未保存と断定しない。** 読めないだけで、置けている場合がある。
         MemoSaveStatus.Unconfirmed -> "保存を確認できません"
