@@ -607,10 +607,11 @@ internal class SafReadingTraceDocumentGateway(
      * 同じキーを名乗る実体を**すべて**消す。1件でも残すと、掃除したのに次の洗い出しで
      * 復活して見える（プロバイダの改名や外部同期で重複しうる）。
      * **1つでも消せなければ false**（残っている以上「消えた」とは言えない）。
+     * 置き場の一覧が途中なら、1つも消さずに false — 見えていない実体が残っていても、消し切ったかを言えない。
      */
     @Synchronized
     override fun delete(key: String, vaultKey: String): Boolean {
-        val current = folderIndex(vaultKey) ?: return false
+        val current = folderIndex(vaultKey)?.takeIf { it.isComplete } ?: return false
         val targets = current.files[key] ?: return false
         if (targets.isEmpty()) return false
         val survivors = mutableListOf<Uri>()

@@ -49,6 +49,12 @@ class ReadingTraceListingInstrumentationTest {
 
     private fun heldMemos() = HeldMemoStore(DeviceFolder(File(device, "held")))
 
+    private fun traceFileNames(): Set<String> = querySafChildren(
+        context.contentResolver,
+        FakeVaultDocumentsProvider.treeUri,
+        "${FakeVaultDocumentsProvider.ROOT_ID}/$FOLDER"
+    ).items.map { it.name }.toSet()
+
     @Before
     fun setUp() {
         FakeVaultDocumentsProvider.cacheRootHolder = context.cacheDir
@@ -87,6 +93,35 @@ class ReadingTraceListingInstrumentationTest {
                 assertTrue("$case: そろってから押し直す", controller.deleteTrace(KEY, vaultKey, PATH) { true })
                 assertEquals(case, emptyList<MarginMemo>(), heldMemos().memos(vaultKey, PATH))
             }
+        }
+    }
+
+    /** 見えている1つだけを消して「消した」と返すと、消したはずの記録が、一覧のそろった後の整理でまた出る。 */
+    @Test
+    fun 同じノートの痕跡が2つあり一覧に片方しか出ていなければ何も消さない() = runBlocking<Unit> {
+        val memo = MarginMemo("まだ書けていないメモ", 2_000L)
+        val both = setOf("$KEY.json", "$KEY (1).json")
+        for ((mark, extras) in unfinishedMarks()) {
+            FakeVaultDocumentsProvider.reset()
+            assertEquals(mark, ReadingTraceSaveResult.Success, store().save(trace, vaultKey))
+            FakeVaultDocumentsProvider.putFile("$FOLDER/$KEY (1).json", "{}")
+            assertTrue(mark, heldMemos().hold(vaultKey, PATH, memo))
+            val controller = ReadingTraceController(
+                persistScope = this,
+                persistence = store(),
+                heldStore = heldMemos(),
+                currentVaultKey = { vaultKey }
+            )
+
+            FakeVaultDocumentsProvider.makeUnfinished(FOLDER, extras, hiddenName = "$KEY (1).json")
+            repeat(2) { assertFalse(mark, controller.deleteTrace(KEY, vaultKey, PATH) { true }) }
+            FakeVaultDocumentsProvider.finishListings()
+            assertEquals(mark, both, traceFileNames())
+            assertEquals(mark, listOf(memo), heldMemos().memos(vaultKey, PATH))
+
+            assertTrue("$mark: そろってから押し直す", controller.deleteTrace(KEY, vaultKey, PATH) { true })
+            assertEquals(mark, emptySet<String>(), traceFileNames())
+            assertEquals(mark, emptyList<MarginMemo>(), heldMemos().memos(vaultKey, PATH))
         }
     }
 
