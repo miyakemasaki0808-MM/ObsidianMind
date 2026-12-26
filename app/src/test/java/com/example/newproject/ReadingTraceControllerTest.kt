@@ -1945,6 +1945,87 @@ class ReadingTraceControllerTest {
         assertEquals(listOf("消した後に置いた"), persistence.stored("ideas/habit.md")?.memos?.map { it.text })
     }
 
+    /** 整理の前から待っていた訪問が、消した後に置いたメモを使って書くと、消したはずの読書が時刻と位置ごと戻る。 */
+    @Test
+    fun `整理の前に頼んだ訪問は、消した後に置いたメモがあっても書かない`() = runTest {
+        for (leavesFirst in listOf(false, true)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            persistence.put(storedTrace(count = 1))
+            val io = HoldingDispatcher(StandardTestDispatcher(testScheduler))
+            val controller = controller(persistence, clock, ioDispatcher = io)
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "消す前の節")
+            clock.advance(20_000L)
+            io.hold()
+            controller.pause(ReadingPauseReason.AppBackground)
+            testScheduler.runCurrent()
+            io.passOthers()
+            assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
+
+            controller.resume(ReadingPauseReason.AppBackground)
+            controller.onReadingProgress(blockIndex = 5, blockFraction = 1f, totalBlocks = 10, sectionTitle = "消した後の節")
+            clock.advance(5_000L)
+            assertEquals(MemoSaveOutcome.Held, controller.appendMemo("ideas/habit.md", memoOf("消した後に置いた")))
+            val steps = listOf(io::release, controller::flush)
+            for (step in if (leavesFirst) steps.reversed() else steps) {
+                step()
+                advanceUntilIdle()
+            }
+
+            val stored = persistence.stored("ideas/habit.md")!!
+            assertEquals(listOf("消した後に置いた"), stored.memos.map { it.text })
+            assertEquals("離れるのが先=$leavesFirst", listOf(clock.now() to "消した後の節"), stored.visits.map { it.atEpochMillis to it.deepestSectionTitle })
+            assertEquals(1, stored.totalVisitCount)
+        }
+    }
+
+    /** 背面へ回したときの保存が離れたときの保存に追い越されると、1回の読書が2回に数えられ、次に開くと古い位置へ戻る。 */
+    @Test
+    fun `同じ読書の古い訪問が後から順番を得ても、新しい訪問を残す`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val io = HoldingDispatcher(StandardTestDispatcher(testScheduler))
+        val controller = controller(persistence, clock, ioDispatcher = io)
+        val other = ReadingVisit(5_000L, "別の端末の節", 10)
+        fun sections() = persistence.stored("ideas/habit.md")?.visits?.map { it.deepestSectionTitle }
+
+        /** 背面へ回した訪問を止めたまま、離れた訪問を先に終わらせる。 */
+        fun readUntilLeft() {
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "途中の節")
+            clock.advance(20_000L)
+            io.hold()
+            controller.pause(ReadingPauseReason.AppBackground)
+            testScheduler.runCurrent()
+            io.passOthers()
+            controller.resume(ReadingPauseReason.AppBackground)
+            controller.onReadingProgress(blockIndex = 8, blockFraction = 1f, totalBlocks = 10, sectionTitle = "最後の節")
+            clock.advance(20_000L)
+            controller.flush()
+            advanceUntilIdle()
+        }
+
+        readUntilLeft()
+        io.release()
+        advanceUntilIdle()
+        assertEquals(listOf("最後の節"), sections())
+        assertEquals(1, persistence.stored("ideas/habit.md")?.totalVisitCount)
+
+        readUntilLeft()
+        persistence.put(persistence.stored("ideas/habit.md")!!.withVisit(other))
+        io.release()
+        advanceUntilIdle()
+        assertEquals("別の端末の訪問が続いた後", listOf("最後の節", "最後の節", "別の端末の節"), sections())
+
+        persistence.failSave = true
+        readUntilLeft()
+        persistence.failSave = false
+        io.release()
+        advanceUntilIdle()
+        assertEquals("新しいほうを書けなかった", listOf("最後の節", "最後の節", "別の端末の節", "途中の節"), sections())
+    }
+
     /** 整理で痕跡を消せなかったのに、預かっていたメモだけを失うと、置いたと伝えた言葉がどこにも残らない。 */
     @Test
     fun `整理で痕跡を消せなければ、端末の空きが無くてもメモが残る`() = runTest {

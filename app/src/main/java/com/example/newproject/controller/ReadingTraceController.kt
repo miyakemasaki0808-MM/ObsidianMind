@@ -144,6 +144,7 @@ internal class ReadingTraceController(
          * このどれかなら同じ1件を差し替える（→ [saveVisit]）。**書けなかった訪問も残す** —
          * どれが書けていたかを数え間違えると、1回の閲覧が2回になる。
          */
+        @Volatile
         var requestedVisits: List<ReadingVisit> = emptyList()
 
         /** 前回の書き込み以降に、書き直す価値のある変化があったか。 */
@@ -184,13 +185,15 @@ internal class ReadingTraceController(
     private val requestedVisits = ConcurrentHashMap<String, List<RequestedVisit>>()
 
     /**
-     * 整理で痕跡を消した時点の [sessionCounter]（キーは [noteId]）。**これ以前に開いた閲覧の訪問は、消した痕跡を作り直さない。**
-     * 消した後に置いたメモだけは別で、それを載せるためなら書く（→ [saveVisit]）。
+     * 整理で痕跡を消した時点の [sequence]（キーは [noteId]）。**これ以前に頼んだ訪問は書かない。**
+     * これ以前に開いた閲覧で後から頼んだ訪問は、消した後に置いたメモを載せるためだけに書く（→ [saveVisit]）。
      */
-    private val deletedAtSession = ConcurrentHashMap<String, Long>()
+    private val deletedAt = ConcurrentHashMap<String, Long>()
 
     /** 記録を頼んだ訪問と、頼んだ読書（[Session.id]）。同じ読書が頼み直したら差し替える。 */
     private class RequestedVisit(
+        /** 頼んだ順。[sequence] の値。 */
+        val order: Long,
         val sessionId: Long,
         val visit: ReadingVisit,
         val noteTitle: String,
@@ -208,9 +211,9 @@ internal class ReadingTraceController(
         }
     }
 
-    /** 増やすのは Main。整理が IO からも読む。 */
+    /** 開いた閲覧と頼んだ訪問に、起きた順で振る番号。増やすのは Main。整理が IO からも読む。 */
     @Volatile
-    private var sessionCounter = 0L
+    private var sequence = 0L
 
     /**
      * ノートを開いた。ここから読書時間の計測を始める。
@@ -221,7 +224,7 @@ internal class ReadingTraceController(
      * @return このセッションの識別子。[bindPath] に渡す。
      */
     fun onNoteOpened(vaultRelativePath: String?, noteTitle: String, documentId: String?): Long {
-        val id = ++sessionCounter
+        val id = ++sequence
         // Vault未選択なら保存先が無いので、そもそも追跡しない。
         val vaultKey = currentVaultKey()
         val now = clock()
@@ -542,7 +545,7 @@ internal class ReadingTraceController(
                 isConfirmedAbsent(ReadingTraceReadResult.None, vaultKey, vaultRelativePath)
             if (!gone) return@withLock false
             val noteId = noteId(vaultKey, vaultRelativePath)
-            deletedAtSession[noteId] = sessionCounter
+            deletedAt[noteId] = sequence
             requestedVisits.remove(noteId)
             heldStore.remove(vaultKey, vaultRelativePath) { true }
         }
@@ -693,10 +696,9 @@ internal class ReadingTraceController(
         // 起動前に消費済みにして、同じ状態で二重に書き込まないようにする。書けなければ戻す。
         active.requestedVisits += visit
         active.dirty = false
-        val request = RequestedVisit(active.id, visit, active.noteTitle, active.documentId)
+        val request = RequestedVisit(++sequence, active.id, visit, active.noteTitle, active.documentId)
         // 預かりをまだ読んでいなければ、書くと決まってから載せる（→ [saveVisit]）。書かない訪問を前回の読書に数えない。
         if (worthOnItsOwn || held != null) rememberRequested(noteId, request)
-        val ownVisits = active.requestedVisits
 
         // **起動前に登録する。** 先に起動すると、登録より先に終わった保存が集合に残る。
         val save = persistScope.launch(start = CoroutineStart.LAZY) {
@@ -704,7 +706,7 @@ internal class ReadingTraceController(
                 // 前回書けなかったぶんがあれば、まずそれを片付ける。
                 // これから書くノートは除く（下の保存が同じファイルを扱う）。
                 writeHeldMemos(exceptPath = path)
-                writeMutex.withLock { saveVisit(vaultKey, path, request, ownVisits, worthOnItsOwn) }
+                writeMutex.withLock { saveVisit(vaultKey, path, request, active, worthOnItsOwn) }
             }
             // 書けていなければ「まだ書いていない」状態へ戻し、次の契機（背面化・離脱）で書き直させる。
             // 待っている間に新しい訪問を頼んでいたら、そちらの結果に任せる。
@@ -717,25 +719,29 @@ internal class ReadingTraceController(
     }
 
     /**
-     * 訪問を書く。**書き込みの錠の内側で呼ぶ。** 書いたときだけ true。
+     * 訪問を書く。**書き込みの錠の内側で呼ぶ。** この訪問か、同じ閲覧のもっと新しい訪問がファイルに在れば true。
      *
      * **[worthOnItsOwn] でない訪問は、メモを載せるためだけに書く。** 10秒・1ブロックは「一瞬引いてすぐ送った表示を
      * 訪問に数えない」ための条件だが、メモを置いたなら、それはスクロールより強い関与である。
      * だから順番が来た時点で預かりがもう無ければ（先の保存が載せた・消した）書かない。
      * 整理で痕跡を消す前からの閲覧も同じに扱う — 作り直すのは、消した後に置いたメモが在るときだけ。
+     * **消す前に頼んだ訪問は、それでも書かない。** 消したはずの読書が、時刻と位置ごと戻る。
+     *
+     * **頼んだ順に順番が来るとは限らない。** 後から頼んだ訪問が先に書けていたら、古いほうは足さない。
      */
     private fun saveVisit(
         vaultKey: String,
         path: String,
         request: RequestedVisit,
-        ownVisits: List<ReadingVisit>,
+        reading: Session,
         worthOnItsOwn: Boolean
     ): Boolean {
         val noteId = noteId(vaultKey, path)
         // **錠の内側で預かりを読む**（→ §7 の契約4）。
         val held = heldStore.memos(vaultKey, path).orEmpty()
-        val openedBeforeDeletion = deletedAtSession[noteId]?.let { request.sessionId <= it } == true
-        if (held.isEmpty() && (!worthOnItsOwn || openedBeforeDeletion)) {
+        val cleanedAt = deletedAt[noteId] ?: 0L
+        val onlyForMemos = !worthOnItsOwn || request.sessionId <= cleanedAt
+        if (request.order <= cleanedAt || (onlyForMemos && held.isEmpty())) {
             requestedVisits.computeIfPresent(noteId) { _, known ->
                 known.filter { it !== request }.ifEmpty { null }
             }
@@ -747,6 +753,8 @@ internal class ReadingTraceController(
             is ReadingTraceReadResult.Valid -> {
                 // タイトルと documentId は最新の値へ寄せ直す（改名・別端末での再バインド）。
                 val trace = existing.trace.copy(noteTitle = request.noteTitle, documentId = request.documentId)
+                val ownVisits = reading.requestedVisits
+                if (ownVisits.drop(ownVisits.indexOf(request.visit) + 1).any { it in trace.visits }) return true
                 // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
                 // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
                 // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
