@@ -1,12 +1,14 @@
 package com.example.newproject.controller
 
 import com.example.newproject.data.MarginMemoDraftFiles
+import com.example.newproject.domain.withRestored
 import com.example.newproject.model.MarginMemoDraftStore
 import com.example.newproject.model.state.MarginMemoDraft
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -25,21 +27,20 @@ internal class KeptMarginMemoDrafts(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : MarginMemoDraftStore {
-    /** 控えがまだ追いついていないノート。 */
+    /** 控えがまだ追いついていないノート。控え損ねたノートも残り、次に書くときにやり直す。 */
     private val waiting = LinkedHashSet<String>()
-
-    /** 控えを戻し終える前に書き換えたノート。**戻した控えで上書きしない。** */
-    private val editedBeforeRestore = HashSet<String>()
     private var restoreJob: Job? = null
     private var delayedWrite: Job? = null
 
     /** 前のプロセスの書きかけを戻す。**起動時に1回だけ呼ぶ。** */
     fun restore() {
         restoreJob = scope.launch {
-            val kept = files.turn.withLock { withContext(ioDispatcher) { files.loadAll() } }
-            kept.forEach { (noteKey, draft) ->
-                // 引用の結果を待つ印は今のものを残す。消すと、届いた引用が捨てられる。
-                if (noteKey !in editedBeforeRestore) memory.update(noteKey) { now -> draft.copy(quoting = now.quoting) }
+            // **順番を持ったまま合わせる。** 離すと、合わせる前の書きかけが先に控えへ書かれる。
+            files.turn.withLock {
+                files.owner = this@KeptMarginMemoDrafts
+                withContext(ioDispatcher) { files.loadAll() }.forEach { (noteKey, kept) ->
+                    memory.update(noteKey) { it.withRestored(kept) }
+                }
             }
         }
     }
@@ -54,7 +55,6 @@ internal class KeptMarginMemoDrafts(
         val before = memory.draft(noteKey).withoutWait()
         memory.update(noteKey, transform)
         if (memory.draft(noteKey).withoutWait() == before) return
-        if (restoreJob?.isActive == true) editedBeforeRestore += noteKey
         waiting += noteKey
         if (delayedWrite?.isActive == true) return
         delayedWrite = scope.launch {
@@ -76,14 +76,23 @@ internal class KeptMarginMemoDrafts(
     }
 
     /** 待つ側が取り消されても、控えは書き終える。 */
-    override suspend fun awaitKept() = scope.launch { writeWaiting() }.join()
+    override suspend fun awaitKept(noteKey: String): Boolean = scope.async {
+        writeWaiting()
+        noteKey !in waiting
+    }.await()
 
     private suspend fun writeWaiting() = files.turn.withLock {
-        while (waiting.isNotEmpty()) {
-            val noteKey = waiting.first()
+        if (files.owner != null && files.owner !== this) return@withLock
+        // 控え損ねたノートは [waiting] へ戻す。**この回では試し直さない** — 書けない間、終わらなくなる。
+        val failed = HashSet<String>()
+        while (true) {
+            val noteKey = waiting.firstOrNull { it !in failed } ?: break
             waiting -= noteKey
             val draft = memory.draft(noteKey)
-            withContext(ioDispatcher) { files.save(noteKey, draft) }
+            if (!withContext(ioDispatcher) { files.save(noteKey, draft) }) {
+                failed += noteKey
+                waiting += noteKey
+            }
         }
     }
 

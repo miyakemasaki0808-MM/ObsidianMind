@@ -5,6 +5,7 @@ import com.example.newproject.controller.MarginMemoController
 import com.example.newproject.controller.MemoDeleteOutcome
 import com.example.newproject.controller.MemoLoad
 import com.example.newproject.controller.MemoSaveOutcome
+import com.example.newproject.data.DeviceFolder
 import com.example.newproject.data.MarginMemoDraftFiles
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.model.MarginMemo
@@ -16,6 +17,8 @@ import com.example.newproject.model.QuoteContext
 import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.DraftQuote
 import com.example.newproject.model.state.MarginMemoDraft
+import com.example.newproject.model.state.MarginMemoState
+import com.example.newproject.model.state.MemoSaveStatus
 import com.example.newproject.model.state.MemoSubmission
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,7 +41,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeptMarginMemoDraftsTest {
 
-    private val device = emptyDeviceFolder()
+    private val directory = emptyDeviceDirectory()
+    private val device = DeviceFolder(directory)
 
     /** 欄を1つでも落とすと、書き込み先や付けた引用が替わったまま置かれる。 */
     @Test
@@ -103,9 +107,9 @@ class KeptMarginMemoDraftsTest {
         assertTrue("Vault を替えた", restarted().draft(NOTE).isEmpty)
     }
 
-    /** 起動の直後に打ち始めた文字を、読み終えた控えで消さない。ほかのノートの控えは戻す。 */
+    /** 起動の直後に打ち始めた文字も、前に書いていた文字も失わない。ほかのノートの控えも戻す。 */
     @Test
-    fun `戻し終える前に打った文字を控えで上書きしない`() = runTest {
+    fun `戻し終える前に打った文字と前の文字の両方が残る`() = runTest {
         val died = drafts()
         died.update(NOTE) { MarginMemoDraft(text = "前の書きかけ") }
         died.update("other") { MarginMemoDraft(text = "別のノートの書きかけ") }
@@ -116,8 +120,45 @@ class KeptMarginMemoDraftsTest {
         restarted.update(NOTE) { MarginMemoDraft(text = "今打った文字") }
         advanceUntilIdle()
 
-        assertEquals("今打った文字", restarted.draft(NOTE).text)
-        assertEquals("別のノートの書きかけ", restarted.draft("other").text)
+        for ((name, drafts) in mapOf("そのまま" to restarted, "もう一度起動" to restarted())) {
+            assertEquals(name, "今打った文字\n前の書きかけ", drafts.draft(NOTE).text)
+            assertEquals(name, "別のノートの書きかけ", drafts.draft("other").text)
+        }
+    }
+
+    /** 起動の直後に打っただけで、前に付けた引用が黙って外れると、選び直すしかない。 */
+    @Test
+    fun `戻し終える前に打っても、前の引用と書き込み先が残る`() = runTest {
+        val quote = DraftQuote(MemoPassage.Quoted("引いた一節", null, false))
+        val died = drafts()
+        died.update(NOTE) { MarginMemoDraft(quote = quote, target = SectionRef("引用元の節")) }
+        advanceUntilIdle()
+
+        val restarted = drafts()
+        restarted.restore()
+        controller(restarted, emptyList()) {}.edit("今打った文字", SectionRef("見ている節"), MemoPassage.Seen("見ている段落"))
+        advanceUntilIdle()
+
+        val expected = MarginMemoDraft(text = "今打った文字", quote = quote, target = SectionRef("引用元の節"))
+        assertEquals(expected, restarted.draft(NOTE))
+        assertEquals(expected, restarted().draft(NOTE))
+    }
+
+    /** 送った記録が外れると、置けていたメモと同じ文を打ち直したときに2件になる。 */
+    @Test
+    fun `戻し終える前に打っても、確かめていない送信が残る`() = runTest {
+        val sent = MemoSubmission("置けたメモ", MarginMemo("置けたメモ", 5_000L), wasTruncated = false)
+        val died = drafts()
+        died.update(NOTE) { MarginMemoDraft(text = "置けたメモ", pending = sent) }
+        advanceUntilIdle()
+
+        val restarted = drafts()
+        restarted.restore()
+        restarted.update(NOTE) { MarginMemoDraft(text = "置けたメモ") }
+        advanceUntilIdle()
+
+        assertEquals(sent, restarted.draft(NOTE).pending)
+        assertEquals("置けたメモ", restarted.draft(NOTE).text)
     }
 
     /** 起動するとすぐに前のノートが開く。戻し終える前の照合を飛ばすと、置けたメモの文字が入力欄に残り、2件目を置かせる。 */
@@ -189,6 +230,68 @@ class KeptMarginMemoDraftsTest {
         assertEquals("次の画面で打った文字", files.loadAll().getValue(NOTE).text)
     }
 
+    /**
+     * 前の画面で置いたメモの結果は、次の画面ができた後に届くことがある。そこで前の画面が自分の書きかけを控えると、
+     * 次の画面で打った文字の控えが消え、落ちたときに戻らない。
+     */
+    @Test
+    fun `前の画面に遅れて届いた結果は、次の画面の控えを消さない`() = runTest {
+        val files = MarginMemoDraftFiles(device)
+        val closing = drafts(files)
+        closing.restore()
+        closing.update(NOTE) { MarginMemoDraft(text = "前の画面で置いた") }
+        closing.keepNow()
+        testScheduler.runCurrent()
+        closing.update(NOTE) { MarginMemoDraft() }
+
+        val reopened = drafts(files)
+        reopened.restore()
+        testScheduler.runCurrent()
+        reopened.update(NOTE) { MarginMemoDraft(text = "次の画面で打った文字") }
+        reopened.keepNow()
+        advanceUntilIdle()
+
+        assertEquals("次の画面で打った文字", restarted().draft(NOTE).text)
+    }
+
+    /** 端末の空きが無いなどで一度控え損ねても、書けるようになったら背面へ回るときに控え直す。 */
+    @Test
+    fun `控え損ねた書きかけは、背面へ回るときに控え直す`() = runTest {
+        val drafts = drafts()
+        drafts.update(NOTE) { MarginMemoDraft(text = "古い文字") }
+        advanceUntilIdle()
+        directory.setWritable(false)
+        drafts.update(NOTE) { MarginMemoDraft(text = "最新の文字") }
+        advanceUntilIdle()
+
+        directory.setWritable(true)
+        drafts.keepNow()
+        advanceUntilIdle()
+
+        assertEquals("最新の文字", restarted().draft(NOTE).text)
+    }
+
+    /** 送った記録を控えられないまま置くと、直後に落ちたとき、置けたメモの文字が未送信として戻って2件目を置かせる。 */
+    @Test
+    fun `送った記録を控えられなければ置かず、文字を残す`() = runTest {
+        val file = mutableListOf<MarginMemo>()
+        val store = NoteUiStateStore(NoteUiState())
+        val drafts = drafts()
+        val controller = controller(drafts, file, store) { file += it }
+        controller.open(PATH)
+        controller.edit("置きたいメモ", SectionRef("導入"))
+        advanceUntilIdle()
+
+        directory.setWritable(false)
+        controller.submit(PATH, SectionRef("導入"))
+        advanceUntilIdle()
+        directory.setWritable(true)
+
+        assertTrue(file.isEmpty())
+        assertEquals("保存中のままにしない", MemoSaveStatus.Failed, (store.value.marginMemoState as MarginMemoState.Ready).status)
+        assertEquals("置きたいメモ", restarted().draft(NOTE).text)
+    }
+
     /** 保存が済んだ直後に落ちても、置けたメモの文字が書きかけとして戻って、2件目を置かせない。 */
     @Test
     fun `置いた直後に落ちても同じメモを2件にしない`() = runTest {
@@ -233,10 +336,11 @@ class KeptMarginMemoDraftsTest {
     private fun TestScope.controller(
         drafts: KeptMarginMemoDrafts,
         file: List<MarginMemo>,
+        store: NoteUiStateStore = NoteUiStateStore(NoteUiState()),
         append: suspend (MarginMemo) -> Unit
     ) = MarginMemoController(
         scope = this,
-        state = NoteUiStateStore(NoteUiState()).marginMemoWriter,
+        state = store.marginMemoWriter,
         drafts = drafts,
         currentNoteKey = { NOTE },
         loadMemos = { _, _ -> MemoLoad(file.toList(), MemoFileRead.Read) },

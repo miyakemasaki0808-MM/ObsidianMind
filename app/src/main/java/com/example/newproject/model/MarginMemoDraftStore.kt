@@ -22,10 +22,11 @@ interface MarginMemoDraftStore {
     suspend fun awaitRestored() = Unit
 
     /**
-     * 今の書きかけを端末内に控え終えるまで待つ。控えられなくても返る。**保存を頼む直前に呼ぶ** —
-     * 送信を控える前に保存が済んで落ちると、置けたメモの文字が、送っていない書きかけとして戻る。
+     * [noteKey] の今の書きかけを端末内に控え終えるまで待つ。**控えられなければ false。**
+     * **保存を頼む直前に呼び、false なら保存しない** — 送信を控えないまま保存が済んで落ちると、
+     * 置けたメモの文字が、送っていない書きかけとして戻る。
      */
-    suspend fun awaitKept() = Unit
+    suspend fun awaitKept(noteKey: String): Boolean = true
 
     /** 全ノート分を捨てる。**Vault 切替でだけ呼ぶ** — ノートを替えても書きかけは預かる。 */
     fun clear()

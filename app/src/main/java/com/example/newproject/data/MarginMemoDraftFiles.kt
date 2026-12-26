@@ -22,13 +22,24 @@ internal class MarginMemoDraftFiles(private val folder: DeviceFolder) {
      */
     val turn = Mutex()
 
-    /** 1ノート分を置き換える。空なら消す。**控えられなくても投げない** — 画面の書きかけは生きている。 */
-    fun save(noteKey: String, draft: MarginMemoDraft) {
+    /**
+     * 控えを読み戻した持ち主。**以後はこの持ち主だけが書く。** 前の画面には保存の結果が後から届くことがあり、
+     * それで前の画面が書くと、次の画面で打った文字の控えを消す。[turn] の中でだけ触る。null は、まだ誰も読んでいない。
+     */
+    var owner: Any? = null
+
+    /** 1ノート分を置き換える。空なら消す。**控えられなければ false** で、前の控えが残っている。 */
+    fun save(noteKey: String, draft: MarginMemoDraft): Boolean {
         val name = sha256Hex(noteKey.toByteArray(Charsets.UTF_8)) + ".json"
-        try {
-            if (draft.withoutWait().isEmpty) folder.delete(name) else folder.write(name, encode(noteKey, draft))
+        return try {
+            if (draft.withoutWait().isEmpty) {
+                folder.delete(name)
+            } else {
+                folder.write(name, encode(noteKey, draft))
+                true
+            }
         } catch (_: Exception) {
-            // 次に書き換えたときに、もう一度控える。
+            false
         }
     }
 

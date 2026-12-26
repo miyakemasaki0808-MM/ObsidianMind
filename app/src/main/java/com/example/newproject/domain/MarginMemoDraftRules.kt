@@ -105,6 +105,21 @@ internal fun MarginMemoDraft.edited(text: String, bodySection: SectionRef?, seen
     }
 
 /**
+ * 前のプロセスの控え [kept] を、今の書きかけへ合わせる。ふつうは今が空なので控えそのものになるが、
+ * 起動の直後は、戻し終える前に打ち始めていることがある。**どちらの言葉も、付けていた引用も送信も落とさない。**
+ *
+ * 前の文字は後ろへ続ける。前に入れると、打っている途中のカーソルが前の文字の中に残る。
+ */
+internal fun MarginMemoDraft.withRestored(kept: MarginMemoDraft): MarginMemoDraft = copy(
+    text = listOf(text, kept.text).filter { it.isNotEmpty() }.distinct().joinToString("\n"),
+    // 引用が在れば書き込み先は引用元の節で、読んでいた位置は控えない（→ [quoted]・[edited]）。
+    target = if (quote == null && kept.quote != null) kept.target else target ?: kept.target,
+    pending = pending ?: kept.pending,
+    quote = quote ?: kept.quote,
+    seen = if ((quote ?: kept.quote) != null) null else seen ?: kept.seen
+)
+
+/**
  * 引用を付けた。**書いている途中でも、書き込み先を引用元の節 [section] へ移す** — 引用は利用者が場所を選ぶ明示の操作で、
  * 本文のスクロールとは違う（→ features/margin_quote.md §5.2）。引用元が決まらなければ呼ぶ側が今の本文の節を渡す。
  * 付いていた引用とは入れ替え、書いた文字と未確定の送信はそのまま。
