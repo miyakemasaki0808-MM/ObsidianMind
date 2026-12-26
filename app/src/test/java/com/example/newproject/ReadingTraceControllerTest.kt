@@ -1945,10 +1945,13 @@ class ReadingTraceControllerTest {
         assertEquals(listOf("消した後に置いた"), persistence.stored("ideas/habit.md")?.memos?.map { it.text })
     }
 
-    /** 整理の前から待っていた訪問が、消した後に置いたメモを使って書くと、消したはずの読書が時刻と位置ごと戻る。 */
+    /**
+     * 整理の前から待っていた訪問が、消した後に置いたメモを使って書くと、消したはずの読書がその時刻で戻る。
+     * 節は同じ閲覧で最も深く着いた所なので、消した後に浅い所へ戻っても、次に開く位置は戻らない。
+     */
     @Test
     fun `整理の前に頼んだ訪問は、消した後に置いたメモがあっても書かない`() = runTest {
-        for (leavesFirst in listOf(false, true)) {
+        for ((leavesFirst, blockAfter) in listOf(false to 5, true to 5, false to 1, true to 1)) {
             val clock = TestClock()
             val persistence = FakePersistence()
             persistence.put(storedTrace(count = 1))
@@ -1964,7 +1967,7 @@ class ReadingTraceControllerTest {
             assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
 
             controller.resume(ReadingPauseReason.AppBackground)
-            controller.onReadingProgress(blockIndex = 5, blockFraction = 1f, totalBlocks = 10, sectionTitle = "消した後の節")
+            controller.onReadingProgress(blockIndex = blockAfter, blockFraction = 1f, totalBlocks = 10, sectionTitle = "消した後の節")
             clock.advance(5_000L)
             assertEquals(MemoSaveOutcome.Held, controller.appendMemo("ideas/habit.md", memoOf("消した後に置いた")))
             val steps = listOf(io::release, controller::flush)
@@ -1975,7 +1978,8 @@ class ReadingTraceControllerTest {
 
             val stored = persistence.stored("ideas/habit.md")!!
             assertEquals(listOf("消した後に置いた"), stored.memos.map { it.text })
-            assertEquals("離れるのが先=$leavesFirst", listOf(clock.now() to "消した後の節"), stored.visits.map { it.atEpochMillis to it.deepestSectionTitle })
+            val deepest = if (blockAfter > 3) "消した後の節" else "消す前の節"
+            assertEquals("離れるのが先=$leavesFirst", listOf(clock.now() to deepest), stored.visits.map { it.atEpochMillis to it.deepestSectionTitle })
             assertEquals(1, stored.totalVisitCount)
         }
     }
