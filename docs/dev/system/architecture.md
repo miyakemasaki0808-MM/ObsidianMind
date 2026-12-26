@@ -203,7 +203,7 @@ DIライブラリは差し替え対象がこの1グラフだけなので導入�
 | `NoteSectionModel` | `domain.markdown` にあり振る舞いを持つため `model` へ移せない（**パッケージ境界**） |
 | 並べ読みの本文の解析結果（`SideReadingController.blocks`） | `NoteSectionModel` と同じく `domain.markdown` の型を持つ（**パッケージ境界**）。読み込み中・読めた・失敗の状態は `NoteUiState` に置き、`withNoteScopedReset()` で落とす。本文はそれと一緒に `cancelNoteScopedJobs()` が消す（→ [margin_pane](../features/margin_pane.md) §6） |
 | Explore の打った言葉（`ComposeExploreQuery`） | 余白メモの書きかけと同じ理由（**IME**）。範囲と結果はタブを離れても残るので、言葉もタブの外に置いて揃えて残す。ViewModel が持ち、`SearchController` は `ExploreQueryStore` の口だけを通して、開き直しで読み、Vault 切替で捨てる（→ [ai_picker](../features/ai_picker.md) §6） |
-| 余白メモの書きかけ（`ComposeMarginMemoDrafts`） | 入力中の文字を StateFlow 経由で描くと、日本語の変換中に入力が崩れやすい（**IME**）。文字・書き込み先・送信を一組で持つので、まとめて外へ出す。ViewModel が持ち、Controller は `MarginMemoDraftStore` の口だけを通す（→ 判断4の3行目） |
+| 余白メモの書きかけ（`ComposeMarginMemoDrafts`） | 入力中の文字を StateFlow 経由で描くと、日本語の変換中に入力が崩れやすい（**IME**）。文字・書き込み先・送信を一組で持つので、まとめて外へ出す。ViewModel が持ち、Controller は `MarginMemoDraftStore` の口だけを通す（→ 判断4の3行目）。端末内の控えは、口の外側に添えた `KeptMarginMemoDrafts` が書く |
 
 **本数は数えない**（設定が増えるだけなので危険と相関しない）。危ないのは
 **ノート単位の状態が外へ出ること**で、そこは CLAUDE.md の必須原則が直接見ている。
@@ -255,9 +255,9 @@ Snackbar通知＋`isViewed` の未確認管理を持つ Controller は**0件**�
 - **同じファイルを read-modify-write する経路が2つ以上あるなら、錠は共有物として上から配る。**
   痕跡サイドカーは訪問の追記（`ReadingTraceController`）・選別結果の書き戻し（`ReunionCardController`）・
   読み戻しの適用（`ReadingTraceBackupController`）が同じ形で書くので、`NoteSessionCoordinator` が
-  1つの `Mutex` を作って3つへ渡す。**クラスごとに錠を持つと「錠はあるのに守られない」**
-  という、最も気づきにくい形になる
-- **自動で走る生成は、生成の直前に調停側の門番（`NoteDwellGate`）を待つ。** 痕跡の錠と同じく
+  1つの `Mutex` を3つへ渡す。**クラスごとに錠を持つと「錠はあるのに守られない」**
+  という、最も気づきにくい形になる。錠は訪問の書き出しと同じくプロセスの寿命で持つ（画面が作り直されても、前の画面の書き出しは走り続ける）
+- **自動で走る生成は、生成の直前に調停側の門番（`NoteDwellGate`）を待つ。**
   `NoteSessionCoordinator` が1つ作って自動起動の機能にだけ配る（→ [background_ai_ux](background_ai_ux.md) §7）。
   結晶の材料だけは、同じく調停側が持つ別の線（`NoteReadGate`、足し算で30秒）を待つ（→ [reflect_crystal](../features/reflect_crystal.md) 判断4）
 - ノート・Vault単位のジョブは追跡してキャンセルする

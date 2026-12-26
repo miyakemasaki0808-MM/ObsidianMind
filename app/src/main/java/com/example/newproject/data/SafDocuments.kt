@@ -3,6 +3,7 @@ package com.example.newproject.data
 import com.example.newproject.model.DocumentRef
 import com.example.newproject.model.ReadingTrace
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
@@ -37,6 +38,9 @@ internal fun DocumentRef.toUri(): Uri = value.toUri()
  * 走査は成功したまま配下のノートが静かに0件になっていた
  * （＝Rediscoverの母集団と検索結果が理由なく減り、痕跡フォルダでは重複ファイルを作る）。
  *
+ * **カーソルを最後まで読めても、全部とは限らない。** 保存先は、読み込みの途中や失敗のときも、
+ * 印を付けて見えている分だけを返してよい（`DocumentsProvider.queryChildDocuments` の契約）。その印も見る。
+ *
  * 例外はここでは畳まない。投げられれば走査ごと失敗するので、
  * 「成功したように見えて欠けている」状態にはならない。
  */
@@ -55,7 +59,7 @@ internal fun querySafChildren(
     val cursor = contentResolver.query(childrenUri, projection, null, null, null)
         ?: return SafChildren.UNREADABLE
     val result = mutableListOf<ChildDoc>()
-    cursor.use {
+    val isUnfinished = cursor.use {
         while (it.moveToNext()) {
             result.add(
                 ChildDoc(
@@ -66,8 +70,14 @@ internal fun querySafChildren(
                 )
             )
         }
+        it.isMarkedUnfinished()
     }
-    return SafChildren.complete(result)
+    return if (isUnfinished) SafChildren(result, isComplete = false) else SafChildren.complete(result)
+}
+
+private fun Cursor.isMarkedUnfinished(): Boolean {
+    val marks = extras ?: return false
+    return marks.getBoolean(DocumentsContract.EXTRA_LOADING) || marks.getString(DocumentsContract.EXTRA_ERROR) != null
 }
 
 /**
@@ -83,7 +93,7 @@ internal sealed interface RootFolderLookup {
     /** ルートは読めたが同名フォルダは無い。**作成してよい。** */
     object Absent : RootFolderLookup
 
-    /** ルートの列挙に失敗した。**作成してはいけない**（重複フォルダを作る）。 */
+    /** ルートの一覧を全部は読めず、見えた分には無い。**作成してはいけない**（重複フォルダを作る）。 */
     object Unreadable : RootFolderLookup
 }
 
@@ -99,9 +109,9 @@ internal fun findRootChildFolder(
 ): RootFolderLookup {
     val children =
         querySafChildren(contentResolver, vaultUri, DocumentsContract.getTreeDocumentId(vaultUri))
-    if (!children.isComplete) return RootFolderLookup.Unreadable
+    // **見えていれば、一覧が途中でも在る。** 全部読めたかを見るのは、無いと言うときだけ。
     val match = children.items.firstOrNull { it.isDirectory && it.name == folderName }
-        ?: return RootFolderLookup.Absent
+        ?: return if (children.isComplete) RootFolderLookup.Absent else RootFolderLookup.Unreadable
     return RootFolderLookup.Found(
         DocumentsContract.buildDocumentUriUsingTree(vaultUri, match.documentId)
     )

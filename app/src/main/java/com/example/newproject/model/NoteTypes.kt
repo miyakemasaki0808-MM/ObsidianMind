@@ -19,7 +19,7 @@ data class NoteFile(
 data class NoteFolder(val name: String, val documentId: String)
 
 /**
- * Vault走査の結果。[unreadableFolderPaths] は**列挙に失敗したフォルダ**のVault相対パス
+ * Vault走査の結果。[unreadableFolderPaths] は**子を全部は読めなかったフォルダ**のVault相対パス
  * （ルートなら空文字）。
  *
  * **空でなければ [notes] は「読めた分」でしかなく、見つからないことは「存在しない」を意味しない。**

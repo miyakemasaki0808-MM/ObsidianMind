@@ -65,6 +65,7 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.ReadingTraceBackupState
 import com.example.newproject.model.state.ReadingTraceCleanupState
 import com.example.newproject.model.ReadingTrace
+import com.example.newproject.data.ReadingTraceStore
 import com.example.newproject.model.state.ReadingTraceCard
 import com.example.newproject.model.state.RebuttalSentence
 import com.example.newproject.model.ReadingVisit
@@ -98,6 +99,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1596,6 +1598,26 @@ class NoteSessionCoordinatorTest {
         assertEquals(listOf("前に書いた"), ready.memos.map { it.text })
     }
 
+    /** 整理で消した後も読書画面に前のメモと再会カードが残ると、消えていないように見える。 */
+    @Test
+    fun `開いているノートの痕跡を整理で消すと、前のメモと前回の読書と再会カードが消える`() = runTest {
+        val env = Env(this)
+        env.vault.handle = FakeVaultHandle()
+        env.trace.put(storedTrace(count = 2, path = "ideas/habit.md").copy(memos = listOf(memoOf("前に書いた"))))
+        val coordinator = env.coordinator(initialState = NoteUiState(readingTraceCard = ReadingTraceCard(visitCount = 2, lastVisitAtMillis = 2_000L, lastSectionTitle = "導入", lastProgressPercent = 20)))
+        coordinator.startReadingTrace("習慣について", "ideas/habit.md", null)
+        coordinator.setNoteState(successNote("# 導入\n\n本文"))
+        coordinator.assessReadingTraceOrphans()
+        advanceUntilIdle()
+
+        coordinator.deleteReadingTrace(ReadingTraceStore.keyFor("ideas/habit.md"))
+        advanceUntilIdle()
+
+        assertNull(env.trace.stored("ideas/habit.md"))
+        assertEquals(MarginMemoState.Ready(memos = emptyList()), coordinator.uiState.value.marginMemoState)
+        assertNull(coordinator.uiState.value.readingTraceCard)
+    }
+
     /**
      * **両方向の1つ目。** 部分要約の生成中にメモを置いても、保存は待たされず、生成も止まらない。
      * 2つは同じ面に載るが、別の Controller が別の錠で動く（→ features/margin_pane.md §10）。
@@ -2614,6 +2636,8 @@ class NoteSessionCoordinatorTest {
             searchPickerUseCase = SearchPickerUseCase(ai),
             distillPersistence = distill,
             readingTracePersistence = trace,
+            heldMemoStore = emptyHeldMemos(),
+            traceWriteMutex = Mutex(),
             reunionPassageCache = passageCache,
             crystalPersistence = crystals,
             crystalMaterials = crystalMaterials,

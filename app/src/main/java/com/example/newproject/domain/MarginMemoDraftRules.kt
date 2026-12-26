@@ -79,11 +79,15 @@ internal fun checkSubmission(
     memos: List<MarginMemo>,
     fileRead: MemoFileRead
 ): SubmissionCheck = when {
-    memos.any { it.text == submission.memo.text && it.writtenAtEpochMillis == submission.memo.writtenAtEpochMillis } ->
+    memos.has(submission) ->
         SubmissionCheck.Accepted
     fileRead == MemoFileRead.Unconfirmed -> SubmissionCheck.Unconfirmed
     else -> SubmissionCheck.NotAccepted
 }
+
+/** この一覧に [submission] のメモが在るか（鍵は [checkSubmission]）。 */
+internal fun List<MarginMemo>.has(submission: MemoSubmission): Boolean =
+    any { it.text == submission.memo.text && it.writtenAtEpochMillis == submission.memo.writtenAtEpochMillis }
 
 /**
  * 入力を変えた。**書き始めた瞬間の本文の節を書き込み先にし、文字がある間は動かさない。** 空にしたら放す。
@@ -99,6 +103,21 @@ internal fun MarginMemoDraft.edited(text: String, bodySection: SectionRef?, seen
         target != null -> copy(text = text)
         else -> copy(text = text, target = bodySection, seen = if (bodySection != null && quote == null) seenAtStart else null)
     }
+
+/**
+ * 前のプロセスの控え [kept] を、今の書きかけへ合わせる。ふつうは今が空なので控えそのものになるが、
+ * 起動の直後は、戻し終える前に打ち始めていることがある。**どちらの言葉も、付けていた引用も送信も落とさない。**
+ *
+ * 前の文字は後ろへ続ける。前に入れると、打っている途中のカーソルが前の文字の中に残る。
+ */
+internal fun MarginMemoDraft.withRestored(kept: MarginMemoDraft): MarginMemoDraft = copy(
+    text = listOf(text, kept.text).filter { it.isNotEmpty() }.distinct().joinToString("\n"),
+    // 引用が在れば書き込み先は引用元の節で、読んでいた位置は控えない（→ [quoted]・[edited]）。
+    target = if (quote == null && kept.quote != null) kept.target else target ?: kept.target,
+    pending = pending ?: kept.pending,
+    quote = quote ?: kept.quote,
+    seen = if ((quote ?: kept.quote) != null) null else seen ?: kept.seen
+)
 
 /**
  * 引用を付けた。**書いている途中でも、書き込み先を引用元の節 [section] へ移す** — 引用は利用者が場所を選ぶ明示の操作で、

@@ -12,6 +12,7 @@ import com.example.newproject.domain.MemoSendAction
 import com.example.newproject.domain.SubmissionCheck
 import com.example.newproject.domain.checkSubmission
 import com.example.newproject.domain.edited
+import com.example.newproject.domain.has
 import com.example.newproject.domain.consumedBy
 import com.example.newproject.domain.quoted
 import com.example.newproject.domain.quoteAbandoned
@@ -49,8 +50,7 @@ import kotlinx.coroutines.sync.withLock
  * `generateMutex` の待ち行列にも並ばないので、要約・関連ノート・痕跡要約の
  * 待ち時間を1ミリ秒も増やさない（→ features/reflect_margin_memo.md 判断1）。
  *
- * **保存そのものは持たない。** 3箇所（永続ファイル・セッションの預かり・退避）の
- * 合流は [ReadingTraceController] の契約で、ここは**画面の状態と書きかけ**を持つ。
+ * **保存そのものは持たない。** ファイルと預かりの合流は [ReadingTraceController] の契約で、ここは**画面の状態と書きかけ**を持つ。
  *
  * **寿命が2つある**（→ docs/dev/system/architecture.md 判断4の3行目）。読み書きのジョブと一覧はノート単位で、
  * ノート切替で止めて捨てる。書きかけ（[drafts]）は Vault 単位で、ノートを替えても預かり、Vault 切替でだけ捨てる。
@@ -62,7 +62,7 @@ internal class MarginMemoController(
     private val drafts: MarginMemoDraftStore,
     /** 今のノートの識別。本文を表示していないときは null。 */
     private val currentNoteKey: () -> String?,
-    /** このノートのメモを読む。**3箇所を合流した結果**と、ファイルについて分かったことが返る。 */
+    /** このノートのメモを読む。**ファイルと預かりを合流した結果**と、ファイルについて分かったことが返る。 */
     private val loadMemos: suspend (vaultRelativePath: String, confirmAbsence: Boolean) -> MemoLoad,
     private val appendMemo: suspend (vaultRelativePath: String, memo: MarginMemo) -> MemoSaveOutcome,
     private val deleteMemo: suspend (vaultRelativePath: String, memo: MarginMemo) -> MemoDeleteOutcome,
@@ -130,10 +130,13 @@ internal class MarginMemoController(
         loadWhenPathBound = false
         // **照合する送信は、頼んだ時点で決める**（→ lessons L26）。無いことの確認（全列挙）もそのときだけ頼む。
         val noteKey = currentNoteKey()
-        val pending = noteKey?.let { drafts.draft(it).pending }
+        val pendingAtRequest = noteKey?.let { drafts.draft(it).pending }
         state.update { it.copy(marginMemoState = MarginMemoState.Loading) }
         loadJob?.cancel()
         loadJob = scope.launch {
+            drafts.awaitRestored()
+            // 頼んだときに無くても、前のプロセスの送信が戻っていれば照合する。読み込み中は新しく送れないので、ほかの送信とは混ざらない。
+            val pending = pendingAtRequest ?: noteKey?.let { drafts.draft(it).pending }
             val loaded = try {
                 loadMemos(path, pending != null)
             } catch (e: CancellationException) {
@@ -158,7 +161,9 @@ internal class MarginMemoController(
                         memos = loaded.memos.newestFirst(),
                         status = when (check) {
                             null -> MemoSaveStatus.None
-                            SubmissionCheck.Accepted -> MemoSaveStatus.Saved
+                            // まだファイルに無ければ、保存済みとは呼ばない。
+                            SubmissionCheck.Accepted ->
+                                if (pending != null && loaded.notInFile.has(pending)) MemoSaveStatus.Held else MemoSaveStatus.Saved
                             SubmissionCheck.NotAccepted -> MemoSaveStatus.Failed
                             SubmissionCheck.Unconfirmed -> MemoSaveStatus.Unconfirmed
                         },
@@ -260,7 +265,10 @@ internal class MarginMemoController(
         val request = ++quoteRequest
         drafts.update(noteKey) { it.quoteRequested(request) }
         quoteJob?.cancel()
-        quoteJob = scope.launch { block(request) }.apply {
+        quoteJob = scope.launch {
+            drafts.awaitRestored()
+            block(request)
+        }.apply {
             invokeOnCompletion { drafts.update(noteKey) { it.quoteAbandoned(request) } }
         }
     }
@@ -306,7 +314,7 @@ internal class MarginMemoController(
         val memo = submission.memo
         launchWrite {
             val outcome = try {
-                appendMemo(path, memo)
+                if (drafts.awaitKept(noteKey)) appendMemo(path, memo) else MemoSaveOutcome.Lost
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -342,8 +350,8 @@ internal class MarginMemoController(
     /**
      * メモを1件消す。**不可逆なので画面側が確認を挟む。**
      *
-     * 消えるのは3箇所すべてから（→ [ReadingTraceController] の契約5）。
-     * 1箇所でも残ると、次の書き込み契機で合流して復活する。
+     * 消えるのはファイルと預かりの両方から（→ [ReadingTraceController] の契約5）。
+     * 片方でも残ると、次の書き込み契機で合流して復活する。
      */
     fun delete(vaultRelativePath: String?, memo: MarginMemo) {
         val current = state.current.marginMemoState as? MarginMemoState.Ready ?: return

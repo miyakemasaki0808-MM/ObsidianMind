@@ -1,5 +1,6 @@
 package com.example.newproject.ui.screen
 
+import com.example.newproject.ui.component.ConfirmDialog
 import com.example.newproject.ui.component.FocusCircle
 import androidx.compose.foundation.indication
 import com.example.newproject.ui.component.SheetGrip
@@ -40,7 +41,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import com.example.newproject.ui.component.AppButton
@@ -863,20 +863,16 @@ internal fun MarginMemoSheetContent(
 
     // **消すのは不可逆なので確認を挟む。** 置くのは何度でもやり直せるが、消したものは戻らない。
     pendingDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("このメモを消しますか？") },
-            text = { Text("消したメモは戻せません。") },
-            confirmButton = {
-                AppTextButton(onClick = {
-                    onDelete(target)
-                    pendingDelete = null
-                }) { Text("削除", color = DangerAction) }
+        ConfirmDialog(
+            title = "このメモを消しますか？",
+            messages = listOf("消したメモは戻せません。"),
+            confirmLabel = "削除",
+            destructive = true,
+            onConfirm = {
+                onDelete(target)
+                pendingDelete = null
             },
-            dismissButton = {
-                // 消す側が赤いので、やめる側にアクセントを使わない。目立つのは消す側だけにする。
-                AppTextButton(onClick = { pendingDelete = null }) { Text("キャンセル", color = OnSurface) }
-            }
+            onDismiss = { pendingDelete = null }
         )
     }
 }
@@ -1094,8 +1090,8 @@ private fun StatusText(state: MarginMemoState) {
         MemoSaveStatus.Saving -> "置いています…"
         MemoSaveStatus.Held -> "離れるときに置きます"
         MemoSaveStatus.Saved -> if (ready.wasTruncated) "長すぎたので、ここまでを置きました" else "置きました"
-        // **入力は消えていない**ことまで言う。消えたと思わせない。
-        MemoSaveStatus.Full -> "このノートのメモがいっぱいです。1件消すと置けます"
+        // 置けるようになる件数は言わない。大きさの上限のときは、短いメモを1件消しても足りないことがある。
+        MemoSaveStatus.Full -> "このノートのメモがいっぱいです。メモを減らすと置けます"
         MemoSaveStatus.Failed -> "置けませんでした"
         // **未保存と断定しない。** 読めないだけで、置けている場合がある。
         MemoSaveStatus.Unconfirmed -> "保存を確認できません"

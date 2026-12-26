@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +29,7 @@ import com.example.newproject.model.OrphanCandidate
 import com.example.newproject.model.WithheldOrphans
 import com.example.newproject.model.state.ReadingTraceCleanupState
 import com.example.newproject.ui.blockedExplanation
+import com.example.newproject.ui.component.ConfirmDialog
 import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GradientHeader
 import com.example.newproject.ui.component.GroupBodyPadding
@@ -46,7 +45,6 @@ import com.example.newproject.ui.theme.DangerAction
 import com.example.newproject.ui.theme.OnSurface
 import com.example.newproject.ui.theme.OnSurfaceFaint
 import com.example.newproject.ui.theme.OnSurfaceMuted
-import com.example.newproject.ui.theme.Panel
 import com.example.newproject.ui.withheldLocation
 import com.example.newproject.ui.withheldReasonText
 
@@ -120,8 +118,12 @@ fun ReadingTraceCleanupScreen(
             // 「ノートが消える」と受け取られる。
             // 「存在しない」と断定しない。**現在の走査で見つからない**が事実の限界で、
             // 同期途中なら後から現れうる（→ lessons L24）。
-            body = "「${candidate.noteTitle}」の読書記録を削除します。\n" +
-                "いまの Vault では、このノートが見つかりません。ノート本文は削除されません。",
+            messages = listOf(
+                "「${candidate.noteTitle}」の読書記録を削除します。",
+                "いまの Vault では、このノートが見つかりません。ノート本文は削除されません。"
+            ),
+            confirmLabel = "削除",
+            destructive = true,
             onConfirm = {
                 onDelete(candidate.key)
                 pendingDelete = null
@@ -130,27 +132,6 @@ fun ReadingTraceCleanupScreen(
         )
     }
 
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    body: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title, color = OnSurface) },
-        text = { Text(text = body, color = OnSurfaceFaint, fontSize = 14.sp) },
-        confirmButton = {
-            AppTextButton(onClick = onConfirm) { Text(text = "削除", color = DangerAction) }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss) { Text(text = "キャンセル", color = OnSurface) }
-        },
-        containerColor = Panel
-    )
 }
 
 @Composable

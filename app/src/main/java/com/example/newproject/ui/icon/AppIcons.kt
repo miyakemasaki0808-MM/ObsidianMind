@@ -110,7 +110,10 @@ internal object AppIcons {
             "M8 3.8v3.4c0 2 4 2.9 4 4.8s-4 2.8-4 4.8v3.4", "M16 3.8v3.4c0 2-4 2.9-4 4.8s4 2.8 4 4.8v3.4"
         )
     }
-    val Check: ImageVector by lazy { line("Check", "M5 12.6l4.6 4.6L19 7.8") }
+    val Check: ImageVector by lazy { line("Check", CHECK_PATH) }
+
+    /** 塗った丸の中に小さく置くチェック（→ RoundCheck）。[Check] の線のままでは、縮めると細くなって見えない。 */
+    val CheckMark: ImageVector by lazy { line("CheckMark", CHECK_PATH, width = SELECTED_LINE_WIDTH) }
     val Alert: ImageVector by lazy { line("Alert", "M12 5v8.6", "M12 18.4v.1", width = SELECTED_LINE_WIDTH) }
     val More: ImageVector by lazy { line("More", "M6 12h.1", "M12 12h.1", "M18 12h.1", width = SELECTED_LINE_WIDTH) }
 
@@ -169,6 +172,7 @@ private const val LINE_WIDTH = 1.6f
 
 /** 塗ると形が変わる絵（虫眼鏡・リンク）と、点だけの絵は線を太くする。 */
 private const val SELECTED_LINE_WIDTH = 2.4f
+private const val CHECK_PATH = "M5 12.6l4.6 4.6L19 7.8"
 
 private fun line(name: String, vararg paths: String, width: Float = LINE_WIDTH, rotate: Float = 0f, filled: Boolean = false): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {

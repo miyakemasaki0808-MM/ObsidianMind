@@ -4,6 +4,7 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -62,7 +63,9 @@ class FakeVaultDocumentsProvider : DocumentsProvider() {
         if (parentDocumentId in unreadableFolderIds) return null
         val node = nodes[parentDocumentId] ?: throw FileNotFoundException(parentDocumentId)
         val cursor = cursorOf(projection)
-        node.childIds.mapNotNull { nodes[it] }.forEach { cursor.addNode(it) }
+        val unfinished = unfinishedFolders[parentDocumentId]
+        node.childIds.mapNotNull { nodes[it] }.filter { it.name != unfinished?.hiddenName }.forEach { cursor.addNode(it) }
+        unfinished?.let { cursor.extras = it.extras }
         return cursor
     }
 
@@ -100,6 +103,7 @@ class FakeVaultDocumentsProvider : DocumentsProvider() {
     }
 
     override fun deleteDocument(documentId: String) {
+        if (undeletable) throw IllegalStateException("消せない")
         val node = nodes.remove(documentId) ?: throw FileNotFoundException(documentId)
         nodes.values.forEach { it.childIds.remove(documentId) }
         node.childIds.toList().forEach { runCatching { deleteDocument(it) } }
@@ -188,8 +192,14 @@ class FakeVaultDocumentsProvider : DocumentsProvider() {
 
         private val nodes = linkedMapOf<String, Node>()
         private val unreadableFolderIds = mutableSetOf<String>()
+        private val unfinishedFolders = mutableMapOf<String, UnfinishedListing>()
         private val sizelessIds = mutableSetOf<String>()
         private var clock = 1_000L
+
+        private class UnfinishedListing(val extras: Bundle, val hiddenName: String?)
+
+        /** 消す要求をすべて失敗させる。 */
+        var undeletable = false
 
         /** Vault ルートを指す tree URI。`SafVaultBrowser` へそのまま渡せる。 */
         val treeUri: Uri get() = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT_ID)
@@ -198,6 +208,8 @@ class FakeVaultDocumentsProvider : DocumentsProvider() {
         fun reset() {
             nodes.clear()
             unreadableFolderIds.clear()
+            unfinishedFolders.clear()
+            undeletable = false
             sizelessIds.clear()
             clock = 1_000L
             nodes[ROOT_ID] = Node(
@@ -254,8 +266,23 @@ class FakeVaultDocumentsProvider : DocumentsProvider() {
          * ルートを失敗させたいときは [ROOT_ID] を渡す（Vault全体が読めない状態）。
          */
         fun makeUnreadable(vaultRelativePath: String) {
-            unreadableFolderIds += if (vaultRelativePath.isEmpty()) ROOT_ID else "$ROOT_ID/$vaultRelativePath"
+            unreadableFolderIds += folderIdOf(vaultRelativePath)
         }
+
+        /**
+         * そのフォルダの子の一覧を、途中までのものにする。**カーソルは最後まで読めて、印だけが [extras] に付く** —
+         * `DocumentsProvider.queryChildDocuments` が認めている返し方で、[makeUnreadable] とは別の形である。
+         * [hiddenName] の子は、まだ一覧に出てこない。
+         */
+        fun makeUnfinished(vaultRelativePath: String, extras: Bundle, hiddenName: String? = null) {
+            unfinishedFolders[folderIdOf(vaultRelativePath)] = UnfinishedListing(extras, hiddenName)
+        }
+
+        /** 途中だった一覧を、全部そろった一覧にする。 */
+        fun finishListings() = unfinishedFolders.clear()
+
+        private fun folderIdOf(vaultRelativePath: String): String =
+            if (vaultRelativePath.isEmpty()) ROOT_ID else "$ROOT_ID/$vaultRelativePath"
 
         private fun ensureFolder(parentId: String, name: String): String {
             val id = "$parentId/$name"

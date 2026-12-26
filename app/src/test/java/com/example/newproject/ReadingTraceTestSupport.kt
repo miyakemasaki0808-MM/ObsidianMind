@@ -1,5 +1,7 @@
 package com.example.newproject
 
+import com.example.newproject.data.DeviceFolder
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTraceFolderStatus
 import com.example.newproject.data.ReadingTraceJson
 import com.example.newproject.data.ReadingTraceKeyListing
@@ -12,6 +14,11 @@ import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ReunionKind
+import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
+import java.nio.file.Files
 
 // 読書痕跡の2つの Controller（訪問と再会カード）のテストが共有する足場。
 /** 現在選択中のVault。切替を再現するために書き換えられる。 */
@@ -51,6 +58,42 @@ internal fun ReadingTrace.withMark(summary: String, kind: ReunionKind, atEpochMi
     markedKind = kind
 )
 
+/** 端末内のフォルダ。**同じものを2つの Controller へ順に渡すと、プロセスが終わって起動し直した形になる。** */
+internal fun emptyDeviceFolder() = DeviceFolder(emptyDeviceDirectory())
+
+/** [emptyDeviceFolder] の実体。読めない・消せない端末を作るときに、権限を触るために使う。 */
+internal fun emptyDeviceDirectory(): File = Files.createTempDirectory("device-folder").toFile().apply { deleteOnExit() }
+
+internal fun emptyHeldMemos() = HeldMemoStore(emptyDeviceFolder())
+
+/** 端末の空きが無いときのように、何も書けない置き場。 */
+internal fun unwritableDeviceFolder(): DeviceFolder =
+    DeviceFolder(File.createTempFile("device-folder", null).apply { deleteOnExit() })
+
+/** [hold] の間に頼まれた仕事だけを [release] まで溜めておく。ほかは [next] へそのまま渡す。 */
+internal class HoldingDispatcher(private val next: CoroutineDispatcher) : CoroutineDispatcher() {
+    private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
+    private var holding = false
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (holding) held += context to block else next.dispatch(context, block)
+    }
+
+    fun hold() {
+        holding = true
+    }
+
+    /** これから頼まれる仕事は通す。溜めた分は止めたまま。 */
+    fun passOthers() {
+        holding = false
+    }
+
+    fun release() {
+        holding = false
+        held.toList().also { held.clear() }.forEach { (context, block) -> next.dispatch(context, block) }
+    }
+}
+
 internal class TestClock(private var current: Long = 1_000_000L) {
     fun now(): Long = current
     fun advance(millis: Long) {
@@ -74,6 +117,9 @@ internal class FakePersistence : ReadingTracePersistence {
     /** 置き場を列挙できない状態。**痕跡が無いことを意味しない。** */
     var listable = true
     var failSave = false
+
+    /** 書く中身がファイルの上限を超えた。**何度試しても書けない。** */
+    var saveTooLarge = false
 
     /**
      * 本物の Store と同じく、書く前に実物のエンコーダ（検証つき）とファイルの上限を通し、**書いたバイト列を読み直した値を持つ**。
@@ -122,8 +168,12 @@ internal class FakePersistence : ReadingTracePersistence {
     var listKeysCalls = 0
         private set
 
+    /** 置き場を列挙している最中に割り込む口。 */
+    var onListKeys: (() -> Unit)? = null
+
     override fun listKeys(vaultKey: String): ReadingTraceKeyListing {
         listKeysCalls++
+        onListKeys?.invoke()
         return if (!listable) {
             ReadingTraceKeyListing.Unavailable("列挙できませんでした")
         } else {
@@ -136,8 +186,14 @@ internal class FakePersistence : ReadingTracePersistence {
             ?.let { load(it, vaultKey) }
             ?: ReadingTraceReadResult.None
 
+    /** 痕跡のファイルを消せない状態にして、その直前に走る。 */
+    var beforeFailedDelete: (() -> Unit)? = null
+
     override fun deleteByKey(key: String, vaultKey: String): Boolean =
-        files.keys.firstOrNull { ReadingTraceStore.keyFor(it) == key }
+        if (beforeFailedDelete != null) {
+            beforeFailedDelete?.invoke()
+            false
+        } else files.keys.firstOrNull { ReadingTraceStore.keyFor(it) == key }
             ?.let { files.remove(it) != null } ?: false
 
     /**
@@ -155,6 +211,7 @@ internal class FakePersistence : ReadingTracePersistence {
         if (failSave || failSaveOnAttempt == saveAttempts) {
             return ReadingTraceSaveResult.Failure("書き込めませんでした")
         }
+        if (saveTooLarge) return ReadingTraceSaveResult.Failure("上限を超えます", tooLarge = true)
         val stored = if (encodeLikeStore) {
             val bytes = try {
                 ReadingTraceJson.encode(trace)

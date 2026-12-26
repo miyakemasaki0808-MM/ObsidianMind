@@ -2,6 +2,7 @@ package com.example.newproject
 
 import com.example.newproject.domain.FailureScene
 import com.example.newproject.controller.ReadingTraceCleanupController
+import com.example.newproject.controller.ReadingTraceController
 import com.example.newproject.data.ReadingTraceFolderStatus
 import com.example.newproject.data.ReadingTraceKeyListing
 import com.example.newproject.data.ReadingTracePersistence
@@ -19,6 +20,7 @@ import com.example.newproject.model.ReadingVisit
 import com.example.newproject.model.VaultScan
 import com.example.newproject.model.state.ReadingTraceCleanupState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -262,6 +264,37 @@ class ReadingTraceCleanupControllerTest {
         assertTrue(env.persistence.stored(ReadingTraceStore.keyFor("ideas/a.md")))
         // もう孤児ではないので候補からは外す。
         assertTrue((env.state.value as ReadingTraceCleanupState.Success).orphans.isEmpty())
+    }
+
+    /**
+     * 消す順番を待つ間に同期でノートが戻ると、その痕跡とメモは生きている。待つ前の判定で消すと、書いた言葉が失われる。
+     * 確かめられなくなったときも消さない。
+     */
+    @Test
+    fun `消す順番を待つ間にノートが戻るか確かめられなくなったら、何も消さない`() = runTest {
+        val afterWaiting = listOf(
+            VaultScan(listOf(note("ideas/a.md"))),
+            VaultScan(emptyList(), unreadableFolderPaths = setOf("ideas"))
+        )
+        for (scan in afterWaiting) {
+            val env = Env(this)
+            env.persistence.put(trace("ideas/a.md"))
+            env.vault.handle!!.vaultScan = VaultScan(emptyList())
+            env.controller.assess()
+            advanceUntilIdle()
+
+            env.writes.lock()
+            env.controller.delete(ReadingTraceStore.keyFor("ideas/a.md"))
+            advanceUntilIdle()
+            env.vault.handle!!.vaultScan = scan
+            env.writes.unlock()
+            advanceUntilIdle()
+
+            assertTrue(env.persistence.stored(ReadingTraceStore.keyFor("ideas/a.md")))
+            val success = env.state.value as ReadingTraceCleanupState.Success
+            assertEquals(scan.unreadableFolderPaths.isNotEmpty(), success.orphans.isNotEmpty())
+            assertEquals(0, success.deleteFailureCount)
+        }
     }
 
     // 削除直前の再走査でそのフォルダが読めなくなっていたら、消さない。
@@ -540,10 +573,21 @@ class ReadingTraceCleanupControllerTest {
         var generation = 0L
         var vaultKey: String? = VAULT
         val state = RecordingWriter()
+        /** 痕跡の書き込みの錠。別のノートの保存が走っている間を作る。 */
+        val writes = Mutex()
+        private val readingTrace = ReadingTraceController(
+            persistScope = scope,
+            persistence = persistence,
+            heldStore = emptyHeldMemos(),
+            currentVaultKey = { vaultKey },
+            ioDispatcher = StandardTestDispatcher(scope.testScheduler),
+            writeMutex = writes
+        )
         val controller = ReadingTraceCleanupController(
             scope = scope,
             vault = vault,
             persistence = persistence,
+            deleteTrace = readingTrace::deleteTrace,
             state = state,
             currentVaultKey = { vaultKey },
             vaultGeneration = { generation },

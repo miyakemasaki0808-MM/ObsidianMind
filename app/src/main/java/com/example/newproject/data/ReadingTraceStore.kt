@@ -6,7 +6,11 @@ import com.example.newproject.model.READING_TRACE_FOLDER_NAME
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
+import java.io.SyncFailedException
+import java.nio.ByteBuffer
 
 // ---------------------------------------------------------------------------
 // ReadingTrace のサイドカー永続化。
@@ -14,9 +18,9 @@ import java.io.IOException
 // 置き場は Vault内の `_ReadingTraces/`（アンダースコア始まりの可視フォルダ）。
 // `.` 始まりの隠しフォルダは、SAFプロバイダによって作成そのものが失敗する。
 //
-// 書き込みは "wt"（write-truncate）の直接上書きで、原子性はない。書込中にプロセスが死ぬと
-// 部分破損が残り、ReadingTraceJson の checksum 検証で孤立扱いになる。SAF では atomic-rename が
-// 成立しないので割り切っている。失われるのは痕跡だけで、ノート(.md)には触れない。
+// 書き込みは "wt"（write-truncate）の直接上書きで、原子性はない。SAF では atomic-rename が成立しない。
+// 書込中にプロセスが死ぬと部分破損が残るので、書く前の中身を端末内へ控え、途中で止まった書き込みは起きなかったことにする。
+// 控えの無い破損は checksum 検証で孤立扱いになる。ノート(.md)には触れない。
 // 端末間の同時編集は last-writer-wins（マージや世代解決はしない）。
 // 理由の正本は features/reflect_reading_trace.md 判断6・判断8。
 // ---------------------------------------------------------------------------
@@ -32,8 +36,10 @@ internal sealed interface ReadingTraceSaveResult {
      * 保存できなかった。Vault未選択・フォルダ作成不可・書込失敗を区別しないのは、
      * 呼び出し側の扱いが同じ（黙って諦める）ため。利用可否の事前判定は
      * [ReadingTracePersistence.folderStatus] が担う。
+     *
+     * [tooLarge] だけは分ける。**待っても直らない**ので、預かって書き直しを待つ扱いにできない。
      */
-    data class Failure(val message: String) : ReadingTraceSaveResult
+    data class Failure(val message: String, val tooLarge: Boolean = false) : ReadingTraceSaveResult
 }
 
 /**
@@ -98,7 +104,16 @@ internal interface ReadingTraceDocumentGateway {
     /** 該当ファイルが無ければ null。[vaultKey] が現在のVaultと違う場合も null。 */
     fun read(key: String, maximumBytes: Int, vaultKey: String): ByteArray?
 
-    /** [vaultKey] が現在のVaultと違う場合は書き込まず例外を投げる。 */
+    /**
+     * [key] のファイルが無いと言い切れるか。**索引が在れば列挙し直さない**（無ければ作る）。
+     * [read] の null は読み取り失敗でも返るので、書く直前にこれで分ける。[vaultKey] 不一致・列挙の失敗は false。
+     */
+    fun isAbsent(key: String, vaultKey: String): Boolean
+
+    /**
+     * 丸ごと書き換える。書けなければ投げる。**投げたときに前の中身が残っているとは限らない。**
+     * [vaultKey] が現在のVaultと違うときも投げる。
+     */
     fun write(key: String, bytes: ByteArray, vaultKey: String)
 
     /**
@@ -130,6 +145,11 @@ internal interface ReadingTraceDocumentGateway {
 
 internal class ReadingTraceStore(
     private val gateway: ReadingTraceDocumentGateway,
+    /**
+     * 途中で止まった書き込みを取り消すための、端末内の控え（[UnfinishedWrite]。→ features/reflect_reading_trace.md 判断8）。
+     * **既定値を置かない** — 渡し忘れると守りが黙って外れる。
+     */
+    private val journal: DeviceFolder,
     /**
      * 経過時間の測定源。**壁時計を使わない** — 測りたいのは「前回の作り直しから何ミリ秒経ったか」
      * だけで、`currentTimeMillis` は時刻同期や手動変更で後退しうる。
@@ -172,43 +192,60 @@ internal class ReadingTraceStore(
     }
 
     /**
-     * **メソッドごと `@Synchronized` にしてある。** 索引の作り直しは
+     * **始めから終わりまで [journal] の錠の内側で走る。** 索引の作り直しは
      * 「読む → 捨てる → もう一度読む」の3手で、[lastIndexRefreshAtMillis] はその途中で
      * 読み書きされる。再会時の照合（`revealTrace`）は `ReadingTraceController` の Mutex の
      * **外側**を走るので、訪問の書き出しと並行しうる。3手を1操作にし、素の `var` の
      * 可視性も同じロックで保証する。
      *
-     * Gateway 側の各メソッドも `@Synchronized` だが、ロックの取得は Store → Gateway の
+     * **錠を自分ではなく控えの置き場に取る。** 画面が作り直されると、前の画面の Store の書き込みと重なる。
+     * 別々の錠だと、書き始める直前の控えを、こちらが「正しく読めたので用済み」と消す。
+     *
+     * Gateway 側の各メソッドは `@Synchronized` だが、ロックの取得は Store → Gateway の
      * 一方向しかない（Gateway から Store を呼ぶ経路が無い）ので、順序が逆転しない。
      */
-    @Synchronized
-    override fun loadByKey(key: String, vaultKey: String): ReadingTraceReadResult {
+    override fun loadByKey(key: String, vaultKey: String): ReadingTraceReadResult = synchronized(journal) {
         val first = readAndDecode(key, vaultKey)
         // 見つからなかった時だけ索引を疑う。壊れていた（Corrupt）場合はファイル自体は
         // 見えているので、索引が古いことの証拠にならない。
-        if (first != ReadingTraceReadResult.None) return first
+        if (first != ReadingTraceReadResult.None) return@synchronized first
         // 読み直す価値が無い（＝要求が旧Vault向け）なら、そこで終える。枠も消費しない。
-        if (!refreshIndex(vaultKey)) return first
+        if (!refreshIndex(vaultKey)) return@synchronized first
         // 読み直しは1回だけ。回数を構造で固定して、ループになり得ないようにする。
-        return readAndDecode(key, vaultKey)
+        readAndDecode(key, vaultKey)
     }
 
+    /**
+     * 控えが在り、ファイルがその書き込みの跡なら、**書く前の中身を返す。** 書き終えたとは言えない保存なので、起きなかったことにする。
+     * 跡でなければ控えは当てない — 別の端末から届く途中の新しい痕跡かもしれず、当てると次の保存が古い中身で上書きする。
+     * 直した中身はここでは書き戻さない。次の [save] が直す。
+     */
     private fun readAndDecode(key: String, vaultKey: String): ReadingTraceReadResult = try {
+        val name = journalName(key, vaultKey)
         val bytes = gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)
-        if (bytes == null) {
-            ReadingTraceReadResult.None
-        } else {
-            val result = ReadingTraceJson.decode(bytes)
-            // 中身のパスからキーを作り直して照合する。プロバイダの改名やファイルの
-            // 取り違えで、キーと中身が対応しないファイルを掴んでいないことを確かめる。
-            if (result is ReadingTraceReadResult.Valid && keyFor(result.trace.vaultRelativePath) != key) {
-                ReadingTraceReadResult.Corrupt("痕跡ファイルの対象ノートが一致しません。")
-            } else {
-                result
-            }
+        val unfinished = bytes?.let { UnfinishedWrite.decode(journal.read(name)) }
+        when {
+            bytes == null -> ReadingTraceReadResult.None
+            unfinished?.isTraceOf(bytes) != true ->
+                decodeFor(key, bytes).also { if (it is ReadingTraceReadResult.Valid) journal.discard(name) }
+            unfinished.before == null -> ReadingTraceReadResult.NeverWritten
+            else -> decodeFor(key, unfinished.before)
         }
     } catch (error: Exception) {
         ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
+    }
+
+    /**
+     * 中身のパスからキーを作り直して照合する。プロバイダの改名やファイルの
+     * 取り違えで、キーと中身が対応しないファイルを掴んでいないことを確かめる。
+     */
+    private fun decodeFor(key: String, bytes: ByteArray): ReadingTraceReadResult {
+        val result = ReadingTraceJson.decode(bytes)
+        return if (result is ReadingTraceReadResult.Valid && keyFor(result.trace.vaultRelativePath) != key) {
+            ReadingTraceReadResult.Corrupt("痕跡ファイルの対象ノートが一致しません。")
+        } else {
+            result
+        }
     }
 
     /**
@@ -235,10 +272,13 @@ internal class ReadingTraceStore(
         return true
     }
 
-    override fun deleteByKey(key: String, vaultKey: String): Boolean = try {
-        gateway.delete(key, vaultKey)
-    } catch (error: Exception) {
-        false
+    /** 消した痕跡の控えも消す。**残すと、消した言葉が端末内に残り続ける。** */
+    override fun deleteByKey(key: String, vaultKey: String): Boolean = synchronized(journal) {
+        try {
+            gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.discard(journalName(key, vaultKey)) }
+        } catch (error: Exception) {
+            false
+        }
     }
 
     override fun listKeys(vaultKey: String): ReadingTraceKeyListing = try {
@@ -258,20 +298,45 @@ internal class ReadingTraceStore(
      * （→ features/reflect_margin_memo.md 判断11）。
      *
      * 上限超過は書かずに失敗を返す。`"wt"` の truncate へ入る前に止めるので
-     * **既存のファイルは無傷のまま残り**、呼び出し側の預かりと退避がユーザーの言葉を保つ。
+     * **既存のファイルは無傷のまま残り**、呼び出し側は待っても直らない失敗だと分かる。
+     *
+     * **書く前の中身を控えてから書き、控えを消せて初めて成功とする。** `"wt"` は開いた時点で前の中身を消すので、
+     * 控えの無い書き込みが途中で止まると、前のメモまで失う。控えられない・今の中身を読めないなら、書かない。
+     * 控えが残っている間は [readAndDecode] が書く前の中身を返すので、**失敗と返した保存が後から成立することは無い。**
+     * [loadByKey] と同じ錠を取るのは、書いている途中のファイルと消す直前の控えを、続けて読ませないため。
      */
-    override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = try {
-        val bytes = ReadingTraceJson.encode(trace)
-        if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
-            ReadingTraceSaveResult.Failure(
-                "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。"
-            )
-        } else {
-            gateway.write(keyFor(trace.vaultRelativePath), bytes, vaultKey)
-            ReadingTraceSaveResult.Success
+    override fun save(trace: ReadingTrace, vaultKey: String): ReadingTraceSaveResult = synchronized(journal) {
+        try {
+            val bytes = ReadingTraceJson.encode(trace)
+            if (bytes.size > ReadingTraceLimits.MAX_FILE_BYTES) {
+                return@synchronized ReadingTraceSaveResult.Failure(
+                    "痕跡が上限（${ReadingTraceLimits.MAX_FILE_BYTES}バイト）を超えます。",
+                    tooLarge = true
+                )
+            }
+            val key = keyFor(trace.vaultRelativePath)
+            val name = journalName(key, vaultKey)
+            val found = gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)
+            if (found == null && !gateway.isAbsent(key, vaultKey)) {
+                return@synchronized ReadingTraceSaveResult.Failure("今の痕跡を読めないため、書き換えを見送りました。")
+            }
+            val unfinished = found?.let { UnfinishedWrite.decode(journal.read(name)) }?.takeIf { it.isTraceOf(found) }
+            val before = if (unfinished != null) unfinished.before else found
+            journal.write(name, UnfinishedWrite(before, found, bytes).encode())
+            try {
+                gateway.write(key, bytes, vaultKey)
+            } catch (error: Exception) {
+                // 書き終えてから失敗を返すプロバイダがある。
+                if (gateway.read(key, ReadingTraceLimits.MAX_FILE_BYTES, vaultKey)?.contentEquals(bytes) != true) throw error
+            }
+            if (journal.delete(name)) {
+                ReadingTraceSaveResult.Success
+            } else {
+                ReadingTraceSaveResult.Failure("端末内の控えを片付けられませんでした。")
+            }
+        } catch (error: Exception) {
+            ReadingTraceSaveResult.Failure(error.message ?: error::class.java.simpleName)
         }
-    } catch (error: Exception) {
-        ReadingTraceSaveResult.Failure(error.message ?: error::class.java.simpleName)
     }
 
     companion object {
@@ -290,6 +355,53 @@ internal class ReadingTraceStore(
          */
         internal fun keyFor(vaultRelativePath: String): String =
             sha256Hex(vaultRelativePath.toByteArray(Charsets.UTF_8))
+
+        /** `noBackupFilesDir` の下の、控えの置き場。 */
+        const val JOURNAL_DIRECTORY_NAME = "trace_journal"
+
+        /** 同じ相対パスのノートは別の Vault にもありうるので、控えの名前には Vault も入れる。 */
+        private fun journalName(key: String, vaultKey: String): String =
+            sha256Hex("$vaultKey\n$key".toByteArray(Charsets.UTF_8)) + ".json"
+    }
+}
+
+/**
+ * まだ終わったと言えない書き込み1件。**これが在る間、その書き込みは起きていない。**
+ *
+ * [before] は起きなかったことにするときの中身で、null は「まだ何も書いていない」。
+ * [found] は書き始める直前にファイルに在った中身。ふだんは [before] と同じで、前の書き込みも途中で止まっていたときだけ違う。
+ */
+private class UnfinishedWrite(val before: ByteArray?, private val found: ByteArray?, private val written: ByteArray) {
+
+    /** [bytes] は、この書き込みが触る前か、どこかまで書いた跡か（空と、書き終えた形を含む）。 */
+    fun isTraceOf(bytes: ByteArray): Boolean =
+        found?.contentEquals(bytes) == true ||
+            written.size >= bytes.size && bytes.indices.all { written[it] == bytes[it] }
+
+    fun encode(): ByteArray {
+        val parts = listOf(before, found, written)
+        val buffer = ByteBuffer.allocate(parts.sumOf { Int.SIZE_BYTES + (it?.size ?: 0) })
+        parts.forEach { part ->
+            buffer.putInt(part?.size ?: NO_FILE)
+            part?.let(buffer::put)
+        }
+        return buffer.array()
+    }
+
+    companion object {
+        private const val NO_FILE = -1
+
+        /** 控えの形をしていなければ null。 */
+        fun decode(bytes: ByteArray?): UnfinishedWrite? {
+            val buffer = ByteBuffer.wrap(bytes ?: return null)
+            val parts = List(3) {
+                if (buffer.remaining() < Int.SIZE_BYTES) return null
+                val size = buffer.getInt()
+                if (size !in NO_FILE..buffer.remaining()) return null
+                if (size == NO_FILE) null else ByteArray(size).also(buffer::get)
+            }
+            return UnfinishedWrite(parts[0], parts[1], parts[2] ?: return null)
+        }
     }
 }
 
@@ -393,6 +505,7 @@ internal class SafReadingTraceDocumentGateway(
             contentResolver.openOutputStream(target, "wt")?.use { output ->
                 output.write(bytes)
                 output.flush()
+                syncToDevice(output)
             } ?: throw IOException("痕跡ファイルへ書き込めませんでした。")
         } catch (error: Exception) {
             // キャッシュ済みUriが無効だった可能性があるので捨てて作り直させる。
@@ -400,6 +513,22 @@ internal class SafReadingTraceDocumentGateway(
             throw error
         }
     }
+
+    /**
+     * 端末へ落とし終える。**この後で呼び出し側が控えを消す**ので、落とす前に電源が切れると両方を失う。
+     * 遠いプロバイダのパイプは落とせないが、書き込みそのものは渡し終えているので失敗にしない。
+     */
+    private fun syncToDevice(output: OutputStream) {
+        try {
+            (output as? FileOutputStream)?.fd?.sync()
+        } catch (_: SyncFailedException) {
+            // パイプ。
+        }
+    }
+
+    @Synchronized
+    override fun isAbsent(key: String, vaultKey: String): Boolean =
+        folderIndex(vaultKey)?.let { it.isComplete && it.files[key].isNullOrEmpty() } ?: false
 
     private fun createFile(current: FolderIndex, key: String): Uri {
         val created = DocumentsContract.createDocument(
@@ -478,10 +607,11 @@ internal class SafReadingTraceDocumentGateway(
      * 同じキーを名乗る実体を**すべて**消す。1件でも残すと、掃除したのに次の洗い出しで
      * 復活して見える（プロバイダの改名や外部同期で重複しうる）。
      * **1つでも消せなければ false**（残っている以上「消えた」とは言えない）。
+     * 置き場の一覧が途中なら、1つも消さずに false — 見えていない実体が残っていても、消し切ったかを言えない。
      */
     @Synchronized
     override fun delete(key: String, vaultKey: String): Boolean {
-        val current = folderIndex(vaultKey) ?: return false
+        val current = folderIndex(vaultKey)?.takeIf { it.isComplete } ?: return false
         val targets = current.files[key] ?: return false
         if (targets.isEmpty()) return false
         val survivors = mutableListOf<Uri>()

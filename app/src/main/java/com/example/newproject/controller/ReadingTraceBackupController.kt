@@ -247,7 +247,12 @@ internal class ReadingTraceBackupController(
             }
             if (generation != vaultGeneration()) return null
             read.forEach { (key, result) ->
-                if (result is ReadingTraceReadResult.Valid) traces += result.trace else unreadable += key
+                when (result) {
+                    is ReadingTraceReadResult.Valid -> traces += result.trace
+                    // まだ何も書けていないので、退避するものが無い。
+                    ReadingTraceReadResult.NeverWritten -> Unit
+                    is ReadingTraceReadResult.Corrupt, ReadingTraceReadResult.None -> unreadable += key
+                }
             }
             done += chunk.size
             state.set(
@@ -285,6 +290,7 @@ internal class ReadingTraceBackupController(
         return when (val result = persistence.load(vaultRelativePath, vaultKey)) {
             is ReadingTraceReadResult.Valid -> LocalTrace.Present(result.trace)
             is ReadingTraceReadResult.Corrupt -> LocalTrace.Corrupt
+            ReadingTraceReadResult.NeverWritten -> LocalTrace.Absent
             ReadingTraceReadResult.None -> LocalTrace.Unreadable
         }
     }
@@ -589,6 +595,7 @@ internal class ReadingTraceBackupController(
         val current = when (val result = persistence.load(path, vaultKey)) {
             is ReadingTraceReadResult.Valid -> LocalTrace.Present(result.trace)
             is ReadingTraceReadResult.Corrupt -> LocalTrace.Corrupt
+            ReadingTraceReadResult.NeverWritten -> LocalTrace.Absent
             // 段階1で「無い」と確かめた相手が今も読めないなら、無いままとみなす。
             // **そうでなければ読取失敗**（消えた・開けなかった）なので、書かない。
             ReadingTraceReadResult.None ->

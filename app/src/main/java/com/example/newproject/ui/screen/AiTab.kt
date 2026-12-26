@@ -1,8 +1,5 @@
 package com.example.newproject.ui.screen
 
-import com.example.newproject.ui.component.FocusCircle
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,12 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import com.example.newproject.ui.component.AppButton
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.newproject.ui.component.AppOutlinedButton
@@ -48,10 +41,12 @@ import com.example.newproject.model.state.DistillState
 import com.example.newproject.model.state.NoteState
 import com.example.newproject.model.state.SummaryState
 import com.example.newproject.ui.component.AiStatusNoticeRow
+import com.example.newproject.ui.component.ConfirmDialog
 import com.example.newproject.ui.component.GROUP_GAP
 import com.example.newproject.ui.component.GROUP_INSET
 import com.example.newproject.ui.component.GroupBodyPadding
 import com.example.newproject.ui.component.GroupPanel
+import com.example.newproject.ui.component.RoundCheck
 import com.example.newproject.ui.component.ScrollingTabScreen
 import com.example.newproject.ui.component.accentButtonColors
 import com.example.newproject.ui.theme.AccentText
@@ -321,74 +316,44 @@ private fun DistillPanel(
     }
 
     if (showConfirmation && candidates != null) {
-        AlertDialog(
-            onDismissRequest = { showConfirmation = false },
-            title = { Text("選択した${candidates.selectedCount}箇所を太字にします") },
-            text = {
-                Column(
-                    modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    candidates.items.filter { it.isSelected }.forEach { item ->
-                        Text(item.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = OnSurface)
-                    }
-                    if (!candidates.isWithinBoldLimit) {
-                        Text(DISTILL_CONFIRM_BOLD_HEAVY, fontSize = 12.sp, lineHeight = 17.sp, color = OnSurface)
-                    }
-                    // 起きることと、取り消せないことを別の行で言う（→ system/ui_copy.md §2 の6）。
-                    Text(DISTILL_CONFIRM_WHAT_HAPPENS, fontSize = 12.sp, color = OnSurface)
-                    // 取り消せないことは失敗ではないので赤にせず、太字の別の行で言う（→ system/ui_copy.md §2 の6・§5）。
-                    Text(DISTILL_CONFIRM_IRREVERSIBLE, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnSurface)
-                }
+        ConfirmDialog(
+            title = "選択した${candidates.selectedCount}箇所を太字にします",
+            items = candidates.items.filter { it.isSelected }.map { it.text },
+            messages = listOfNotNull(DISTILL_CONFIRM_BOLD_HEAVY.takeIf { !candidates.isWithinBoldLimit }, DISTILL_CONFIRM_WHAT_HAPPENS),
+            caution = DISTILL_CONFIRM_IRREVERSIBLE,
+            confirmLabel = "保存",
+            onConfirm = {
+                showConfirmation = false
+                onSave()
             },
-            confirmButton = {
-                AppButton(onClick = {
-                    showConfirmation = false
-                    onSave()
-                }) { Text("保存") }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showConfirmation = false }) { Text("キャンセル") }
-            }
+            onDismiss = { showConfirmation = false }
         )
     }
 
     if (showRestoreConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirmation = false },
-            title = { Text("保存前の本文へ復元しますか？") },
-            text = { Text("今のファイルが、保存前の本文に置き換わります。") },
-            confirmButton = {
-                AppButton(onClick = {
-                    showRestoreConfirmation = false
-                    onRestoreOriginal()
-                }) { Text("復元する") }
+        ConfirmDialog(
+            title = "保存前の本文へ復元しますか？",
+            messages = listOf("今のファイルが、保存前の本文に置き換わります。"),
+            confirmLabel = "復元する",
+            onConfirm = {
+                showRestoreConfirmation = false
+                onRestoreOriginal()
             },
-            dismissButton = {
-                AppTextButton(onClick = { showRestoreConfirmation = false }) { Text("キャンセル") }
-            }
+            onDismiss = { showRestoreConfirmation = false }
         )
     }
 
     if (showKeepConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showKeepConfirmation = false },
-            title = { Text("現在のファイルを維持しますか？") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("保存前の本文を消します。")
-                    Text("この後は復元できません。", fontWeight = FontWeight.Bold, color = OnSurface)
-                }
+        ConfirmDialog(
+            title = "現在のファイルを維持しますか？",
+            messages = listOf("保存前の本文を消します。"),
+            caution = "この後は復元できません。",
+            confirmLabel = "維持して完了",
+            onConfirm = {
+                showKeepConfirmation = false
+                onKeepCurrentRecovery()
             },
-            confirmButton = {
-                AppButton(onClick = {
-                    showKeepConfirmation = false
-                    onKeepCurrentRecovery()
-                }) { Text("維持して完了") }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showKeepConfirmation = false }) { Text("キャンセル") }
-            }
+            onDismiss = { showKeepConfirmation = false }
         )
     }
 }
@@ -402,15 +367,13 @@ private fun DistillCandidateRow(
 ) {
     Surface(color = PanelChip, shape = RoundedCornerShape(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top) {
-            // **チェックと調整で押す場所を分ける。** Checkbox は自分でタップを受けるので、
+            // **チェックと調整で押す場所を分ける。** 丸いチェックは自分でタップを受けるので、
             // 行のクリックは範囲調整だけに割り当てられる。
             // チェックは本文と別の対象なので、読み上げでどの候補かが分かる名前を自分で持つ。
-            val checkSource = remember { MutableInteractionSource() }
-            Checkbox(
-                interactionSource = checkSource,
+            RoundCheck(
                 checked = item.isSelected,
                 onCheckedChange = { onToggle(item.id) },
-                modifier = Modifier.indication(checkSource, FocusCircle).semantics { contentDescription = distillCandidateCheckLabel(item.text) }
+                modifier = Modifier.semantics { contentDescription = distillCandidateCheckLabel(item.text) }
             )
             Column(
                 modifier = Modifier

@@ -127,6 +127,25 @@ class VaultScanInstrumentationTest {
         assertEquals(setOf("ideas"), scan.unreadableFolderPaths)
     }
 
+    /**
+     * 保存先は、読み込みの途中や失敗のときも、印を付けて見えている分だけを返してよい。
+     * 全部とみなすと、まだ見えていないだけのノートの痕跡が、消せる候補に出る。見えている分は使う。
+     */
+    @Test
+    fun 途中までの一覧は見えた分を返しつつ不完全と伝える() = runBlocking<Unit> {
+        for ((name, extras) in unfinishedMarks()) {
+            FakeVaultDocumentsProvider.reset()
+            FakeVaultDocumentsProvider.putFile("ideas/seen.md")
+            FakeVaultDocumentsProvider.putFile("ideas/later.md")
+            FakeVaultDocumentsProvider.makeUnfinished("ideas", extras, hiddenName = "later.md")
+
+            val scan = requireNotNull(browser().current()).collectAllNotes()
+
+            assertEquals(name, listOf("ideas/seen.md"), scan.notes.map { it.vaultRelativePath })
+            assertEquals(name, setOf("ideas"), scan.unreadableFolderPaths)
+        }
+    }
+
     /** ルートが読めなければ、Vault全体が不完全になる（1件も見えないのに「不在」と言わない）。 */
     @Test
     fun ルートが読めなければVault全体が不完全になる() = runBlocking<Unit> {

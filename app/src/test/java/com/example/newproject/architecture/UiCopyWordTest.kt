@@ -7,6 +7,7 @@ import java.io.File
 /**
  * ボタンの語の組（→ `docs/dev/system/ui_copy.md` §3）。**重さで使い分ける** — 軽い操作は「やめる・消す・止める」、
  * 取り消せない操作の確認は「キャンセル・削除」。確認の外で重い組を使う直書きと、中断の「中止」を落とす。
+ * 確認の窓は `ConfirmDialog` の1つで、「キャンセル」はその中だけに、決定の言葉は `confirmLabel` に書く。
  */
 class UiCopyWordTest {
 
@@ -20,32 +21,25 @@ class UiCopyWordTest {
         }
     }
 
-    /** [file] の [index] 行が、確認のダイアログの [slot]（`confirmButton` か `dismissButton`）の中にあるか。 */
-    private fun insideDialogSlot(file: File, index: Int, slot: String): Boolean {
-        val lines = file.readLines()
-        val window = lines.subList((index - 4).coerceAtLeast(0), index + 1)
-        return window.any { it.contains("$slot = {") }
-    }
-
     @Test
     fun `取り消しのキャンセルは取り消せない操作の確認でだけ使う`() {
         buttonLines("キャンセル").forEach { (file, i) ->
-            assertTrue("${file.name}:${i + 1} の「キャンセル」が確認のダイアログの外にある（軽い操作は「やめる」）", insideDialogSlot(file, i, "dismissButton"))
+            assertTrue("${file.name}:${i + 1} の「キャンセル」が確認の窓の外にある（軽い操作は「やめる」）", file.name == "ConfirmDialog.kt")
         }
     }
 
     @Test
     fun `削除は取り消せない操作の確認でだけ使う`() {
-        buttonLines("削除").forEach { (file, i) ->
-            assertTrue("${file.name}:${i + 1} の「削除」が確認のダイアログの外にある（軽い操作は「消す」）", insideDialogSlot(file, i, "confirmButton"))
-        }
+        val found = buttonLines("削除").map { (file, i) -> "${file.name}:${i + 1}" }
+        assertTrue("「削除」が確認の窓の外にある（軽い操作は「消す」）: $found", found.isEmpty())
     }
 
     @Test
     fun `確認のダイアログの実行に消すを使わない`() {
-        buttonLines("消す").forEach { (file, i) ->
-            assertTrue("${file.name}:${i + 1} の「消す」が確認のダイアログの実行にある（取り消せない操作は「削除」）", !insideDialogSlot(file, i, "confirmButton"))
+        val found = uiFiles.flatMap { file ->
+            file.readLines().mapIndexedNotNull { i, line -> if (line.contains("confirmLabel = \"消す\"")) "${file.name}:${i + 1}" else null }
         }
+        assertTrue("「消す」が確認の窓の決定にある（取り消せない操作は「削除」）: $found", found.isEmpty())
     }
 
     @Test

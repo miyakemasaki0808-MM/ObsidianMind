@@ -1,5 +1,10 @@
 package com.example.newproject.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import com.example.newproject.ui.theme.PanelChip
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.platform.LocalDensity
@@ -110,11 +115,11 @@ internal fun memoFieldReset(field: String, draft: String, synced: String): Strin
     draft.takeIf { it != synced && it != field }
 
 /**
- * 余白メモの入力欄。見た目は Material の枠つきの入力欄と同じにし、文字・カーソル・選択は [field] が持つ。
+ * 余白メモの入力欄。枠は持たず、淡い面だけで欄と分かるようにする（→ docs/dev/system/theme_and_ui_refactor.md 判断12）。文字・カーソル・選択は [field] が持つ。
  * **利用者の編集は状態へ直接入る** — `TextFieldValue` 版の入力欄は描いた値と同じ通知を捨てるので、描き直しの前に足して戻すと
  * 最後の編集が届かない（→ features/margin_quote.md §5.6）。
  */
-// 枠と案内の描き方（OutlinedTextFieldDefaults.DecorationBox）は Material3 1.3 では試験的な API。
+// 案内の文字と余白の描き方（OutlinedTextFieldDefaults.DecorationBox）は Material3 1.3 では試験的な API。
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MemoInputField(
@@ -187,7 +192,8 @@ internal fun MemoInputField(
                     interactionSource = interactionSource,
                     placeholder = { Text(placeholder, color = OnSurfaceFaint) },
                     colors = colors,
-                    contentPadding = contentPadding
+                    contentPadding = contentPadding,
+                    container = { Box(modifier = Modifier.background(PanelChip, RoundedCornerShape(12.dp))) }
                 )
             }
         )

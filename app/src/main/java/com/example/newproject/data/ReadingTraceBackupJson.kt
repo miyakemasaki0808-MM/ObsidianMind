@@ -134,7 +134,7 @@ internal object ReadingTraceBackupJson {
             when (val result = ReadingTraceJson.decode(item.toString().toByteArray(Charsets.UTF_8))) {
                 is ReadingTraceReadResult.Valid -> ReadingTraceBackupEntry.Valid(result.trace)
                 is ReadingTraceReadResult.Corrupt -> ReadingTraceBackupEntry.Corrupt(result.reason)
-                ReadingTraceReadResult.None -> ReadingTraceBackupEntry.Corrupt("痕跡が空です。")
+                ReadingTraceReadResult.None, ReadingTraceReadResult.NeverWritten -> ReadingTraceBackupEntry.Corrupt("痕跡が空です。")
             }
         }
         return ReadingTraceBackupReadResult.Valid(entries)

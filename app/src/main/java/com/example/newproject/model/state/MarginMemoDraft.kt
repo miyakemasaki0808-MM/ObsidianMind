@@ -30,6 +30,9 @@ data class MarginMemoDraft(
     /** 何も持っていない。一覧から外してよい。 */
     val isEmpty: Boolean get() = text.isEmpty() && pending == null && quote == null && quoting == null
 
+    /** 引用の結果を待っている印を除いた中身。端末内に控えるのはここまでで、印はプロセスの終わりをまたがない。 */
+    fun withoutWait(): MarginMemoDraft = copy(quoting = null)
+
     /** 置くときにメモへ載せる手掛かり。**引用が先**で、無ければ控えた位置。 */
     val passage: MemoPassage? get() = quote?.passage ?: seen
 }

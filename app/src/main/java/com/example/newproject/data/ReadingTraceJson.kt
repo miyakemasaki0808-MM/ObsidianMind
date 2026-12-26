@@ -24,6 +24,12 @@ import org.json.JSONObject
 
 internal sealed interface ReadingTraceReadResult {
     data object None : ReadingTraceReadResult
+
+    /**
+     * ファイルは在るが、**このアプリが初めて書こうとして途中で止まった跡**で、何も書けていない（→ features/reflect_reading_trace.md 判断8）。
+     * [None] と違って不在を確かめ直す必要が無く、新規として書いてよい。
+     */
+    data object NeverWritten : ReadingTraceReadResult
     data class Valid(val trace: ReadingTrace) : ReadingTraceReadResult
     /** 破損。カードを出さず孤立扱いにする。ユーザーのノートには一切触れない。 */
     data class Corrupt(val reason: String) : ReadingTraceReadResult
@@ -49,15 +55,7 @@ internal object ReadingTraceJson {
             )
         }
         val memos = JSONArray()
-        trace.memos.forEach { memo ->
-            memos.put(
-                JSONObject()
-                    .put(KEY_MEMO_TEXT, memo.text)
-                    .put(KEY_MEMO_WRITTEN_AT, memo.writtenAtEpochMillis)
-                    .put(KEY_MEMO_SECTION, memo.sectionTitle ?: JSONObject.NULL)
-                    .put(KEY_MEMO_PASSAGE, memo.passage?.toJson() ?: JSONObject.NULL)
-            )
-        }
+        trace.memos.forEach { memos.put(memoToJson(it)) }
         val root = JSONObject()
             .put(KEY_SCHEMA_VERSION, trace.schemaVersion)
             .put(KEY_RELATIVE_PATH, trace.vaultRelativePath)
@@ -131,14 +129,9 @@ internal object ReadingTraceJson {
                 // v7 で追加。旧版の checksum はこの値を含まないので、
                 // 書かれていても読まない（totalVisitCount と同じ理由）。
                 memos = (0 until memosJson.length()).map { index ->
-                    val memo = memosJson.getJSONObject(index)
-                    MarginMemo(
-                        text = memo.getString(KEY_MEMO_TEXT),
-                        writtenAtEpochMillis = memo.getLong(KEY_MEMO_WRITTEN_AT),
-                        sectionTitle = memo.stringOrNull(KEY_MEMO_SECTION),
-                        // v8 で追加。旧版の checksum はこの値を含まないので、書かれていても読まない。
-                        passage = if (version >= 8) memo.passageOrNull() else null
-                    )
+                    // 引用は v8 で追加。旧版の checksum はこの値を含まないので、書かれていても**読まない** —
+                    // 読んでから捨てると、形が違うだけで痕跡ごと破損になる。
+                    memoFromJson(memosJson.getJSONObject(index), withPassage = version >= 8)
                 },
                 // v5 までの `aiSummary` はすべて俯瞰要約なので、種別を補って読む。
                 // **補わないと種別と訪問数の対の検証で既存ファイルが全部破損扱いになる。**
@@ -168,6 +161,20 @@ internal object ReadingTraceJson {
             ReadingTraceReadResult.Corrupt(error.message ?: error::class.java.simpleName)
         }
     }
+
+    /** メモ1件の形。**端末内の控え（[HeldMemoStore]・[MarginMemoDraftFiles]）も同じ形を使う。** */
+    internal fun memoToJson(memo: MarginMemo): JSONObject = JSONObject()
+        .put(KEY_MEMO_TEXT, memo.text)
+        .put(KEY_MEMO_WRITTEN_AT, memo.writtenAtEpochMillis)
+        .put(KEY_MEMO_SECTION, memo.sectionTitle ?: JSONObject.NULL)
+        .put(KEY_MEMO_PASSAGE, memo.passage?.let(::passageToJson) ?: JSONObject.NULL)
+
+    internal fun memoFromJson(memo: JSONObject, withPassage: Boolean = true): MarginMemo = MarginMemo(
+        text = memo.getString(KEY_MEMO_TEXT),
+        writtenAtEpochMillis = memo.getLong(KEY_MEMO_WRITTEN_AT),
+        sectionTitle = memo.stringOrNull(KEY_MEMO_SECTION),
+        passage = if (!withPassage || memo.isNull(KEY_MEMO_PASSAGE)) null else passageFromJson(memo.getJSONObject(KEY_MEMO_PASSAGE))
+    )
 
     /**
      * v7 で読み捨てたひとことの3欄。**モデルではなくデコーダの中だけで持つ。**
@@ -315,26 +322,24 @@ internal object ReadingTraceJson {
     }
 
     /** **控えていない前後は `context` のキーを書かない。** 空の前後（ブロックの端）とは別の形で残す（→ features/margin_quote.md §6）。 */
-    private fun MemoPassage.toJson(): JSONObject = when (this) {
+    internal fun passageToJson(passage: MemoPassage): JSONObject = when (passage) {
         is MemoPassage.Quoted -> JSONObject()
             .put(KEY_PASSAGE_KIND, KIND_QUOTED)
-            .put(KEY_PASSAGE_TEXT, text)
-            .put(KEY_PASSAGE_TRUNCATED, truncated)
+            .put(KEY_PASSAGE_TEXT, passage.text)
+            .put(KEY_PASSAGE_TRUNCATED, passage.truncated)
             .apply {
-                context?.let {
+                passage.context?.let {
                     put(KEY_PASSAGE_CONTEXT, JSONObject().put(KEY_CONTEXT_BEFORE, it.before).put(KEY_CONTEXT_AFTER, it.after))
                 }
             }
         is MemoPassage.Seen -> JSONObject()
             .put(KEY_PASSAGE_KIND, KIND_SEEN)
-            .put(KEY_PASSAGE_TEXT, text)
+            .put(KEY_PASSAGE_TEXT, passage.text)
     }
 
     /** 種類を厳格に解く。**知らない種類は破損として扱う**（黙って捨てると、改変した種類で表示が変わる）。 */
-    private fun JSONObject.passageOrNull(): MemoPassage? {
-        if (isNull(KEY_MEMO_PASSAGE)) return null
-        val passage = getJSONObject(KEY_MEMO_PASSAGE)
-        return when (val kind = passage.getString(KEY_PASSAGE_KIND)) {
+    internal fun passageFromJson(passage: JSONObject): MemoPassage =
+        when (val kind = passage.getString(KEY_PASSAGE_KIND)) {
             KIND_QUOTED -> MemoPassage.Quoted(
                 text = passage.getString(KEY_PASSAGE_TEXT),
                 context = if (passage.isNull(KEY_PASSAGE_CONTEXT)) {
@@ -349,7 +354,6 @@ internal object ReadingTraceJson {
             KIND_SEEN -> MemoPassage.Seen(text = passage.getString(KEY_PASSAGE_TEXT))
             else -> error("未対応の引用の種類です（$kind）。")
         }
-    }
 
     private fun DataOutputStream.writeSized(value: String) {
         val encoded = value.toByteArray(Charsets.UTF_8)

@@ -260,7 +260,7 @@
 | `ui/markdown/` の画像・画像索引・復号 | [note_image_rendering](features/note_image_rendering.md) → [markdown_rendering](system/markdown_rendering.md) |
 | `domain/` | [related_notes_ai](features/related_notes_ai.md) / [reflect_distill](features/reflect_distill.md) |
 | `data/` | [reflect_reading_trace](features/reflect_reading_trace.md)（サイドカー）/ [reflect_distill](features/reflect_distill.md)（原子性・復旧） |
-| `data/ReadingTraceJson.kt`・スキーマ版と checksum の正規形 | [reflect_reading_trace](features/reflect_reading_trace.md) → **[reflect_margin_memo](features/reflect_margin_memo.md) 判断6（欄を落とすときの作法）** |
+| `data/ReadingTraceJson.kt`・スキーマ版と checksum の正規形・端末内の控え（`data/DeviceFolder.kt`・`data/HeldMemoStore.kt`） | [reflect_reading_trace](features/reflect_reading_trace.md) → **[reflect_margin_memo](features/reflect_margin_memo.md) 判断6（欄を落とすときの作法）・判断12（まだ書けていないメモの控え）** |
 | `data/FileSummaryCache.kt` / `domain/SummaryCache.kt` | [note_summary](features/note_summary.md) 判断6・判断7（鍵・置き場・上限） |
 | `androidTest/` | [instrumentation_testing](system/instrumentation_testing.md)（何をここへ置くかの基準） |
 | `model/NoteUiState.kt` / `model/state/` | [architecture](system/architecture.md) / [tab_navigation](system/tab_navigation.md) |
@@ -274,7 +274,7 @@
 | `controller/CrystalController.kt`・`data/Crystal*.kt`・`ui/screen/Crystal*.kt` | [reflect_crystal](features/reflect_crystal.md)（試す条件・生成と保存の寿命・再会カードとの順序）→ 見え方は [crystal_gallery](features/crystal_gallery.md)（夜の地・切り子・常時の動き・できた瞬間） |
 | `controller/RebuttalController.kt`・`domain/Rebuttal*.kt`・`ui/screen/RelatedTab.kt` の反証の枠 | [rebuttal_sentence](features/rebuttal_sentence.md)（候補の列挙と順位付け・関連ノートの完了からの起動・置き場） |
 | `ui/screen/ReaderLayout.kt`・`ui/screen/ReaderFoldState.kt`・Fold だけの表示と操作・補助の面 | **[fold_experience](system/fold_experience.md)（不変条件・契約・姿勢の割り当て）** → [margin_pane](features/margin_pane.md)・[desk_foundation](features/desk_foundation.md)（右で辿る・窓が変わっても並べ読みを保つ）・[note_spread](features/note_spread.md)（本の形の見開きと、レールの見開きのタブ）・[margin_quote](features/margin_quote.md)（本文の一節を札で余白へ運ぶ） |
-| `controller/SideReadingController.kt`・`controller/MarginMemoController.kt`・`ui/screen/Margin*.kt`・`ui/screen/SideReadingPane.kt` | [margin_pane](features/margin_pane.md)（並べ方の判定・書きかけと送信の照合・並べ読み）・[margin_quote](features/margin_quote.md)（引用・書いた段落の控えと照合） |
+| `controller/SideReadingController.kt`・`controller/MarginMemoController.kt`・`controller/KeptMarginMemoDrafts.kt`・`ui/screen/Margin*.kt`・`ui/screen/SideReadingPane.kt` | [margin_pane](features/margin_pane.md)（並べ方の判定・書きかけと送信の照合・並べ読み）・[margin_quote](features/margin_quote.md)（引用・書いた段落の控えと照合） |
 | `ui/component/ReadingTraceCard.kt`・再会カードのAI枠 | **[reunion_card](features/reunion_card.md)（枠の排他・種別・優先順位）** → [reflect_reading_trace](features/reflect_reading_trace.md)・[desk_memory](features/desk_memory.md)（枠の外の名前の行と、押せる名前） |
 | `ui/screen/` | [tab_navigation](system/tab_navigation.md) / [note_fullscreen](features/note_fullscreen.md) / [section_ai_chat](features/section_ai_chat.md)。ノート画面の並べ方（`ReaderLayout.kt`・低い横画面の2列）は [rediscover](features/rediscover.md) 判断6 |
 | `app/build.gradle.kts` の依存宣言・`gradle/wrapper`・`AndroidManifest.xml` の権限 | [dependency_policy](system/dependency_policy.md) |

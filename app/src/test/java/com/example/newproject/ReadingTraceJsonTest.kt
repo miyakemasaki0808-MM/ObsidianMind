@@ -619,6 +619,17 @@ class ReadingTraceJsonTest {
         assertNull(loaded.memos.single().passage)
     }
 
+    /** 使わない欄の形が違うだけで破損にすると、そのノートのメモと訪問が全部見えなくなる。 */
+    @Test
+    fun `v7 に書き足された引用の形が違っていても、メモは読める`() {
+        val source = trace().copy(memos = listOf(MarginMemo("メモ", 100L)))
+        val injected = addKeysKeepingChecksum(encodeAsV7(source)) { root ->
+            root.getJSONArray("memos").getJSONObject(0).put("passage", "文字列")
+        }
+
+        assertEquals(source.memos, (ReadingTraceJson.decode(injected) as? ReadingTraceReadResult.Valid)?.trace?.memos)
+    }
+
     @Test
     fun `改変された v7 は破損扱いのまま`() {
         val root = JSONObject(encodeAsV7(trace().copy(memos = listOf(MarginMemo("元の文", 100L)))).toString(Charsets.UTF_8))

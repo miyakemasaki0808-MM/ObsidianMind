@@ -146,6 +146,7 @@ class ResumeImageMeasurementTest {
         private val visits = ReadingTraceController(
             persistScope = scope,
             persistence = persistence,
+            heldStore = emptyHeldMemos(),
             currentVaultKey = { FakeVault().key },
             clock = clock::now,
             ioDispatcher = StandardTestDispatcher(scope.testScheduler)

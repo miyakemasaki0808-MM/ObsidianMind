@@ -12,6 +12,7 @@ import com.example.newproject.model.NoteFolder
 import com.example.newproject.model.NotePaperTone
 import com.example.newproject.data.NoteRepository
 import com.example.newproject.data.VaultBrowser
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTracePersistence
 import com.example.newproject.model.MarginMemo
 import com.example.newproject.model.ExploreQueryStore
@@ -75,6 +76,19 @@ internal class NoteSessionCoordinator(
     searchPickerUseCase: SearchPickerUseCase,
     distillPersistence: DistillPersistence,
     readingTracePersistence: ReadingTracePersistence,
+    /** 置いたがまだ痕跡ファイルに無い余白メモの、端末内の控え（→ features/reflect_margin_memo.md 判断12）。 */
+    heldMemoStore: HeldMemoStore,
+    /**
+     * 痕跡サイドカーの read-modify-write を直列化する錠。
+     *
+     * **同じ錠を read-modify-write する全経路へ配る。** 訪問の追記（[ReadingTraceController]）・
+     * 選別結果の書き戻し（[ReunionCardController]）・読み戻しの適用（[ReadingTraceBackupController]）は
+     * まったく同じ形で同じファイルを書くので、錠をクラスごとに持つと「錠はあるのに守られていない」状態になる。
+     *
+     * **[persistScope] と同じくプロセスの寿命で受け取る。** 画面が作り直されても、前の画面の書き出しは走り続ける。
+     * 錠を作り直すと、読んだ後に次の画面が足したメモを、前の画面の書き出しが古い中身で上書きする。
+     */
+    traceWriteMutex: Mutex,
     /**
      * 再会カードの前後の要約の保存（→ features/reunion_card.md 判断6）。
      * **既定値を置かない** — 配線を落とすと、前後の要約が再会のたびに作り直されるだけで何も落ちない。
@@ -284,18 +298,10 @@ internal class NoteSessionCoordinator(
         onBodyWritten = ::onDistillBodyWritten,
         ioDispatcher = ioDispatcher
     )
-    /**
-     * 痕跡サイドカーの read-modify-write を直列化する錠。
-     *
-     * **同じ錠を read-modify-write する全経路へ配る。** 訪問の追記（[ReadingTraceController]）・
-     * 選別結果の書き戻し（[ReunionCardController]）・読み戻しの適用（[ReadingTraceBackupController]）は
-     * まったく同じ形で同じファイルを書くので、錠をクラスごとに持つと「錠はあるのに守られていない」状態になる。
-     */
-    private val traceWriteMutex = Mutex()
-
     private val readingTrace = ReadingTraceController(
         persistScope = persistScope,
         persistence = readingTracePersistence,
+        heldStore = heldMemoStore,
         currentVaultKey = currentVaultKey,
         clock = clock,
         elapsedMillis = elapsedMillis,
@@ -368,9 +374,11 @@ internal class NoteSessionCoordinator(
         scope = scope,
         vault = vaultBrowser,
         persistence = readingTracePersistence,
+        deleteTrace = ::deleteTrace,
         state = stateStore.readingTraceCleanupWriter,
         currentVaultKey = currentVaultKey,
-        vaultGeneration = { vaultGeneration }
+        vaultGeneration = { vaultGeneration },
+        ioDispatcher = ioDispatcher
     )
 
     /**
@@ -482,6 +490,21 @@ internal class NoteSessionCoordinator(
     fun assessReadingTraceOrphans() = readingTraceCleanup.assess()
 
     fun deleteReadingTrace(key: String) = readingTraceCleanup.delete(key)
+
+    /** 整理で痕跡を消す。**今のノートの痕跡なら、画面に出ている前のメモ・前回の読書・再会カードも下げる。** */
+    private suspend fun deleteTrace(
+        key: String,
+        vaultKey: String,
+        path: String,
+        isStillOrphan: suspend () -> Boolean
+    ): Boolean {
+        val deleted = readingTrace.deleteTrace(key, vaultKey, path, isStillOrphan)
+        if (deleted && vaultKey == currentVaultKey() && path == readingTrace.currentPath()) {
+            reunionCard.discardCard()
+            marginMemo.open(path)
+        }
+        return deleted
+    }
 
     // ── 読書痕跡の退避（実装は ReadingTraceBackupController・Vault単位）──────
 

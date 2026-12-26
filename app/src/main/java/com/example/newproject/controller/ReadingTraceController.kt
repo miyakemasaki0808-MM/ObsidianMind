@@ -1,5 +1,6 @@
 package com.example.newproject.controller
 
+import com.example.newproject.data.HeldMemoStore
 import com.example.newproject.data.ReadingTracePersistence
 import com.example.newproject.data.ReadingTraceKeyListing
 import com.example.newproject.data.ReadingTraceReadResult
@@ -54,6 +55,18 @@ internal class ReadingTraceController(
      */
     private val persistScope: CoroutineScope,
     private val persistence: ReadingTracePersistence,
+    /**
+     * **まだサイドカーへ載せていない余白メモ**（→ features/reflect_margin_memo.md 判断12）。
+     *
+     * 訪問は離脱・背面化でしか書かれず、`validateReadingTrace` は訪問が1件以上あることを要求するので、
+     * **初読の最中に置いた1件目には載せる先のファイルがまだ無い。**
+     *
+     * **[Session] には持たせない。** [flush] は保存を起動した直後に `session = null` にするので、書けなかった分の戻し先が消える。
+     * 削除も書き込みの錠の内側で当たる必要があり、セッションから取り出した写しには届かない。
+     *
+     * **既定値を置かない** — 配線を落とすと、初読で置いたメモがプロセスの終了で黙って消えるだけで何も落ちない。
+     */
+    private val heldStore: HeldMemoStore,
     /**
      * 現在のVaultの識別子。ノートを開いた時点の値をセッションへ写し取り、保存要求に
      * 添えて運ぶ。保存は非同期に走るため、書込時点の現在Vaultから保存先を解決すると
@@ -127,10 +140,12 @@ internal class ReadingTraceController(
         var resumedAtMillis: Long? = startedAtMillis
 
         /**
-         * この閲覧で書き込み済みの訪問。背面化のたびに訪問を増やさず、同じ1件を
-         * 更新し続けるための目印（→ [recordVisit]）。
+         * この閲覧で記録を頼んだ訪問（頼んだ順）。背面化のたびに訪問を増やさず、ファイルの末尾が
+         * このどれかなら同じ1件を差し替える（→ [saveVisit]）。**書けなかった訪問も残す** —
+         * どれが書けていたかを数え間違えると、1回の閲覧が2回になる。
          */
-        var recordedVisit: ReadingVisit? = null
+        @Volatile
+        var requestedVisits: List<ReadingVisit> = emptyList()
 
         /** 前回の書き込み以降に、書き直す価値のある変化があったか。 */
         var dirty = false
@@ -150,57 +165,14 @@ internal class ReadingTraceController(
     private val pauseReasons = mutableSetOf<ReadingPauseReason>()
 
     /**
-     * **書けなかった痕跡。セッションが終わった後も残す。**
-     *
-     * [flush] は保存コルーチンを起動した直後に `session = null` にするので、
-     * 書き込みが後から失敗しても**戻す先のセッションはもう現役でない**。
-     *
-     * **持つのは返事ではなく、保存しようとした [ReadingTrace] そのもの。** 返事だけでは
-     * 既存の痕跡へ載せ直すことしかできず、初読で痕跡の新規作成が失敗した回を復旧できない。
-     *
-     * **ノート単位で持つ**（キーは Vault＋相対パス）。単一スロットだと、Aが退避中にBで返事を
-     * 書いた瞬間にAが消える。プロセスが死ねば失われるが、それは全ての未保存データと同じ条件である。
-     */
-    private val pendingWrites = LinkedHashMap<String, PendingWrite>()
-
-    /**
-     * **まだサイドカーへ載せていない余白メモ。セッションに持たせない。**
-     *
-     * 置いた直後に単独で保存できないことがある。訪問は離脱・背面化でしか書かれず、
-     * `validateReadingTrace` は訪問が1件以上あることを要求するので、
-     * **初読の最中に置いた1件目には載せる先のファイルがまだ無い。**
-     *
-     * **セッションではなくここが持つ理由は2つある。**
-     * - [flush] は保存を起動した直後に `session = null` にするので、
-     *   セッションに置くと**書けなかった分の戻し先が消える**
-     * - 削除は書き込みの錠の内側で当たる必要があり、
-     *   **セッションから取り出したスナップショットには届かない**（取り出した瞬間に第4の写しができる）
-     *
-     * キーは Vault＋相対パス。単一の読みは錠なしで許す（門番の判定に使うだけ）が、
-     * **読んで書く操作は [pendingMutex] の内側で行う。**
-     */
-    private val heldMemos = ConcurrentHashMap<String, List<MarginMemo>>()
-
-    /**
-     * [pendingWrites] 専用のロック。
-     *
-     * このMapは Main（`persistScope` の土台）と IO の両方から触られる。
-     * [writeMutex] と兼用しないのは、退避の書き直しが
-     * 「スナップショットを取る → 1件ずつ writeMutex で保存する → 消す」という順で動き、
-     * **保存の間はこちらを離しておく**必要があるため。
-     * 取得順は常に `writeMutex → pendingMutex` の一方向に保つ（逆は作らない）。
-     */
-    private val pendingMutex = Mutex()
-
-    /**
-     * 走っている訪問の保存と、その保存先（Vaultキーと相対パス → [pendingKey]）。→ [awaitVisitSaves]
+     * 走っている訪問の保存と、その保存先（Vaultキーと相対パス → [noteId]）。→ [awaitVisitSaves]
      * Main と完了通知の両方から触るので並行なマップで持つ。
      */
     private val visitSaves = ConcurrentHashMap<Job, String>()
 
     /**
-     * ノートごとに、記録を頼んだ訪問（キーは [pendingKey]）。**読書ごとに1件、新しい [MAX_REQUESTED_READINGS] 回分まで。**
-     * Main からだけ触る。
+     * ノートごとに、記録を頼んだ訪問（キーは [noteId]）。**読書ごとに1件、新しい [MAX_REQUESTED_READINGS] 回分まで。**
+     * 頼むのは Main、読むのは [writeHeldMemos] の IO からもなので並行なマップで持つ。
      *
      * 訪問はノートを離れてから非同期に書かれるので、離れてすぐ戻ると、ファイルにはまだ前の読書が無い。
      * **書き終わりは待たない** — 待つと保存が止まったときにメモまで読めず、置けなくなる。
@@ -210,63 +182,38 @@ internal class ReadingTraceController(
      * **今の読書の訪問で、前の読書の分を押し出さない。** 1ノート1枠にすると、背面へ回して今の訪問を頼んだ時点で
      * 前の読書の分が消える。読み直すと今の分は開始時刻で除くので、さらに古い訪問を前回として選んでしまう。
      */
-    private val requestedVisits = HashMap<String, List<RequestedVisit>>()
-
-    /** 記録を頼んだ訪問と、頼んだ読書（[Session.id]）。同じ読書が頼み直したら差し替える。 */
-    private class RequestedVisit(val sessionId: Long, val visit: ReadingVisit)
-
-    /** 書けなかった痕跡。Vaultキーごと持つ（切替後に別Vaultへ書かないため）。 */
-    private class PendingWrite(val vaultKey: String, val trace: ReadingTrace)
-
-    private fun pendingKey(vaultKey: String, path: String) = "$vaultKey\n$path"
+    private val requestedVisits = ConcurrentHashMap<String, List<RequestedVisit>>()
 
     /**
-     * 書けなかった痕跡を覚える。
-     *
-     * **メモを持つ痕跡だけを積む。** 訪問だけの失敗はセッション側の巻き戻し
-     * （`dirty` / `recordedVisit`）が同じ閲覧のうちに書き直し、失ってももう一度読めば付き直る。
-     * **メモは作り直せない。** 訪問だけの退避で上限を埋めて、メモ付きの退避を押し出さないためでもある。
-     *
-     * **同じノートの既存の退避を置換せず、メモを合流させる。** 置換すると、
-     * 「Aの保存に失敗 → 退避 → Bを置いて保存に失敗」でAが消える
-     * （返事は1ノート1組の上書きだったので置換でよかったが、メモは独立に並ぶ
-     * → features/reflect_margin_memo.md §7）。
+     * 整理で痕跡を消した時点の [sequence]（キーは [noteId]）。**これ以前に頼んだ訪問は書かない。**
+     * これ以前に開いた閲覧で後から頼んだ訪問は、消した後に置いたメモを載せるためだけに書く（→ [saveVisit]）。
      */
-    private suspend fun rememberPendingWrite(vaultKey: String, trace: ReadingTrace) {
-        if (trace.memos.isEmpty()) return
-        pendingMutex.withLock {
-            val key = pendingKey(vaultKey, trace.vaultRelativePath)
-            val existing = pendingWrites[key]
-            if (existing == null && pendingWrites.size >= MAX_PENDING_WRITES) {
-                pendingWrites.remove(pendingWrites.keys.first())
-            }
-            val merged = if (existing == null) {
-                trace
-            } else {
-                trace.copy(memos = mergeMarginMemos(existing.trace.memos, trace.memos))
-            }
-            pendingWrites[key] = PendingWrite(vaultKey, merged)
+    private val deletedAt = ConcurrentHashMap<String, Long>()
+
+    /** 記録を頼んだ訪問と、頼んだ読書（[Session.id]）。同じ読書が頼み直したら差し替える。 */
+    private class RequestedVisit(
+        /** 頼んだ順。[sequence] の値。 */
+        val order: Long,
+        val sessionId: Long,
+        val visit: ReadingVisit,
+        val noteTitle: String,
+        val documentId: String?
+    )
+
+    /** 同じ相対パスのノートは別の Vault にもありうる。 */
+    private fun noteId(vaultKey: String, path: String) = "$vaultKey\n$path"
+
+    private fun rememberRequested(key: String, request: RequestedVisit) {
+        requestedVisits.compute(key) { _, known ->
+            (known.orEmpty().filter { it.sessionId != request.sessionId } + request)
+                .sortedBy { it.sessionId }
+                .takeLast(MAX_REQUESTED_READINGS)
         }
     }
 
-    /**
-     * 退避しているメモ。**書き込みの直前に合流させるために引く。**
-     *
-     * 真実は永続ファイル・セッションの預かり・退避の3箇所に分かれて存在しうるので、
-     * **どれか1つを真実と見なさない**（→ features/reflect_margin_memo.md §7 の契約1・2）。
-     */
-    private suspend fun pendingWriteMemos(vaultKey: String, path: String): List<MarginMemo> =
-        pendingMutex.withLock { pendingWrites[pendingKey(vaultKey, path)]?.trace?.memos }.orEmpty()
-
-    /**
-     * 退避を捨てる。**中身がファイルに在ることを確かめた呼び出し側だけが呼ぶ**
-     * （→ 契約3）。ノート単位で無条件に捨てると、書けていないメモを道連れにする。
-     */
-    private suspend fun forgetPendingWrite(vaultKey: String, path: String) {
-        pendingMutex.withLock { pendingWrites.remove(pendingKey(vaultKey, path)) }
-    }
-
-    private var sessionCounter = 0L
+    /** 開いた閲覧と頼んだ訪問に、起きた順で振る番号。増やすのは Main。整理が IO からも読む。 */
+    @Volatile
+    private var sequence = 0L
 
     /**
      * ノートを開いた。ここから読書時間の計測を始める。
@@ -277,7 +224,7 @@ internal class ReadingTraceController(
      * @return このセッションの識別子。[bindPath] に渡す。
      */
     fun onNoteOpened(vaultRelativePath: String?, noteTitle: String, documentId: String?): Long {
-        val id = ++sessionCounter
+        val id = ++sequence
         // Vault未選択なら保存先が無いので、そもそも追跡しない。
         val vaultKey = currentVaultKey()
         val now = clock()
@@ -420,7 +367,7 @@ internal class ReadingTraceController(
      * このノートの余白メモを読む。**ノートを表示した後に1回だけ呼ぶ**（→ features/margin_pane.md §6.3）。
      * 本文の表示より後なので、本文は待たせない。
      *
-     * **3箇所を合流して返す**（→ features/reflect_margin_memo.md §7 の契約1・2）。
+     * **ファイルと預かりを合流して返す**（→ features/reflect_margin_memo.md §7 の契約1・2）。
      * ファイルだけを見せると、**まだ書けていないメモが画面から消える。**
      *
      * **ファイルについて分かったことも返す**（→ [MemoFileRead]）。一覧だけでは、
@@ -433,40 +380,36 @@ internal class ReadingTraceController(
     suspend fun loadMemos(vaultRelativePath: String, confirmAbsence: Boolean = false): MemoLoad {
         if (vaultRelativePath.isBlank()) return MemoLoad(emptyList(), MemoFileRead.Unconfirmed)
         val vaultKey = currentVaultKey() ?: return MemoLoad(emptyList(), MemoFileRead.Unconfirmed)
-        // **頼んだ時点で決める**（→ lessons L26）。どちらも Main からだけ触る値なので、IO へ移る前に読む。
-        val requested = requestedVisits[pendingKey(vaultKey, vaultRelativePath)].orEmpty().map { it.visit }
+        // **頼んだ時点で決める**（→ lessons L26）。IO へ移る前に読む。
+        val requested = requestedVisits[noteId(vaultKey, vaultRelativePath)].orEmpty().map { it.visit }
         val readingStartedAt = session
             ?.takeIf { it.vaultKey == vaultKey && it.vaultRelativePath == vaultRelativePath }
             ?.openedAtMillis
             ?: clock()
         return withContext(ioDispatcher) {
-            // **無いことの確認も同じ錠の内側で行う。** 外へ出すと、確かめるまでの間に書かれたファイルを見落とす。
-            val (trace, fileRead) = writeMutex.withLock {
-                when (val loaded = persistence.load(vaultRelativePath, vaultKey)) {
-                    is ReadingTraceReadResult.Valid -> loaded.trace to MemoFileRead.Read
-                    ReadingTraceReadResult.None ->
-                        null to
-                            if (confirmAbsence && isConfirmedAbsent(vaultKey, vaultRelativePath)) {
-                                MemoFileRead.ConfirmedAbsent
-                            } else {
-                                MemoFileRead.Unconfirmed
-                            }
-                    is ReadingTraceReadResult.Corrupt -> null to MemoFileRead.Unconfirmed
-                }
+            // **ファイル・無いことの確認・預かりを、同じ錠の内側で見る。** 訪問の保存はメモを預かりからファイルへ移すので、
+            // 別々の時点を見ると、どちらにも無いことになる。
+            writeMutex.withLock {
+                val loaded = persistence.load(vaultRelativePath, vaultKey)
+                val held = heldStore.memos(vaultKey, vaultRelativePath)
+                val trace = (loaded as? ReadingTraceReadResult.Valid)?.trace
+                val inFile = trace?.memos.orEmpty()
+                val memos = mergeMarginMemos(inFile, held.orEmpty())
+                MemoLoad(
+                    memos = memos,
+                    notInFile = memos - inFile.toSet(),
+                    fileRead = when {
+                        // 預かりを読めなければ、一覧に無いメモを「置けていない」と言えない。
+                        held == null -> MemoFileRead.Unconfirmed
+                        trace != null -> MemoFileRead.Read
+                        confirmAbsence && isConfirmedAbsent(loaded, vaultKey, vaultRelativePath) -> MemoFileRead.ConfirmedAbsent
+                        else -> MemoFileRead.Unconfirmed
+                    },
+                    previousVisit = previousVisitOf(trace?.visits.orEmpty() + requested, readingStartedAt)
+                )
             }
-            val pending = pendingWriteMemos(vaultKey, vaultRelativePath)
-            val held = heldMemosFor(vaultKey, vaultRelativePath)
-            MemoLoad(
-                memos = mergeMarginMemos(mergeMarginMemos(trace?.memos.orEmpty(), pending), held),
-                fileRead = fileRead,
-                previousVisit = previousVisitOf(trace?.visits.orEmpty() + requested, readingStartedAt)
-            )
         }
     }
-
-    /** このノートで預かっているメモ。 */
-    private fun heldMemosFor(vaultKey: String, vaultRelativePath: String): List<MarginMemo> =
-        heldMemos[pendingKey(vaultKey, vaultRelativePath)].orEmpty()
 
     /**
      * 余白メモを**即時に**書き足す。
@@ -478,7 +421,7 @@ internal class ReadingTraceController(
      * 「置けない」「どこにも残っていない」で**呼び出し側の次の行動が違う**ため
      * （→ lessons L28）。とくに [MemoSaveOutcome.Full] を
      * [MemoSaveOutcome.Lost] へ畳まない — 再試行で直るものと、
-     * 1件消さなければ直らないものは別である。
+     * メモを減らさなければ直らないものは別である。
      *
      * **保存の可否を「生成物があるか」で決めない**（→ features/reflect_margin_memo.md 判断3）。
      * ここには組の相手を確かめる分岐が無い。
@@ -495,7 +438,7 @@ internal class ReadingTraceController(
             ?: return holdOrLose(ownerSessionId, null, vaultRelativePath, memo)
         return withContext(ioDispatcher) {
             // **これから書くノートは触らない。** 下の保存が同じファイルを扱う。
-            flushPendingWrites(excludePath = vaultRelativePath)
+            writeHeldMemos(exceptPath = vaultRelativePath)
             writeMutex.withLock {
                 val existing = try {
                     (persistence.load(vaultRelativePath, vaultKey) as? ReadingTraceReadResult.Valid)
@@ -505,16 +448,10 @@ internal class ReadingTraceController(
                 } catch (e: Exception) {
                     null
                 }
-                // **3箇所を合流してから足す**（→ §7 の契約2）。
-                // ファイルだけを基準にすると、退避中のメモが次の保存で消える。
-                val base = mergeMarginMemos(
-                    mergeMarginMemos(
-                        existing?.memos.orEmpty(),
-                        pendingWriteMemos(vaultKey, vaultRelativePath)
-                    ),
-                    heldMemosFor(vaultKey, vaultRelativePath)
-                )
-                val next = mergeMarginMemos(base, listOf(memo))
+                // **預かりを合流してから足す**（→ §7 の契約2）。
+                // ファイルだけを基準にすると、預かっている分だけ上限を数え損ねる。
+                val held = heldStore.memos(vaultKey, vaultRelativePath).orEmpty()
+                val next = mergeMarginMemos(mergeMarginMemos(existing?.memos.orEmpty(), held), listOf(memo))
                 // **古いものから捨てない。** 置けないと伝えて、入力は呼び出し側が保つ。
                 if (next.size > ReadingTraceLimits.MAX_MEMOS) return@withLock MemoSaveOutcome.Full
                 if (existing == null) {
@@ -522,35 +459,38 @@ internal class ReadingTraceController(
                     // セッションへ預け直して、離脱時の書き込みに載せる。
                     return@withLock holdOrLose(ownerSessionId, vaultKey, vaultRelativePath, memo)
                 }
-                val attempted = existing.copy(memos = next)
                 val saved = try {
-                    persistence.save(attempted, vaultKey)
+                    persistence.save(existing.copy(memos = next), vaultKey)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     null
                 }
                 if (saved is ReadingTraceSaveResult.Success) {
-                    // **ファイルに在ることを確かめたので、預かりと退避から外してよい**（→ 契約3）。
-                    // `next` は両方を合流した結果なので、取りこぼしは無い。
-                    forgetHeldMemos(vaultKey, vaultRelativePath, next)
-                    forgetPendingWrite(vaultKey, vaultRelativePath)
+                    // **ファイルに在ることを確かめたので、預かりから外してよい**（→ 契約3）。
+                    heldStore.remove(vaultKey, vaultRelativePath) { it in next }
                     MemoSaveOutcome.Saved
-                } else {
-                    // **書けなかったぶんを必ず退避する。** ここを握り潰すと、
-                    // 画面に「保存済み」と出たままメモが消える。
-                    rememberPendingWrite(vaultKey, attempted)
-                    holdOrLose(ownerSessionId, vaultKey, vaultRelativePath, memo)
+                } else if ((saved as? ReadingTraceSaveResult.Failure)?.tooLarge == true) {
+                    // 件数の上限と同じ。待っても直らない。
+                    MemoSaveOutcome.Full
+                } else if (
+                    holdOrLose(ownerSessionId, vaultKey, vaultRelativePath, memo) == MemoSaveOutcome.Held ||
+                    // もう別のノートへ移っていても預かる。
+                    heldStore.hold(vaultKey, vaultRelativePath, memo)
+                ) {
                     MemoSaveOutcome.Held
+                } else {
+                    MemoSaveOutcome.Lost
                 }
             }
         }
     }
 
     /**
-     * 余白メモを1件消す。**3箇所すべてから、書き込みの錠の内側で外す**（→ §7 の契約5）。
+     * 余白メモを1件消す。**ファイルと預かりの両方から、書き込みの錠の内側で外す**（→ §7 の契約5）。
      *
-     * 1箇所でも残すと、次の書き込み契機で合流して**消したはずのメモが復活する。**
+     * 片方でも残すと、次の書き込み契機で合流して**消したはずのメモが復活する。**
+     * 外せなければ「どこかに残っている」ことまで保証して [MemoDeleteOutcome.Failed] を返す。
      */
     suspend fun deleteMemo(
         vaultRelativePath: String,
@@ -559,124 +499,97 @@ internal class ReadingTraceController(
         val vaultKey = currentVaultKey() ?: return MemoDeleteOutcome.Failed
         return withContext(ioDispatcher) {
             writeMutex.withLock {
-                // **消えたことを確かめてから、預かりと退避を捨てる。**
-                //
-                // 先にメモリ側を消していたころは、永続側が `Failed` を返しても
-                // 預かりが戻らず、**画面の一覧だけが復旧して、次に開くと消えていた。**
-                // 失敗したメモは「どこかに残っている」ことまで保証する。
-                val loaded = try {
-                    persistence.load(vaultRelativePath, vaultKey)
+                val notInFile = try {
+                    when (val loaded = persistence.load(vaultRelativePath, vaultKey)) {
+                        is ReadingTraceReadResult.Valid -> {
+                            val trace = loaded.trace
+                            memo !in trace.memos ||
+                                persistence.save(trace.copy(memos = trace.memos - memo), vaultKey) is ReadingTraceSaveResult.Success
+                        }
+                        // 壊れている痕跡は中身を判断できない。消せたと言わない。
+                        else -> isConfirmedAbsent(loaded, vaultKey, vaultRelativePath)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    return@withLock MemoDeleteOutcome.Failed
+                    false
                 }
-                val confirmed = when (loaded) {
-                    is ReadingTraceReadResult.Valid -> {
-                        val trace = loaded.trace
-                        if (trace.memos.none { it == memo }) {
-                            // ファイルには元から無い。預かりと退避を消せば消え切る。
-                            true
-                        } else {
-                            val saved = try {
-                                persistence.save(
-                                    trace.copy(memos = trace.memos.filterNot { it == memo }),
-                                    vaultKey
-                                )
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                null
-                            }
-                            saved is ReadingTraceSaveResult.Success
-                        }
-                    }
-                    // **「無い」と「読めなかった」を索引で突き合わせて区別する。**
-                    // `None` だけでは足りない — 置き場にファイルが在っても、
-                    // 読み取りに失敗すれば同じ `None` が返る。
-                    ReadingTraceReadResult.None -> isConfirmedAbsent(vaultKey, vaultRelativePath)
-                    // 壊れている痕跡は中身を判断できない。消せたと言わない。
-                    is ReadingTraceReadResult.Corrupt -> false
+                if (notInFile && heldStore.remove(vaultKey, vaultRelativePath) { it == memo }) {
+                    MemoDeleteOutcome.Deleted
+                } else {
+                    MemoDeleteOutcome.Failed
                 }
-                if (!confirmed) return@withLock MemoDeleteOutcome.Failed
-
-                // ここまで来て初めて、預かりと退避から外す（→ §7 の契約5）。
-                // 1箇所でも残すと、次の書き込み契機で合流して復活する。
-                removeHeldMemo(vaultKey, vaultRelativePath, memo)
-                pendingMutex.withLock {
-                    val key = pendingKey(vaultKey, vaultRelativePath)
-                    pendingWrites[key]?.let { pending ->
-                        val remaining = pending.trace.memos.filterNot { it == memo }
-                        pendingWrites[key] = PendingWrite(
-                            pending.vaultKey,
-                            pending.trace.copy(memos = remaining)
-                        )
-                    }
-                }
-                MemoDeleteOutcome.Deleted
             }
         }
     }
 
     /**
-     * 退避してある痕跡を書き直す。**書き込み契機のたびに先頭で試す。**
+     * 整理画面から痕跡を1件消す。**まだ書けていないメモも、同じ錠の内側で捨てる** —
+     * 残すと、次の書き込みのついでに痕跡が作り直され、消した言葉が同じ名前のノートへ戻る。
      *
-     * ファイルが無ければ退避した痕跡をそのまま作る（**新規作成の失敗も復旧できる**）。
-     * 既にあれば、そこへメモを**合流**させる — 待っている間に訪問が増えている可能性が
-     * あるので丸ごと上書きはせず、メモは配列なのでどちらも残せる。
+     * **[isStillOrphan] は錠の内側で、消す直前に確かめる。** 別のノートの保存を待つ間に同期でノートが戻ると、
+     * 待つ前の答えで消した痕跡は生きている。false なら何も変えない。
+     *
+     * **預かりを外すのは、痕跡がもう無いと分かってから。** 先に外すと、痕跡を消せなかったときや途中で落ちたときに、
+     * 置いたと伝えたメモがどこにも残らない。預かりを外せなかったら false を返し、もう一度頼まれたら続きから消す。
+     */
+    suspend fun deleteTrace(
+        key: String,
+        vaultKey: String,
+        vaultRelativePath: String,
+        isStillOrphan: suspend () -> Boolean
+    ): Boolean = withContext(ioDispatcher) {
+        writeMutex.withLock {
+            if (!isStillOrphan()) return@withLock false
+            val gone = persistence.deleteByKey(key, vaultKey) ||
+                isConfirmedAbsent(ReadingTraceReadResult.None, vaultKey, vaultRelativePath)
+            if (!gone) return@withLock false
+            val noteId = noteId(vaultKey, vaultRelativePath)
+            deletedAt[noteId] = sequence
+            requestedVisits.remove(noteId)
+            heldStore.remove(vaultKey, vaultRelativePath) { true }
+        }
+    }
+
+    /**
+     * 離れたノートに残っている預かりを書き直す。**書き込み契機のたびに先頭で試す。**
+     *
+     * 離れるときの保存に失敗したノートは、もう一度開くまで書く契機が無い。
+     * ファイルが在ればメモを**合流**させ、まだ無ければ、そのとき書けなかった訪問と一緒に作る。
      *
      * **日時で新旧を決めない。** 1ノート1組だった返事は「どちらを残すか」を決める必要が
      * あったが、メモは両方を残せる（→ features/reflect_margin_memo.md 判断5）。
+     *
+     * **[exceptPath] には触らない。** 呼び出し側がこれから書くので、同じファイルへ2回書くことになる。
      */
-    private suspend fun flushPendingWrites(excludePath: String? = null) {
+    private suspend fun writeHeldMemos(exceptPath: String) {
         // Vaultが切り替わっていたら書かない。旧Vaultの内容を新Vaultへ入れない。
-        val current = currentVaultKey() ?: return
-        val targets = pendingMutex.withLock {
-            pendingWrites.entries
-                .filter { it.value.vaultKey == current }
-                // **これから書くノートは触らない。** 現セッションの巻き戻し（dirty）と
-                // 二重に走り、同じファイルへ2回書くことになる。
-                .filterNot { it.value.trace.vaultRelativePath == excludePath }
-                .map { it.key }
-        }
-        targets.forEach { key ->
-            // **保存中は pendingMutex を離す。** 握ったまま writeMutex を取ると
-            // ロック順が逆向きの経路（保存の中から退避を積む）と噛み合わない。
-            val written = writeMutex.withLock {
-                // **錠の内側で退避を読み直す**（→ §7 の契約4）。
-                // 先に取ったスナップショットで書くと、待っている間に消されたメモを
-                // **書き戻して復活させる。**
-                val pending = pendingMutex.withLock { pendingWrites[key] }
-                    ?: return@withLock false
-                if (pending.trace.memos.isEmpty()) return@withLock true
-                val existing = (
-                    persistence.load(pending.trace.vaultRelativePath, pending.vaultKey)
-                        as? ReadingTraceReadResult.Valid
-                    )?.trace
-                val next = if (existing == null) {
-                    // **不在を確かめられたときだけ新規として作る**（→ 保存側と同じ規則）。
-                    // 読めなかっただけのファイルへ退避を丸ごと書くと、
-                    // 読めていない保存済みメモを上書きして消す。
-                    if (!isConfirmedAbsent(pending.vaultKey, pending.trace.vaultRelativePath)) {
-                        return@withLock false
+        val vaultKey = currentVaultKey() ?: return
+        heldStore.knownPaths(vaultKey).filter { it != exceptPath }.forEach { path ->
+            writeMutex.withLock {
+                // **錠の内側で預かりを読み直す**（→ §7 の契約4）。
+                // 先に取った写しで書くと、待っている間に消されたメモを**書き戻して復活させる。**
+                val held = heldStore.memos(vaultKey, path).orEmpty()
+                val loaded = persistence.load(path, vaultKey)
+                val existing = (loaded as? ReadingTraceReadResult.Valid)?.trace
+                val base = existing ?: requestedVisits[noteId(vaultKey, path)]?.lastOrNull()
+                    // **不在を確かめられたときだけ新規として作る**（→ [isConfirmedAbsent]）。
+                    ?.takeIf { held.isNotEmpty() && isConfirmedAbsent(loaded, vaultKey, path) }
+                    ?.let { requested ->
+                        ReadingTrace(
+                            vaultRelativePath = path,
+                            noteTitle = requested.noteTitle,
+                            documentId = requested.documentId,
+                            visits = emptyList()
+                        ).withVisit(requested.visit)
                     }
-                    pending.trace
-                } else {
-                    existing.copy(memos = mergeMarginMemos(existing.memos, pending.trace.memos))
-                }
-                // 合流が上限を超えるなら書かない。**退避は残す** — 捨てるとメモが消える。
-                if (next.memos.size > ReadingTraceLimits.MAX_MEMOS) return@withLock false
+                    ?: return@withLock
+                val next = base.copy(memos = mergeMarginMemos(base.memos, held))
+                // 合流が上限を超えるなら書かない。**預かりは残す** — 捨てるとメモが消える。
+                if (next.memos.size > ReadingTraceLimits.MAX_MEMOS) return@withLock
                 // 内容が既に反映されていれば書き直す必要はない。
-                if (existing != null && existing.memos == next.memos) return@withLock true
-                persistence.save(next, pending.vaultKey) is ReadingTraceSaveResult.Success
-            }
-            if (written) {
-                pendingMutex.withLock {
-                    // 書いた後に同じキーへ新しいメモが積まれていたら消さない
-                    // （消すと、書けていない新しいメモまで捨てる）。
-                    val latest = pendingWrites[key]
-                    if (latest != null && latest.trace.memos.isEmpty()) pendingWrites.remove(key)
-                }
+                val inFile = existing?.memos == next.memos || persistence.save(next, vaultKey) is ReadingTraceSaveResult.Success
+                if (inFile) heldStore.remove(vaultKey, path) { it in next.memos }
             }
         }
     }
@@ -704,65 +617,33 @@ internal class ReadingTraceController(
         val active = session ?: return MemoSaveOutcome.Lost
         if (active.id != ownerSessionId) return MemoSaveOutcome.Lost
         if (active.vaultRelativePath != vaultRelativePath) return MemoSaveOutcome.Lost
-        val key = pendingKey(vaultKey, vaultRelativePath)
-        pendingMutex.withLock {
-            heldMemos[key] = mergeMarginMemos(heldMemos[key].orEmpty(), listOf(memo))
-        }
+        if (!heldStore.hold(vaultKey, vaultRelativePath, memo)) return MemoSaveOutcome.Lost
         active.dirty = true
-        // ここでは完成した痕跡を作れない（訪問がまだ無い）ので、退避には積まない。
-        // 離脱時に痕跡ごと組み立てて保存を試み、そこで失敗したら丸ごと退避される。
         return MemoSaveOutcome.Held
     }
 
     /**
-     * 読み込みが `None` だったとき、**本当にファイルが無いと言えるか。**
+     * [loaded] から、**痕跡がまだ無いと言えるか。** 新規として書いてよいのは、これが true のときだけ。
      *
      * **`None` は不在の証明にならない。** 置き場にファイルが在っても、
      * 読み取りに失敗すれば同じ `None` が返る。置き場の列挙と突き合わせて初めて
      * 「無い」と言える。列挙そのものができないときも**無いとは言わない。**
      *
-     * **読む経路と書く経路の両方がここを通る。** 削除だけ直して保存側に当てないと、
-     * 読めなかっただけの保存済みメモを訪問の保存が上書きして消す。
+     * **読む経路と書く経路のすべてがここを通る。** 畳むと、
+     * 読めなかっただけの保存済みメモを、訪問の保存が上書きして消す。
      */
-    private fun isConfirmedAbsent(vaultKey: String, vaultRelativePath: String): Boolean {
-        val listing = try {
-            persistence.listKeys(vaultKey)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return false
-        }
-        if (listing !is ReadingTraceKeyListing.Available) return false
-        return ReadingTraceStore.keyFor(vaultRelativePath) !in listing.keys
-    }
-
-    /**
-     * **ファイルに在ることを確かめたメモだけを**預かりから外す（→ §7 の契約3）。
-     *
-     * 一括で空にしない。待っているあいだに置かれた新しいメモまで捨ててしまう。
-     */
-    private suspend fun forgetHeldMemos(
-        vaultKey: String,
-        vaultRelativePath: String,
-        stored: List<MarginMemo>
-    ) {
-        val key = pendingKey(vaultKey, vaultRelativePath)
-        pendingMutex.withLock {
-            val remaining = heldMemos[key].orEmpty().filterNot { it in stored }
-            if (remaining.isEmpty()) heldMemos.remove(key) else heldMemos[key] = remaining
-        }
-    }
-
-    /** 消されたメモを預かりから外す（→ §7 の契約5）。 */
-    private suspend fun removeHeldMemo(
-        vaultKey: String,
-        vaultRelativePath: String,
-        memo: MarginMemo
-    ) {
-        val key = pendingKey(vaultKey, vaultRelativePath)
-        pendingMutex.withLock {
-            val remaining = heldMemos[key].orEmpty().filterNot { it == memo }
-            if (remaining.isEmpty()) heldMemos.remove(key) else heldMemos[key] = remaining
+    private fun isConfirmedAbsent(loaded: ReadingTraceReadResult, vaultKey: String, vaultRelativePath: String): Boolean = when (loaded) {
+        is ReadingTraceReadResult.Valid, is ReadingTraceReadResult.Corrupt -> false
+        ReadingTraceReadResult.NeverWritten -> true
+        ReadingTraceReadResult.None -> {
+            val listing = try {
+                persistence.listKeys(vaultKey)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            listing is ReadingTraceKeyListing.Available && ReadingTraceStore.keyFor(vaultRelativePath) !in listing.keys
         }
     }
 
@@ -770,12 +651,12 @@ internal class ReadingTraceController(
      * 現在のセッションの訪問を書き出す。既にこの閲覧で書いた訪問があれば、
      * 増やさずにその1件を差し替える（1回の閲覧＝1訪問を保つ）。
      *
-     * 預かっているメモと**退避しているメモ**があれば、**同じ read-modify-write の中で**
+     * 預かっているメモがあれば、**同じ read-modify-write の中で**
      * 一緒に載せる。別のコルーチンで保存すると、訪問より先に走った側が
      * 「痕跡が無い」で諦めるか、後から走った側が古い読み取りで上書きするかのどちらかになる。
      *
      * **預かりを起動前に取り出さない**（→ §7 の契約4・5）。取り出すと、
-     * それが削除の届かない第4の写しになり、**削除したメモを後から書き戻す。**
+     * それが削除の届かないもう1つの写しになり、**削除したメモを後から書き戻す。**
      * 錠の内側で読むことだけが、削除と書き込みの順序を保証する。
      *
      * **上限を超えたら既存を変えない**（→ 判断4）。切り詰めて書くと、
@@ -783,25 +664,23 @@ internal class ReadingTraceController(
      */
     private fun recordVisit() {
         val active = session ?: return
-        // 前回の書き込みから何も変わっていなければ、SAF書込を出さない。
-        // 並べた相手の時間は書いた後は止まっていて、数え直すのは [resume] からなので、相手だけが替わることは無い。
-        if (!active.dirty) return
         // 相対パスが最後まで分からなかったノート（走査に失敗した等）は記録しない。
         val path = active.vaultRelativePath ?: return
-        // **メモを預かっているときは読書量の門番を通す。**
-        // 10秒・1ブロックは「一瞬引いてすぐ送った表示を訪問に数えない」ための条件だが、
-        // ユーザーがメモを置いたなら、それはスクロールより強い関与である。
-        // ここを通さないと、条件未達で離れた瞬間に**預かったメモが消える**
-        // （画面には「保存中」と出たまま）。
-        val holdsMemos = heldMemosFor(active.vaultKey, path).isNotEmpty()
-        if (!holdsMemos) {
-            if (active.elapsedMillis(clock()) < MIN_READING_MILLIS) return
-            // 本文がまだ描画されていない（進捗報告が来ていない）場合は読んだと見なさない。
-            if (active.totalBlocks <= 0) return
+        val vaultKey = active.vaultKey
+        val noteId = noteId(vaultKey, path)
+        val now = clock()
+        // 本文がまだ描画されていない（進捗報告が来ていない）場合は読んだと見なさない。
+        val worthOnItsOwn = active.dirty && active.elapsedMillis(now) >= MIN_READING_MILLIS && active.totalBlocks > 0
+        // null は、起動の直後で前のプロセスの預かりをまだ読んでいない。**無いとは言えない。**
+        val held = heldStore.knownMemos(vaultKey, path)
+        if (!worthOnItsOwn) {
+            if (held != null && held.isEmpty()) return
+            // 前のプロセスから戻った預かりでは、この閲覧で何も変わっていなくても1度は書く。
+            if (!active.dirty && active.requestedVisits.isNotEmpty()) return
         }
-
+        // **値はここで決める。** 錠を待つ間に別のノートを読み始めるので、後から測るとその時間まで混ざる。
         val visit = ReadingVisit(
-            atEpochMillis = clock(),
+            atEpochMillis = now,
             // **メモの見出しと同じ整形をかける。** 生の見出しは上限を超えうるので、そのまま渡すと
             // 検証で弾かれ、そのノートの訪問は再試行しても二度と書けない。照合も同じ整形で行う（→ readFrontier）。
             deepestSectionTitle = composeMemoSectionTitle(active.deepestSectionTitle),
@@ -814,113 +693,96 @@ internal class ReadingTraceController(
             ),
             beside = active.beside.leader()?.takeIf { it.vaultRelativePath != path }
         )
-        // 起動前に消費済みにして、同じ状態で二重に書き込まないようにする。
-        // 書けなかった場合はこの2つを戻し、次の契機で書き直させる（下の Failure 分岐）。
-        val previous = active.recordedVisit
-        active.recordedVisit = visit
+        // 起動前に消費済みにして、同じ状態で二重に書き込まないようにする。書けなければ戻す。
+        active.requestedVisits += visit
         active.dirty = false
-        val requestKey = pendingKey(active.vaultKey, path)
-        val otherReadings = requestedVisits[requestKey].orEmpty().filter { it.sessionId != active.id }
-        requestedVisits[requestKey] = (otherReadings + RequestedVisit(active.id, visit)).takeLast(MAX_REQUESTED_READINGS)
-        val title = active.noteTitle
-        val documentId = active.documentId
-        val vaultKey = active.vaultKey
-        val owner = active
+        val request = RequestedVisit(++sequence, active.id, visit, active.noteTitle, active.documentId)
+        // 預かりをまだ読んでいなければ、書くと決まってから載せる（→ [saveVisit]）。書かない訪問を前回の読書に数えない。
+        if (worthOnItsOwn || held != null) rememberRequested(noteId, request)
 
         // **起動前に登録する。** 先に起動すると、登録より先に終わった保存が集合に残る。
         val save = persistScope.launch(start = CoroutineStart.LAZY) {
-            // 前回書けなかったぶんがあれば、まずそれを片付ける。
-            // これから書くノートは除く（下の保存が同じファイルを扱う）。
-            withContext(ioDispatcher) { flushPendingWrites(excludePath = path) }
-            // 合流が上限を超えたか。**超えたらメモを書かない**（訪問だけ書く）。
-            var overCapacity = false
-            val result = withContext(ioDispatcher) {
-                writeMutex.withLock {
-                    val base = when (val existing = persistence.load(path, vaultKey)) {
-                        is ReadingTraceReadResult.Valid -> {
-                            // タイトルと documentId は最新の値へ寄せ直す（改名・別端末での再バインド）。
-                            val trace = existing.trace.copy(noteTitle = title, documentId = documentId)
-                            // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
-                            // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
-                            // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
-                            if (previous != null && trace.visits.lastOrNull() == previous) {
-                                trace.withoutLastVisit()
-                            } else {
-                                trace
-                            }
-                        }
-                        // **不在を確かめられたときだけ新規として作る。**
-                        //
-                        // かつては破損も含めて上書きで作り直していた。サイドカーが
-                        // 作り直せるものだけを持っていた頃は正しかったが、**v7 からは
-                        // ユーザーが書いた言葉が入っている。** `None` は不在と
-                        // 読み取り失敗の両方で返るので、畳むと**読めなかっただけの
-                        // 保存済みメモを訪問の保存で上書きして消す。**
-                        else -> {
-                            if (!isConfirmedAbsent(vaultKey, path)) {
-                                // 在るのに読めない／確かめられない。**書かずに諦める。**
-                                // 預かりと退避は手つかずなので、読めるようになれば次の契機で載る。
-                                return@withLock ReadingTraceSaveResult.Failure(
-                                    "痕跡を読み取れないため上書きしませんでした。"
-                                )
-                            }
-                            ReadingTrace(
-                                vaultRelativePath = path,
-                                noteTitle = title,
-                                documentId = documentId,
-                                visits = emptyList()
-                            )
-                        }
-                    }
-                    // **3箇所を合流させる**（→ §7 の契約2・3）。退避を載せずに書いて
-                    // 成功扱いにすると、書けていないメモを持ったまま退避を捨てることになる。
-                    val withVisit = base.withVisit(visit)
-                    // **錠の内側で預かりと退避を読む**（→ 契約4）。
-                    val merged = mergeMarginMemos(
-                        mergeMarginMemos(withVisit.memos, pendingWriteMemos(vaultKey, path)),
-                        heldMemosFor(vaultKey, path)
-                    )
-                    // **上限を超えたら、メモには一切触らず訪問だけ書く。**
-                    // 切り詰めて書くと、ファイルに既にあるメモを捨てることになる。
-                    // 入りきらない分は預かりと退避に残るので、どこへも消えない。
-                    overCapacity = merged.size > ReadingTraceLimits.MAX_MEMOS
-                    val next = if (overCapacity) withVisit else withVisit.copy(memos = merged)
-                    val saved = persistence.save(next, vaultKey)
-                    // **退避の更新を錠の内側で確定する**（→ §7 の契約4）。
-                    // 錠の外へ出すと、保存が失敗して錠を離した隙に完了した削除を、
-                    // 遅れて走る退避が**巻き戻して復活させる。**
-                    if (saved is ReadingTraceSaveResult.Failure) {
-                        // 痕跡の新規作成が失敗した回を救えるのはここだけ
-                        // （ファイルが無いと、メモだけでは載せる先が無い）。
-                        rememberPendingWrite(vaultKey, next)
-                    } else if (!overCapacity) {
-                        // 書けた痕跡には預かりも退避も合流済みなので、どちらも用済み（→ 契約3）。
-                        // **上限超過で書けなかったときは、どちらも残す。**
-                        forgetHeldMemos(vaultKey, path, next.memos)
-                        forgetPendingWrite(vaultKey, path)
-                    }
-                    saved
-                }
+            val saved = withContext(ioDispatcher) {
+                // 前回書けなかったぶんがあれば、まずそれを片付ける。
+                // これから書くノートは除く（下の保存が同じファイルを扱う）。
+                writeHeldMemos(exceptPath = path)
+                writeMutex.withLock { saveVisit(vaultKey, path, request, active, worthOnItsOwn) }
             }
-            // 書けていなければ「まだ書いていない」状態へ戻し、次の契機（背面化・離脱）で
-            // 書き直させる。ここを捨てると、消費済みの印だけが残って
-            // そのセッションの訪問は恒久的に失われる。
-            //
-            // 巻き戻すのは、自分が書こうとした訪問がまだ最新である場合だけ。待っている間に
-            // さらに読み進めて別の訪問が積まれていたら、戻すと古い方を復活させてしまう。
-            // 既に別ノートへ移っていた場合は owner が現役でないセッションを指すが、
-            // 誰も読まないので害はない（そのための照合は置かない）。
-            if (result is ReadingTraceSaveResult.Failure && owner.recordedVisit === visit) {
-                owner.recordedVisit = previous
-                owner.dirty = true
-                // **メモは戻さなくてよい。** 預かりはセッションの外にあり、
-                // 起動前に取り出してもいないので、失敗しても手つかずで残っている。
-            }
-
+            // 書けていなければ「まだ書いていない」状態へ戻し、次の契機（背面化・離脱）で書き直させる。
+            // 待っている間に新しい訪問を頼んでいたら、そちらの結果に任せる。
+            // **メモは戻さなくてよい。** 預かりはセッションの外にあり、失敗しても手つかずで残っている。
+            if (!saved && active.requestedVisits.last() == visit) active.dirty = true
         }
-        visitSaves[save] = pendingKey(vaultKey, path)
+        visitSaves[save] = noteId
         save.invokeOnCompletion { visitSaves.remove(save) }
         save.start()
+    }
+
+    /**
+     * 訪問を書く。**書き込みの錠の内側で呼ぶ。** この訪問か、同じ閲覧のもっと新しい訪問がファイルに在れば true。
+     *
+     * **[worthOnItsOwn] でない訪問は、メモを載せるためだけに書く。** 10秒・1ブロックは「一瞬引いてすぐ送った表示を
+     * 訪問に数えない」ための条件だが、メモを置いたなら、それはスクロールより強い関与である。
+     * だから順番が来た時点で預かりがもう無ければ（先の保存が載せた・消した）書かない。
+     * 整理で痕跡を消す前からの閲覧も同じに扱う — 作り直すのは、消した後に置いたメモが在るときだけ。
+     * **消す前に頼んだ訪問は、それでも書かない。** 消したはずの読書が、時刻と位置ごと戻る。
+     *
+     * **頼んだ順に順番が来るとは限らない。** 後から頼んだ訪問が先に書けていたら、古いほうは足さない。
+     */
+    private fun saveVisit(
+        vaultKey: String,
+        path: String,
+        request: RequestedVisit,
+        reading: Session,
+        worthOnItsOwn: Boolean
+    ): Boolean {
+        val noteId = noteId(vaultKey, path)
+        // **錠の内側で預かりを読む**（→ §7 の契約4）。
+        val held = heldStore.memos(vaultKey, path).orEmpty()
+        val cleanedAt = deletedAt[noteId] ?: 0L
+        val onlyForMemos = !worthOnItsOwn || request.sessionId <= cleanedAt
+        if (request.order <= cleanedAt || (onlyForMemos && held.isEmpty())) {
+            requestedVisits.computeIfPresent(noteId) { _, known ->
+                known.filter { it !== request }.ifEmpty { null }
+            }
+            return false
+        }
+        // 頼んだ時点で載せていなければ載せる。**同じ読書が頼み直した新しい訪問は戻さない。**
+        if (requestedVisits[noteId].orEmpty().none { it.sessionId == request.sessionId }) rememberRequested(noteId, request)
+        val base = when (val existing = persistence.load(path, vaultKey)) {
+            is ReadingTraceReadResult.Valid -> {
+                // タイトルと documentId は最新の値へ寄せ直す（改名・別端末での再バインド）。
+                val trace = existing.trace.copy(noteTitle = request.noteTitle, documentId = request.documentId)
+                val ownVisits = reading.requestedVisits
+                if (ownVisits.drop(ownVisits.indexOf(request.visit) + 1).any { it in trace.visits }) return true
+                // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
+                // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
+                // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
+                // [writeHeldMemos] がこの訪問で痕跡を作っていたときも同じ。
+                if (trace.visits.lastOrNull() in ownVisits) trace.withoutLastVisit() else trace
+            }
+            // **不在を確かめられたときだけ新規として作る。** 痕跡にはユーザーが書いた言葉が入っていて、
+            // `None` は不在と読み取り失敗の両方で返る。畳むと、読めなかっただけの保存済みメモを上書きして消す。
+            else -> {
+                // 在るのに読めない／確かめられない。**書かずに諦める。** 預かりは手つかずなので、読めるようになれば次の契機で載る。
+                if (!isConfirmedAbsent(existing, vaultKey, path)) return false
+                ReadingTrace(
+                    vaultRelativePath = path,
+                    noteTitle = request.noteTitle,
+                    documentId = request.documentId,
+                    visits = emptyList()
+                )
+            }
+        }
+        val withVisit = base.withVisit(request.visit)
+        val merged = mergeMarginMemos(withVisit.memos, held)
+        // **上限を超えたら、メモには一切触らず訪問だけ書く。** 切り詰めて書くと、ファイルに既にあるメモを捨てることになる。
+        // 入りきらない分は預かりに残るので、どこへも消えない。
+        val next = if (merged.size > ReadingTraceLimits.MAX_MEMOS) withVisit else withVisit.copy(memos = merged)
+        if (persistence.save(next, vaultKey) !is ReadingTraceSaveResult.Success) return false
+        // **ファイルに在ると確かめた分だけを、錠の内側で外す**（→ 契約3）。
+        heldStore.remove(vaultKey, path) { it in next.memos }
+        return true
     }
 
     /**
@@ -934,7 +796,7 @@ internal class ReadingTraceController(
      * 関係の無い保存済みのカードまで出なくなる。
      */
     suspend fun awaitVisitSaves(vaultKey: String, vaultRelativePath: String) {
-        val key = pendingKey(vaultKey, vaultRelativePath)
+        val key = noteId(vaultKey, vaultRelativePath)
         visitSaves.filterValues { it == key }.keys.joinAll()
     }
 
@@ -952,18 +814,8 @@ internal class ReadingTraceController(
      * 「切替後に新しく保存要求が生まれること」を止めるため。
      */
     fun discard() {
-        // 旧Vaultの内容を新Vaultへ書かない。現在のVault以外の退避は捨てる。
-        val current = currentVaultKey()
-        // discard は Main から同期に呼ばれる契約なので、ここだけはロックを取らない。
-        // 取り違えを避けるため、参照ではなくキーで消す。
-        pendingWrites.keys.removeAll(
-            pendingWrites.filterValues { it.vaultKey != current }.keys.toSet()
-        )
-        // **預かりも同じ扱い。** セッションの外へ出したぶん、Vault切替で明示的に捨てる
-        // （セッションに持っていたころは `session = null` が兼ねていた）。
-        heldMemos.keys.removeAll(
-            heldMemos.keys.filterNot { current != null && it.startsWith("$current\n") }.toSet()
-        )
+        // **預かりは捨てない。** 鍵に Vault が入っているので別の Vault へは混ざらない。捨てると、走っている
+        // 書き込みが空の預かりを元に端末内の控えを書き換え、控えに在った別のメモを消す。
         session = null
     }
 
@@ -986,9 +838,6 @@ internal class ReadingTraceController(
     }
 
     private companion object {
-        /** 退避の上限。失敗が続いても無制限に溜めない。 */
-        const val MAX_PENDING_WRITES = 8
-
         const val MIN_READING_MILLIS = 10_000L
 
         /** 記録を頼んだ訪問を何回分の読書まで持つか。今の読書と、その前の読書。 */
@@ -1001,28 +850,30 @@ internal class ReadingTraceController(
  *
  * - [Saved] … サイドカーへ書けた。画面は「保存済み」でよい
  * - [Held]  … まだ書けていないが預かった。離脱時に書かれるので、失敗として見せない
- * - [Full]  … 上限に達して置けない。**入力欄の文字は消さない** — 1件消せばそのまま置ける
+ * - [Full]  … 上限に達して置けない。**入力欄の文字は消さない** — メモを減らせばそのまま置ける
  * - [Lost]  … どこにも残っていない。**画面は未保存として見せ、書き直せる状態を保つ**
  *
  * **[Full] を [Lost] へ畳まない。** 再試行で直るものと、
- * 1件消さなければ直らないものは、ユーザーの次の行動が違う。
+ * メモを減らさなければ直らないものは、ユーザーの次の行動が違う。
  */
 internal enum class MemoSaveOutcome { Saved, Held, Full, Lost }
 
 /**
  * 余白メモの削除結果。
  *
- * **[Deleted] は「3箇所のどこにも残っていない」ことを意味する**（→ §7 の契約5）。
+ * **[Deleted] は「ファイルにも預かりにも残っていない」ことを意味する**（→ §7 の契約5）。
  * 1箇所でも残っていれば、次の書き込み契機で合流して復活してしまう。
  */
 internal enum class MemoDeleteOutcome { Deleted, Failed }
 
 /**
- * 1ノート分のメモの読み込み。[memos] は3箇所を合流した一覧（古い順）。
+ * 1ノート分のメモの読み込み。[memos] はファイルと預かりを合流した一覧（古い順）で、
+ * [notInFile] はそのうち、まだファイルに無いもの。
  * [previousVisit] は今の読書を始める前の最新の訪問（→ features/margin_pane.md §5.7）。
  */
 internal data class MemoLoad(
     val memos: List<MarginMemo>,
     val fileRead: MemoFileRead,
+    val notInFile: List<MarginMemo> = emptyList(),
     val previousVisit: PreviousVisit? = null
 )
