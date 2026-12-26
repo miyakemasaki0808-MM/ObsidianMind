@@ -227,7 +227,7 @@ internal class ReadingTraceStore(
         when {
             bytes == null -> ReadingTraceReadResult.None
             unfinished?.isTraceOf(bytes) != true ->
-                decodeFor(key, bytes).also { if (it is ReadingTraceReadResult.Valid) journal.delete(name) }
+                decodeFor(key, bytes).also { if (it is ReadingTraceReadResult.Valid) journal.discard(name) }
             unfinished.before == null -> ReadingTraceReadResult.NeverWritten
             else -> decodeFor(key, unfinished.before)
         }
@@ -275,7 +275,7 @@ internal class ReadingTraceStore(
     /** 消した痕跡の控えも消す。**残すと、消した言葉が端末内に残り続ける。** */
     override fun deleteByKey(key: String, vaultKey: String): Boolean = synchronized(journal) {
         try {
-            gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.delete(journalName(key, vaultKey)) }
+            gateway.delete(key, vaultKey).also { deleted -> if (deleted) journal.discard(journalName(key, vaultKey)) }
         } catch (error: Exception) {
             false
         }

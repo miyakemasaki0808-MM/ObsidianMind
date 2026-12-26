@@ -131,6 +131,34 @@ class ReadingTraceStoreTest {
         assertArrayEquals(arrived, gateway.files[key])
     }
 
+    /**
+     * 端末内の控えを消せない間に、同期でファイルが別の中身になり、また元へ戻ることがある。
+     * 一度用済みになった控えを当て直すと、別の端末が既に見せていたメモを次の保存が消す。
+     */
+    @Test
+    fun `別の中身を読んだ後は、消せずに残った控えを二度と当てない`() {
+        val gateway = FakeGateway()
+        val directory = Files.createTempDirectory("journal").toFile()
+        val journal = DeviceFolder(directory)
+        val key = ReadingTraceStore.keyFor(trace().vaultRelativePath)
+        store(gateway, journal).save(trace(), VAULT)
+        val written = trace().copy(memos = listOf(MarginMemo("新しいメモ", 2_000L)))
+        gateway.afterWrite = { directory.setWritable(false) }
+        assertTrue(store(gateway, journal).save(written, VAULT) is ReadingTraceSaveResult.Failure)
+        gateway.afterWrite = {}
+
+        gateway.syncFromOutside(key, ReadingTraceJson.encode(trace().copy(noteTitle = "別の端末で書いた")))
+        store(gateway, journal).load(trace().vaultRelativePath, VAULT)
+        gateway.syncFromOutside(key, ReadingTraceJson.encode(written))
+        directory.setWritable(true)
+
+        val reopened = store(gateway, journal)
+        val loaded = reopened.load(trace().vaultRelativePath, VAULT) as ReadingTraceReadResult.Valid
+        assertEquals(written.memos, loaded.trace.memos)
+        assertEquals(ReadingTraceSaveResult.Success, reopened.save(loaded.trace.withVisit(ReadingVisit(9_000L, null, 10)), VAULT))
+        assertEquals(written.memos, (store(gateway).load(trace().vaultRelativePath, VAULT) as ReadingTraceReadResult.Valid).trace.memos)
+    }
+
     /** 控えが残っている間は書く前の中身を読むので、成功と返すと、置いたと伝えたメモが次に開いたときに無い。 */
     @Test
     fun `控えを片付けられない保存は成功と返さず、書く前の中身のままになる`() {

@@ -18,6 +18,9 @@ import java.nio.file.StandardOpenOption
  */
 internal class DeviceFolder(private val directory: File) {
 
+    /** [discard] したのに、まだ消せていない名前。 */
+    private val discarded = HashSet<String>()
+
     /** 書けなければ投げる。**控えられたと言えるときだけ戻る。** */
     @Synchronized
     fun write(name: String, bytes: ByteArray) {
@@ -34,6 +37,7 @@ internal class DeviceFolder(private val directory: File) {
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING
             )
+            discarded -= name
             syncDirectory()
         } finally {
             temporary.delete()
@@ -42,7 +46,10 @@ internal class DeviceFolder(private val directory: File) {
 
     /** 無ければ null。**在るのに読めなければ投げる** — 無いと読むと、呼び出し側が置き換えて前の控えを失う。 */
     @Synchronized
-    fun read(name: String): ByteArray? = read(File(directory, name))
+    fun read(name: String): ByteArray? {
+        if (name in discarded) discard(name)
+        return if (name in discarded) null else read(File(directory, name))
+    }
 
     /** 読めないものは飛ばす。**無いことの根拠にしない** — 1件を確かめるときは [read] を使う。 */
     @Synchronized
@@ -61,6 +68,15 @@ internal class DeviceFolder(private val directory: File) {
         val file = File(directory, name)
         if (!file.exists()) return true
         return file.delete().also { syncDirectory() }
+    }
+
+    /**
+     * 用済みにする。**消せなくても、次に [write] するまでは無いものとして扱う** — 一度用済みと分かった控えを、
+     * 後でまた当てない。覚えているのはこのプロセスの間だけなので、消せないまま終わると戻る。
+     */
+    @Synchronized
+    fun discard(name: String) {
+        if (delete(name)) discarded -= name else discarded += name
     }
 
     @Synchronized
