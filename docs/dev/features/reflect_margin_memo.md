@@ -1,7 +1,7 @@
 # 余白メモ
 
 **状態:** 実装済み・稼働中・実機確認済み
-**最終検証:** 2026-10-04 / `9e377cf5`（障害・競合・長い見出しの境界は未突合 → §10）
+**最終検証:** 2026-12-27 / `b7ae5dd6`（`MEMO-01`〜`17`。障害・競合・長い見出しの境界は未突合 → §10）
 **関連コード:** `model/ReadingTrace.kt` / `model/state/MarginMemoState.kt` / `domain/MarginMemoComposer.kt` / `domain/MarginMemoDraftRules.kt` / `domain/MarginMemoSections.kt` / `ui/screen/MarginMemoDrafts.kt` / `controller/MarginMemoController.kt` / `controller/ReadingTraceController.kt` / `data/ReadingTraceJson.kt` / `data/ReadingTraceStore.kt` / `data/HeldMemoStore.kt` / `domain/ReadingTraceMerge.kt` / `ui/screen/MarginMemoSheet.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `ui/component/ReadingTraceCard.kt`
 **関連テスト:** `MarginMemoComposerTest` / `MarginMemoDraftRulesTest` / `MarginMemoSectionsTest` / `MarginMemoControllerTest` / `ReadingTraceJsonTest` / `ReadingTraceMergeTest` / `ReadingTraceLimitsTest` / `ReadingTraceControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceBackupControllerTest`
 **正本:** この文書
@@ -524,13 +524,13 @@ v3 は実機へ書き出された版で、`ReadingTraceJsonTest` に実ファイ
   **満杯で入力欄の文字が消えないこと**／**旧版の痕跡を持つVaultで訪問履歴が消えないこと**
   （**v6 だけでなく、手元に v3 の痕跡があれば必ずそれで見る**）／
   **合流が上限を超えるノートが無変更で保留され、件数が下見と結果に出ること**／
-  **再会カードの行からシートが開くこと**
+  **再会カードの行からシートが開くこと**。
+  **2026-12-27 に `MEMO-01`〜`17` をもう一度通し、全件成功**（同じ機種）。書きかけ・置いた直後・保存の途中のどこで強制終了しても、メモが残った。
+  v3・v6・v7 の痕跡は現行版へ移り、訪問とメモが残った
 - **保証していないこと:**
-  - **実機で踏んでいないのは、障害と競合の側である。** 通した14ケースは操作面で、
+  - **実機で踏んでいないのは、障害と競合の側である。** 通したケースは操作面と強制終了で、
     **実SAFの書込障害・読取障害・遅延・競合は発生させていない**（失敗経路は実Composeへの
-    状態注入で見た）。長い見出しの境界、回転・Fold、TalkBack、
-    プロセス終了をまたぐ保持（ケース `MEMO-15`〜`17`）も実機では未実施。
-    最後のものは、エミュレータでは3つとも残ることを確かめた（2026-12-27。止まった保存の3つの形も、そこで見た）。外観の判定に画像を使ったのはAIタブの1枚だけ
+    状態注入で見た。止まった保存は、ファイルと控えを途中の形に作って見た）。長い見出しの境界、回転、TalkBack も実機では未実施
   - **破損した痕跡は上書きで直さなくなった。** v7 からはユーザーが書いた言葉が入っているので、
     読めないファイルへ書くと保存済みのメモを消す。このアプリの書き込みの途中で壊れた痕跡は端末内の控えから読み直す
     （→ [reflect_reading_trace](reflect_reading_trace.md) 判断8）。**読み直せない壊れ方はそのノートの記録を止める**（直し方も判断8）

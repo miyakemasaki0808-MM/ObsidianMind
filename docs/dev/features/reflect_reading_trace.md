@@ -1,7 +1,7 @@
 # 読書痕跡（ReadingTrace）
 
 **状態:** 実装済み・稼働中。サイドカーは **schema v9**。孤児掃除は手動削除まで（自動化は未着手）
-**最終検証:** 2026-10-06 / `6b39f134`
+**最終検証:** 2026-12-27 / `b7ae5dd6`（保存の守りと整理 `MEMO-08`・`16`・`17`・`CLEAN-01`〜`03`・`06`・`07`・`09`）。それ以外は 2026-10-06 / `6b39f134`
 **関連コード:** `controller/ReadingTraceController.kt` / `controller/ReunionCardController.kt` / `controller/ReadingTraceCleanupController.kt` / `data/ReadingTraceStore.kt` / `data/ReadingTraceJson.kt` / `domain/ReadingTraceOrphans.kt` / `ui/component/ReadingTraceCard.kt` / `ui/screen/ReadingTraceCleanupScreen.kt`
 **関連テスト:** `ReadingTraceControllerTest` / `ReunionCardControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceJsonTest` / `ReadingTraceOrphansTest` / `ReadingTraceCleanupControllerTest` / `ReadingTraceCleanupTextTest` / `ReadingTraceHeadlineTest` / `ReadingTraceLimitsTest` / `ReadingProgressGeometryTest` / `ReadingTraceListingInstrumentationTest`（実機）
 **正本:** この文書
@@ -663,6 +663,8 @@ Gateway が書き込み直前に照合し、不一致なら書かずに捨てる
 - **JVMテスト:** 冒頭の関連テスト（Controller・Store・JSON・孤児判定・掃除・文言・見出し・上限整合・進捗幾何）
 - **実機確認:** 実施済み
 - **保証していないこと:**
+  - **途中の一覧を返す本物のクラウドの保存先と、消している途中の操作は、実機で見ていない。** 前者は偽の保存先を使う `ReadingTraceListingInstrumentationTest` が持つ。
+    後者は、端末内の保存先の削除が速く、狙って捉えられなかった（ケース `CLEAN-04`・`08`、2026-12-27）
   - **控えから読み直せない破損は戻せない。** 控えるのはこのアプリの書き込みだけで、同期の途中で壊れたファイルや手で壊したファイルは戻らない（→ 判断8）
   - **端末間の同時編集は last-writer-wins**
   - **自動の退避は無い。** 退避と読み戻しは手動で、[reading_trace_backup](reading_trace_backup.md) が持つ
