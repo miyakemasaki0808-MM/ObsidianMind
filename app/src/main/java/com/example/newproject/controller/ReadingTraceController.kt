@@ -140,10 +140,11 @@ internal class ReadingTraceController(
         var resumedAtMillis: Long? = startedAtMillis
 
         /**
-         * この閲覧で書き込み済みの訪問。背面化のたびに訪問を増やさず、同じ1件を
-         * 更新し続けるための目印（→ [recordVisit]）。
+         * この閲覧で記録を頼んだ訪問（頼んだ順）。背面化のたびに訪問を増やさず、ファイルの末尾が
+         * このどれかなら同じ1件を差し替える（→ [saveVisit]）。**書けなかった訪問も残す** —
+         * どれが書けていたかを数え間違えると、1回の閲覧が2回になる。
          */
-        var recordedVisit: ReadingVisit? = null
+        var requestedVisits: List<ReadingVisit> = emptyList()
 
         /** 前回の書き込み以降に、書き直す価値のある変化があったか。 */
         var dirty = false
@@ -182,6 +183,12 @@ internal class ReadingTraceController(
      */
     private val requestedVisits = ConcurrentHashMap<String, List<RequestedVisit>>()
 
+    /**
+     * 整理で痕跡を消した時点の [sessionCounter]（キーは [noteId]）。**これ以前に開いた閲覧の訪問は、消した痕跡を作り直さない。**
+     * 消した後に置いたメモだけは別で、それを載せるためなら書く（→ [saveVisit]）。
+     */
+    private val deletedAtSession = ConcurrentHashMap<String, Long>()
+
     /** 記録を頼んだ訪問と、頼んだ読書（[Session.id]）。同じ読書が頼み直したら差し替える。 */
     private class RequestedVisit(
         val sessionId: Long,
@@ -193,6 +200,16 @@ internal class ReadingTraceController(
     /** 同じ相対パスのノートは別の Vault にもありうる。 */
     private fun noteId(vaultKey: String, path: String) = "$vaultKey\n$path"
 
+    private fun rememberRequested(key: String, request: RequestedVisit) {
+        requestedVisits.compute(key) { _, known ->
+            (known.orEmpty().filter { it.sessionId != request.sessionId } + request)
+                .sortedBy { it.sessionId }
+                .takeLast(MAX_REQUESTED_READINGS)
+        }
+    }
+
+    /** 増やすのは Main。整理が IO からも読む。 */
+    @Volatile
     private var sessionCounter = 0L
 
     /**
@@ -507,15 +524,30 @@ internal class ReadingTraceController(
      * 整理画面から痕跡を1件消す。**まだ書けていないメモも、同じ錠の内側で捨てる** —
      * 残すと、次の書き込みのついでに痕跡が作り直され、消した言葉が同じ名前のノートへ戻る。
      *
+     * **[isStillOrphan] は錠の内側で、消す直前に確かめる。** 別のノートの保存を待つ間に同期でノートが戻ると、
+     * 待つ前の答えで消した痕跡は生きている。false なら何も変えない。
+     *
      * **預かりを先に外す。** 痕跡を先に消すと、預かりを外せなかったときに「消せなかった」と返しても、
      * もう一覧に出ないので消し直せない。痕跡を消せなかったら預かりへ戻す。
      */
-    suspend fun deleteTrace(key: String, vaultKey: String, vaultRelativePath: String): Boolean = withContext(ioDispatcher) {
+    suspend fun deleteTrace(
+        key: String,
+        vaultKey: String,
+        vaultRelativePath: String,
+        isStillOrphan: suspend () -> Boolean
+    ): Boolean = withContext(ioDispatcher) {
         writeMutex.withLock {
+            if (!isStillOrphan()) return@withLock false
             val held = heldStore.memos(vaultKey, vaultRelativePath).orEmpty()
             if (!heldStore.remove(vaultKey, vaultRelativePath) { true }) return@withLock false
             persistence.deleteByKey(key, vaultKey).also { deleted ->
-                if (!deleted) held.forEach { heldStore.hold(vaultKey, vaultRelativePath, it) }
+                if (deleted) {
+                    val noteId = noteId(vaultKey, vaultRelativePath)
+                    deletedAtSession[noteId] = sessionCounter
+                    requestedVisits.remove(noteId)
+                } else {
+                    held.forEach { heldStore.hold(vaultKey, vaultRelativePath, it) }
+                }
             }
         }
     }
@@ -635,37 +667,21 @@ internal class ReadingTraceController(
         val active = session ?: return
         // 相対パスが最後まで分からなかったノート（走査に失敗した等）は記録しない。
         val path = active.vaultRelativePath ?: return
-        val held = heldStore.knownMemos(active.vaultKey, path)
-        when {
-            isWorthRecording(active, holdsMemos = !held.isNullOrEmpty()) -> recordVisit(active, path)
-            // 起動の直後で、前のプロセスの預かりをまだ読んでいない。**無いとは言えないので、読んでから決め直す。**
-            held == null -> persistScope.launch {
-                val restored = withContext(ioDispatcher) { heldStore.memos(active.vaultKey, path).orEmpty() }
-                if (isWorthRecording(active, holdsMemos = restored.isNotEmpty())) recordVisit(active, path)
-            }
+        val vaultKey = active.vaultKey
+        val noteId = noteId(vaultKey, path)
+        val now = clock()
+        // 本文がまだ描画されていない（進捗報告が来ていない）場合は読んだと見なさない。
+        val worthOnItsOwn = active.dirty && active.elapsedMillis(now) >= MIN_READING_MILLIS && active.totalBlocks > 0
+        // null は、起動の直後で前のプロセスの預かりをまだ読んでいない。**無いとは言えない。**
+        val held = heldStore.knownMemos(vaultKey, path)
+        if (!worthOnItsOwn) {
+            if (held != null && held.isEmpty()) return
+            // 前のプロセスから戻った預かりでは、この閲覧で何も変わっていなくても1度は書く。
+            if (!active.dirty && active.requestedVisits.isNotEmpty()) return
         }
-    }
-
-    /**
-     * この閲覧を書き出すか。前回の書き込みから何も変わっていなければ、SAF書込を出さない。
-     * 並べた相手の時間は書いた後は止まっていて、数え直すのは [resume] からなので、相手だけが替わることは無い。
-     *
-     * **メモを預かっているときは読書量の門番を通す。** 10秒・1ブロックは「一瞬引いてすぐ送った表示を訪問に数えない」
-     * ための条件だが、ユーザーがメモを置いたなら、それはスクロールより強い関与である。
-     * 前のプロセスから戻った預かりでは、この閲覧で何も変わっていなくても1度は書く —
-     * どちらも通さないと、**預かったメモがファイルに載らないまま**になる。
-     */
-    private fun isWorthRecording(active: Session, holdsMemos: Boolean): Boolean =
-        if (holdsMemos) {
-            active.dirty || active.recordedVisit == null
-        } else {
-            // 本文がまだ描画されていない（進捗報告が来ていない）場合は読んだと見なさない。
-            active.dirty && active.elapsedMillis(clock()) >= MIN_READING_MILLIS && active.totalBlocks > 0
-        }
-
-    private fun recordVisit(active: Session, path: String) {
+        // **値はここで決める。** 錠を待つ間に別のノートを読み始めるので、後から測るとその時間まで混ざる。
         val visit = ReadingVisit(
-            atEpochMillis = clock(),
+            atEpochMillis = now,
             // **メモの見出しと同じ整形をかける。** 生の見出しは上限を超えうるので、そのまま渡すと
             // 検証で弾かれ、そのノートの訪問は再試行しても二度と書けない。照合も同じ整形で行う（→ readFrontier）。
             deepestSectionTitle = composeMemoSectionTitle(active.deepestSectionTitle),
@@ -678,99 +694,91 @@ internal class ReadingTraceController(
             ),
             beside = active.beside.leader()?.takeIf { it.vaultRelativePath != path }
         )
-        // 起動前に消費済みにして、同じ状態で二重に書き込まないようにする。
-        // 書けなかった場合はこの2つを戻し、次の契機で書き直させる（下の Failure 分岐）。
-        val previous = active.recordedVisit
-        active.recordedVisit = visit
+        // 起動前に消費済みにして、同じ状態で二重に書き込まないようにする。書けなければ戻す。
+        active.requestedVisits += visit
         active.dirty = false
-        val requestKey = noteId(active.vaultKey, path)
-        val otherReadings = requestedVisits[requestKey].orEmpty().filter { it.sessionId != active.id }
-        val title = active.noteTitle
-        val documentId = active.documentId
-        requestedVisits[requestKey] =
-            (otherReadings + RequestedVisit(active.id, visit, title, documentId)).takeLast(MAX_REQUESTED_READINGS)
-        val vaultKey = active.vaultKey
-        val owner = active
+        val request = RequestedVisit(active.id, visit, active.noteTitle, active.documentId)
+        // 預かりをまだ読んでいなければ、書くと決まってから載せる（→ [saveVisit]）。書かない訪問を前回の読書に数えない。
+        if (worthOnItsOwn || held != null) rememberRequested(noteId, request)
+        val ownVisits = active.requestedVisits
 
         // **起動前に登録する。** 先に起動すると、登録より先に終わった保存が集合に残る。
         val save = persistScope.launch(start = CoroutineStart.LAZY) {
-            // 前回書けなかったぶんがあれば、まずそれを片付ける。
-            // これから書くノートは除く（下の保存が同じファイルを扱う）。
-            withContext(ioDispatcher) {
+            val saved = withContext(ioDispatcher) {
+                // 前回書けなかったぶんがあれば、まずそれを片付ける。
+                // これから書くノートは除く（下の保存が同じファイルを扱う）。
                 writeHeldMemos(exceptPath = path)
+                writeMutex.withLock { saveVisit(vaultKey, path, request, ownVisits, worthOnItsOwn) }
             }
-            val result = withContext(ioDispatcher) {
-                writeMutex.withLock {
-                    val base = when (val existing = persistence.load(path, vaultKey)) {
-                        is ReadingTraceReadResult.Valid -> {
-                            // タイトルと documentId は最新の値へ寄せ直す（改名・別端末での再バインド）。
-                            val trace = existing.trace.copy(noteTitle = title, documentId = documentId)
-                            // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
-                            // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
-                            // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
-                            // [writeHeldMemos] がこの訪問で痕跡を作っていたときも同じ。
-                            val last = trace.visits.lastOrNull()
-                            if (last != null && (last == previous || last == visit)) {
-                                trace.withoutLastVisit()
-                            } else {
-                                trace
-                            }
-                        }
-                        // **不在を確かめられたときだけ新規として作る。**
-                        //
-                        // かつては破損も含めて上書きで作り直していた。サイドカーが
-                        // 作り直せるものだけを持っていた頃は正しかったが、**v7 からは
-                        // ユーザーが書いた言葉が入っている。** `None` は不在と
-                        // 読み取り失敗の両方で返るので、畳むと**読めなかっただけの
-                        // 保存済みメモを訪問の保存で上書きして消す。**
-                        else -> {
-                            if (!isConfirmedAbsent(existing, vaultKey, path)) {
-                                // 在るのに読めない／確かめられない。**書かずに諦める。**
-                                // 預かりは手つかずなので、読めるようになれば次の契機で載る。
-                                return@withLock ReadingTraceSaveResult.Failure(
-                                    "痕跡を読み取れないため上書きしませんでした。"
-                                )
-                            }
-                            ReadingTrace(
-                                vaultRelativePath = path,
-                                noteTitle = title,
-                                documentId = documentId,
-                                visits = emptyList()
-                            )
-                        }
-                    }
-                    val withVisit = base.withVisit(visit)
-                    // **錠の内側で預かりを読んで合流させる**（→ §7 の契約2・4）。
-                    val merged = mergeMarginMemos(withVisit.memos, heldStore.memos(vaultKey, path).orEmpty())
-                    // **上限を超えたら、メモには一切触らず訪問だけ書く。**
-                    // 切り詰めて書くと、ファイルに既にあるメモを捨てることになる。
-                    // 入りきらない分は預かりに残るので、どこへも消えない。
-                    val next = if (merged.size > ReadingTraceLimits.MAX_MEMOS) withVisit else withVisit.copy(memos = merged)
-                    persistence.save(next, vaultKey).also { saved ->
-                        // **ファイルに在ると確かめた分だけを、錠の内側で外す**（→ 契約3）。
-                        if (saved is ReadingTraceSaveResult.Success) heldStore.remove(vaultKey, path) { it in next.memos }
-                    }
-                }
-            }
-            // 書けていなければ「まだ書いていない」状態へ戻し、次の契機（背面化・離脱）で
-            // 書き直させる。ここを捨てると、消費済みの印だけが残って
-            // そのセッションの訪問は恒久的に失われる。
-            //
-            // 巻き戻すのは、自分が書こうとした訪問がまだ最新である場合だけ。待っている間に
-            // さらに読み進めて別の訪問が積まれていたら、戻すと古い方を復活させてしまう。
-            // 既に別ノートへ移っていた場合は owner が現役でないセッションを指すが、
-            // 誰も読まないので害はない（そのための照合は置かない）。
-            if (result is ReadingTraceSaveResult.Failure && owner.recordedVisit === visit) {
-                owner.recordedVisit = previous
-                owner.dirty = true
-                // **メモは戻さなくてよい。** 預かりはセッションの外にあり、
-                // 起動前に取り出してもいないので、失敗しても手つかずで残っている。
-            }
-
+            // 書けていなければ「まだ書いていない」状態へ戻し、次の契機（背面化・離脱）で書き直させる。
+            // 待っている間に新しい訪問を頼んでいたら、そちらの結果に任せる。
+            // **メモは戻さなくてよい。** 預かりはセッションの外にあり、失敗しても手つかずで残っている。
+            if (!saved && active.requestedVisits.last() == visit) active.dirty = true
         }
-        visitSaves[save] = noteId(vaultKey, path)
+        visitSaves[save] = noteId
         save.invokeOnCompletion { visitSaves.remove(save) }
         save.start()
+    }
+
+    /**
+     * 訪問を書く。**書き込みの錠の内側で呼ぶ。** 書いたときだけ true。
+     *
+     * **[worthOnItsOwn] でない訪問は、メモを載せるためだけに書く。** 10秒・1ブロックは「一瞬引いてすぐ送った表示を
+     * 訪問に数えない」ための条件だが、メモを置いたなら、それはスクロールより強い関与である。
+     * だから順番が来た時点で預かりがもう無ければ（先の保存が載せた・消した）書かない。
+     * 整理で痕跡を消す前からの閲覧も同じに扱う — 作り直すのは、消した後に置いたメモが在るときだけ。
+     */
+    private fun saveVisit(
+        vaultKey: String,
+        path: String,
+        request: RequestedVisit,
+        ownVisits: List<ReadingVisit>,
+        worthOnItsOwn: Boolean
+    ): Boolean {
+        val noteId = noteId(vaultKey, path)
+        // **錠の内側で預かりを読む**（→ §7 の契約4）。
+        val held = heldStore.memos(vaultKey, path).orEmpty()
+        val openedBeforeDeletion = deletedAtSession[noteId]?.let { request.sessionId <= it } == true
+        if (held.isEmpty() && (!worthOnItsOwn || openedBeforeDeletion)) {
+            requestedVisits.computeIfPresent(noteId) { _, known ->
+                known.filter { it !== request }.ifEmpty { null }
+            }
+            return false
+        }
+        // 頼んだ時点で載せていなければ載せる。**同じ読書が頼み直した新しい訪問は戻さない。**
+        if (requestedVisits[noteId].orEmpty().none { it.sessionId == request.sessionId }) rememberRequested(noteId, request)
+        val base = when (val existing = persistence.load(path, vaultKey)) {
+            is ReadingTraceReadResult.Valid -> {
+                // タイトルと documentId は最新の値へ寄せ直す（改名・別端末での再バインド）。
+                val trace = existing.trace.copy(noteTitle = request.noteTitle, documentId = request.documentId)
+                // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
+                // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
+                // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
+                // [writeHeldMemos] がこの訪問で痕跡を作っていたときも同じ。
+                if (trace.visits.lastOrNull() in ownVisits) trace.withoutLastVisit() else trace
+            }
+            // **不在を確かめられたときだけ新規として作る。** 痕跡にはユーザーが書いた言葉が入っていて、
+            // `None` は不在と読み取り失敗の両方で返る。畳むと、読めなかっただけの保存済みメモを上書きして消す。
+            else -> {
+                // 在るのに読めない／確かめられない。**書かずに諦める。** 預かりは手つかずなので、読めるようになれば次の契機で載る。
+                if (!isConfirmedAbsent(existing, vaultKey, path)) return false
+                ReadingTrace(
+                    vaultRelativePath = path,
+                    noteTitle = request.noteTitle,
+                    documentId = request.documentId,
+                    visits = emptyList()
+                )
+            }
+        }
+        val withVisit = base.withVisit(request.visit)
+        val merged = mergeMarginMemos(withVisit.memos, held)
+        // **上限を超えたら、メモには一切触らず訪問だけ書く。** 切り詰めて書くと、ファイルに既にあるメモを捨てることになる。
+        // 入りきらない分は預かりに残るので、どこへも消えない。
+        val next = if (merged.size > ReadingTraceLimits.MAX_MEMOS) withVisit else withVisit.copy(memos = merged)
+        if (persistence.save(next, vaultKey) !is ReadingTraceSaveResult.Success) return false
+        // **ファイルに在ると確かめた分だけを、錠の内側で外す**（→ 契約3）。
+        heldStore.remove(vaultKey, path) { it in next.memos }
+        return true
     }
 
     /**

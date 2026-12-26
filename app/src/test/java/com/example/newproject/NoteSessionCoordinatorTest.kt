@@ -65,6 +65,7 @@ import com.example.newproject.model.SectionRef
 import com.example.newproject.model.state.ReadingTraceBackupState
 import com.example.newproject.model.state.ReadingTraceCleanupState
 import com.example.newproject.model.ReadingTrace
+import com.example.newproject.data.ReadingTraceStore
 import com.example.newproject.model.state.ReadingTraceCard
 import com.example.newproject.model.state.RebuttalSentence
 import com.example.newproject.model.ReadingVisit
@@ -1595,6 +1596,26 @@ class NoteSessionCoordinatorTest {
 
         val ready = coordinator.uiState.value.marginMemoState as MarginMemoState.Ready
         assertEquals(listOf("前に書いた"), ready.memos.map { it.text })
+    }
+
+    /** 整理で消した後も読書画面に前のメモと再会カードが残ると、消えていないように見える。 */
+    @Test
+    fun `開いているノートの痕跡を整理で消すと、前のメモと前回の読書と再会カードが消える`() = runTest {
+        val env = Env(this)
+        env.vault.handle = FakeVaultHandle()
+        env.trace.put(storedTrace(count = 2, path = "ideas/habit.md").copy(memos = listOf(memoOf("前に書いた"))))
+        val coordinator = env.coordinator(initialState = NoteUiState(readingTraceCard = ReadingTraceCard(visitCount = 2, lastVisitAtMillis = 2_000L, lastSectionTitle = "導入", lastProgressPercent = 20)))
+        coordinator.startReadingTrace("習慣について", "ideas/habit.md", null)
+        coordinator.setNoteState(successNote("# 導入\n\n本文"))
+        coordinator.assessReadingTraceOrphans()
+        advanceUntilIdle()
+
+        coordinator.deleteReadingTrace(ReadingTraceStore.keyFor("ideas/habit.md"))
+        advanceUntilIdle()
+
+        assertNull(env.trace.stored("ideas/habit.md"))
+        assertEquals(MarginMemoState.Ready(memos = emptyList()), coordinator.uiState.value.marginMemoState)
+        assertNull(coordinator.uiState.value.readingTraceCard)
     }
 
     /**

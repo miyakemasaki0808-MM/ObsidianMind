@@ -43,7 +43,9 @@ internal class ReadingTraceCleanupController(
     private val vault: VaultBrowser,
     private val persistence: ReadingTracePersistence,
     /** 1件消す。まだ書けていないメモも一緒に捨てるので、[persistence] を直に呼ばない（→ [ReadingTraceController.deleteTrace]）。 */
-    private val deleteTrace: suspend (key: String, vaultKey: String, vaultRelativePath: String) -> Boolean,
+    private val deleteTrace: suspend (
+        key: String, vaultKey: String, vaultRelativePath: String, isStillOrphan: suspend () -> Boolean
+    ) -> Boolean,
     private val state: ReadingTraceCleanupStateWriter,
     /** ノートを開いた時点ではなく、**この操作を始めた時点**のVault識別子。 */
     private val currentVaultKey: () -> String?,
@@ -233,24 +235,23 @@ internal class ReadingTraceCleanupController(
         target: OrphanCandidate,
         vaultKey: String
     ): DeleteOutcome = try {
-        val scan = handle.collectAllNotes()
-        // 安全判定は純関数へ一元化してある（洗い出しと同じ規則を使う）。
-        val presence = notePresenceAfterRescan(
-            targetKey = target.key,
-            targetVaultRelativePath = target.vaultRelativePath,
-            notes = scan.notes.map { it.vaultRelativePath },
-            unreadableFolderPaths = scan.unreadableFolderPaths,
-            keyOf = ReadingTraceStore::keyFor
-        )
+        var presence = NotePresence.INDETERMINATE
+        val deleted = deleteTrace(target.key, vaultKey, target.vaultRelativePath) {
+            val scan = handle.collectAllNotes()
+            // 安全判定は純関数へ一元化してある（洗い出しと同じ規則を使う）。
+            presence = notePresenceAfterRescan(
+                targetKey = target.key,
+                targetVaultRelativePath = target.vaultRelativePath,
+                notes = scan.notes.map { it.vaultRelativePath },
+                unreadableFolderPaths = scan.unreadableFolderPaths,
+                keyOf = ReadingTraceStore::keyFor
+            )
+            presence == NotePresence.MISSING
+        }
         when (presence) {
             NotePresence.PRESENT -> DeleteOutcome.NOT_ORPHAN_ANYMORE
             NotePresence.INDETERMINATE -> DeleteOutcome.UNVERIFIED
-            NotePresence.MISSING ->
-                if (deleteTrace(target.key, vaultKey, target.vaultRelativePath)) {
-                    DeleteOutcome.DELETED
-                } else {
-                    DeleteOutcome.FAILED
-                }
+            NotePresence.MISSING -> if (deleted) DeleteOutcome.DELETED else DeleteOutcome.FAILED
         }
     } catch (error: CancellationException) {
         throw error

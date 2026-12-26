@@ -1831,6 +1831,120 @@ class ReadingTraceControllerTest {
         assertEquals(null, controller.loadMemos("ideas/habit.md").previousVisit)
     }
 
+    /** 預かりを読む間の時間まで読書に数えると、一瞬引いただけのノートに、読んでいない訪問が残る。 */
+    @Test
+    fun `預かりを読み終えるのが遅くても、離れた瞬間までの時間で決める`() = runTest {
+        for ((readMillis, visits) in listOf(9_800L to 0, 10_000L to 1)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            val controller = controller(persistence, clock)
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 10, sectionTitle = null)
+            clock.advance(readMillis)
+            controller.flush()
+            clock.advance(250)
+            advanceUntilIdle()
+
+            assertEquals("$readMillis ミリ秒", visits, persistence.saved.size)
+        }
+    }
+
+    /** メモ1件を載せるための訪問を開いた回数だけ書くと、「これまで◯回開いています」が増える。 */
+    @Test
+    fun `預かり1件のために書く訪問は、2回開いてすぐ離れても1件`() = runTest {
+        for (alreadyRestored in listOf(false, true)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            val device = emptyDeviceFolder()
+            assertTrue(HeldMemoStore(device).hold(VAULT_A, "ideas/habit.md", memoOf("初読のメモ")))
+            val controller = controller(persistence, clock, heldStore = HeldMemoStore(device))
+            if (alreadyRestored) controller.loadMemos("ideas/habit.md")
+            repeat(2) {
+                controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+                clock.advance(1_000)
+                controller.flush()
+            }
+            advanceUntilIdle()
+
+            val trace = persistence.stored("ideas/habit.md")!!
+            assertEquals(1, trace.totalVisitCount)
+            assertEquals(listOf("初読のメモ"), trace.memos.map { it.text })
+            clock.advance(1_000)
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            assertEquals(
+                "書かなかった訪問を前回に出さない",
+                trace.visits.single().atEpochMillis,
+                controller.loadMemos("ideas/habit.md").previousVisit?.atEpochMillis
+            )
+        }
+    }
+
+    /** 待たずに照合すると痕跡がまだ無く、最初の再会でカードが出ない。書かないと決まったら待ち続けない。 */
+    @Test
+    fun `離れたノートを引き直すと、預かりを確かめている保存も待つ`() = runTest {
+        for (memos in listOf(listOf(memoOf("初読のメモ")), emptyList())) {
+            val persistence = FakePersistence()
+            val device = emptyDeviceFolder()
+            memos.forEach { HeldMemoStore(device).hold(VAULT_A, "ideas/habit.md", it) }
+            val controller = controller(persistence, TestClock(), heldStore = HeldMemoStore(device))
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.flush()
+
+            controller.awaitVisitSaves(VAULT_A, "ideas/habit.md")
+            assertEquals(memos, persistence.stored("ideas/habit.md")?.memos.orEmpty())
+            advanceUntilIdle()
+            assertEquals(0, controller.runningVisitSaveCount())
+        }
+    }
+
+    /**
+     * 整理で消した痕跡を、消す前から開いていた読書の訪問が作り直すと、消したはずの記録が一覧へ戻る。
+     * **消した後に開いた読書**はふつうに残し、消した後に置いたメモは失わない。
+     */
+    @Test
+    fun `整理で消した痕跡は、消す前からの読書では作り直さない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        persistence.put(storedTrace(count = 1))
+        val controller = controller(persistence, clock)
+        fun read() {
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
+            clock.advance(20_000L)
+        }
+        suspend fun clean() = assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
+
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        read()
+        controller.pause(ReadingPauseReason.AppBackground)
+        clean()
+        advanceUntilIdle()
+        assertNull("錠を待っていた訪問", persistence.stored("ideas/habit.md"))
+
+        controller.resume(ReadingPauseReason.AppBackground)
+        read()
+        controller.flush()
+        advanceUntilIdle()
+        assertNull("開いたままだった読書", persistence.stored("ideas/habit.md"))
+
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        assertNull(controller.loadMemos("ideas/habit.md").previousVisit)
+        read()
+        controller.flush()
+        advanceUntilIdle()
+        assertEquals("開き直した読書", 1, persistence.stored("ideas/habit.md")?.totalVisitCount)
+
+        clean()
+        clock.advance(1_000)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        assertNull("消した読書を前回に出さない", controller.loadMemos("ideas/habit.md").previousVisit)
+        persistence.put(storedTrace(count = 1))
+        clean()
+        assertEquals(MemoSaveOutcome.Held, controller.appendMemo("ideas/habit.md", memoOf("消した後に置いた")))
+        controller.flush()
+        advanceUntilIdle()
+        assertEquals(listOf("消した後に置いた"), persistence.stored("ideas/habit.md")?.memos?.map { it.text })
+    }
+
     /** ファイルへ書けなかったメモは、そのときもう別のノートへ移っていても、プロセスの終了をまたいで残る。 */
     @Test
     fun `書けなかったメモはノートを移った後でもプロセスの終了をまたいで残る`() = runTest {
@@ -1884,8 +1998,8 @@ class ReadingTraceControllerTest {
             persistence.failSave = false
         }
 
-        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/deleted.md"), VAULT_A, "ideas/deleted.md"))
-        assertFalse("前提: ファイルが無いので消せない", controller.deleteTrace(ReadingTraceStore.keyFor("ideas/kept.md"), VAULT_A, "ideas/kept.md"))
+        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/deleted.md"), VAULT_A, "ideas/deleted.md") { true })
+        assertFalse("前提: ファイルが無いので消せない", controller.deleteTrace(ReadingTraceStore.keyFor("ideas/kept.md"), VAULT_A, "ideas/kept.md") { true })
 
         // 次の書き込みのついでに、書けなかった分の書き直しが走る。
         controller.onNoteOpened("ideas/other.md", "別のノート", "doc-2")
@@ -2009,12 +2123,12 @@ class ReadingTraceControllerTest {
 
         directory.setWritable(false)
         assertEquals(MemoDeleteOutcome.Failed, controller.deleteMemo("ideas/habit.md", memos.first()))
-        assertFalse(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md"))
+        assertFalse(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
         assertTrue("消せなかったら痕跡も残す", persistence.stored("ideas/habit.md") != null)
         assertEquals(memos, controller.loadMemos("ideas/habit.md").memos)
 
         directory.setWritable(true)
-        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md"))
+        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
         val restarted = controller(persistence, TestClock(), heldStore = HeldMemoStore(DeviceFolder(directory)))
         assertTrue(restarted.loadMemos("ideas/habit.md").memos.isEmpty())
     }

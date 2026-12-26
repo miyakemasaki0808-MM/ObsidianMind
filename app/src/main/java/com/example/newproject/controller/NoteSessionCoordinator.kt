@@ -374,10 +374,11 @@ internal class NoteSessionCoordinator(
         scope = scope,
         vault = vaultBrowser,
         persistence = readingTracePersistence,
-        deleteTrace = readingTrace::deleteTrace,
+        deleteTrace = ::deleteTrace,
         state = stateStore.readingTraceCleanupWriter,
         currentVaultKey = currentVaultKey,
-        vaultGeneration = { vaultGeneration }
+        vaultGeneration = { vaultGeneration },
+        ioDispatcher = ioDispatcher
     )
 
     /**
@@ -489,6 +490,21 @@ internal class NoteSessionCoordinator(
     fun assessReadingTraceOrphans() = readingTraceCleanup.assess()
 
     fun deleteReadingTrace(key: String) = readingTraceCleanup.delete(key)
+
+    /** 整理で痕跡を消す。**今のノートの痕跡なら、画面に出ている前のメモ・前回の読書・再会カードも下げる。** */
+    private suspend fun deleteTrace(
+        key: String,
+        vaultKey: String,
+        path: String,
+        isStillOrphan: suspend () -> Boolean
+    ): Boolean {
+        val deleted = readingTrace.deleteTrace(key, vaultKey, path, isStillOrphan)
+        if (deleted && vaultKey == currentVaultKey() && path == readingTrace.currentPath()) {
+            reunionCard.discardCard()
+            marginMemo.open(path)
+        }
+        return deleted
+    }
 
     // ── 読書痕跡の退避（実装は ReadingTraceBackupController・Vault単位）──────
 

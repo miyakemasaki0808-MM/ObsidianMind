@@ -271,6 +271,12 @@ internal class ReunionCardController(
         }
     }
 
+    /** 照合の元になった痕跡を整理で消した。カードを下げ、作りかけの枠も届かせない。 */
+    fun discardCard() {
+        cancelForNoteChange()
+        state.update { null }
+    }
+
     /** 「読んだ」で畳む。永続化しないので次回 Rediscover では再表示される。 */
     fun dismissCard() {
         state.update { it?.copy(isDismissed = true) }
