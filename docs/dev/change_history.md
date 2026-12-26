@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-27 | 保存先が読み込みの途中で返した一覧を全部とみなさず、見えないだけの痕跡やノートを無いと判断しないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断14 |
 | 2026-12-27 | 整理で消した痕跡が作り直されず、離れた訪問の時間と回数がずれないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断18・§5 |
 | 2026-12-27 | 途中で止まった保存を起きなかったことにし、まだ書けていない余白メモの置き場を端末内の預かり1つにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断8・[reflect_margin_memo](features/reflect_margin_memo.md) §7 |
 | 2026-12-26 | 保存の途中・置いた直後・書きかけのどこでアプリが落ちても、余白メモが端末内の控えから戻るようにした | [reflect_margin_memo](features/reflect_margin_memo.md) 判断12・[margin_pane](features/margin_pane.md) §6.1 |

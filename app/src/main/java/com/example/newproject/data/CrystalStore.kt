@@ -174,9 +174,8 @@ internal class SafCrystalDocumentGateway(
     /** [parent] 直下の同名フォルダ。探索結果の型はルート直下と同じものを使う。 */
     private fun findChildFolder(vault: Uri, parent: Uri, name: String): RootFolderLookup {
         val children = querySafChildren(contentResolver, vault, DocumentsContract.getDocumentId(parent))
-        if (!children.isComplete) return RootFolderLookup.Unreadable
         val match = children.items.firstOrNull { it.isDirectory && it.name == name }
-            ?: return RootFolderLookup.Absent
+            ?: return if (children.isComplete) RootFolderLookup.Absent else RootFolderLookup.Unreadable
         return RootFolderLookup.Found(DocumentsContract.buildDocumentUriUsingTree(vault, match.documentId))
     }
 

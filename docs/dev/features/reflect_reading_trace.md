@@ -3,7 +3,7 @@
 **状態:** 実装済み・稼働中。サイドカーは **schema v9**。孤児掃除は手動削除まで（自動化は未着手）
 **最終検証:** 2026-10-06 / `6b39f134`
 **関連コード:** `controller/ReadingTraceController.kt` / `controller/ReunionCardController.kt` / `controller/ReadingTraceCleanupController.kt` / `data/ReadingTraceStore.kt` / `data/ReadingTraceJson.kt` / `domain/ReadingTraceOrphans.kt` / `ui/component/ReadingTraceCard.kt` / `ui/screen/ReadingTraceCleanupScreen.kt`
-**関連テスト:** `ReadingTraceControllerTest` / `ReunionCardControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceJsonTest` / `ReadingTraceOrphansTest` / `ReadingTraceCleanupControllerTest` / `ReadingTraceCleanupTextTest` / `ReadingTraceHeadlineTest` / `ReadingTraceLimitsTest` / `ReadingProgressGeometryTest`
+**関連テスト:** `ReadingTraceControllerTest` / `ReunionCardControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceJsonTest` / `ReadingTraceOrphansTest` / `ReadingTraceCleanupControllerTest` / `ReadingTraceCleanupTextTest` / `ReadingTraceHeadlineTest` / `ReadingTraceLimitsTest` / `ReadingProgressGeometryTest` / `ReadingTraceListingInstrumentationTest`（実機）
 **正本:** この文書
 
 **対象領域:** 読書位置の記録・再会カード・サイドカーの保管と掃除
@@ -534,6 +534,11 @@ Gateway が書き込み直前に照合し、不一致なら書かずに捨てる
 **したがって段階0で根拠そのものを直した** — `querySafChildren` が `SafChildren(items, isComplete)` を返し、
 `traverseMarkdownPaths` が失敗したフォルダの**相対パス集合**を返す。全体1フラグにしないのは、
 孤児判定が「読めなかったサブツリー配下だけ候補から外す」と精密に書けるようにするため。
+
+**最後まで読めた一覧も、全部とは限らない。** クラウドの中身を見せる保存先は、読み込みの途中や失敗のときに、
+見えている分だけの一覧へ印（`EXTRA_LOADING`・`EXTRA_ERROR`）を付けて返してよい。印が付いていれば `isComplete` を false にする。
+見ないと、まだ見えていないだけのノートの痕跡が消せる候補に出て、痕跡を消せなかった直後に預かっている余白メモまで捨てる。
+**途中でも、見えているものは在る**ので使う。印を付け続ける保存先では、痕跡のファイルを新しく作らず、メモは預かりに残る。
 
 **読むノートから外したことを不在にしない。** `.obsidian` は Rediscover や Explore の候補から外しているが、
 配下の `.md` を読んだ旧版の痕跡が残っている。同じ一覧で判定すると、元ノートが実在するのに消せる孤児になるので、
