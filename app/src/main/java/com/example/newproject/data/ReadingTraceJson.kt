@@ -24,6 +24,12 @@ import org.json.JSONObject
 
 internal sealed interface ReadingTraceReadResult {
     data object None : ReadingTraceReadResult
+
+    /**
+     * ファイルは在るが、**このアプリが初めて書こうとして途中で止まった跡**で、何も書けていない（→ features/reflect_reading_trace.md 判断8）。
+     * [None] と違って不在を確かめ直す必要が無く、新規として書いてよい。
+     */
+    data object NeverWritten : ReadingTraceReadResult
     data class Valid(val trace: ReadingTrace) : ReadingTraceReadResult
     /** 破損。カードを出さず孤立扱いにする。ユーザーのノートには一切触れない。 */
     data class Corrupt(val reason: String) : ReadingTraceReadResult

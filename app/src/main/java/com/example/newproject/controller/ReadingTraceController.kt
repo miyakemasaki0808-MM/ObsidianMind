@@ -439,6 +439,7 @@ internal class ReadingTraceController(
             val (trace, fileRead) = writeMutex.withLock {
                 when (val loaded = persistence.load(vaultRelativePath, vaultKey)) {
                     is ReadingTraceReadResult.Valid -> loaded.trace to MemoFileRead.Read
+                    ReadingTraceReadResult.NeverWritten -> null to MemoFileRead.ConfirmedAbsent
                     ReadingTraceReadResult.None ->
                         null to
                             if (confirmAbsence && isConfirmedAbsent(vaultKey, vaultRelativePath)) {
@@ -589,6 +590,7 @@ internal class ReadingTraceController(
                             saved is ReadingTraceSaveResult.Success
                         }
                     }
+                    ReadingTraceReadResult.NeverWritten -> true
                     // **「無い」と「読めなかった」を索引で突き合わせて区別する。**
                     // `None` だけでは足りない — 置き場にファイルが在っても、
                     // 読み取りに失敗すれば同じ `None` が返る。
@@ -662,15 +664,15 @@ internal class ReadingTraceController(
                 val pending = pendingMutex.withLock { pendingWrites[key] }
                     ?: return@withLock false
                 if (pending.trace.memos.isEmpty()) return@withLock true
-                val existing = (
-                    persistence.load(pending.trace.vaultRelativePath, pending.vaultKey)
-                        as? ReadingTraceReadResult.Valid
-                    )?.trace
+                val loaded = persistence.load(pending.trace.vaultRelativePath, pending.vaultKey)
+                val existing = (loaded as? ReadingTraceReadResult.Valid)?.trace
                 val next = if (existing == null) {
                     // **不在を確かめられたときだけ新規として作る**（→ 保存側と同じ規則）。
                     // 読めなかっただけのファイルへ退避を丸ごと書くと、
                     // 読めていない保存済みメモを上書きして消す。
-                    if (!isConfirmedAbsent(pending.vaultKey, pending.trace.vaultRelativePath)) {
+                    if (loaded != ReadingTraceReadResult.NeverWritten &&
+                        !isConfirmedAbsent(pending.vaultKey, pending.trace.vaultRelativePath)
+                    ) {
                         return@withLock false
                     }
                     pending.trace
@@ -856,7 +858,7 @@ internal class ReadingTraceController(
                         // 読み取り失敗の両方で返るので、畳むと**読めなかっただけの
                         // 保存済みメモを訪問の保存で上書きして消す。**
                         else -> {
-                            if (!isConfirmedAbsent(vaultKey, path)) {
+                            if (existing != ReadingTraceReadResult.NeverWritten && !isConfirmedAbsent(vaultKey, path)) {
                                 // 在るのに読めない／確かめられない。**書かずに諦める。**
                                 // 預かりと退避は手つかずなので、読めるようになれば次の契機で載る。
                                 return@withLock ReadingTraceSaveResult.Failure(
