@@ -79,11 +79,15 @@ internal fun checkSubmission(
     memos: List<MarginMemo>,
     fileRead: MemoFileRead
 ): SubmissionCheck = when {
-    memos.any { it.text == submission.memo.text && it.writtenAtEpochMillis == submission.memo.writtenAtEpochMillis } ->
+    memos.has(submission) ->
         SubmissionCheck.Accepted
     fileRead == MemoFileRead.Unconfirmed -> SubmissionCheck.Unconfirmed
     else -> SubmissionCheck.NotAccepted
 }
+
+/** この一覧に [submission] のメモが在るか（鍵は [checkSubmission]）。 */
+internal fun List<MarginMemo>.has(submission: MemoSubmission): Boolean =
+    any { it.text == submission.memo.text && it.writtenAtEpochMillis == submission.memo.writtenAtEpochMillis }
 
 /**
  * 入力を変えた。**書き始めた瞬間の本文の節を書き込み先にし、文字がある間は動かさない。** 空にしたら放す。

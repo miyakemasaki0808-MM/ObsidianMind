@@ -56,7 +56,10 @@ internal fun ReadingTrace.withMark(summary: String, kind: ReunionKind, atEpochMi
 )
 
 /** 端末内のフォルダ。**同じものを2つの Controller へ順に渡すと、プロセスが終わって起動し直した形になる。** */
-internal fun emptyDeviceFolder() = DeviceFolder(Files.createTempDirectory("device-folder").toFile().apply { deleteOnExit() })
+internal fun emptyDeviceFolder() = DeviceFolder(emptyDeviceDirectory())
+
+/** [emptyDeviceFolder] の実体。読めない・消せない端末を作るときに、権限を触るために使う。 */
+internal fun emptyDeviceDirectory(): File = Files.createTempDirectory("device-folder").toFile().apply { deleteOnExit() }
 
 internal fun emptyHeldMemos() = HeldMemoStore(emptyDeviceFolder())
 
@@ -138,8 +141,12 @@ internal class FakePersistence : ReadingTracePersistence {
     var listKeysCalls = 0
         private set
 
+    /** 置き場を列挙している最中に割り込む口。 */
+    var onListKeys: (() -> Unit)? = null
+
     override fun listKeys(vaultKey: String): ReadingTraceKeyListing {
         listKeysCalls++
+        onListKeys?.invoke()
         return if (!listable) {
             ReadingTraceKeyListing.Unavailable("列挙できませんでした")
         } else {

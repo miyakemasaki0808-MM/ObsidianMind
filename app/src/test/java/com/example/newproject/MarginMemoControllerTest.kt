@@ -522,6 +522,24 @@ class MarginMemoControllerTest {
         assertNull(drafts.draft(NOTE).pending)
     }
 
+    /** まだファイルに無いのに「置きました」と出すと、別の端末で見えないことに気づけない。 */
+    @Test
+    fun `戻って確かめた送信が預かりだけに在れば、置いたとは言わない`() = runTest {
+        val store = NoteUiStateStore(NoteUiState())
+        val drafts = InMemoryMarginMemoDrafts()
+        val submission = submissionOf("初読で置いた", null, 7L)!!
+        drafts.update(NOTE) { MarginMemoDraft(text = "初読で置いた", pending = submission) }
+        val controller = controller(store, drafts = drafts, loadMemos = { _, _ ->
+            MemoLoad(listOf(submission.memo), MemoFileRead.ConfirmedAbsent, notInFile = listOf(submission.memo))
+        })
+
+        controller.open(path)
+        advanceUntilIdle()
+
+        assertEquals(MemoSaveStatus.Held, ready(store).status)
+        assertTrue(drafts.draft(NOTE).isEmpty)
+    }
+
     /**
      * **読めないことを未受理と読まない**（→ lessons L47）。未確定のまま持ち、入力を少し直しても
      * 新しく保存せずに元の送信を確かめる。読めるようになったら受理して、重複は0件。
