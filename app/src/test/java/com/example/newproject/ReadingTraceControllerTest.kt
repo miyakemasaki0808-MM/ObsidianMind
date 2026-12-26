@@ -1945,6 +1945,24 @@ class ReadingTraceControllerTest {
         assertEquals(listOf("消した後に置いた"), persistence.stored("ideas/habit.md")?.memos?.map { it.text })
     }
 
+    /** 整理で痕跡を消せなかったのに、預かっていたメモだけを失うと、置いたと伝えた言葉がどこにも残らない。 */
+    @Test
+    fun `整理で痕跡を消せなければ、端末の空きが無くてもメモが残る`() = runTest {
+        val persistence = FakePersistence()
+        val directory = emptyDeviceDirectory()
+        val controller = controller(persistence, TestClock(), heldStore = HeldMemoStore(DeviceFolder(directory)))
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.appendMemo("ideas/habit.md", memoOf("まだ書けていないメモ"))
+        persistence.put(storedTrace(count = 1))
+        persistence.beforeFailedDelete = { directory.setWritable(false) }
+
+        assertFalse(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
+        directory.setWritable(true)
+
+        val restarted = controller(persistence, TestClock(), heldStore = HeldMemoStore(DeviceFolder(directory)))
+        assertEquals(listOf("まだ書けていないメモ"), restarted.loadMemos("ideas/habit.md").memos.map { it.text })
+    }
+
     /** ファイルへ書けなかったメモは、そのときもう別のノートへ移っていても、プロセスの終了をまたいで残る。 */
     @Test
     fun `書けなかったメモはノートを移った後でもプロセスの終了をまたいで残る`() = runTest {
@@ -1991,7 +2009,7 @@ class ReadingTraceControllerTest {
         val device = emptyDeviceFolder()
         val controller = controller(persistence, TestClock(), heldStore = HeldMemoStore(device))
         for (path in listOf("ideas/deleted.md", "ideas/kept.md")) {
-            if (path == "ideas/deleted.md") persistence.put(storedTrace(count = 1).copy(vaultRelativePath = path))
+            persistence.put(storedTrace(count = 1).copy(vaultRelativePath = path))
             controller.onNoteOpened(path, "ノート", "doc-1")
             persistence.failSave = true
             assertEquals(MemoSaveOutcome.Held, controller.appendMemo(path, memoOf("まだ書けていないメモ")))
@@ -1999,7 +2017,8 @@ class ReadingTraceControllerTest {
         }
 
         assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/deleted.md"), VAULT_A, "ideas/deleted.md") { true })
-        assertFalse("前提: ファイルが無いので消せない", controller.deleteTrace(ReadingTraceStore.keyFor("ideas/kept.md"), VAULT_A, "ideas/kept.md") { true })
+        persistence.beforeFailedDelete = {}
+        assertFalse(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/kept.md"), VAULT_A, "ideas/kept.md") { true })
 
         // 次の書き込みのついでに、書けなかった分の書き直しが走る。
         controller.onNoteOpened("ideas/other.md", "別のノート", "doc-2")
@@ -2124,11 +2143,10 @@ class ReadingTraceControllerTest {
         directory.setWritable(false)
         assertEquals(MemoDeleteOutcome.Failed, controller.deleteMemo("ideas/habit.md", memos.first()))
         assertFalse(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
-        assertTrue("消せなかったら痕跡も残す", persistence.stored("ideas/habit.md") != null)
         assertEquals(memos, controller.loadMemos("ideas/habit.md").memos)
 
         directory.setWritable(true)
-        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
+        assertTrue("もう一度頼めば続きから消せる", controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
         val restarted = controller(persistence, TestClock(), heldStore = HeldMemoStore(DeviceFolder(directory)))
         assertTrue(restarted.loadMemos("ideas/habit.md").memos.isEmpty())
     }
@@ -2451,9 +2469,9 @@ private fun TestScope.controller(
     vault: FakeVault = FakeVault(),
     persistScope: CoroutineScope = this,
     writeMutex: Mutex = Mutex(),
-    heldStore: HeldMemoStore = emptyHeldMemos()
+    heldStore: HeldMemoStore = emptyHeldMemos(),
+    ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)
 ): ReadingTraceController {
-    val dispatcher = StandardTestDispatcher(testScheduler)
     return ReadingTraceController(
         persistScope = persistScope,
         persistence = persistence,
@@ -2462,7 +2480,7 @@ private fun TestScope.controller(
         clock = clock::now,
         // 並べた相手の時間も同じ時計で進める（本番は単調な時計を別に渡す）。
         elapsedMillis = clock::now,
-        ioDispatcher = dispatcher,
+        ioDispatcher = ioDispatcher,
         writeMutex = writeMutex
     )
 }

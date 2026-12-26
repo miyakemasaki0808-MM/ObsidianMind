@@ -527,8 +527,8 @@ internal class ReadingTraceController(
      * **[isStillOrphan] は錠の内側で、消す直前に確かめる。** 別のノートの保存を待つ間に同期でノートが戻ると、
      * 待つ前の答えで消した痕跡は生きている。false なら何も変えない。
      *
-     * **預かりを先に外す。** 痕跡を先に消すと、預かりを外せなかったときに「消せなかった」と返しても、
-     * もう一覧に出ないので消し直せない。痕跡を消せなかったら預かりへ戻す。
+     * **預かりを外すのは、痕跡がもう無いと分かってから。** 先に外すと、痕跡を消せなかったときや途中で落ちたときに、
+     * 置いたと伝えたメモがどこにも残らない。預かりを外せなかったら false を返し、もう一度頼まれたら続きから消す。
      */
     suspend fun deleteTrace(
         key: String,
@@ -538,17 +538,13 @@ internal class ReadingTraceController(
     ): Boolean = withContext(ioDispatcher) {
         writeMutex.withLock {
             if (!isStillOrphan()) return@withLock false
-            val held = heldStore.memos(vaultKey, vaultRelativePath).orEmpty()
-            if (!heldStore.remove(vaultKey, vaultRelativePath) { true }) return@withLock false
-            persistence.deleteByKey(key, vaultKey).also { deleted ->
-                if (deleted) {
-                    val noteId = noteId(vaultKey, vaultRelativePath)
-                    deletedAtSession[noteId] = sessionCounter
-                    requestedVisits.remove(noteId)
-                } else {
-                    held.forEach { heldStore.hold(vaultKey, vaultRelativePath, it) }
-                }
-            }
+            val gone = persistence.deleteByKey(key, vaultKey) ||
+                isConfirmedAbsent(ReadingTraceReadResult.None, vaultKey, vaultRelativePath)
+            if (!gone) return@withLock false
+            val noteId = noteId(vaultKey, vaultRelativePath)
+            deletedAtSession[noteId] = sessionCounter
+            requestedVisits.remove(noteId)
+            heldStore.remove(vaultKey, vaultRelativePath) { true }
         }
     }
 
