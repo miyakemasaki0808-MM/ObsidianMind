@@ -243,6 +243,42 @@ class SpreadPaginationTest {
         assertEquals(listOf(1622f, 1635f), pages.map { it.slices.single().height })
     }
 
+    /**
+     * 高い行の途中では、左と右のセルの途中が同時に出る。読む位置を「始まりから次の始まりまで」の1本の範囲で照らすと、
+     * 幅を変えた後に、その文字を出していない見開きを開く。
+     */
+    @Test
+    fun `長いセルが並ぶ表の途中で幅を変えても、読む位置の文字を出している見開きを開く`() {
+        fun table(left: Int, right: Int, charsPerLine: List<Int>): SpreadBlock.Table {
+            fun cell(from: Int, length: Int, perLine: Int) = (0 until length step perLine).map { SpreadLine(10f, from + it) }
+            return SpreadBlock.Table(listOf(SpreadTableRow(listOf(cell(0, left, charsPerLine[0]), cell(left + 1, right, charsPerLine[1])), padding = 6f)), textLength = left + right + 2)
+        }
+        fun drawnAt(table: SpreadBlock.Table, pages: List<SpreadPage>, spread: Int, offset: Int): Boolean {
+            val row = table.rows.single()
+            return listOfNotNull(pages.getOrNull(spread * 2), pages.getOrNull(spread * 2 + 1)).flatMap { it.slices }.any { slice ->
+                row.cells.withIndex().any { (c, lines) ->
+                    val end = row.cells.getOrNull(c + 1)?.first()?.charStart ?: table.textLength
+                    (slice.unitStart until minOf(slice.unitEnd, lines.size)).any { k -> offset in lines[k].charStart until (lines.getOrNull(k + 1)?.charStart ?: end) }
+                }
+            }
+        }
+        // 左のセルが先に終わる場合と、右のセルが先に終わる場合。幅を狭めると、片方のセルだけ行が倍になる。
+        listOf(1800 to 2400, 2400 to 600).forEach { (left, right) ->
+            val widths = listOf(listOf(20, 24), listOf(10, 24), listOf(20, 12)).map { table(left, right, it) }
+            widths.forEach { from ->
+                val before = paginateSpread(listOf(from), leftPageHeight = 200f, blockSpacing = 0f)
+                (0 until spreadCount(before)).forEach { spread ->
+                    val anchor = anchorAfterTurn(before, spread)!!
+                    widths.forEach { to ->
+                        val after = paginateSpread(listOf(to), leftPageHeight = 200f, blockSpacing = 0f)
+                        val shown = spreadIndexOf(after, anchor)
+                        assertTrue("$left・$right の見開き$spread の位置${anchor.charOffset} が見開き$shown に無い", drawnAt(to, after, shown, anchor.charOffset))
+                    }
+                }
+            }
+        }
+    }
+
     /** 見出しの行がページより高いとき。どのページの切れ端も見出しの書式で描き、描く文字をつなぐと元に戻る。 */
     @Test
     fun `割れた見出しの行は、どのページの切れ端も見出しの1行として全文を描く`() {
@@ -260,6 +296,18 @@ class SpreadPaginationTest {
         val drawn = pages.map { page -> spreadTableLines(table, render, page.slices.single(), fitHeightPx = 410f).single() }
         assertTrue(drawn.all { it.header })
         assertEquals(text.text, drawn.joinToString("") { it.cells.single().text })
+    }
+
+    /** 読書の記録は、原文の順でそこまでを読んだとみなして前後の文章を引き直す。まだ出していない文字を読んだ側に数えない。 */
+    @Test
+    fun `表の行の途中で終わる見開きは、原文の順で手前を全部出した所までを読んだと数える`() {
+        val cells = List(2) { c -> List(50) { SpreadLine(10f, c * 1001 + it * 20) } }
+        val table = SpreadBlock.Table(listOf(SpreadTableRow(cells, padding = 0f)), textLength = 2002)
+        val pages = paginateSpread(listOf(table), leftPageHeight = 100f, blockSpacing = 0f)
+
+        // 両方のセルを20行ずつ出した。左のセルの残りは、まだ出していない。
+        assertEquals(400f / 2002, spreadProgress(pages, 0, listOf(table))!!.fraction, 0.0001f)
+        assertEquals(1f, spreadProgress(pages, 2, listOf(table))!!.fraction)
     }
 
     /** 切れ端を描くたびに表の長さの手間がかかると、長いセルの表をめくるたびに引っかかる。時間ではなく、読んだ行の数で固定する。 */

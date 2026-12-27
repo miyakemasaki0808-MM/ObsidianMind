@@ -176,6 +176,23 @@ internal class SpreadTableUnits(private val table: SpreadBlock.Table, fitHeight:
         return height + (if (start == 0) table.edgeTop else 0f) + (if (end == count) table.edgeBottom else 0f)
     }
 
+    /** 単位 [start] until [end] の切れ端が出す文字の範囲（セルごと）。行の途中を出さなければ、1本の範囲で足りるので null。 */
+    fun drawn(start: Int, end: Int): List<IntRange>? {
+        val parts = parts(start, end)
+        if (parts.all { it.from == 0 && it.to == table.rows[it.row].lineCount }) return null
+        return parts.flatMap { part ->
+            table.rows[part.row].cells.mapIndexedNotNull { cell, lines ->
+                part.linesOf(lines.size).takeUnless { it.isEmpty() }?.let { shown ->
+                    lines[shown.first].charStart until (lines.getOrNull(shown.last + 1)?.charStart ?: cellEnd(part.row, cell))
+                }
+            }
+        }
+    }
+
+    /** セルの終わりの位置（次のセルの始まり）。 */
+    private fun cellEnd(row: Int, cell: Int): Int =
+        (table.rows[row].cells.getOrNull(cell + 1) ?: table.rows.getOrNull(row + 1)?.cells?.firstOrNull())?.firstOrNull()?.charStart ?: table.textLength
+
     private fun partHeight(row: Int, start: Int, end: Int): Float = part(row, start, end).let { table.rows[row].height(it.from, it.to) }
 }
 
@@ -205,7 +222,10 @@ internal data class SpreadTableRow(val cells: List<List<SpreadLine>>, val paddin
 
 /**
  * ページの中の、1つのブロックの切れ端。[unitStart] until [unitEnd] はブロックの中の単位（行・表の行の切れ端）の範囲で、描画が使う。
- * [charStart] until [charEnd] はこの切れ端が出す表示文字列の範囲。[height] は余白と縮めた画像を含む、この切れ端の高さ。
+ * [charStart] は最初に出す文字、[charEnd] は次の切れ端の [charStart]（最後なら表示文字列の長さ）。[height] は余白と縮めた画像を含む、この切れ端の高さ。
+ *
+ * **表の行の途中を出す切れ端では、出す文字は1本の範囲にならない**（左と右のセルの途中を同時に出す）。そのときだけ、実際に出す範囲を [drawn] に持つ。
+ * [charEnd] は「原文の順でここまでは全部出した」位置のままで、右のセルに出した分を含まない（→ [spreadProgress]）。
  */
 internal data class SpreadSlice(
     val blockIndex: Int,
@@ -213,8 +233,12 @@ internal data class SpreadSlice(
     val unitEnd: Int,
     val charStart: Int,
     val charEnd: Int,
-    val height: Float
-)
+    val height: Float,
+    val drawn: List<IntRange>? = null
+) {
+    /** 位置 [offset] の文字を、この切れ端が出しているか。文字を持たないブロックは、始まりの位置を出しているとみなす。 */
+    fun draws(offset: Int): Boolean = drawn?.any { offset in it } ?: (offset in charStart until max(charEnd, charStart + 1))
+}
 
 internal data class SpreadPage(val slices: List<SpreadSlice>)
 
@@ -231,6 +255,9 @@ private interface PackedBlock {
 
     /** 単位 [start] until [end] の切れ端が占める高さ。切れ端ごとに付く余白と、途中から始まるときに足す量を含む。 */
     fun height(start: Int, end: Int): Float
+
+    /** → [SpreadSlice.drawn] */
+    fun drawn(start: Int, end: Int): List<IntRange>? = null
 }
 
 /** 行の並び。最初の行を含めば最低の高さを下回らず、途中の行から始まればその行の [SpreadBlock.Lines.startAdjust] を足す。 */
@@ -248,6 +275,7 @@ private class PackedTable(private val units: SpreadTableUnits) : PackedBlock {
     override val count: Int get() = units.count
     override fun charStart(unit: Int): Int = units.charStart(unit)
     override fun height(start: Int, end: Int): Float = units.height(start, end)
+    override fun drawn(start: Int, end: Int): List<IntRange>? = units.drawn(start, end)
 }
 
 /** 割れないブロック（画像・水平線）。 */
@@ -554,7 +582,8 @@ private class SpreadComposer(
                     unitEnd = end,
                     charStart = units.charStart(unit),
                     charEnd = if (end < units.count) units.charStart(end) else block.textLength,
-                    height = height
+                    height = height,
+                    drawn = units.drawn(unit, end)
                 )
             )
             at.used += spacing + height
@@ -575,7 +604,7 @@ internal fun spreadCount(pages: List<SpreadPage>): Int = (pages.size + 1) / 2
  */
 internal fun spreadIndexOf(pages: List<SpreadPage>, anchor: SpreadAnchor): Int {
     val page = pages.indexOfFirst { page ->
-        page.slices.any { it.blockIndex == anchor.blockIndex && anchor.charOffset in it.charStart until max(it.charEnd, it.charStart + 1) }
+        page.slices.any { it.blockIndex == anchor.blockIndex && it.draws(anchor.charOffset) }
     }.takeIf { it >= 0 } ?: pages.indexOfFirst { page -> page.slices.any { it.blockIndex > anchor.blockIndex } }
         .takeIf { it >= 0 }?.let { max(it - 1, 0) }
         ?: (pages.size - 1)
@@ -589,6 +618,8 @@ internal fun anchorAfterTurn(pages: List<SpreadPage>, spread: Int): SpreadAnchor
 /**
  * 見開きを出したときに読書の記録へ送る位置。出ている最後の切れ端（右ページが無いか空なら左ページの最後）のブロックと、
  * そのブロックの表示文字列をどこまで出したかの割合。文字を持たないブロックは出せば1。
+ * **表の行の途中では、原文の順で手前を全部出した所までを数える** — 記録を読む側は、原文の順でその割合までを読んだとみなす（`splitRead`）。
+ * 出した量で数えると、左のセルのまだ出していない文字が読んだ側に入る。
  */
 internal fun spreadProgress(pages: List<SpreadPage>, spread: Int, blocks: List<SpreadBlock>): SpreadProgress? {
     val last = listOfNotNull(pages.getOrNull(spread * 2 + 1), pages.getOrNull(spread * 2)).firstNotNullOfOrNull { it.slices.lastOrNull() } ?: return null
