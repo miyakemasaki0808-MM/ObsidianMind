@@ -258,6 +258,31 @@ class ReunionPassageTest {
         assertEquals("", quote("a".repeat(99)).passageAround(ReadFrontier(0, 1f), 1_200).after)
     }
 
+    /** 見出しより多いセルは画面に出ない。次の行と同じ文字があっても、そこで割ると、出していないリンクの断片を AI へ渡す。 */
+    @Test
+    fun `見出しより多いセルの中身で、割る位置が変わらない`() {
+        val left = "う".repeat(200)
+        val right = "え".repeat(200)
+        val link = "[$left$right](https://example.org/)"
+        // 手前の行のセルが `-` か空だと、区切りの行の中に見つかる。
+        listOf("あ" to "い", "-" to "-", "" to "").forEach { (first, second) ->
+            listOf("", "> ").forEach { prefix ->
+                fun table(extra: String) = buildNoteSectionModel(
+                    listOf("| 甲 | 乙 |", "|---|---|", "| $first | $second | $extra |", "| $left | $right |").joinToString("\n") { prefix + it }
+                )
+                (1 until READING_FRACTION_STEPS).forEach { step ->
+                    val frontier = ReadFrontier(0, step / READING_FRACTION_STEPS.toFloat())
+                    assertEquals(
+                        "[$prefix$first|$second] $step/20",
+                        table("x").passageAround(frontier, 100_000).before,
+                        table(link).passageAround(frontier, 100_000).before.replace(link, "x")
+                    )
+                }
+                assertEquals("[$prefix$first|$second] 全部出したのに後ろ側が残る", "", table(link).passageAround(ReadFrontier(0, 1f), 100_000).after)
+            }
+        }
+    }
+
     /** リンク先は画面に出ない。その中の `?` を文の終わりとみなすと、壊れた記法と未表示のリンク先を AI へ渡す。 */
     @Test
     fun `次に出るのがリンクなら、リンクの途中で割らず丸ごと後ろ側へ残す`() {

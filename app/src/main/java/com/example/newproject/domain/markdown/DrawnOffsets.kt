@@ -53,38 +53,48 @@ internal class DrawnOffsets(private val markdown: String) {
  * 読んでいない文を読んだ側へ入れる向きにはならない。
  * **部品は原文の1行に収まる単位に分ける。** 引用を書き戻すと行ごとに `> ` が付くので、複数行のまま探すと、
  * 自分の所では見つからずに、後ろの同じ行に当たって間の文を飛び越える。
+ * **画面に出ないセルも順に探し、位置だけを送る。** 飛ばすと、次の行のセルをその中（リンクの途中など）に見つける。
  */
 internal fun drawnOffsetsIn(block: MarkdownBlock, markdown: String): DrawnOffsets {
     val drawn = DrawnOffsets(markdown)
     var cursor = 0
-    drawnPartsOf(block).forEachIndexed { index, part ->
+    var isFirst = true
+    sourcePartsOf(block).forEach { part ->
         val start = markdown.indexOf(part.source, cursor)
-        // 部品の頭で割るなら、記号（`- `・`> `・`| `）ごと後ろ側に残るよう、行の頭まで戻る。同じ行の2つ目のセルはその場で割る。
-        val lineStart = markdown.lastIndexOf('\n', start - 1) + 1
-        val head = if (lineStart > cursor) lineStart else start
-        if (index > 0) drawn.add(cursor, head)
-        if (part.isCode) {
-            part.source.indices.forEach { drawn.add(start + it, if (it == 0) head else start + it) }
-        } else {
-            addInlineDrawnOffsets(part.source, start, head, drawn)
+        if (part.look != PartLook.Hidden) {
+            // 部品の頭で割るなら、記号（`- `・`> `・`| `）ごと後ろ側に残るよう、行の頭まで戻る。同じ行の2つ目のセルはその場で割る。
+            val lineStart = markdown.lastIndexOf('\n', start - 1) + 1
+            val head = if (lineStart > cursor) lineStart else start
+            if (!isFirst) drawn.add(cursor, head)
+            isFirst = false
+            if (part.look == PartLook.Code) {
+                part.source.indices.forEach { drawn.add(start + it, if (it == 0) head else start + it) }
+            } else {
+                addInlineDrawnOffsets(part.source, start, head, drawn)
+            }
         }
         cursor = start + part.source.length
     }
     return drawn
 }
 
-/** 1つの文字列として描く単位の原文。コードだけは行ごとに分ける。[isCode] なら記法を読まずにそのまま描く。 */
-private class DrawnPart(val source: String, val isCode: Boolean = false)
+/** 部品の描き方。[Code] は記法を読まずにそのまま描く。[Hidden] は原文にあるが描かない。 */
+private enum class PartLook { Inline, Code, Hidden }
 
-private fun drawnPartsOf(block: MarkdownBlock): List<DrawnPart> = when (block) {
-    is MarkdownBlock.Paragraph -> listOf(DrawnPart(block.text))
-    is MarkdownBlock.Heading -> listOf(DrawnPart(block.text))
-    is MarkdownBlock.ListBlock -> block.items.map { DrawnPart(it.text) }
-    is MarkdownBlock.CodeBlock -> block.code.trimEnd().lines().map { DrawnPart(it, isCode = true) }
-    is MarkdownBlock.Table -> (block.headers + block.renderedRows().flatten()).map { DrawnPart(it.trim()) }
-    is MarkdownBlock.Blockquote -> listOfNotNull(block.content.callout?.let { DrawnPart(it.title) }) + block.content.blocks.flatMap { child ->
+/** 1つの文字列として描く単位の原文。コードだけは行ごとに分ける。 */
+private class SourcePart(val source: String, val look: PartLook = PartLook.Inline)
+
+private fun sourcePartsOf(block: MarkdownBlock): List<SourcePart> = when (block) {
+    is MarkdownBlock.Paragraph -> listOf(SourcePart(block.text))
+    is MarkdownBlock.Heading -> listOf(SourcePart(block.text))
+    is MarkdownBlock.ListBlock -> block.items.map { SourcePart(it.text) }
+    is MarkdownBlock.CodeBlock -> block.code.trimEnd().lines().map { SourcePart(it, PartLook.Code) }
+    is MarkdownBlock.Table -> block.headers.map { SourcePart(it.trim()) } + block.renderedRows().zip(block.rows).flatMap { (drawn, row) ->
+        drawn.map { SourcePart(it.trim()) } + row.drop(drawn.size).map { SourcePart(it.trim(), PartLook.Hidden) }
+    }
+    is MarkdownBlock.Blockquote -> listOfNotNull(block.content.callout?.let { SourcePart(it.title) }) + block.content.blocks.flatMap { child ->
         // 引用の中の段落は、行ごとに描く。
-        if (child is MarkdownBlock.Paragraph) child.text.lines().map { DrawnPart(it) } else drawnPartsOf(child)
+        if (child is MarkdownBlock.Paragraph) child.text.lines().map { SourcePart(it) } else sourcePartsOf(child)
     }
     is MarkdownBlock.Image, MarkdownBlock.HorizontalRule -> emptyList()
 }
