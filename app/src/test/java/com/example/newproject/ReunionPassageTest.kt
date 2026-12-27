@@ -237,6 +237,27 @@ class ReunionPassageTest {
         }
     }
 
+    /** 引用の中のコードは、書き戻すと行ごとに `> ` が付く。後ろに同じ行を持つコードがあっても、間の段落を飛び越えない。 */
+    @Test
+    fun `引用の中のコードの途中まで出したら、後ろの段落を読んだ側へ入れない`() {
+        fun quote(lastCodeLine: String) = buildNoteSectionModel(
+            listOf(
+                "```", "a".repeat(99), "> " + "b".repeat(100), "```", "",
+                "未読だ。" + "い".repeat(195), "",
+                "```", lastCodeLine, "b".repeat(100), "```"
+            ).joinToString("\n") { "> $it".trimEnd() }
+        )
+        val passages = listOf("a", "c").map { quote(it.repeat(99)).passageAround(ReadFrontier(0, 0.25f), 1_200) }
+
+        passages.forEach { passage ->
+            assertFalse("未表示の段落が読んだ側にある", passage.before.contains("未読だ。"))
+            assertTrue("未表示の段落が後ろ側に無い", passage.after.contains("未読だ。"))
+            assertTrue("出したコードの1行目が読んだ側に無い", passage.before.contains("a".repeat(99)))
+        }
+        assertEquals("後ろのコードの中身で割る位置が変わる", passages[0].before, passages[1].before)
+        assertEquals("", quote("a".repeat(99)).passageAround(ReadFrontier(0, 1f), 1_200).after)
+    }
+
     /** 割る位置は文の区切りまで手前へ寄せる。読んでいない文の書き出しを読んだ側へ入れない。 */
     @Test
     fun `割る位置は文の区切りまで手前へ寄せる`() {
