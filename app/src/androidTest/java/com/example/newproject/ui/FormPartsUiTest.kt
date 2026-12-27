@@ -89,6 +89,18 @@ class FormPartsUiTest {
         assertTrue("表の行が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 2 } } > 1)
     }
 
+    /**
+     * 行の高さより背の高い書体（チベット文字・ミャンマー文字）は、文字の最初の行にあるときだけ、上下にはみ出す分が高さに足される。
+     * ページの途中から始まる切れ端では途中の行が最初の行になるので、全文の行の高さだけで詰めると下端の行が欠ける。
+     */
+    @Test
+    fun 背の高い文字の行から切れ端が始まっても_ページごとの計測と描画が合う() {
+        val mixed = List(40) { "བོད་ཡིག ${"あ".repeat(it % 5)} မြန်မာစာ" }.joinToString(" ")
+        val body = "$mixed\n\n- $mixed\n\n> $mixed\n\n| 短い | 長い |\n|---|---|\n| 値 | $mixed |\n| $mixed | 値 |"
+        val pages = assertPagesMatch(body, kind = null, shift = 0, pageHeightDp = 170) { it.role == FormRole.Plain }
+        (0..3).forEach { block -> assertTrue("ブロック$block が1ページに収まった", pages.count { page -> page.slices.any { it.blockIndex == block } } > 1) }
+    }
+
     /** 用語集は語と説明を1つの文字の2つの段落で組む。項目の途中でページが割れても、語の行の高さと項目の間が計測と合う。 */
     @Test
     fun 用語集がページをまたいでも_ページごとの計測と描画が合う() {

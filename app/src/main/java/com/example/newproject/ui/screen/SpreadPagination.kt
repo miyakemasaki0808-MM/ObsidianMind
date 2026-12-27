@@ -196,8 +196,11 @@ internal class SpreadTableUnits(private val table: SpreadBlock.Table, fitHeight:
     private fun partHeight(row: Int, start: Int, end: Int): Float = part(row, start, end).let { table.rows[row].height(it.from, it.to) }
 }
 
-/** 1行。[charStart] はブロックの表示文字列の中で、この行が始まる位置（UTF-16）。 */
-internal data class SpreadLine(val height: Float, val charStart: Int)
+/**
+ * 1行。[charStart] はブロックの表示文字列の中で、この行が始まる位置（UTF-16）。
+ * [startExtra] は、この行から切れ端が始まるときに足す高さ（背の高い書体の行が、組み直すと最初の行になってはみ出す分）。
+ */
+internal data class SpreadLine(val height: Float, val charStart: Int, val startExtra: Float = 0f)
 
 /**
  * 表の1行。[cells] はセルごとの行で、行の位置は表の表示文字列（セルを左から順につないだもの）の中で数える。
@@ -217,7 +220,13 @@ internal data class SpreadTableRow(val cells: List<List<SpreadLine>>, val paddin
      * 行目ごとの最大を足すと、セルごとに行の高さが違う行を実際より高く数える。
      */
     fun height(from: Int, to: Int): Float =
-        ((tops.maxOfOrNull { it[min(to, it.size - 1)] - it[min(from, it.size - 1)] } ?: 0.0) + padding).toFloat()
+        ((cells.indices.maxOfOrNull { cellHeight(it, from, to) } ?: 0.0) + padding).toFloat()
+
+    private fun cellHeight(cell: Int, from: Int, to: Int): Double {
+        val lines = cells[cell]
+        if (from >= min(to, lines.size)) return 0.0
+        return tops[cell][min(to, lines.size)] - tops[cell][from] + if (from > 0) lines[from].startExtra else 0f
+    }
 }
 
 /**
@@ -260,14 +269,14 @@ private interface PackedBlock {
     fun drawn(start: Int, end: Int): List<IntRange>? = null
 }
 
-/** 行の並び。最初の行を含めば最低の高さを下回らず、途中の行から始まればその行の [SpreadBlock.Lines.startAdjust] を足す。 */
+/** 行の並び。最初の行を含めば最低の高さを下回らず、途中の行から始まれば、その行の [SpreadBlock.Lines.startAdjust] と [SpreadLine.startExtra] を足す。 */
 private class PackedLines(private val block: SpreadBlock.Lines) : PackedBlock {
     private val tops = DoubleArray(block.lines.size + 1).also { tops -> block.lines.forEachIndexed { i, line -> tops[i + 1] = tops[i] + line.height } }
     override val count: Int get() = block.lines.size
     override fun charStart(unit: Int): Int = block.lines[unit].charStart
     override fun height(start: Int, end: Int): Float {
         val height = (tops[end] - tops[start]).toFloat() + block.fragmentPadding
-        return if (start == 0) max(height, block.minHeight) else height + block.startAdjust.getOrElse(start) { 0f }
+        return if (start == 0) max(height, block.minHeight) else height + block.startAdjust.getOrElse(start) { 0f } + block.lines[start].startExtra
     }
 }
 
@@ -336,7 +345,7 @@ internal fun quoteSpreadBlock(children: List<SpreadBlock>, spacing: Float, paddi
         units.forEachIndexed { k, unit ->
             val gap = if (index > 0) spacing else 0f
             val extra = if (k == 0) gap + childPadding else 0f
-            lines += SpreadLine(unit.height + extra, offset + unit.charStart)
+            lines += unit.copy(height = unit.height + extra, charStart = offset + unit.charStart)
             adjust += when {
                 k > 0 -> childPadding + childAdjust.getOrElse(k) { 0f }
                 index > 0 -> -spacing

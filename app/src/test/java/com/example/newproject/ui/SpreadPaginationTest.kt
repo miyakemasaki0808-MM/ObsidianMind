@@ -201,10 +201,12 @@ class SpreadPaginationTest {
         repeat(500) { round ->
             var char = 0
             val rows = List(1 + random.nextInt(5)) {
-                // セルごとに行の高さも変える。
+                // セルごとに行の高さも変え、ところどころに、切れ端の頭に来ると背が伸びる行を置く。
                 val cells = List(1 + random.nextInt(3)) {
                     val lineHeight = 8f + random.nextInt(8)
-                    List(1 + random.nextInt(if (random.nextInt(3) == 0) 40 else 4)) { SpreadLine(lineHeight, char).also { char += 10 } }
+                    List(1 + random.nextInt(if (random.nextInt(3) == 0) 40 else 4)) { k ->
+                        SpreadLine(lineHeight, char, startExtra = if (k > 0 && random.nextInt(4) == 0) 9f else 0f).also { char += 10 }
+                    }
                 }
                 SpreadTableRow(cells, padding = 6f)
             }
@@ -217,7 +219,10 @@ class SpreadPaginationTest {
             // 切れ端に出る行から、描く高さを別に積み直す。
             val units = SpreadTableUnits(table, fitHeight = 100f)
             fun drawn(from: Int, to: Int) = units.parts(from, to).sumOf { part ->
-                6.0 + rows[part.row].cells.maxOf { cell -> part.linesOf(cell.size).sumOf { cell[it].height.toDouble() } }
+                6.0 + rows[part.row].cells.maxOf { cell ->
+                    val lines = part.linesOf(cell.size)
+                    lines.sumOf { cell[it].height.toDouble() } + (if (lines.isEmpty()) 0f else cell[lines.first].startExtra)
+                }
             }.toFloat() + (if (from == 0) edge else 0f) + (if (to == units.count) edge else 0f)
             pages.forEachIndexed { index, page ->
                 val height = if (index % 2 == 0) 100f else 130f

@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-27 | 見開きの続きのページが背の高い文字（チベット文字など）の行から始まっても、下端の行が欠けないようにした | [note_spread](features/note_spread.md) §8 |
 | 2026-12-27 | `ℹ️` の付いた「目次へ戻る」のリンクでも、配下だけの目次を開くようにした | [folder_contents](features/folder_contents.md) |
 | 2026-12-27 | 見開きで、ページより高い表の行を手前のページの残りから始め、手前の大きな空白をなくした | [note_spread](features/note_spread.md) §8 |
 | 2026-12-27 | 文字を拡大しても、要点カードと番号付きの箇条の見開きのページの下端が欠けないようにした | [note_typesetting](features/note_typesetting.md) §5.4 |
