@@ -72,17 +72,15 @@ class SpreadBoxEdgesTest {
 
     @Test
     fun `箱の末尾のページより高い行を割っても、箱の下の余白は最後の切れ端にだけ付く`() {
-        // セル12行×30・行の余白18・箱の下の余白16・ページの高さ360。割った2つの切れ端の合計は 360＋18×2＋16＝412。
+        // セル12行×30・行の余白18・箱の下の余白16・ページの高さ360。2ページに割れた切れ端の合計は 360＋18×2＋16＝412。
         val tall = SpreadTableRow(listOf((0 until 12).map { SpreadLine(30f, it) }), padding = 18f)
         val table = SpreadBlock.Table(rows = listOf(tall), textLength = 12).withBoxEdges(top = 0f, bottom = 16f) as SpreadBlock.Table
         val chunks = table.chunks(fitHeight = 360f)
-        assertEquals(2, chunks.size)
-        assertEquals(412f, chunks.sumOf { it.second.height.toDouble() }.toFloat())
-        assertTrue("どの切れ端もページに収まる", chunks.all { it.second.height <= 360f })
-        val placed = paginateSpread(listOf(table), leftPageHeight = 360f, blockSpacing = 0f).flatMap { it.slices }
-        assertEquals(412f, placed.sumOf { it.height.toDouble() }.toFloat())
+        assertEquals(12, chunks.size)
         assertEquals(chunks.size, table.unitCount(fitHeight = 360f))
-        // セルの行は欠けも重なりも無く、全部の切れ端に1度ずつ出る。
+        val placed = paginateSpread(listOf(table), leftPageHeight = 360f, blockSpacing = 0f).flatMap { it.slices }
+        assertEquals(listOf(348f, 64f), placed.map { it.height })
+        // セルの行は欠けも重なりも無く、全部の単位に1度ずつ出る。
         assertEquals((0 until 12).toList(), chunks.flatMap { it.second.cellLines.single().toList() })
     }
 

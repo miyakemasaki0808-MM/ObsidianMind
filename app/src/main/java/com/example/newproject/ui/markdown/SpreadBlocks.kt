@@ -719,7 +719,7 @@ internal data class SpreadTableLine(val header: Boolean, val cells: List<Annotat
 
 /**
  * 表の切れ端 [slice] に出す行を、組版と同じ割り方（[fitHeightPx]）で引き直す。
- * 見出しの行が割れて同じページに2つ以上入ることがあるので、**見出しの切れ端も全部**返す。
+ * ページより高い行は1行ずつの単位で詰めてあるので、**同じ行の単位を1つの行にまとめて返す** — 分けて描くと、余白と罫が単位の数だけ付く。
  */
 internal fun spreadTableLines(
     table: SpreadBlock.Table,
@@ -727,14 +727,14 @@ internal fun spreadTableLines(
     slice: SpreadSlice,
     fitHeightPx: Float
 ): List<SpreadTableLine> {
-    val units = table.chunks(fitHeightPx)
-    return units.subList(slice.unitStart, slice.unitEnd).map { (row, chunk) ->
+    val units = table.chunks(fitHeightPx).subList(slice.unitStart, slice.unitEnd)
+    return units.groupBy({ it.first }, { it.second }).map { (row, chunks) ->
         SpreadTableLine(
             header = row == 0,
             cells = render.rows[row].mapIndexed { cell, value ->
-                val lines = chunk.cellLines[cell]
+                val lines = chunks.map { it.cellLines[cell] }.filterNot { it.isEmpty() }
                 if (lines.isEmpty()) AnnotatedString("") else value.text.cut(
-                    value.lineStarts[lines.first] until (value.lineStarts.getOrNull(lines.last + 1) ?: value.text.length)
+                    value.lineStarts[lines.first().first] until (value.lineStarts.getOrNull(lines.last().last + 1) ?: value.text.length)
                 )
             }
         )

@@ -113,7 +113,7 @@ internal fun SpreadBlock.withBoxEdges(top: Float, bottom: Float): SpreadBlock {
     }
 }
 
-/** ブロックの単位の数（→ [paginateSpread] が詰める単位）。表はページより高い行を [fitHeight] で割った数で数える（→ [chunks]）。 */
+/** ブロックの単位の数（→ [paginateSpread] が詰める単位）。表は [fitHeight] より高い行をセルの1行ずつで数える（→ [chunks]）。 */
 internal fun SpreadBlock.unitCount(fitHeight: Float): Int = when (this) {
     is SpreadBlock.Lines -> lines.size
     is SpreadBlock.Table -> chunks(fitHeight).size
@@ -121,8 +121,9 @@ internal fun SpreadBlock.unitCount(fitHeight: Float): Int = when (this) {
 }
 
 /**
- * 表の単位（行と、その行を割った切れ端）。**ページへ詰めるのも、単位を数えるのも、切れ端を描くのもこれを使う。**
- * 箱の端の余白は最初の単位と最後の単位にだけ足す。端の余白を持つ行は、その分だけ低い高さで割るので、余白を足してもページに収まる。
+ * 表の単位（行と、ページより高い行を割った1行ずつ → [splitTableRow]）。行の番号と組で返す。
+ * **ページへ詰めるのも、単位を数えるのも、切れ端を描くのもこれを使う。**
+ * 箱の端の余白は最初の単位と最後の単位にだけ足す。端の余白を持つ行は、その分だけ低い高さに収まるかで割るかを決めるので、余白を足してもページに収まる。
  */
 internal fun SpreadBlock.Table.chunks(fitHeight: Float): List<Pair<Int, SpreadTableChunk>> {
     val units = rows.flatMapIndexed { i, row ->
@@ -148,10 +149,11 @@ internal data class SpreadTableRow(val cells: List<List<SpreadLine>>, val paddin
 }
 
 /**
- * ページより高い表の行を割った1つ。[cellLines] はセルごとに出す行の範囲。
- * [charStart] はこの切れ端が出す最初の文字の位置で、**切れ端ごとに異なる** — 読む位置がどの切れ端かを見分けられるように。
+ * 表の1つの単位。[cellLines] はセルごとに出す行の範囲（割らない行なら全部）。
+ * [charStart] はこの単位が出す最初の文字の位置で、**単位ごとに異なる** — 読む位置がどの切れ端かを見分けられるように。
+ * [startAdjust] はこの単位から始まる切れ端の高さに足す量（→ [SpreadBlock.Lines.startAdjust] と同じ）。
  */
-internal data class SpreadTableChunk(val cellLines: List<IntRange>, val height: Float, val charStart: Int)
+internal data class SpreadTableChunk(val cellLines: List<IntRange>, val height: Float, val charStart: Int, val startAdjust: Float = 0f)
 
 /**
  * ページの中の、1つのブロックの切れ端。[unitStart] until [unitEnd] はブロックの中の単位（行・表の行の切れ端）の範囲で、描画が使う。
@@ -175,58 +177,42 @@ internal data class SpreadAnchor(val blockIndex: Int, val charOffset: Int = 0)
 internal data class SpreadProgress(val blockIndex: Int, val fraction: Float)
 
 /**
- * ページより高い表の行を、セルの中の行の境目で割る。どの切れ端もセルの上下の余白を持ち、[maxHeight] を超えない。
- * **どの切れ端も少なくとも1行を出す** — 1行が [maxHeight] より高くても1行ずつ進めるので、かならず終わる
- * （入る条件で、本文の1行はページに収まる → [spreadAllowed]）。
+ * [maxHeight] より高い表の行を、セルの1行ずつの単位に割る（k 番目の単位は、どのセルも k 行目）。収まる行は割らずに1つで返す。
+ * **ページの高さの切れ端に切り分けない** — 最初の切れ端が手前のページの残りに入らず、下が大きく空く（→ features/note_spread.md §8 判断16）。
+ * セルの上下の余白と罫は切れ端ごとに1度描くので、最初の単位の高さに含め、途中の単位から始まる切れ端には [SpreadTableChunk.startAdjust] で足す。
  */
 internal fun splitTableRow(row: SpreadTableRow, maxHeight: Float): List<SpreadTableChunk> {
     val firstChar = row.cells.firstNotNullOfOrNull { it.firstOrNull()?.charStart } ?: 0
     if (row.height <= maxHeight) return listOf(SpreadTableChunk(row.cells.map { it.indices }, row.height, firstChar))
-    val room = maxHeight - row.padding
-    val next = IntArray(row.cells.size)
-    val chunks = mutableListOf<SpreadTableChunk>()
-    while (row.cells.indices.any { next[it] < row.cells[it].size }) {
-        var tallest = 0f
-        var start: Int? = null
-        val ranges = row.cells.mapIndexed { cell, lines ->
-            val from = next[cell]
-            var end = from
-            var used = 0f
-            while (end < lines.size && (end == from || used + lines[end].height <= room)) {
-                used += lines[end].height
-                end++
-            }
-            if (start == null && end > from) start = lines[from].charStart
-            next[cell] = end
-            tallest = max(tallest, used)
-            from until end
-        }
-        chunks += SpreadTableChunk(ranges, tallest + row.padding, start ?: firstChar)
+    return List(row.cells.maxOfOrNull { it.size } ?: 0) { k ->
+        val lines = row.cells.map { it.getOrNull(k) }
+        SpreadTableChunk(
+            cellLines = lines.map { if (it == null) IntRange.EMPTY else k..k },
+            height = lines.maxOf { it?.height ?: 0f } + if (k == 0) row.padding else 0f,
+            charStart = lines.firstNotNullOf { it }.charStart,
+            startAdjust = if (k == 0) 0f else row.padding
+        )
     }
-    return chunks
 }
 
-/** ページへ詰める、割れない単位。[charStart] はブロックの表示文字列の中の始まり。 */
-private data class SpreadUnit(val height: Float, val charStart: Int)
+/** ページへ詰める、割れない単位。[charStart] はブロックの表示文字列の中の始まり、[startAdjust] はこの単位から始まる切れ端（ブロックの途中から）の高さに足す量。 */
+private data class SpreadUnit(val height: Float, val charStart: Int, val startAdjust: Float = 0f)
 
 private fun SpreadBlock.units(pageHeight: Float): List<SpreadUnit> = when (this) {
-    is SpreadBlock.Lines -> lines.map { SpreadUnit(it.height, it.charStart) }
+    is SpreadBlock.Lines -> lines.mapIndexed { i, line -> SpreadUnit(line.height, line.charStart, startAdjust.getOrElse(i) { 0f }) }
     is SpreadBlock.Image -> listOf(SpreadUnit(min(height, pageHeight), 0))
     is SpreadBlock.Rule -> listOf(SpreadUnit(height, 0))
-    is SpreadBlock.Table -> chunks(pageHeight).map { (_, chunk) -> SpreadUnit(chunk.height, chunk.charStart) }
+    is SpreadBlock.Table -> chunks(pageHeight).map { (_, chunk) -> SpreadUnit(chunk.height, chunk.charStart, chunk.startAdjust) }
 }
 
 private fun SpreadBlock.fragmentPadding(): Float = (this as? SpreadBlock.Lines)?.fragmentPadding ?: 0f
 
 /**
- * 単位 [unitStart] から始まる、余白込みで [height] の切れ端が占める高さ。最初の行を含めば最低の高さを下回らない。
- * 途中の行から始まれば、その行の [SpreadBlock.Lines.startAdjust] を足す。
+ * 単位 [unitStart]（[units] の中の番号）から始まる、余白込みで [height] の切れ端が占める高さ。最初の行を含めば最低の高さを下回らない。
+ * 途中の単位から始まれば、その単位の [SpreadUnit.startAdjust] を足す。
  */
-private fun SpreadBlock.fragmentHeight(unitStart: Int, height: Float): Float = when {
-    this !is SpreadBlock.Lines -> height
-    unitStart == 0 -> max(height, minHeight)
-    else -> height + startAdjust.getOrElse(unitStart) { 0f }
-}
+private fun SpreadBlock.fragmentHeight(units: List<SpreadUnit>, unitStart: Int, height: Float): Float =
+    if (unitStart == 0) max(height, (this as? SpreadBlock.Lines)?.minHeight ?: 0f) else height + units[unitStart].startAdjust
 
 /**
  * リストの項目の行（[items]、項目ごと）を1つのブロックへ並べる。項目の間の余白 [spacing] は2つ目以降の項目の最初の行に足し、
@@ -320,7 +306,7 @@ internal fun quoteChildSlice(slice: SpreadSlice, child: QuoteChildLayout): Sprea
  *
  * - **どのページにも少なくとも1つの単位を置く。** 空のページに収まらない単位でも置いて進めるので、かならず終わる
  * - 見出しは、次のブロックの最初の単位と一緒に収まらなければ次のページへ送る。**空のページでも一緒に収まらなければ、見出しだけで置く**
- * - 画像は低いほうのページの高さまで縮め、表のページより高い行はセルの行で割る（どちらのページに落ちても収まるように）
+ * - 画像は低いほうのページの高さまで縮める（どちらのページに落ちても収まるように）。表の、低いほうのページより高い行はセルの1行ずつで割り、ページの残りから始める
  * - **見開きの境目では、まとまり（→ [SpreadKeep]）を割らない。** まとまりの頭で、今の見開きの残りに入らなければ
  *   次の見開きの左ページの頭から置く。箇条などは空の見開きに入るときだけ送り、見出しの節は長さにかかわらず送る。
  *   左ページから送れば、右ページは空のページになる（左ページはいつも1つ以上の切れ端を持つ）
@@ -500,7 +486,7 @@ private class SpreadComposer(
         if (block is SpreadBlock.Lines && block.heading && at.filled) {
             val next = blocks.getOrNull(index + 1)
             val nextFirst = unitsOf.getOrNull(index + 1)?.firstOrNull()
-            val headingHeight = blockSpacing + block.fragmentHeight(0, units.sumOf { it.height.toDouble() }.toFloat() + padding)
+            val headingHeight = blockSpacing + block.fragmentHeight(units, 0, units.sumOf { it.height.toDouble() }.toFloat() + padding)
             val withNext = headingHeight + (nextFirst?.let { blockSpacing + it.height + (next?.fragmentPadding() ?: 0f) } ?: 0f)
             if (at.used + withNext > pageHeight(at.page) && !nextPage()) return false
         }
@@ -509,11 +495,11 @@ private class SpreadComposer(
             val spacing = if (at.filled) blockSpacing else 0f
             var end = unit
             var height = padding
-            while (end < units.size && (end == unit && !at.filled || at.used + spacing + block.fragmentHeight(unit, height + units[end].height) <= pageHeight(at.page))) {
+            while (end < units.size && (end == unit && !at.filled || at.used + spacing + block.fragmentHeight(units, unit, height + units[end].height) <= pageHeight(at.page))) {
                 height += units[end].height
                 end++
             }
-            height = block.fragmentHeight(unit, height)
+            height = block.fragmentHeight(units, unit, height)
             if (end == unit) {
                 if (!nextPage()) return false
                 continue
