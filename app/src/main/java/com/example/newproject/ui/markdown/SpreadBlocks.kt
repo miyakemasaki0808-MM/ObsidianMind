@@ -39,7 +39,7 @@ import com.example.newproject.ui.screen.spreadKeepOf
 import com.example.newproject.ui.screen.withKeep
 import com.example.newproject.ui.screen.withBoxEdges
 import com.example.newproject.ui.screen.unitCount
-import com.example.newproject.ui.screen.chunks
+import com.example.newproject.ui.screen.SpreadTableUnits
 import kotlin.math.roundToInt
 
 // 本文の見開き — ブロックを描画と同じ書式で測り、ページの切れ端を描く（→ features/note_spread.md §5・§8 判断5・判断8）。
@@ -717,28 +717,22 @@ private fun SpreadBlockRender.Heading.ownWordsAt(slice: SpreadSlice): OwnWords =
 /** 表の切れ端で描く1行。[header] なら見出しの行（の切れ端）で、見出しの書式で描く。 */
 internal data class SpreadTableLine(val header: Boolean, val cells: List<AnnotatedString>)
 
-/**
- * 表の切れ端 [slice] に出す行を、組版と同じ割り方（[fitHeightPx]）で引き直す。
- * ページより高い行は1行ずつの単位で詰めてあるので、**同じ行の単位を1つの行にまとめて返す** — 分けて描くと、余白と罫が単位の数だけ付く。
- */
+/** 表の切れ端 [slice] に出す行を、組版と同じ割り方（[fitHeightPx]）で引き直す（→ [SpreadTableUnits]）。 */
 internal fun spreadTableLines(
     table: SpreadBlock.Table,
     render: SpreadBlockRender.Table,
     slice: SpreadSlice,
     fitHeightPx: Float
-): List<SpreadTableLine> {
-    val units = table.chunks(fitHeightPx).subList(slice.unitStart, slice.unitEnd)
-    return units.groupBy({ it.first }, { it.second }).map { (row, chunks) ->
-        SpreadTableLine(
-            header = row == 0,
-            cells = render.rows[row].mapIndexed { cell, value ->
-                val lines = chunks.map { it.cellLines[cell] }.filterNot { it.isEmpty() }
-                if (lines.isEmpty()) AnnotatedString("") else value.text.cut(
-                    value.lineStarts[lines.first().first] until (value.lineStarts.getOrNull(lines.last().last + 1) ?: value.text.length)
-                )
-            }
-        )
-    }
+): List<SpreadTableLine> = SpreadTableUnits(table, fitHeightPx).parts(slice.unitStart, slice.unitEnd).map { part ->
+    SpreadTableLine(
+        header = part.row == 0,
+        cells = render.rows[part.row].map { cell ->
+            val lines = part.linesOf(cell.lineStarts.size)
+            if (lines.isEmpty()) AnnotatedString("") else cell.text.cut(
+                cell.lineStarts[lines.first] until (cell.lineStarts.getOrNull(lines.last + 1) ?: cell.text.length)
+            )
+        }
+    )
 }
 
 /** 見出しの脇の印の枠。印（`HeadingMemoMark`）は押せる大きさとしてこの四方を取り、見開きはこの寸法で測って描く。 */
