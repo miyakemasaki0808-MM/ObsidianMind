@@ -218,18 +218,8 @@ class NoteSectionModel internal constructor(
         val splittable = block is MarkdownBlock.Paragraph || block is MarkdownBlock.ListBlock ||
             block is MarkdownBlock.CodeBlock || block is MarkdownBlock.Blockquote || block is MarkdownBlock.Table
         if (!splittable || fraction <= 0f) return "" to text
-        val drawn = drawnOffsetsIn(block, text)
-        val shown = (drawn.size * fraction).toInt()
-        val cut = snapBackToBoundary(text, if (shown == 0) 0 else drawn[shown])
+        val cut = drawnOffsetsIn(block, text).cutAt(fraction)
         return text.substring(0, cut).trimEnd() to text.substring(cut).trimStart()
-    }
-
-    private fun snapBackToBoundary(text: String, index: Int): Int {
-        val floor = (index - SPLIT_SNAP_REACH).coerceAtLeast(0)
-        for (i in index downTo floor + 1) {
-            if (text[i - 1] in SPLIT_BOUNDARIES) return i
-        }
-        return index
     }
 
     private fun joinPassageParts(first: String, second: String): String =
@@ -264,12 +254,6 @@ class NoteSectionModel internal constructor(
     companion object {
         /** 続きから読むで、節の見出しまで戻してよい距離（ブロック数）。 */
         const val RESUME_HEADING_REACH = 3
-
-        /** 読み進めたブロックを割るとき、区切りを探して手前へ寄せる距離（文字数）。 */
-        private const val SPLIT_SNAP_REACH = 120
-
-        /** 割るときの区切り。行と文の終わり。 */
-        private const val SPLIT_BOUNDARIES = "\n。！？!?"
     }
 }
 

@@ -33,12 +33,33 @@ internal fun inlineVisibleLayout(text: String): InlineVisibleLayout {
 }
 
 /**
- * [inlineVisibleText] の文字ごとに、原文のどこの文字かを [drawn] へ足す。[base] は [text] の始まりの位置。
+ * [inlineVisibleText] の文字ごとに、原文のどこの文字かと、その手前で割る位置を [drawn] へ足す。
+ * [base] は [text] の始まりの位置、[head] は最初の文字の手前で割る位置。
  * **見える文字の作り方は [inlineVisibleText] と同じ1つの処理**で、別に書かない。
  */
-internal fun addInlineDrawnOffsets(text: String, base: Int, drawn: DrawnOffsets) {
+internal fun addInlineDrawnOffsets(text: String, base: Int, head: Int, drawn: DrawnOffsets) {
     val scan = scanInlineSyntax(text)
-    StringBuilder().appendVisible(text, scan.spans, 0, text.length, scan.escapes.mapTo(HashSet()) { it.start }, HashMap()) { drawn.add(base + it) }
+    val escapedBackslashes = scan.escapes.mapTo(HashSet()) { it.start }
+    StringBuilder().appendVisible(text, scan.spans, 0, text.length, escapedBackslashes, HashMap(), InlineDrawnRecorder(drawn, base, head))
+}
+
+/** 見える文字を足すたびに、原文の位置を [drawn] へ控える。[opened] は、次の文字の手前で割る位置（記法の頭か部品の頭。無ければ -1）。 */
+private class InlineDrawnRecorder(private val drawn: DrawnOffsets, private val base: Int, private var opened: Int) {
+    /** 記法が始まった。次の文字の手前で割るなら、記号ごと後ろ側に残す。 */
+    fun open(start: Int) {
+        if (opened < 0) opened = base + start
+    }
+
+    fun char(index: Int) {
+        drawn.add(base + index, if (opened >= 0) opened else base + index)
+        opened = -1
+    }
+
+    /** リンクの見える文字。途中で割るとリンク先が片側に残って記法が壊れるので、どの文字の手前でもリンクの頭で割る。 */
+    fun link(label: IntRange) {
+        label.forEach { drawn.add(base + it, opened) }
+        if (!label.isEmpty()) opened = -1
+    }
 }
 
 /** リンクの見える文字。`[[note|表示名]]` は表示名、`[[note]]` はノート名、`[ラベル](URL)` はラベル。 */
@@ -51,11 +72,19 @@ internal fun linkLabel(text: String, span: InlineSpan): String {
 internal fun plainVisibleText(text: String, from: Int, to: Int, escapedBackslashes: Set<Int>): String =
     buildString { appendPlain(text, from, to, escapedBackslashes) }
 
-/** [onChar] には、足した文字ごとに原文の位置を渡す。 */
-private inline fun StringBuilder.appendPlain(text: String, from: Int, to: Int, escapedBackslashes: Set<Int>, onChar: (Int) -> Unit = {}) {
+/** [onEscape] には落とした `\` の、[onChar] には足した文字の、原文の位置を渡す。 */
+private inline fun StringBuilder.appendPlain(
+    text: String,
+    from: Int,
+    to: Int,
+    escapedBackslashes: Set<Int>,
+    onEscape: (Int) -> Unit = {},
+    onChar: (Int) -> Unit = {}
+) {
     var index = from
     while (index < to) {
-        if (index in escapedBackslashes && index + 1 < to) index++
+        val isEscape = index in escapedBackslashes && index + 1 < to
+        if (isEscape) onEscape(index++)
         append(text[index])
         onChar(index)
         index++
@@ -69,28 +98,29 @@ private fun StringBuilder.appendVisible(
     to: Int,
     escapedBackslashes: Set<Int>,
     atoms: MutableMap<Int, IntRange>,
-    onChar: ((Int) -> Unit)? = null
+    recorder: InlineDrawnRecorder? = null
 ) {
     var index = from
     spans.forEach { span ->
-        appendPlain(text, index, span.start, escapedBackslashes) { onChar?.invoke(it) }
+        appendPlain(text, index, span.start, escapedBackslashes, { recorder?.open(it) }, { recorder?.char(it) })
+        recorder?.open(span.start)
         val atomStart = length
         when (span.kind) {
             InlineSpanKind.WikiLink, InlineSpanKind.Link -> {
                 // ラベルは中身の末尾にある（`[[note|表示名]]` は最後の `|` の後ろ）。
                 val label = linkLabel(text, span)
                 append(label)
-                onChar?.let { (span.contentEnd - label.length until span.contentEnd).forEach(it) }
+                recorder?.link(span.contentEnd - label.length until span.contentEnd)
             }
             InlineSpanKind.Code -> {
                 append(text, span.contentStart, span.contentEnd)
-                onChar?.let { (span.contentStart until span.contentEnd).forEach(it) }
+                recorder?.let { (span.contentStart until span.contentEnd).forEach(it::char) }
             }
             InlineSpanKind.BoldItalic,
             InlineSpanKind.Bold,
             InlineSpanKind.Italic,
             InlineSpanKind.Strikethrough ->
-                appendVisible(text, span.children, span.contentStart, span.contentEnd, escapedBackslashes, atoms, onChar)
+                appendVisible(text, span.children, span.contentStart, span.contentEnd, escapedBackslashes, atoms, recorder)
         }
         when (span.kind) {
             InlineSpanKind.WikiLink, InlineSpanKind.Link, InlineSpanKind.Code -> atoms[span.start] = atomStart until length
@@ -98,5 +128,5 @@ private fun StringBuilder.appendVisible(
         }
         index = span.endExclusive
     }
-    appendPlain(text, index, to, escapedBackslashes) { onChar?.invoke(it) }
+    appendPlain(text, index, to, escapedBackslashes, { recorder?.open(it) }, { recorder?.char(it) })
 }

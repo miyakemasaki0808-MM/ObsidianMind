@@ -1,17 +1,44 @@
 package com.example.newproject.domain.markdown
 
-/** 画面に出る文字ごとの、原文の中の位置。小さい順に並ぶ。 */
-internal class DrawnOffsets(capacity: Int) {
-    private var offsets = IntArray(capacity.coerceAtLeast(1))
+/**
+ * 画面に出る文字ごとの、原文 [markdown] の中の位置と、**その文字の手前で原文を割るときの位置**。どちらも小さい順に並ぶ。
+ * 2つは、記法の頭で違う — `**太字**` の「太」の手前で割るなら `**` の手前、リンクの中の文字ならリンクの頭になる。
+ */
+internal class DrawnOffsets(private val markdown: String) {
+    private var offsets = IntArray(markdown.length.coerceAtLeast(1))
+    private var cuts = IntArray(offsets.size)
 
     var size = 0
         private set
 
-    operator fun get(index: Int): Int = offsets[index]
+    fun add(offset: Int, cut: Int) {
+        if (size == offsets.size) {
+            offsets = offsets.copyOf(size * 2)
+            cuts = cuts.copyOf(size * 2)
+        }
+        offsets[size] = offset
+        cuts[size] = cut
+        size++
+    }
 
-    fun add(offset: Int) {
-        if (size == offsets.size) offsets = offsets.copyOf(size * 2)
-        offsets[size++] = offset
+    /**
+     * 画面に出る文字を割合 [fraction]（1未満）まで出したところで、原文を割る位置。**文や行の区切りまで手前へ寄せる。**
+     * 区切りは画面に出た文字と行の頭だけで見る。リンク先の `?` を文の終わりとみなすと、リンクの途中で割れる。
+     */
+    fun cutAt(fraction: Float): Int {
+        val shown = (size * fraction).toInt()
+        if (shown == 0) return 0
+        val snapped = (shown downTo (shown - SNAP_REACH).coerceAtLeast(0) + 1).firstOrNull {
+            markdown.getOrNull(cuts[it] - 1) == '\n' || markdown.getOrNull(offsets[it - 1]) in SENTENCE_ENDS
+        }
+        return cuts[snapped ?: shown]
+    }
+
+    private companion object {
+        /** 区切りを探して手前へ寄せる距離（画面に出る文字の数）。 */
+        const val SNAP_REACH = 120
+
+        val SENTENCE_ENDS = setOf('。', '！', '？', '!', '?')
     }
 }
 
@@ -28,12 +55,19 @@ internal class DrawnOffsets(capacity: Int) {
  * 自分の所では見つからずに、後ろの同じ行に当たって間の文を飛び越える。
  */
 internal fun drawnOffsetsIn(block: MarkdownBlock, markdown: String): DrawnOffsets {
-    val drawn = DrawnOffsets(markdown.length)
+    val drawn = DrawnOffsets(markdown)
     var cursor = 0
     drawnPartsOf(block).forEachIndexed { index, part ->
-        if (index > 0) drawn.add(cursor)
         val start = markdown.indexOf(part.source, cursor)
-        if (part.isCode) part.source.indices.forEach { drawn.add(start + it) } else addInlineDrawnOffsets(part.source, start, drawn)
+        // 部品の頭で割るなら、記号（`- `・`> `・`| `）ごと後ろ側に残るよう、行の頭まで戻る。同じ行の2つ目のセルはその場で割る。
+        val lineStart = markdown.lastIndexOf('\n', start - 1) + 1
+        val head = if (lineStart > cursor) lineStart else start
+        if (index > 0) drawn.add(cursor, head)
+        if (part.isCode) {
+            part.source.indices.forEach { drawn.add(start + it, if (it == 0) head else start + it) }
+        } else {
+            addInlineDrawnOffsets(part.source, start, head, drawn)
+        }
         cursor = start + part.source.length
     }
     return drawn

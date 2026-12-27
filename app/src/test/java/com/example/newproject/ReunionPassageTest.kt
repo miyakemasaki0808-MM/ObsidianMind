@@ -258,6 +258,20 @@ class ReunionPassageTest {
         assertEquals("", quote("a".repeat(99)).passageAround(ReadFrontier(0, 1f), 1_200).after)
     }
 
+    /** リンク先は画面に出ない。その中の `?` を文の終わりとみなすと、壊れた記法と未表示のリンク先を AI へ渡す。 */
+    @Test
+    fun `次に出るのがリンクなら、リンクの途中で割らず丸ごと後ろ側へ残す`() {
+        val read = "あ".repeat(100)
+        listOf("[[秘密の未読情報?abc|い]]", "[[秘密の未読情報!abc|い]]", "[[a|b|い]]", "[い](https://example.org/?q=1)", "**[い](https://example.org/?q=1)**").forEach { link ->
+            val passage = buildNoteSectionModel(read + link + "う".repeat(99)).passageAround(ReadFrontier(0, 0.5f), 1_200)
+
+            assertEquals("[$link] 読んだ側", read, passage.before)
+            assertTrue("[$link] リンクが後ろ側の頭に無い", passage.after.startsWith(link))
+        }
+        val ended = buildNoteSectionModel("あ".repeat(99) + "。" + "[[秘密?abc|い]]" + "う".repeat(99))
+        assertEquals("あ".repeat(99) + "。", ended.passageAround(ReadFrontier(0, 0.5f), 1_200).before)
+    }
+
     /** 割る位置は文の区切りまで手前へ寄せる。読んでいない文の書き出しを読んだ側へ入れない。 */
     @Test
     fun `割る位置は文の区切りまで手前へ寄せる`() {
