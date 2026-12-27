@@ -5,6 +5,8 @@ import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.markdown.ReadFrontier
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.model.ReadingTraceLimits
+import com.example.newproject.ui.READING_FRACTION_STEPS
+import com.example.newproject.ui.quantizeReadingFraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -183,6 +185,56 @@ class ReunionPassageTest {
             early,
             longParagraph.passageAround(longParagraph.readFrontier(null, 10)!!, 1_200)
         )
+    }
+
+    /**
+     * 割合は画面に出る文字で数えて記録する。リンク先は画面に出ないので、原文の長さに当てると、
+     * 後ろに長いリンク先があるだけで、まだ出していない文を「前回ここまで読んだ」と渡す。
+     */
+    @Test
+    fun `表の後ろのリンク先が長くても、まだ出していない左のセルの文を読んだ側へ入れない`() {
+        listOf(4_000, 1).forEach { urlLength ->
+            val body = "| A | B |\n|---|---|\n| ${"あ".repeat(500)}未読だ。${"い".repeat(496)} | [${"う".repeat(1_000)}](https://example.org/${"x".repeat(urlLength)}) |"
+            val table = buildNoteSectionModel(body)
+            // 見出しの2字と区切りの2字の後、左のセルの500字目までを出した見開き。
+            val passage = table.passageAround(ReadFrontier(0, quantizeReadingFraction(504f / 2_006) / READING_FRACTION_STEPS.toFloat()), 20_000)
+
+            assertFalse("[$urlLength] 未表示の文が読んだ側にある", passage.before.contains("未読だ。"))
+            assertTrue("[$urlLength] 未表示の文が後ろ側に無い", passage.after.contains("未読だ。"))
+            assertEquals("[$urlLength] 出した字まで届いていない", 497, passage.before.count { it == 'あ' })
+            assertEquals("[$urlLength] 全部出したのに後ろ側が残る", "", table.passageAround(ReadFrontier(0, 1f), 20_000).after)
+        }
+    }
+
+    /** 記法の量が前後で偏っても、どの種類のブロックでも、出した文字より先を読んだ側へ入れない。 */
+    @Test
+    fun `記法が偏ったブロックをどの割合で割っても、出した文字より先を読んだ側へ入れない`() {
+        // 後ろの半分だけに、画面に出ない文字を多く置く。見える文字は1文6字。
+        val sentences = (0 until 40).map { i ->
+            val shown = "文%03dだ。".format(i)
+            if (i < 20) shown else listOf("**$shown**", "[$shown](https://example.org/${"x".repeat(80)})", "[[${"長い名前".repeat(20)}|$shown]]", "`$shown`")[i % 4]
+        }
+        val bodies = mapOf(
+            "段落" to sentences.joinToString(""),
+            "リスト" to sentences.joinToString("\n") { "- $it" },
+            "番号" to sentences.mapIndexed { i, text -> "${i + 1}. $text" }.joinToString("\n"),
+            "引用" to sentences.joinToString("\n") { "> $it" },
+            "コールアウト" to "> [!note] 題\n" + sentences.joinToString("\n") { "> - $it" },
+            // セルの中の `|` は列の区切りに読まれるので、表には別名つきのリンクを置かない。
+            "表" to "| 甲 | 乙 |\n|---|---|\n" + sentences.map { it.substringAfter('|').removeSuffix("]]") }.chunked(2).joinToString("\n") { "| ${it[0]} | ${it[1]} |" }
+        )
+        bodies.forEach { (kind, body) ->
+            val model = buildNoteSectionModel(body)
+            assertEquals("[$kind] 1つのブロックになっていない", 1, model.blocks.size)
+            (1 until READING_FRACTION_STEPS).forEach { step ->
+                val fraction = step / READING_FRACTION_STEPS.toFloat()
+                val before = model.passageAround(ReadFrontier(0, fraction), 100_000).before
+                val read = sentences.indices.count { before.contains("文%03dだ。".format(it)) }
+                // 見える文字は、文の6字と、部品の区切りの1字。題と表の見出しは手前にあるので、その分だけ少なくなる。
+                assertTrue("[$kind] $step/20 で ${read}文を読んだ側へ入れた", read <= sentences.size * fraction + 0.001f)
+                assertTrue("[$kind] $step/20 で ${read}文しか読んだ側に無い", read >= sentences.size * fraction - 2)
+            }
+        }
     }
 
     /** 割る位置は文の区切りまで手前へ寄せる。読んでいない文の書き出しを読んだ側へ入れない。 */

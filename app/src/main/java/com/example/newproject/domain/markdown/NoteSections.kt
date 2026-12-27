@@ -208,8 +208,8 @@ class NoteSectionModel internal constructor(
     /**
      * 読み進めたブロックを、読んだ側と読んでいない側に割る。
      *
-     * **近似である。** 見えていた高さの割合を文字数の割合へ読み替え、**文や行の区切りまで手前へ寄せる**
-     * （読んでいない文を読んだ側へ入れない）。文字数と高さが比例しないブロックではずれる。
+     * **近似である。** 見えていた割合を、画面に出る文字の数の割合へ読み替え（リンク先と記号は数えない → [drawnOffsetsIn]）、
+     * **文や行の区切りまで手前へ寄せる**（読んでいない文を読んだ側へ入れない）。縦の流しの割合は高さなので、文字数と比例しないブロックではずれる。
      * 画像・見出し・区切り線は割れないので、全部見えたときだけ読んだ側へ入れる。
      */
     private fun splitRead(block: MarkdownBlock, fraction: Float): Pair<String, String> {
@@ -218,7 +218,9 @@ class NoteSectionModel internal constructor(
         val splittable = block is MarkdownBlock.Paragraph || block is MarkdownBlock.ListBlock ||
             block is MarkdownBlock.CodeBlock || block is MarkdownBlock.Blockquote || block is MarkdownBlock.Table
         if (!splittable || fraction <= 0f) return "" to text
-        val cut = snapBackToBoundary(text, (text.length * fraction).toInt().coerceIn(0, text.length))
+        val drawn = drawnOffsetsIn(block, text)
+        val shown = (drawn.size * fraction).toInt()
+        val cut = snapBackToBoundary(text, if (shown == 0) 0 else drawn[shown])
         return text.substring(0, cut).trimEnd() to text.substring(cut).trimStart()
     }
 
