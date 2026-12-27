@@ -1121,6 +1121,7 @@ private fun OrderedBadge(text: String, itemStyle: TextStyle, modifier: Modifier 
  * 番号の札の字の書式。行の高さを、項目の字 [itemStyle] の1行と同じ画素にそろえる。
  * **`itemStyle.lineHeight` をそのまま渡さない** — 文字を拡大すると小さい字ほど倍率が大きく、行の高さは字に付いて伸びるので、
  * 札の行が項目の行より高くなり、1行の項目が続くページの下端が見開きの計測からはみ出す。
+ * [itemStyle] が行の上下を切り詰めない（`Trim.None`）ことを前提にする。切り詰めると、インラインコードだけの項目の行が、ここで測る本文の字の行より低くなる。
  */
 @Composable
 private fun badgeTextStyle(badge: TextStyle, itemStyle: TextStyle): TextStyle {
