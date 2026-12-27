@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-27 | 文字を拡大しても、要点カードと番号付きの箇条の見開きのページの下端が欠けないようにした | [note_typesetting](features/note_typesetting.md) §5.4 |
 | 2026-12-27 | 余白メモの保護・痕跡の整理・確認の窓などを実機で確かめ、新しい指摘なしで課題5件を閉じた（判定は Codex） | [レビュー一覧](../review/README.md) |
 | 2026-12-27 | 保存先が読み込みの途中で返した一覧を全部とみなさず、見えないだけの痕跡やノートを無いと判断しないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断14 |
 | 2026-12-27 | 整理で消した痕跡が作り直されず、離れた訪問の時間と回数がずれないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断18・§5 |

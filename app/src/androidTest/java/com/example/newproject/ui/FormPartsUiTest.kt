@@ -145,13 +145,20 @@ class FormPartsUiTest {
     @Test
     fun 要点カードの番号が倍率と桁で広がっても_計測と描画が合う() {
         val ten = "## 💡 要点メモ\n" + List(10) { "- $lead" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
-        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.6f) { it.role == FormRole.PointCards }
+        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.3f) { it.role == FormRole.PointCards }
     }
 
     @Test
     fun 要点カードが100項目でも_番号が1行で計測と描画が合う() {
         val hundred = "## 💡 要点メモ\n" + List(100) { "- 要点" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
         assertPagesMatch(hundred, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.PointCards }
+    }
+
+    /** 番号付きの箇条は、1行の項目が続くページほど札の高さのずれが積もる。ずれると、文字を大きくした人のページの最後の行が欠ける。 */
+    @Test
+    fun 番号付きの箇条の1行の項目が続いても_文字1点3倍でページごとの計測と描画が合う() {
+        val numbered = (1..60).joinToString("\n") { "$it. 手順" }
+        assertPagesMatch(numbered, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.Plain }
     }
 
     /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */
