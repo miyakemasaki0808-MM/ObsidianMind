@@ -153,6 +153,8 @@ class FolderContentsTest {
         assertTrue(returns("[[#最初|目次へ戻る]]"))
         assertTrue(returns("[目次へ戻る](#intro)"))
         assertTrue(returns("[1️⃣ 目次へ戻る](index.md)"))
+        assertTrue(returns("[ℹ️ 目次へ戻る](index.md)"))
+        assertFalse(returns("[i 目次へ戻る](index.md)"))
         assertFalse(returns("[目次へ戻る?](index.md)"))
         assertFalse(returns("[[次章|目次へ戻る前に読む]]"))
         assertFalse(returns("[『目次に戻る』の使い方](Help.md)"))
