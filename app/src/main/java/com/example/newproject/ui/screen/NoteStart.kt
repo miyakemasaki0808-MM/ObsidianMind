@@ -3,10 +3,7 @@ package com.example.newproject.ui.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import com.example.newproject.domain.headingBlockIndex
 import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
@@ -60,6 +57,7 @@ internal data class PendingNoteStart(
  *
  * **開くのと同時に位置を置き、解析が届いたら置き直す。** 新しいノートの一覧は最初に組まれたときからこの位置で始まり
  * （冊子から開くときと同じ）、前のノートの一覧に縮められていたら置き直す。見出しは解析が届くまで探せない。
+ * 待っている始まりは [position] が持ち、後から来た書き込みで消える。同じ [position] に2か所で呼んでもよく、先に着いた側が1度だけ置く。
  * [noteLoading] は今ノートを読み込んでいるか。読み込みが終わったのに本文が無ければ依頼を捨てる（→ [noteStartStep]）。
  */
 @Composable
@@ -71,13 +69,12 @@ internal fun rememberNoteStart(
     imageMeasurements: NoteImageMeasurements?,
     onHeadingMissing: (heading: String) -> Unit
 ): (PendingNoteStart) -> Unit {
-    var pending by rememberSaveable { mutableStateOf<PendingNoteStart?>(null) }
     val currentOnHeadingMissing by rememberUpdatedState(onHeadingMissing)
     LaunchedEffect(currentNoteUri, noteLoading, sectionModel) {
-        val start = pending ?: return@LaunchedEffect
+        val start = position.pendingStart ?: return@LaunchedEffect
         when (noteStartStep(start, currentNoteUri, noteLoading, parsed = sectionModel != null)) {
             NoteStartStep.Wait -> Unit
-            NoteStartStep.Drop -> pending = null
+            NoteStartStep.Drop -> position.finishStart()
             NoteStartStep.Place -> {
                 val blocks = checkNotNull(sectionModel).blocks
                 val (block, headingMissing) = noteStartBlock(blocks, start.heading, fallback = start.block, start.headingOccurrence)
@@ -87,22 +84,16 @@ internal fun rememberNoteStart(
                 if (start.heading != null && !headingMissing) {
                     position.placeAtTop(block)
                 } else if (position.listState.firstVisibleItemIndex != block) {
-                    position.start(start.copy(block = block))
+                    position.put(start.copy(block = block))
                 }
                 // 飛び越した画像は描画されないので測られない。測らないと、その先の読書の報告が止まり続ける。
                 imageMeasurements?.requestSkippedMeasurement(block)
-                pending = null
+                position.finishStart()
             }
         }
     }
-    return { start ->
-        position.start(start)
-        pending = start
-    }
+    return position::startNote
 }
-
-private fun BodyPosition.start(start: PendingNoteStart) =
-    if (start.endSpace == null) moveTo(start.block) else takeOver(start.block, start.offset, start.endSpace)
 
 /** 置いた始まりをどうするか（→ [noteStartStep]）。 */
 internal enum class NoteStartStep { Wait, Place, Drop }

@@ -192,7 +192,7 @@ internal fun NoteReaderTab(
     onCancelSectionSummary: (SectionRef) -> Unit,
     noteListState: LazyListState,
     /** 本文の位置を書く口。Activity で [noteListState] と一緒に1つだけ作って渡す（→ [BodyPosition]）。 */
-    bodyPosition: BodyPosition = remember(noteListState) { BodyPosition(noteListState) },
+    bodyPosition: BodyPosition = rememberBodyPosition(noteListState),
     onEnterFullscreen: () -> Unit,
     /** シートを出す。読み込み済みなら読み直さない（ペインの書きかけをシートへ移すときにも使う）。 */
     onOpenMarginMemo: () -> Unit,

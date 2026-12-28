@@ -45,6 +45,7 @@ import com.example.newproject.ui.screen.NoteReturnRoute
 import com.example.newproject.ui.screen.ReaderFoldInfo
 import com.example.newproject.ui.screen.RestoreReadingNote
 import com.example.newproject.ui.screen.openNoteFromTop
+import com.example.newproject.ui.screen.rememberBodyPosition
 import com.example.newproject.ui.screen.rememberNoteReturn
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -71,7 +72,9 @@ class NoteReturnUiTest {
     private class Notes {
         var state by mutableStateOf<NoteState>(NoteState.Idle)
         var model by mutableStateOf<NoteSectionModel?>(null)
-        val images = NoteImageMeasurements()
+
+        /** 画像の寸法は、解析が替わるたびに捨てる。 */
+        var images by mutableStateOf(NoteImageMeasurements())
         var loading = ""
         var loads = 0
 
@@ -80,16 +83,21 @@ class NoteReturnUiTest {
             loads++
             state = NoteState.Loading
             model = null
+            images = NoteImageMeasurements()
         }
 
         fun finish() {
             state = NoteState.Success(title = loading, content = bodyOf(loading), targetUri = "ref:$loading")
             model = buildNoteSectionModel(bodyOf(loading))
+            images = NoteImageMeasurements()
         }
     }
 
     private var notes = Notes()
     private var spread by mutableStateOf(false)
+
+    /** 読み込みを終わらせない。読み込みの途中の操作を作る。 */
+    private var holdLoading by mutableStateOf(false)
     private val reports = mutableListOf<Int>()
 
     /** 続ける読書として渡されたノート（渡された順）。 */
@@ -147,6 +155,47 @@ class NoteReturnUiTest {
         back()
         composeRule.runOnIdle { assertEquals("note", route()) }
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 戻る途中でさがすから同じノートを開いたら、後から頼んだ先頭が勝つ。ノートの参照が同じなので、残った位置の依頼と見分けがつかない。 */
+    @Test
+    fun 戻る途中に同じノートをさがすから開き直すと_先頭から始まる() {
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        open(NOTE_B)
+        holdLoading = true
+        back()
+
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Search) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            openFromTop(NOTE_A)
+            nav.navigateToTab(AppDestination.Note)
+        }
+        composeRule.waitForIdle()
+        holdLoading = false
+
+        assertReading(NOTE_A, block = 0, offset = 0)
+    }
+
+    /** 待っている始まりを失うと、飛び越した画像を測る依頼が出ず、その先の読書の記録が止まる。 */
+    @Test
+    fun 戻る途中で画面を作り直しても_離れた位置から出て_読書の報告も続く() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader() }
+        open(NOTE_WITH_IMAGE)
+        scrollTo(READ_BLOCK, READ_OFFSET, NOTE_WITH_IMAGE)
+        open(NOTE_B)
+        reports.clear()
+        holdLoading = true
+        back()
+
+        restoration.emulateSavedInstanceStateRestore()
+        holdLoading = false
+
+        assertReading(NOTE_WITH_IMAGE, READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { assertTrue("読書の報告が止まった: $reports", reports.any { it >= READ_BLOCK }) }
     }
 
     /** 閉じて開き直した全画面は、ノートを替えた後に開いたもの。先に抜けないと、戻る操作で見ていないノートが全画面に出る。 */
@@ -368,7 +417,7 @@ class NoteReturnUiTest {
         backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         val listState = rememberLazyListState()
         val endSpace = rememberEndSpace(listState)
-        val position = remember(listState) { BodyPosition(listState, endSpace) }
+        val position = rememberBodyPosition(listState, endSpace)
         val noteReturn = rememberNoteReturn(nav, spread = spread, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
         tabList = listState
         openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, notes.model != null, position) }) { notes.load(name) } }
@@ -377,7 +426,7 @@ class NoteReturnUiTest {
             notes.load(point.note.title)
         }
         // 本番と同じく、開いた直後は読み込み中で本文が無く、後から届く。
-        LaunchedEffect(notes.state) { if (notes.state is NoteState.Loading) notes.finish() }
+        LaunchedEffect(notes.state, holdLoading) { if (notes.state is NoteState.Loading && !holdLoading) notes.finish() }
         RestoreReadingNote(state = { notes.state }, vault = { VAULT }) { reading -> notes.load(reading.title) }
         AppTheme(darkTheme = false) {
             NavHost(navController = nav, startDestination = "note") {
@@ -494,6 +543,7 @@ class NoteReturnUiTest {
 
     /** 受け手を選ぶ所へ直接送る。`Espresso.pressBack` は窓のフォーカスを待つので、全画面に入ると端末が重ねる案内で止まる。 */
     private fun back() {
+        composeRule.waitForIdle()
         composeRule.runOnUiThread { backDispatcher.onBackPressed() }
         composeRule.waitForIdle()
     }

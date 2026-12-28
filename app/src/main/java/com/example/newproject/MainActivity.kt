@@ -22,6 +22,7 @@ import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
 import com.example.newproject.ui.screen.NoteReturnPoint
 import com.example.newproject.ui.screen.RestoreReadingNote
+import com.example.newproject.ui.screen.rememberBodyPosition
 import com.example.newproject.ui.screen.rememberNoteReturn
 import android.content.Intent
 import android.widget.Toast
@@ -183,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 // 本文の位置を書く口。**本文の位置を書く経路はすべてここを通す**（→ BodyPosition）。
                 // 見出しを上端に置くための末尾の余白は、位置と一緒に画面の保存値に置く（→ EndSpace）。
                 val bodyEndSpace = rememberEndSpace(noteListState)
-                val bodyPosition = remember(noteListState) { BodyPosition(noteListState, bodyEndSpace) }
+                val bodyPosition = rememberBodyPosition(noteListState, bodyEndSpace)
                 // 1つ前のノート（→ features/note_return.md）。
                 val noteReturn = rememberNoteReturn(
                     navController,

@@ -90,7 +90,7 @@ internal fun FullscreenNoteScreen(
     imageMeasurements: NoteImageMeasurements?,
     tabListState: LazyListState,
     /** タブ側の本文の位置を書く口。戻るときの書き戻しはここを通す（→ [BodyPosition]）。 */
-    tabPosition: BodyPosition = remember(tabListState) { BodyPosition(tabListState) },
+    tabPosition: BodyPosition = rememberBodyPosition(tabListState),
     onExit: () -> Unit,
     /** シートを出す。読み込み済みなら読み直さない。 */
     onOpenMarginMemo: () -> Unit,
@@ -165,7 +165,7 @@ internal fun FullscreenNoteScreen(
 
     // 面の節は全画面の本文についていく。通常画面と同じ規則で作る。
     // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
-    val position = remember(listState) { BodyPosition(listState, endSpace) }
+    val position = rememberBodyPosition(listState, endSpace)
     val face = rememberMarginFaceInputs(sectionModel, position, uiState.marginMemoState, imageMeasurements)
 
     // 本文のリンク（→ features/note_links.md）。**全画面は面が1つなので、リンク先は今のノートとして開く**（→ noteLinkActionFor）。

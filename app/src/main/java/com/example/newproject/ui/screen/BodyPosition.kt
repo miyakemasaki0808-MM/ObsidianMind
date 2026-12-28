@@ -1,9 +1,13 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.newproject.ui.markdown.EndSpace
 import com.example.newproject.ui.markdown.EndSpaceSnapshot
@@ -23,22 +27,44 @@ import kotlin.random.Random
  * - 見出しへ送るときは [placeAtTop] を使う。末尾に近い見出しでも上端に置けるよう、[endSpace] に末尾の余白を足す。
  *   余白は次の書き込み（[moveTo]）で消すので、ほかのノートや先頭からの読み直しには残らない。
  *   **[endSpace] は画面の保存値に置いたものを渡す**（→ rememberEndSpace）。別の一覧（全画面）から戻るときは [takeOver] で余白ごと引き継ぐ
+ * - 開いたノートの解析を待つ始まり（[pendingStart]）も位置と一緒に持ち、**ほかの書き込みが来たら捨てる。** 画面ごとに持つと、
+ *   その画面が出ていない間に開き直した同じノートを、解析が届いた後で古い位置へ送る
  */
 @Stable
 internal class BodyPosition(
     val listState: LazyListState,
     /** 見出しを上端に置くための本文の末尾の余白。本文の一覧へ渡す（→ [EndSpace]）。 */
     val endSpace: EndSpace = EndSpace(),
+    pendingStart: MutableState<PendingNoteStart?> = mutableStateOf(null),
     val port: Long = Random.nextLong()
 ) {
+    /** 解析が届いたら置き直す始まり（→ [rememberNoteStart]）。待っていなければ null。 */
+    var pendingStart by pendingStart
+        private set
+
     private val requests = BodyPositionRequests(listState.firstVisibleItemIndex)
     private var animation: Job? = null
 
     /** 最後の書き込み。見開きはこの番号が進んだのを見て、外からの送りなら読む位置を替える。 */
     val lastRequest: BodyPositionRequest get() = requests.last
 
+    /** 開いたノートの始まりを置き、解析が届くのを待つ。 */
+    fun startNote(start: PendingNoteStart) {
+        put(start)
+        pendingStart = start
+    }
+
+    /** [start] の位置を書くだけで、待たない。 */
+    fun put(start: PendingNoteStart) =
+        if (start.endSpace == null) moveTo(start.block) else takeOver(start.block, start.offset, start.endSpace)
+
+    /** 待っている始まりを使い終えたか、待つ意味が無くなった。 */
+    fun finishStart() {
+        pendingStart = null
+    }
+
     fun moveTo(block: Int, offset: Int = 0, source: BodyPositionSource = BodyPositionSource.External) {
-        cancelAnimation()
+        supersede()
         endSpace.clear()
         listState.requestScrollToItem(block, offset)
         requests.record(block, source)
@@ -52,7 +78,7 @@ internal class BodyPosition(
 
     /** 別の一覧（全画面）で読んでいた位置を、その位置を成り立たせていた余白ごと引き継ぐ（→ [EndSpace.restore]）。 */
     fun takeOver(block: Int, offset: Int, space: EndSpaceSnapshot) {
-        cancelAnimation()
+        supersede()
         endSpace.restore(space)
         listState.requestScrollToItem(block, offset)
         requests.record(block, BodyPositionSource.External)
@@ -70,7 +96,7 @@ internal class BodyPosition(
 
     /** 縦の流しで、アニメーションで送る。**一覧が組まれていないとき（見開きの間）は [moveTo] を使う** — 初回の配置を待って終わらない。 */
     fun animateTo(scope: CoroutineScope, block: Int) {
-        cancelAnimation()
+        supersede()
         requests.record(block, BodyPositionSource.External)
         animation = scope.launch { listState.animateScrollToItem(block) }
     }
@@ -79,6 +105,19 @@ internal class BodyPosition(
         animation?.cancel()
         animation = null
     }
+
+    /** 新しい書き込みが、送りの途中と、解析を待つ始まりに勝つ。 */
+    private fun supersede() {
+        cancelAnimation()
+        pendingStart = null
+    }
+}
+
+/** 本文の位置を書く口を [listState] と並べて持つ。**待っている始まりは画面の保存値に置く**（読み込みの途中で画面が作り直されても失わない）。 */
+@Composable
+internal fun rememberBodyPosition(listState: LazyListState, endSpace: EndSpace = remember(listState) { EndSpace() }): BodyPosition {
+    val pendingStart = rememberSaveable { mutableStateOf<PendingNoteStart?>(null) }
+    return remember(listState) { BodyPosition(listState, endSpace, pendingStart) }
 }
 
 /** 本文の一覧の位置の書き込みの出どころ。 */

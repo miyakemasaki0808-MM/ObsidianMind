@@ -17,6 +17,7 @@ import com.example.newproject.ui.screen.ReaderStep.Spread
 import com.example.newproject.ui.screen.ReadingNote
 import com.example.newproject.ui.screen.bookletUnderNote
 import com.example.newproject.ui.screen.noteToRestore
+import com.example.newproject.ui.screen.openNoteFromTop
 import com.example.newproject.ui.screen.readingNoteOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -109,6 +110,20 @@ class NoteReturnTest {
             PendingNoteStart("ref:a", block = 7, offset = 30, endSpace = EndSpaceSnapshot(240, 9, replace = true)),
             NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(240, 9, replace = true)).asStart()
         )
+    }
+
+    /** 位置の依頼はノートの参照で照合するので、同じノートを先頭から開き直しても、残っていれば適用される。 */
+    @Test
+    fun `解析を待つ始まりは、後から先頭で開き直すと消える`() {
+        val position = BodyPosition(LazyListState())
+        val start = NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(240, 9, replace = true)).asStart()
+
+        position.startNote(start)
+        assertEquals("待っている間は残す", start, position.pendingStart)
+
+        openNoteFromTop(position, leaving = {}, open = {})
+        assertNull(position.pendingStart)
+        assertEquals(0 to 0, position.listState.firstVisibleItemIndex to position.listState.firstVisibleItemScrollOffset)
     }
 
     /**
