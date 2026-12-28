@@ -113,6 +113,7 @@
 | [margin_pane.md](features/margin_pane.md) | この部分 — 余白のペインとシート。開いた Fold で本文の隣に今の節の余白メモ・前回の跡・部分要約を置き、関連ノートを右で並べ読みする |
 | [note_field_color.md](features/note_field_color.md) | 冊子の分野色（AIが分野を判定し、紙の地色で伝える） |
 | [note_links.md](features/note_links.md) | ノート内のリンクを押して開く（開いた Fold では補助の面、スマホでは今のノート。見出しへ送る） |
+| [note_return.md](features/note_return.md) | 読んでいた所へ戻る（構想） — 戻る操作で1つ前のノートの読んでいた所へ戻り、端末がアプリを終わらせた後も同じ所から始める |
 | [folder_contents.md](features/folder_contents.md) | 配下だけの目次 — 今のノートと同じフォルダの配下だけを、フォルダを開いて中の紙を見渡す形で出し、紙を押して移る |
 | [desk_foundation.md](features/desk_foundation.md) | 机の土台 — 右（補助の面）のノートの中のリンクを右のまま辿り、Fold を閉じても並べ読みを保って開き直すと戻す |
 | [note_spread.md](features/note_spread.md) | 本文の見開き — 開いた Fold の本の形で、左のレールの見開きのタブを選ぶと本文を左右2ページに組み、横に払ってめくる |
@@ -256,7 +257,7 @@
 | `domain/NoteExcerptBuilder.kt` / `model/NoteExcerptLimits.kt` / `model/PromptLimits.kt` / `ai/PromptBudget.kt` | [ai_input_excerpt](system/ai_input_excerpt.md) |
 | `debug/testing/`（要約の採点器・抜粋の変種・実機の計画）/ `androidTest/assets/ai_corpus/` | [ai_quality_measurement](system/ai_quality_measurement.md) |
 | `domain/markdown/` / `ui/markdown/` | [markdown_rendering](system/markdown_rendering.md) → [ai_input_excerpt](system/ai_input_excerpt.md)（同じパーサがAI入力にも効くため） |
-| `domain/NoteLinks.kt`・`ui/markdown/NoteLinkTaps.kt`・`ui/screen/NoteLinkActions.kt`・`ui/screen/NoteStart.kt`・本文のリンク | [note_links](features/note_links.md)（押せる記法・引き方・開く面・長押しの見張り） → [markdown_rendering](system/markdown_rendering.md) |
+| `domain/NoteLinks.kt`・`ui/markdown/NoteLinkTaps.kt`・`ui/screen/NoteLinkActions.kt`・`ui/screen/NoteStart.kt`・本文のリンク | [note_links](features/note_links.md)（押せる記法・引き方・開く面・長押しの見張り） → [markdown_rendering](system/markdown_rendering.md)。戻る操作と開き直しの復元は [note_return](features/note_return.md) |
 | `domain/FolderContents.kt`・`ui/screen/FolderContentsPane.kt`・「目次へ戻る」を押した先 | [folder_contents](features/folder_contents.md)（まとまりの決め方・補助の面の譲り合い） → [note_links](features/note_links.md) |
 | `ui/markdown/` の画像・画像索引・復号 | [note_image_rendering](features/note_image_rendering.md) → [markdown_rendering](system/markdown_rendering.md) |
 | `domain/` | [related_notes_ai](features/related_notes_ai.md) / [reflect_distill](features/reflect_distill.md) |
