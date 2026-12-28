@@ -2471,6 +2471,7 @@ class ReadingTraceControllerTest {
             controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
             controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
             clock.advance(12_000L)
+            controller.keepForReturn()
             controller.flush()
             if (writtenBeforeReturn) advanceUntilIdle()
             controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
@@ -2509,6 +2510,7 @@ class ReadingTraceControllerTest {
             controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
             controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
             clock.advance(6_000L)
+            controller.keepForReturn()
             controller.flush()
             controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
             clock.advance(60_000L)
@@ -2530,6 +2532,7 @@ class ReadingTraceControllerTest {
         controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
         controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
         clock.advance(12_000L)
+        controller.keepForReturn()
         controller.flush()
         controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
         advanceUntilIdle()
@@ -2553,6 +2556,7 @@ class ReadingTraceControllerTest {
         controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
         controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
         clock.advance(6_000L)
+        controller.keepForReturn()
         controller.flush()
         controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
         controller.flush()
@@ -2572,6 +2576,7 @@ class ReadingTraceControllerTest {
         val persistence = FakePersistence()
         val controller = controller(persistence, clock)
         val left = controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.keepForReturn()
         controller.flush()
 
         controller.discard()
@@ -2591,6 +2596,7 @@ class ReadingTraceControllerTest {
         controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
         controller.onBesideShown("refs/a.md", "A")
         clock.advance(20_000L)
+        controller.keepForReturn()
         controller.flush()
         controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
         controller.flush()
@@ -2601,6 +2607,94 @@ class ReadingTraceControllerTest {
         advanceUntilIdle()
 
         assertNull(persistence.stored("ideas/habit.md")!!.visits.single().beside)
+    }
+
+    /** さがすから同じノートを開き直すと、同じノートの閲覧が2つになる。戻る操作で続けるのは、控えたほうだけ。 */
+    @Test
+    fun `同じノートを開き直してから戻ると、離れる前の閲覧の続きになる`() = runTest {
+        // 最初に読んだ秒数・戻って読んだ秒数。1件目は合わせて初めて10秒に届き、2件目は離れたときにもう書かれている。
+        for ((first, after) in listOf(6_000L to 4_000L, 12_000L to 11_000L)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            persistence.put(storedTrace(count = 2))
+            val controller = controller(persistence, clock)
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 8, blockFraction = 1f, totalBlocks = 10, sectionTitle = "まとめ")
+            clock.advance(first)
+            controller.keepForReturn()
+            controller.flush()
+            advanceUntilIdle()
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
+            clock.advance(1_000L)
+            controller.flush()
+
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+            assertEquals(PreviousVisit("導入", 2_000L, readToEnd = false), controller.loadMemos("ideas/habit.md").previousVisit)
+            clock.advance(after)
+            controller.flush()
+            advanceUntilIdle()
+
+            val trace = persistence.stored("ideas/habit.md")!!
+            assertEquals("最初に${first}ミリ秒", 3, trace.visits.size)
+            assertEquals(90, trace.visits.last().progressPercent)
+        }
+    }
+
+    @Test
+    fun `同じノートの2回の閲覧がどちらも書かれた後に戻っても、3件目は増えない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 5, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+        clock.advance(12_000L)
+        controller.keepForReturn()
+        controller.flush()
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
+        clock.advance(12_000L)
+        controller.flush()
+
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+        controller.onReadingProgress(blockIndex = 8, blockFraction = 1f, totalBlocks = 10, sectionTitle = "まとめ")
+        clock.advance(5_000L)
+        controller.flush()
+        advanceUntilIdle()
+
+        val trace = persistence.stored("ideas/habit.md")!!
+        assertEquals(listOf("導入", "まとめ"), trace.visits.map { it.deepestSectionTitle })
+        assertEquals(2, trace.totalVisitCount)
+    }
+
+    @Test
+    fun `控えた読書を、違うノートの読書として続けない`() = runTest {
+        val controller = controller(FakePersistence(), TestClock())
+        val kept = controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.keepForReturn()
+        controller.flush()
+
+        assertTrue(controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2", continuing = true) != kept)
+    }
+
+    /** 端末がアプリを終わらせると、画面の戻り先は残るが、続ける閲覧は残らない。復元した閲覧を続きと取り違えてはいけない。 */
+    @Test
+    fun `控えた閲覧がもう無ければ、戻った読書は新しく数える`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 5, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+        clock.advance(6_000L)
+        controller.flush()
+
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+        controller.onReadingProgress(blockIndex = 5, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+        clock.advance(5_000L)
+        controller.flush()
+        advanceUntilIdle()
+
+        assertNull(persistence.stored("ideas/habit.md"))
     }
 
     /**

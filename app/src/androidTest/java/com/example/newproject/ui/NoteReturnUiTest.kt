@@ -87,6 +87,9 @@ class NoteReturnUiTest {
 
     private var notes = Notes()
     private val reports = mutableListOf<Int>()
+
+    /** 続ける読書として渡されたノート（渡された順）。 */
+    private val kept = mutableListOf<String>()
     private lateinit var nav: NavHostController
     private lateinit var tabList: LazyListState
     private lateinit var backDispatcher: OnBackPressedDispatcher
@@ -279,7 +282,7 @@ class NoteReturnUiTest {
         val listState = rememberLazyListState()
         val endSpace = rememberEndSpace(listState)
         val position = remember(listState) { BodyPosition(listState, endSpace) }
-        val noteReturn = rememberNoteReturn(nav, spread = false, contentsInPane = false, vault = { VAULT })
+        val noteReturn = rememberNoteReturn(nav, spread = false, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
         tabList = listState
         openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, position) }) { notes.load(name) } }
         val returnTo: (NoteReturnPoint) -> Unit = { point ->

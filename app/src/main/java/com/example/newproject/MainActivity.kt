@@ -189,7 +189,8 @@ class MainActivity : ComponentActivity() {
                     navController,
                     spread = spreadSelected,
                     contentsInPane = marginPaneOpen && folderContentsPlace == FolderContentsPlace.Pane,
-                    vault = { viewModel.vaultUri?.toString() }
+                    vault = { viewModel.vaultUri?.toString() },
+                    onKept = { viewModel.keepReadingForReturn() }
                 )
                 val leaveNote: (BodyPosition) -> Unit = { from -> noteReturn.leave(viewModel.uiState.value.noteState, from) }
                 val returnToNote: (NoteReturnPoint) -> Unit = { point ->

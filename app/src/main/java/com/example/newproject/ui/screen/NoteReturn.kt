@@ -91,11 +91,14 @@ internal class NoteReturn(initial: NoteReturnPoint? = null) {
     /**
      * 別のノートを開く**直前に**呼ぶ。開いた後では、本文の一覧が新しいノートの始まりへ送られている。
      * [note] が null（読み込み中か失敗）なら、前の戻り先を残す。
+     *
+     * @return 控えたか。
      */
-    fun leave(note: ReadingNote?, position: BodyPosition, openShapes: Set<ReaderShape>) {
-        if (note == null) return
+    fun leave(note: ReadingNote?, position: BodyPosition, openShapes: Set<ReaderShape>): Boolean {
+        if (note == null) return false
         val list = position.listState
         point = NoteReturnPoint(note, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, position.endSpace.snapshot(list), openShapes)
+        return true
     }
 
     /** 戻った・Vault を替えた。 */
@@ -118,23 +121,32 @@ internal fun noteToReturn(point: NoteReturnPoint?, vault: String?, openShapes: S
 internal class NoteReturnRoute(
     private val held: NoteReturn,
     private val openShapes: () -> Set<ReaderShape>,
-    private val vault: () -> String?
+    private val vault: () -> String?,
+    private val onKept: () -> Unit
 ) {
     /** 今の戻る操作で戻すノート（→ [noteToReturn]）。 */
     val point: NoteReturnPoint? get() = noteToReturn(held.point, vault(), openShapes())
 
     /** **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。 */
-    fun leave(state: NoteState, from: BodyPosition) = held.leave(readingNoteOf(state, vault()), from, openShapes())
+    fun leave(state: NoteState, from: BodyPosition) {
+        if (held.leave(readingNoteOf(state, vault()), from, openShapes())) onKept()
+    }
 
     fun clear() = held.clear()
 }
 
 /**
  * 1つ前のノートへ戻る口。**画面の保存値に置く** — Fold の開閉で画面が作り直されても、端末がアプリを終わらせた後でも残る。
- * [contentsInPane] は、机の右に目次を出しているか。
+ * [contentsInPane] は、机の右に目次を出しているか。[onKept] は、戻り先を控えるたびに呼ぶ — **続ける読書も一緒に替えないと、別の読書を続ける。**
  */
 @Composable
-internal fun rememberNoteReturn(navController: NavHostController, spread: Boolean, contentsInPane: Boolean, vault: () -> String?): NoteReturnRoute {
+internal fun rememberNoteReturn(
+    navController: NavHostController,
+    spread: Boolean,
+    contentsInPane: Boolean,
+    vault: () -> String?,
+    onKept: () -> Unit
+): NoteReturnRoute {
     val held = rememberSaveable(saver = NoteReturnSaver) { NoteReturn() }
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -144,7 +156,10 @@ internal fun rememberNoteReturn(navController: NavHostController, spread: Boolea
     SideEffect { lastBookletBelow = bookletBelow }
     val openShapes = rememberUpdatedState(openReaderShapes(route == "note_fullscreen", spread, contentsInPane, bookletBelow))
     val currentVault by rememberUpdatedState(vault)
-    return remember(held) { NoteReturnRoute(held, openShapes = { openShapes.value }, vault = { currentVault() }) }
+    val currentOnKept by rememberUpdatedState(onKept)
+    return remember(held) {
+        NoteReturnRoute(held, openShapes = { openShapes.value }, vault = { currentVault() }, onKept = { currentOnKept() })
+    }
 }
 
 private val NoteReturnSaver = Saver<NoteReturn, NoteReturnPoint>(save = { it.point }, restore = { NoteReturn(it) })

@@ -444,6 +444,9 @@ class NoteViewModel internal constructor(
 
     fun openNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note)
 
+    /** 画面が今のノートを戻り先に控えた。戻ったら、今の読書の続きとして数える（→ features/note_return.md §6）。 */
+    fun keepReadingForReturn() = session.keepReadingForReturn()
+
     /** 戻る操作で1つ前のノートを開く（→ features/note_return.md）。開き方は [openNote] と同じで、読書だけを離れる前の続きとして数える。 */
     fun returnToNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note, continuing = true)
 

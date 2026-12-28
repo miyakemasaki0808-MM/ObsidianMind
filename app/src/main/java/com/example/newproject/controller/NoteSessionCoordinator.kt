@@ -803,6 +803,9 @@ internal class NoteSessionCoordinator(
             continuing = continuing
         )
 
+    /** 今の読書を、戻る操作で戻ったら続ける1件にする（→ ReadingTraceController.keepForReturn）。 */
+    fun keepReadingForReturn() = readingTrace.keepForReturn()
+
     fun bindReadingTracePath(sessionId: Long, path: String) {
         readingTrace.bindPath(sessionId, path)
         // **今のノートのパスとして埋まったときだけ**渡す。前のノートの確定が遅れて届いても、

@@ -16,7 +16,7 @@ import com.example.newproject.model.MemoFileRead
 import com.example.newproject.model.ReadingTraceLimits
 import com.example.newproject.model.mergeMarginMemos
 import com.example.newproject.model.withVisit
-import com.example.newproject.model.withoutLastVisit
+import com.example.newproject.model.withoutVisit
 import com.example.newproject.model.state.PreviousVisit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -157,11 +157,8 @@ internal class ReadingTraceController(
 
     private var session: Session? = null
 
-    /**
-     * 離れた読書を、離れた順に新しい [MAX_LEFT_READINGS] 件だけ取っておく。戻る操作で戻ったら続ける（→ features/note_return.md §6）。
-     * **1件では足りない。** 戻る操作は今のノートの読書を先に片付けるので、戻る先の分が押し出される。
-     */
-    private val leftReadings = ArrayDeque<Session>()
+    /** 戻る操作で戻ったら続ける読書（→ [keepForReturn]）。 */
+    private var keptForReturn: Session? = null
 
     /**
      * いま計測を止めている理由。**空になったときだけ計測を再開する。**
@@ -241,7 +238,7 @@ internal class ReadingTraceController(
         // Vault未選択なら保存先が無いので、そもそも追跡しない。
         val vaultKey = currentVaultKey()
         val now = clock()
-        if (continuing) takeLeftReading(vaultRelativePath, documentId)?.let { left ->
+        if (continuing) takeKeptReading(vaultRelativePath, documentId)?.let { left ->
             if (left.vaultRelativePath == null) left.vaultRelativePath = vaultRelativePath?.takeIf { it.isNotBlank() }
             session = left
             if (pauseReasons.isEmpty()) restart(left, now)
@@ -265,11 +262,24 @@ internal class ReadingTraceController(
         return id
     }
 
-    /** 離れた読書のうち、同じノートの新しいほうを取り出す。無ければ null。Vault を替えると空になるので、Vault は比べない。 */
-    private fun takeLeftReading(vaultRelativePath: String?, documentId: String?): Session? =
-        leftReadings.lastOrNull {
+    /**
+     * 今の読書を、戻る操作で戻ったら続ける1件にする。**画面が戻り先を控えるのと一緒に、ノートを離れる直前に呼ぶ**（→ features/note_return.md §6）。
+     *
+     * **離れた読書から、ノートで探さない。** 同じノートを開き直すと、同じノートの読書が2つになる。画面が控えた側を続けないと、
+     * 読んだ深さと時間が別の読書のものになる。
+     */
+    fun keepForReturn() {
+        keptForReturn = session
+    }
+
+    /** 控えた読書を取り出す。無い（アプリが一度終わった）か、違うノートなら null で、新しい読書として始める。 */
+    private fun takeKeptReading(vaultRelativePath: String?, documentId: String?): Session? {
+        val kept = keptForReturn
+        keptForReturn = null
+        return kept?.takeIf {
             (documentId != null && it.documentId == documentId) || (vaultRelativePath != null && it.vaultRelativePath == vaultRelativePath)
-        }?.also { leftReadings.remove(it) }
+        }
+    }
 
     /**
      * 表示後に判明した相対パスを、[sessionId] のセッションへ結び付ける。
@@ -324,7 +334,7 @@ internal class ReadingTraceController(
      * 訪問に数えると痕跡が濁るうえ、ノートを表示するたびSAF書込が走る
      * （Vaultがクラウドなら同期トラフィックにもなる）。
      *
-     * 離れた読書は [leftReadings] に取っておく。離れている間は、背面にいるのと同じく時間を数えない。
+     * 離れた読書は、戻ったら続けることがある（→ [keepForReturn]）。離れている間は、背面にいるのと同じく時間を数えない。
      */
     fun flush() {
         recordVisit()
@@ -332,8 +342,6 @@ internal class ReadingTraceController(
             stopCounting(left)
             // 並べ読みはノートを替えると終わる。見えたままにすると、続けたときに相手の時間が動き出す。
             left.beside.show(null)
-            leftReadings.addLast(left)
-            if (leftReadings.size > MAX_LEFT_READINGS) leftReadings.removeFirst()
         }
         session = null
     }
@@ -796,11 +804,12 @@ internal class ReadingTraceController(
                 val trace = existing.trace.copy(noteTitle = request.noteTitle, documentId = request.documentId)
                 val ownVisits = reading.requestedVisits
                 if (ownVisits.drop(ownVisits.indexOf(request.visit) + 1).any { it in trace.visits }) return true
-                // この閲覧で既に書いた訪問が末尾にあれば、追記ではなく差し替える。
-                // 別端末が後から追記していれば末尾が一致しないので、その時は素直に追記する。
-                // withoutLastVisit は累計も戻す（戻さないと背面化のたびに回数が増える）。
-                // [writeHeldMemos] がこの訪問で痕跡を作っていたときも同じ。
-                if (trace.visits.lastOrNull() in ownVisits) trace.withoutLastVisit() else trace
+                // この閲覧で既に書いた訪問があれば、追記ではなく差し替える。[writeHeldMemos] がこの訪問で痕跡を作っていたときも同じ。
+                // **後ろに在ってよいのは、このアプリで同じノートを開き直した読書の訪問だけ**（戻る操作で前の読書を続けたとき）。
+                // 別端末が後から追記していれば、素直に追記する。
+                val own = trace.visits.indexOfLast { it in ownVisits }
+                val reopened = requestedVisits[noteId].orEmpty().map { it.visit }
+                if (own >= 0 && trace.visits.drop(own + 1).all { it in reopened }) trace.withoutVisit(own) else trace
             }
             // **不在を確かめられたときだけ新規として作る。** 痕跡にはユーザーが書いた言葉が入っていて、
             // `None` は不在と読み取り失敗の両方で返る。畳むと、読めなかっただけの保存済みメモを上書きして消す。
@@ -858,7 +867,7 @@ internal class ReadingTraceController(
         // **預かりは捨てない。** 鍵に Vault が入っているので別の Vault へは混ざらない。捨てると、走っている
         // 書き込みが空の預かりを元に端末内の控えを書き換え、控えに在った別のメモを消す。
         session = null
-        leftReadings.clear()
+        keptForReturn = null
     }
 
     /**
@@ -884,9 +893,6 @@ internal class ReadingTraceController(
 
         /** 記録を頼んだ訪問を何回分の読書まで持つか。今の読書と、その前の読書。 */
         const val MAX_REQUESTED_READINGS = 2
-
-        /** 離れた読書を何件取っておくか。戻る先と、戻るときに片付ける今のノート。 */
-        const val MAX_LEFT_READINGS = 2
     }
 }
 
