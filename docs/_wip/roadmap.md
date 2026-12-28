@@ -89,7 +89,7 @@ current_issuesの優先度・feature_ideasの🎯は「その台帳内での重�
 
 - **進め方はオーナー判断（2026-12-28）。** 小さいものは今まとめて直し、残りは同じ場所を触る機能の追加・改修と一緒に直す。
   点検の元は [operations](../dev/system/operations.md)（操作の一覧）と [operations_hig_review](operations_hig_review.md)（照合の判定）。
-- **今まとめて直すもの:** SEARCH-9・TRACE-19・AI-12・MEMO-21・MEMO-22・FOLD-20。レビューと実機検証は6件で1回にまとめる。
+- **今まとめて直すもの:** SEARCH-9・TRACE-19・AI-12・MEMO-21・MEMO-22・FOLD-20。レビューと実機検証は6件で1回にまとめる。レビューの途中で見つかった AI-13 も一緒に直した。
 - **残りの組み合わせ（Claude の案。どの機能から始めるかはオーナーが決める）:**
 
 | 直すもの | 一緒に触る機能 | 理由 |
