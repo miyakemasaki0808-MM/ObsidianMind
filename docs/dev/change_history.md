@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-28 | 蒸留の分析と AI でさがす間に、止めるボタンを付けた | [ai_picker](features/ai_picker.md) §6・[reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-28 | 痕跡の整理の行の記号を、✕ からごみ箱に替えた | [operations](system/operations.md) §11 |
 | 2026-12-28 | さがすの入力欄に、打ったことばを1回で消すボタンを付けた | [ai_picker](features/ai_picker.md) §6 |
 | 2026-12-28 | どの画面で何をすると何が起きるかを、スマホ・開いた Fold・全画面の違いと一緒に1枚の一覧にした | [operations](system/operations.md) |

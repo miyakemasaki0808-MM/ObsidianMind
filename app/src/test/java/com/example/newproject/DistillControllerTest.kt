@@ -175,6 +175,31 @@ class DistillControllerTest {
         assertTrue(state.value.distillState is DistillState.Idle)
     }
 
+    /** 止めた分析の候補が後から出ると、止めたつもりの画面が勝手に替わる。もう一度始められることも見る。 */
+    @Test
+    fun `分析を止めると、遅れた応答で候補を出さず、もう一度始められる`() = runTest {
+        val ai = FakeAiClient.deferred()
+        val state = stateWithNote()
+        val controller = controller(state, ai)
+        controller.start()
+        runCurrent()
+
+        controller.stopAnalysis()
+        ai.completeAll("S001")
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Idle)
+
+        controller.start()
+        runCurrent()
+        ai.completeAll("S001")
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Candidates)
+
+        // 候補が出た後に届いた「止める」は、候補を消さない。
+        controller.stopAnalysis()
+        assertTrue(state.value.distillState is DistillState.Candidates)
+    }
+
     @Test
     fun `save preserves whole-note AI states and clears raw markdown contexts`() = runTest {
         val summary = SummaryState.Success("既存要約")

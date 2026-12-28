@@ -849,6 +849,7 @@ internal class NoteSessionCoordinator(
         search.searchByKeyword(query, collectNotes)
     fun searchWholeVault(query: String, collectNotes: suspend () -> List<NoteFile>) =
         search.searchWholeVault(query, collectNotes)
+    fun stopSearch() = search.stopSearch()
 
     // ── 余白メモ（実装は MarginMemoController）───────────────────────────────
 
@@ -925,6 +926,7 @@ internal class NoteSessionCoordinator(
     fun nudgeDistillRangeEdge(id: String, move: DistillRangeEdgeMove) =
         distill.nudgeRangeEdge(id, move)
     fun saveDistillSelection() = distill.saveSelection()
+    fun stopDistill() = distill.stopAnalysis()
     fun retryDistill() = distill.retry()
     fun dismissDistillResult() = distill.dismissResult()
     fun keepCurrentAfterDistillRecovery() = distill.keepCurrentAndFinishRecovery()

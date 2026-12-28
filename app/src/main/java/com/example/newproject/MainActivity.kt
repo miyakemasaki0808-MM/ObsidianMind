@@ -420,6 +420,7 @@ class MainActivity : ComponentActivity() {
                                 onSearchTitle = { q -> viewModel.searchTitle(q) },
                                 onSearch = { q -> viewModel.searchByKeyword(contentResolver, q) },
                                 onSearchWholeVault = { q -> viewModel.searchWholeVault(contentResolver, q) },
+                                onStopSearch = { viewModel.stopSearch() },
                                 onOpenNote = { note ->
                                     openNoteFromTop(bodyPosition) { viewModel.openNote(contentResolver, note) }
                                     navController.navigateToTab(AppDestination.Note)
@@ -461,6 +462,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onNudgeDistillRangeEdge = { id, move -> viewModel.nudgeDistillRangeEdge(id, move) },
                                 onSaveDistill = { viewModel.saveDistillSelection() },
+                                onStopDistill = { viewModel.stopDistill() },
                                 onRetryDistill = { viewModel.retryDistill() },
                                 onDismissDistill = { viewModel.dismissDistillResult() },
                                 onKeepCurrentRecovery = { viewModel.keepCurrentAfterDistillRecovery() },

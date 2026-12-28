@@ -248,6 +248,17 @@ class SearchController(
         }
     }
 
+    /**
+     * 走行中の AI の検索を止め、始める前の表示へ戻す。言葉と範囲は残す。
+     * **探している間だけ効く。** 押す直前に結果が届いていたら、その結果を消さない。
+     */
+    fun stopSearch() {
+        if (state.current.searchState !is SearchState.Loading) return
+        startRequest()
+        searchJob = null
+        state.update { current -> current.copy(searchState = SearchState.Idle) }
+    }
+
     // 新しい要求を採番し、走行中の前の要求を止める。
     private fun startRequest(): Long {
         val requestId = ++activeRequestId

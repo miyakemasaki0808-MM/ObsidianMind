@@ -612,6 +612,26 @@ class SearchControllerTest {
         assertTrue(state.value.searchState is SearchState.Idle)
     }
 
+    /** 止めた検索の結果が後から出ると、止めたつもりの画面が勝手に替わる。言葉を直して探し直せることも見る。 */
+    @Test
+    fun `AIの検索を止めると、待っていた結果を書かず、探し直せる`() = runTest {
+        val state = NoteUiStateStore(NoteUiState())
+        val scan = CompletableDeferred<List<NoteFile>>()
+        val controller = controller(state, openVault())
+
+        controller.searchByKeyword("習慣") { scan.await() }
+        controller.stopSearch()
+        scan.complete(listOf(notePath("習慣.md")))
+        assertTrue(state.value.searchState is SearchState.Idle)
+
+        controller.searchByKeyword("読書") { listOf(notePath("読書.md")) }
+        assertEquals(listOf("読書.md"), (state.value.searchState as SearchState.Success).results.map { it.note.title })
+
+        // 結果が出た後に届いた「止める」は、結果を消さない。
+        controller.stopSearch()
+        assertTrue(state.value.searchState is SearchState.Success)
+    }
+
     @Test
     fun `Vaultを替えた後のAIの検索は、新しい一覧を頼み直す`() = runTest {
         val state = NoteUiStateStore(NoteUiState())

@@ -72,6 +72,7 @@ fun AiTab(
     onDragDistillRangeEdge: (String, DistillRangeEdge, Int, Int) -> Unit,
     onNudgeDistillRangeEdge: (String, DistillRangeEdgeMove) -> Unit,
     onSaveDistill: () -> Unit,
+    onStopDistill: () -> Unit,
     onRetryDistill: () -> Unit,
     onDismissDistill: () -> Unit,
     onKeepCurrentRecovery: () -> Unit,
@@ -100,6 +101,7 @@ fun AiTab(
                     onDragRangeEdge = onDragDistillRangeEdge,
                     onNudgeRangeEdge = onNudgeDistillRangeEdge,
                     onSave = onSaveDistill,
+                    onStop = onStopDistill,
                     onRetry = onRetryDistill,
                     onDismiss = onDismissDistill,
                     onKeepCurrentRecovery = onKeepCurrentRecovery,
@@ -138,6 +140,7 @@ fun AiTab(
                     onDragRangeEdge = onDragDistillRangeEdge,
                     onNudgeRangeEdge = onNudgeDistillRangeEdge,
                     onSave = onSaveDistill,
+                    onStop = onStopDistill,
                     onRetry = onRetryDistill,
                     onDismiss = onDismissDistill,
                     onKeepCurrentRecovery = onKeepCurrentRecovery,
@@ -163,6 +166,7 @@ private fun DistillPanel(
     onDragRangeEdge: (String, DistillRangeEdge, Int, Int) -> Unit,
     onNudgeRangeEdge: (String, DistillRangeEdgeMove) -> Unit,
     onSave: () -> Unit,
+    onStop: () -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     onKeepCurrentRecovery: () -> Unit,
@@ -196,7 +200,7 @@ private fun DistillPanel(
                         ) { Text("重要な箇所を見つける") }
                     }
                 }
-                is DistillState.Analyzing -> ProgressRow("AIを待っています／分析中…")
+                is DistillState.Analyzing -> ProgressRow("AIを待っています／分析中…", onStop = onStop)
                 is DistillState.AiNotice -> AiStatusNoticeRow(
                     notice = state.notice,
                     onDownload = onDownloadModel,
@@ -413,11 +417,12 @@ private fun DistillCandidateRow(
 internal fun distillCandidateCheckLabel(text: String): String = "「$text」を太字にする"
 
 @Composable
-private fun ProgressRow(label: String) {
+private fun ProgressRow(label: String, onStop: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AccentText)
         Spacer(modifier = Modifier.width(8.dp))
-        Text(label, fontSize = 13.sp, color = OnSurface)
+        Text(label, fontSize = 13.sp, color = OnSurface, modifier = Modifier.weight(1f))
+        if (onStop != null) AppTextButton(onClick = onStop) { Text("止める", color = OnSurface) }
     }
 }
 

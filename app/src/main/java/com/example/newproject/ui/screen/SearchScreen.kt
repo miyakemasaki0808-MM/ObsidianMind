@@ -124,6 +124,7 @@ fun SearchTab(
     onSearchTitle: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSearchWholeVault: (String) -> Unit,
+    onStopSearch: () -> Unit,
     onOpenNote: (RelatedNote) -> Unit
 ) {
     var mode by remember { mutableStateOf(ExploreMode.Title) }
@@ -201,6 +202,7 @@ fun SearchTab(
                     item(key = "result") {
                         SearchResultPanel(
                             state = uiState.searchState,
+                            onStop = onStopSearch,
                             onNoteClick = onOpenNote,
                             modifier = Modifier.exploreRowPadding().padding(top = 16.dp)
                         )
@@ -367,11 +369,12 @@ private fun MessagePanel(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun LoadingRow(text: String) {
+private fun LoadingRow(text: String, onStop: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentText)
         Spacer(modifier = Modifier.width(8.dp))
-        Text(text, fontSize = 13.sp, color = OnSurfaceMuted)
+        Text(text, fontSize = 13.sp, color = OnSurfaceMuted, modifier = Modifier.weight(1f))
+        if (onStop != null) AppTextButton(onClick = onStop) { Text("止める", color = OnSurface) }
     }
 }
 
@@ -475,6 +478,7 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SearchResultPanel(
     state: SearchState,
+    onStop: () -> Unit,
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -489,7 +493,7 @@ private fun SearchResultPanel(
                         fontSize = 13.sp,
                         color = OnSurfaceFaint
                     )
-                    is SearchState.Loading -> LoadingRow("さがしています…")
+                    is SearchState.Loading -> LoadingRow("さがしています…", onStop = onStop)
                     is SearchState.Success -> {
                         // AIが選ばなかったことだけを添える。**理由は書かない** —
                         // 使えなかったのか、動いてIDを返さなかったのかで、ここに出ているものは変わらないから。

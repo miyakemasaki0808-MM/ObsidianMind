@@ -613,6 +613,8 @@ class NoteViewModel internal constructor(
         session.searchWholeVault(query) { collectAllNotesCached(contentResolver, uri) }
     }
 
+    fun stopSearch() = session.stopSearch()
+
     /** 読書痕跡の孤児候補を洗い出す（整理画面を開いたとき）。 */
     fun assessReadingTraceOrphans() = session.assessReadingTraceOrphans()
 
@@ -667,6 +669,7 @@ class NoteViewModel internal constructor(
     fun nudgeDistillRangeEdge(id: String, move: DistillRangeEdgeMove) =
         session.nudgeDistillRangeEdge(id, move)
     fun saveDistillSelection() = session.saveDistillSelection()
+    fun stopDistill() = session.stopDistill()
     fun retryDistill() = session.retryDistill()
     fun dismissDistillResult() = session.dismissDistillResult()
     fun keepCurrentAfterDistillRecovery() = session.keepCurrentAfterDistillRecovery()

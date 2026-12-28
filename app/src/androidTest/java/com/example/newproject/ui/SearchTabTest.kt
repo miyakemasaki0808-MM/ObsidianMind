@@ -187,6 +187,7 @@ class SearchTabTest {
                     onSearchTitle = { titleQueries += it },
                     onSearch = { aiQueries += it },
                     onSearchWholeVault = { wholeVaultQueries += it },
+                    onStopSearch = {},
                     onOpenNote = { opened += it }
                 )
             }

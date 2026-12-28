@@ -629,6 +629,14 @@ internal class DistillController(
         }
     }
 
+    /**
+     * 分析を止め、始める前の表示へ戻す。
+     * **分析の間だけ効く。** 押す直前に候補が届いていたら消さず、保存と復旧には触れない。
+     */
+    fun stopAnalysis() {
+        if (state.current is DistillState.Analyzing) cancelForNoteChange()
+    }
+
     fun dismissResult() {
         if (state.current is DistillState.RecoveryRequired) return
         session = null
