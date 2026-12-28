@@ -31,7 +31,9 @@ import com.google.mlkit.genai.common.DownloadStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import com.example.newproject.model.NoteUiStateStore
 import com.example.newproject.fakes.FakeAiClient
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -230,6 +232,51 @@ class DistillControllerTest {
         downloads.close()
         advanceUntilIdle()
         assertTrue("止めた分の結果を出さない: ${state.value.distillState}", state.value.distillState is DistillState.Idle)
+    }
+
+    /** 読み直しを止めた後に古い本文から選び直すと、選んで保存を押した所でまた競合し、選んだ手間が無駄になる。 */
+    @Test
+    fun `競合の後の読み直しを止めると競合の表示へ戻り、次も読み直してから分析する`() = runTest {
+        val latest = noteContent() + "\n最新の追記文章です。"
+        val state = stateWithNote()
+        val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+        val reloads = mutableListOf<CompletableDeferred<Unit>>()
+        val controller = controller(state, FakeAiClient.returning("S001"), persistence = persistence, reloadBody = { _, _ ->
+            val gate = CompletableDeferred<Unit>().also { reloads += it }
+            // 端末の読み取りは取り消しても途中で止まらない。止めた後に終わる形にする。
+            withContext(NonCancellable) { gate.await() }
+            state.setNoteState(
+                (state.value.noteState as NoteState.Success).copy(content = latest, originalHash = sha256Hex(latest.toByteArray()))
+            )
+            true
+        })
+        try {
+            controller.start()
+            advanceUntilIdle()
+            controller.saveSelection()
+            advanceUntilIdle()
+            controller.retry()
+            runCurrent()
+
+            controller.stopAnalysis()
+            assertEquals("読み直す前の競合の表示へ戻る", DistillState.Conflict("競合"), state.value.distillState)
+            reloads.single().complete(Unit)
+            advanceUntilIdle()
+            assertEquals("止めた読み直しが後から表示を変えない", DistillState.Conflict("競合"), state.value.distillState)
+
+            controller.retry()
+            runCurrent()
+            reloads.last().complete(Unit)
+            advanceUntilIdle()
+            assertEquals("もう一度読み直す", 2, reloads.size)
+            assertTrue(state.value.distillState is DistillState.Candidates)
+            controller.saveSelection()
+            advanceUntilIdle()
+            assertEquals("読み直した本文を基準に保存する", sha256Hex(latest.toByteArray()), persistence.lastWrite?.baselineHash)
+        } finally {
+            // 取り消せない読み取りを残すと、失敗したときにテストが終わらない。
+            reloads.forEach { it.complete(Unit) }
+        }
     }
 
     @Test

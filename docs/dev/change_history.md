@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | 競合の後の読み直しを止めたら、競合の表示へ戻すようにした | [reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-29 | モデルのダウンロードの後に始まった蒸留の分析も、分析中と見せて止められるようにした | [reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-28 | 机と見開きのつまみを、押しても操作の帯が開くようにした | [margin_pane](features/margin_pane.md) §5.1 |
 | 2026-12-28 | ✎ の読み上げ名を、どの画面でも「メモの欄を出す」「メモの欄をしまう」にそろえた | [margin_pane](features/margin_pane.md) §5.4 |

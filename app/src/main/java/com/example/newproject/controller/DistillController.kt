@@ -94,7 +94,9 @@ internal class DistillController(
          * **自由範囲のドラッグは指の動きに合わせて候補状態を作り直す**ので、
          * ここで毎回引くと大きなノートでフレームごとに候補数×文数が走る。
          */
-        val presetOptionsById: Map<String, List<DistillRangeOption>>
+        val presetOptionsById: Map<String, List<DistillRangeOption>>,
+        /** 競合の後に本文を読み直している間だけ持つ、元の競合の表示。読み直しを止めたら、ここへ戻す。 */
+        val reloadingAfter: DistillState.Conflict? = null
     )
 
     private var activeRequestId = 0L
@@ -612,13 +614,15 @@ internal class DistillController(
     }
 
     fun retry() {
-        val target = session?.input?.targetUri
-        if (state.current is DistillState.Conflict && target != null) {
+        val conflict = state.current as? DistillState.Conflict
+        val conflicted = session
+        if (conflict != null && conflicted != null) {
             val requestId = ++activeRequestId
             job?.cancel()
-            update(DistillState.Analyzing(session?.input?.title.orEmpty()))
+            session = conflicted.copy(reloadingAfter = conflict)
+            update(DistillState.Analyzing(conflicted.input.title))
             job = scope.launch {
-                val reloaded = reloadBody(target, null)
+                val reloaded = reloadBody(conflicted.input.targetUri, null)
                 if (!isCurrent(requestId)) return@launch
                 session = null
                 update(DistillState.Idle)
@@ -633,9 +637,21 @@ internal class DistillController(
     /**
      * 分析を止め、始める前の表示へ戻す。
      * **分析の間だけ効く。** 押す直前に候補が届いていたら消さず、保存と復旧には触れない。
+     *
+     * **競合の後の読み直しを止めたら、競合の表示へ戻す。** 画面の本文はまだ古いので、
+     * 競合を忘れると次の分析が古い本文から始まり、選び終えて保存した所でまた競合する。
      */
     fun stopAnalysis() {
-        if (state.current is DistillState.Analyzing) cancelForNoteChange()
+        if (state.current !is DistillState.Analyzing) return
+        val conflict = session?.reloadingAfter
+        if (conflict == null) {
+            cancelForNoteChange()
+            return
+        }
+        activeRequestId++
+        job?.cancel()
+        job = null
+        update(conflict)
     }
 
     fun dismissResult() {
