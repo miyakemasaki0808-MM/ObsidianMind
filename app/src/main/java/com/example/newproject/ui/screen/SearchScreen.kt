@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -223,9 +224,13 @@ private fun ExploreField(text: String, onTextChange: (String) -> Unit, placehold
     val interaction = remember { MutableInteractionSource() }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    // ✕ で消しても、欄は描き直すまで消す前の文字を持っている。その間に変換の取り消しなどが届くと、
+    // 残っていた文字が打った言葉として戻る。消す前に描いた欄からの編集は受け取らない。
+    var clearCount by remember { mutableIntStateOf(0) }
+    val drawnClearCount = clearCount
     BasicTextField(
         value = text,
-        onValueChange = onTextChange,
+        onValueChange = { if (drawnClearCount == clearCount) onTextChange(it) },
         // 案内の言葉も、この欄の読み上げに入れる。
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).focusRequester(focusRequester),
         textStyle = LocalTextStyle.current.copy(color = OnSurface, fontSize = 16.sp),
@@ -253,6 +258,7 @@ private fun ExploreField(text: String, onTextChange: (String) -> Unit, placehold
                 {
                     ClearQueryButton(
                         onClick = {
+                            clearCount++
                             onTextChange("")
                             focusRequester.requestFocus()
                             keyboard?.show()
