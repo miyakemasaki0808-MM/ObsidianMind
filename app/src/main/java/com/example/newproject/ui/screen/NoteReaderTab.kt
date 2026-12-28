@@ -264,6 +264,8 @@ internal fun NoteReaderTab(
     returnPoint: NoteReturnPoint? = null,
     /** 1つ前のノートを開く。読んでいた位置へ送るのはこの画面が行う。 */
     onReturnToNote: (NoteReturnPoint) -> Unit = {},
+    /** 今の戻る操作で冊子へ戻るか（→ [NoteReturnRoute.bookletNext]）。見開きと目次は冊子より前から開いているので、ここでは閉じない。 */
+    bookletNext: Boolean = false,
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。押したときに同期で呼ぶ。 */
     onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
     /** 右のノートの中のリンクを、右のノートを出発点に引く（→ features/desk_foundation.md §5）。押したときに同期で呼ぶ。 */
@@ -971,11 +973,11 @@ internal fun NoteReaderTab(
         }
         // 見開きのタブでは、戻る操作でノートのタブへ戻る（→ features/note_spread.md §5「見開きのタブ」）。内側（帯・1画面・並べ読み）が先に効くよう、
         // それらより前に置く。見開きから入った机では、内側を閉じた後に机をしまってノートのタブへ戻る（レールの「ノート」と同じ）。
-        BackHandler(enabled = spreadSelected) {
+        BackHandler(enabled = spreadSelected && !bookletNext) {
             if (paneVisible) closeDesk()
             onSelectSpread(false)
         }
-        BackHandler(enabled = contentsInPane && paneVisible) { closeContents() }
+        BackHandler(enabled = contentsInPane && paneVisible && !bookletNext) { closeContents() }
         // 1つ前のノートへ戻る（→ features/note_return.md §5.2）。見開きと目次が先に開いていたかは [returnPoint] を渡す側が見ているので、
         // それらより後に置く。並べ読み・片側の1画面・帯はノートを替えた後にしか出ないので、それらより前に置く。
         BackHandler(enabled = returnPoint != null) {

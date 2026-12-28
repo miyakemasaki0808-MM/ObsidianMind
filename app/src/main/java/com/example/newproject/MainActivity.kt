@@ -355,6 +355,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 returnPoint = noteReturn.point,
                                 onReturnToNote = returnToNote,
+                                bookletNext = noteReturn.bookletNext,
                                 onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
                                 onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) },
                                 contentsPlace = folderContentsPlace,

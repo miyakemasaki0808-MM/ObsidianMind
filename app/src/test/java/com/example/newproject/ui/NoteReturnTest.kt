@@ -36,6 +36,8 @@ class NoteReturnTest {
             assertEquals("$shape のまま替え、閉じて開き直した", shape, next(setOf(shape), NOTE, setOf(shape), NONE, setOf(shape)))
         }
         assertEquals("冊子から開いたノートの中で替えた後に全画面へ入った", Fullscreen, next(setOf(Booklet), NOTE, setOf(Booklet, Fullscreen)))
+        assertEquals("見開きのまま冊子から開いた", Booklet, next(setOf(Spread), NOTE, setOf(Spread, Booklet)))
+        assertEquals("冊子から開いた後に見開きにした", Spread, next(NONE, NOTE, setOf(Booklet), setOf(Spread, Booklet)))
         assertEquals("戻った後は、先に開いていたものを閉じる", Spread, next(setOf(Spread), NOTE, setOf(Spread), RETURNED))
         assertNull("戻った後に開いているものが無ければ、アプリを離れる", next(NONE, NOTE, RETURNED))
     }

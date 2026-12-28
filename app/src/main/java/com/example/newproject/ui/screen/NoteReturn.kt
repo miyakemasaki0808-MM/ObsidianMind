@@ -137,6 +137,9 @@ internal class NoteReturnRoute(
     /** 今の戻る操作でノートを戻すなら、その戻り先。戻さないなら null で、ほかの戻る操作に任せる。 */
     val point: NoteReturnPoint? get() = held.point?.takeIf { held.next(vault()) == ReaderStep.Note }
 
+    /** 今の戻る操作で、ノートの下に残っている冊子へ戻るか。 */
+    val bookletNext: Boolean get() = held.next(vault()) == ReaderStep.Booklet
+
     /**
      * **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。
      * [bodyShown] は、本文の解析が届いて画面に出ているか。**読み込みが終わっても、届くまで本文は出ない。** 出ていないノートは誰も読んでいない。

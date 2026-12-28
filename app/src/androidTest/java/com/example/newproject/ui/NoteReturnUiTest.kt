@@ -41,12 +41,14 @@ import com.example.newproject.ui.screen.BodyPosition
 import com.example.newproject.ui.screen.FullscreenNoteScreen
 import com.example.newproject.ui.screen.NoteReaderTab
 import com.example.newproject.ui.screen.NoteReturnPoint
+import com.example.newproject.ui.screen.NoteReturnRoute
 import com.example.newproject.ui.screen.ReaderFoldInfo
 import com.example.newproject.ui.screen.RestoreReadingNote
 import com.example.newproject.ui.screen.openNoteFromTop
 import com.example.newproject.ui.screen.rememberNoteReturn
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +89,7 @@ class NoteReturnUiTest {
     }
 
     private var notes = Notes()
+    private var spread by mutableStateOf(false)
     private val reports = mutableListOf<Int>()
 
     /** 続ける読書として渡されたノート（渡された順）。 */
@@ -310,6 +313,51 @@ class NoteReturnUiTest {
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
     }
 
+    /** 見開きは冊子より前から開いていた。先に閉じると、冊子へ戻るまでに1回余計にかかり、見開きも失う。 */
+    @Test
+    fun 見開きのまま冊子から開いたノートは_見開きを閉じずに冊子へ戻る() {
+        spread = true
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { nav.navigate("booklet") }
+        composeRule.runOnIdle {
+            openFromTop(NOTE_B)
+            nav.navigate("note")
+        }
+        composeRule.waitForIdle()
+
+        back()
+        composeRule.runOnIdle {
+            assertEquals("booklet" to true, route() to spread)
+            nav.popBackStack()
+        }
+        back()
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { assertTrue("ノートより先に見開きを閉じた", spread) }
+
+        back()
+        composeRule.runOnIdle { assertFalse("見開きが閉じない", spread) }
+    }
+
+    @Test
+    fun 冊子から開いた後に見開きにしたら_見開きを閉じてから冊子へ戻る() {
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        composeRule.runOnIdle { nav.navigate("booklet") }
+        composeRule.runOnIdle {
+            openFromTop(NOTE_B)
+            nav.navigate("note")
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { spread = true }
+
+        back()
+        composeRule.runOnIdle { assertEquals("note" to false, route() to spread) }
+        back()
+        composeRule.runOnIdle { assertEquals("booklet", route()) }
+    }
+
     // ── 足場 ────────────────────────────────────────────────────────
 
     @Composable
@@ -321,7 +369,7 @@ class NoteReturnUiTest {
         val listState = rememberLazyListState()
         val endSpace = rememberEndSpace(listState)
         val position = remember(listState) { BodyPosition(listState, endSpace) }
-        val noteReturn = rememberNoteReturn(nav, spread = false, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
+        val noteReturn = rememberNoteReturn(nav, spread = spread, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
         tabList = listState
         openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, notes.model != null, position) }) { notes.load(name) } }
         val returnTo: (NoteReturnPoint) -> Unit = { point ->
@@ -333,7 +381,7 @@ class NoteReturnUiTest {
         RestoreReadingNote(state = { notes.state }, vault = { VAULT }) { reading -> notes.load(reading.title) }
         AppTheme(darkTheme = false) {
             NavHost(navController = nav, startDestination = "note") {
-                composable("note") { Tab(notes, position, noteReturn.point, returnTo) }
+                composable("note") { Tab(notes, position, noteReturn, returnTo) }
                 composable("note_fullscreen") {
                     Fullscreen(notes, position, noteReturn.point, returnTo) { name, from ->
                         noteReturn.leave(notes.state, notes.model != null, from)
@@ -347,7 +395,7 @@ class NoteReturnUiTest {
     }
 
     @Composable
-    private fun Tab(notes: Notes, position: BodyPosition, returnPoint: NoteReturnPoint?, onReturn: (NoteReturnPoint) -> Unit) = NoteReaderTab(
+    private fun Tab(notes: Notes, position: BodyPosition, noteReturn: NoteReturnRoute, onReturn: (NoteReturnPoint) -> Unit) = NoteReaderTab(
         uiState = NoteUiState(vaultSelected = true, noteState = notes.state),
         sectionModel = notes.model,
         imageLoader = TallImages,
@@ -386,8 +434,11 @@ class NoteReturnUiTest {
         onOpenSideReading = {},
         onCloseSideReading = {},
         onOpenNote = {},
-        returnPoint = returnPoint,
+        returnPoint = noteReturn.point,
         onReturnToNote = onReturn,
+        bookletNext = noteReturn.bookletNext,
+        spreadSelected = spread,
+        onSelectSpread = { spread = it },
         onResolveNoteLink = { NoteLinkResolution.NotReady },
         onResolveSideNoteLink = { _, _ -> NoteLinkResolution.NotReady },
         onNotice = {}
