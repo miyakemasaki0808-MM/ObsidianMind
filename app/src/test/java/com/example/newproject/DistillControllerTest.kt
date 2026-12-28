@@ -279,6 +279,52 @@ class DistillControllerTest {
         }
     }
 
+    /**
+     * 描き直される前のボタンは続けて押せる。読み直しに失敗したときも、画面には古い本文が残る。
+     * どちらも古い本文から選び直させると、保存した所でまた競合して、選んだ手間が無駄になる。
+     */
+    @Test
+    fun `競合の後は、続けて押しても読み直しに失敗しても、古い本文から分析しない`() = runTest {
+        val latest = noteContent() + "\n最新の追記文章です。"
+        val state = stateWithNote()
+        val ai = FakeAiClient.returning("S001")
+        val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+        val reloads = mutableListOf<CompletableDeferred<Boolean>>()
+        val controller = controller(state, ai, persistence = persistence, reloadBody = { _, _ ->
+            CompletableDeferred<Boolean>().also { reloads += it }.await().also { succeeded ->
+                if (succeeded) state.setNoteState(
+                    (state.value.noteState as NoteState.Success).copy(content = latest, originalHash = sha256Hex(latest.toByteArray()))
+                )
+            }
+        })
+        controller.start()
+        advanceUntilIdle()
+        controller.saveSelection()
+        advanceUntilIdle()
+
+        controller.retry()
+        controller.retry()
+        advanceUntilIdle()
+        assertEquals("続けて押しても読み直しは1回", 1, reloads.size)
+        assertEquals(1, ai.generateCalls)
+        assertTrue(state.value.distillState is DistillState.Analyzing)
+
+        reloads.last().complete(false)
+        advanceUntilIdle()
+        assertTrue("読み直せなければ競合のまま: ${state.value.distillState}", state.value.distillState is DistillState.Conflict)
+
+        controller.retry()
+        advanceUntilIdle()
+        assertEquals("もう一度読み直す", 2, reloads.size)
+        assertEquals("読み直すまで分析しない", 1, ai.generateCalls)
+        reloads.last().complete(true)
+        advanceUntilIdle()
+        assertEquals(2, ai.generateCalls)
+        controller.saveSelection()
+        advanceUntilIdle()
+        assertEquals("読み直した本文を基準に保存する", sha256Hex(latest.toByteArray()), persistence.lastWrite?.baselineHash)
+    }
+
     @Test
     fun `save preserves whole-note AI states and clears raw markdown contexts`() = runTest {
         val summary = SummaryState.Success("既存要約")

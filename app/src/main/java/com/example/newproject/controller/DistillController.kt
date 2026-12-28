@@ -115,11 +115,12 @@ internal class DistillController(
      */
     private var recoveryJob: Job? = null
 
+    /** 分析・ダウンロード・保存のどれかが走っている。ボタンは描き直されるまで続けて押せるので、始める口はどれもこれで断る。 */
+    private val isBusy: Boolean
+        get() = state.current.let { it is DistillState.Analyzing || it is DistillState.Downloading || it is DistillState.Saving }
+
     fun start() {
-        if (state.current is DistillState.Analyzing ||
-            state.current is DistillState.Downloading ||
-            state.current is DistillState.Saving
-        ) return
+        if (isBusy) return
 
         val note = currentNote()
         if (note == null) {
@@ -613,7 +614,9 @@ internal class DistillController(
         ) setOf(topCandidate.id) else emptySet()
     }
 
+    /** やり直す。**競合の後は、本文を読み直せるまで分析しない。** 画面に残る古い本文から選び直しても、保存した所でまた競合する。 */
     fun retry() {
+        if (isBusy) return
         val conflict = state.current as? DistillState.Conflict
         val conflicted = session
         if (conflict != null && conflicted != null) {
@@ -624,9 +627,13 @@ internal class DistillController(
             job = scope.launch {
                 val reloaded = reloadBody(conflicted.input.targetUri, null)
                 if (!isCurrent(requestId)) return@launch
+                if (!reloaded) {
+                    update(DistillState.Conflict("最新の本文を読み直せませんでした。"))
+                    return@launch
+                }
                 session = null
                 update(DistillState.Idle)
-                if (reloaded) start() else update(DistillState.Error("最新の本文を再読込できませんでした。"))
+                start()
             }
         } else {
             update(DistillState.Idle)
