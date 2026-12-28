@@ -29,6 +29,7 @@ import com.example.newproject.ai.AiAvailability
 import com.example.newproject.ai.AiClient
 import com.google.mlkit.genai.common.DownloadStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import com.example.newproject.model.NoteUiStateStore
@@ -198,6 +199,37 @@ class DistillControllerTest {
         // 候補が出た後に届いた「止める」は、候補を消さない。
         controller.stopAnalysis()
         assertTrue(state.value.distillState is DistillState.Candidates)
+    }
+
+    /**
+     * モデルを落とした後に始まった分析も、分析中と見せて止められる。落とし終えたのに「ダウンロード中」のままだと、終わるまで待つしかない。
+     * 落としている間の「止める」は効かず、そのまま候補まで進む。
+     */
+    @Test
+    fun `モデルを落とした後に始まった分析も、分析中と見せて止められる`() = runTest {
+        val downloads = Channel<DownloadStatus>(Channel.UNLIMITED)
+        val response = CompletableDeferred<String>()
+        val ai = FakeAiClient(AiAvailability.NeedsDownload, downloads) { response.await() }
+        val state = stateWithNote()
+        val controller = controller(state, ai)
+        controller.start()
+        advanceUntilIdle()
+        controller.downloadModelAndResume()
+        runCurrent()
+
+        controller.stopAnalysis()
+        assertTrue("落としている間は止めない: ${state.value.distillState}", state.value.distillState is DistillState.Downloading)
+
+        downloads.send(DownloadStatus.DownloadCompleted)
+        advanceUntilIdle()
+        assertEquals(1, ai.generateCalls)
+        assertTrue("落とし終えたら分析中と見せる: ${state.value.distillState}", state.value.distillState is DistillState.Analyzing)
+
+        controller.stopAnalysis()
+        response.complete("S001")
+        downloads.close()
+        advanceUntilIdle()
+        assertTrue("止めた分の結果を出さない: ${state.value.distillState}", state.value.distillState is DistillState.Idle)
     }
 
     @Test

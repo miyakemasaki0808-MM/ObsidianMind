@@ -198,6 +198,7 @@ internal class DistillController(
                     }
                     is DownloadStatus.DownloadCompleted -> {
                         pendingDownload = null
+                        update(DistillState.Analyzing(input.title))
                         analyze(requestId, input)
                     }
                     is DownloadStatus.DownloadFailed -> update(
