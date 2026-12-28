@@ -88,6 +88,9 @@ class NoteReturnUiTest {
 
         fun finish() {
             state = NoteState.Success(title = loading, content = bodyOf(loading), targetUri = "ref:$loading")
+        }
+
+        fun parse() {
             model = buildNoteSectionModel(bodyOf(loading))
             images = NoteImageMeasurements()
         }
@@ -101,6 +104,9 @@ class NoteReturnUiTest {
 
     /** 読み込みを終わらせない。読み込みの途中の操作を作る。 */
     private var holdLoading by mutableStateOf(false)
+
+    /** 読み込みは終わらせ、解析だけを届かせない。本文はまだ出ない。 */
+    private var holdParsing by mutableStateOf(false)
     private val reports = mutableListOf<Int>()
 
     /** 続ける読書として渡されたノート（渡された順）。 */
@@ -236,6 +242,26 @@ class NoteReturnUiTest {
         composeRule.runOnIdle { assertEquals("note", route()) }
         holdLoading = false
 
+        assertReading(NOTE_WITH_HEADING, READ_BLOCK, offset = 0)
+    }
+
+    /** 待っている見出しは、画面が替わるたびに出ている側へ渡る。裏の画面に残ると、全画面が先頭から始まり、閉じるとその位置がふだんの画面へも戻る。 */
+    @Test
+    fun 本文が出る前に全画面を閉じて入り直しても_見出しから始まる() {
+        composeRule.setContent { Reader() }
+        link = RelatedNote(NOTE_WITH_HEADING, DocumentRef("ref:$NOTE_WITH_HEADING"), isWikilinked = true) to HEADING
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        holdParsing = true
+        composeRule.onNodeWithText(NOTE_B).performClick()
+        composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
+        composeRule.waitForIdle()
+        goFullscreen()
+        holdParsing = false
+
+        composeRule.onNodeWithText(HEADING).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
         assertReading(NOTE_WITH_HEADING, READ_BLOCK, offset = 0)
     }
 
@@ -447,7 +473,10 @@ class NoteReturnUiTest {
             notes.load(point.note.title)
         }
         // 本番と同じく、開いた直後は読み込み中で本文が無く、後から届く。
-        LaunchedEffect(notes.state, holdLoading) { if (notes.state is NoteState.Loading && !holdLoading) notes.finish() }
+        LaunchedEffect(notes.state, holdLoading, holdParsing) {
+            if (notes.state is NoteState.Loading && !holdLoading) notes.finish()
+            if (notes.state is NoteState.Success && notes.model == null && !holdParsing) notes.parse()
+        }
         RestoreReadingNote(state = { notes.state }, vault = { VAULT }) { reading -> notes.load(reading.title) }
         AppTheme(darkTheme = false) {
             NavHost(navController = nav, startDestination = "note") {

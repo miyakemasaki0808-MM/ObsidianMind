@@ -90,19 +90,24 @@ internal class BodyPosition(
      */
     fun returnTo(block: Int, offset: Int) = listState.requestScrollToItem(block, offset)
 
-    /**
-     * [from]（全画面）の今の位置を、余白ごと引き継ぐ。**解析を待つ始まりがあれば、それも引き取って待つ** —
-     * [from] は全画面と一緒に捨てられるので、残すと、リンクの見出しへ行かずに先頭から始まる。
-     */
+    /** [from]（全画面）の今の位置を、余白ごと引き継ぐ。解析を待つ始まりがあれば、位置の代わりにそれを引き取る。 */
     fun takeOver(from: BodyPosition) {
-        val waiting = from.pendingStart
-        if (waiting == null) {
-            val list = from.listState
-            takeOver(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, from.endSpace.snapshot(list))
-        } else {
-            from.finishStart()
-            startNote(waiting)
-        }
+        if (takeStart(from)) return
+        val list = from.listState
+        takeOver(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, from.endSpace.snapshot(list))
+    }
+
+    /**
+     * [from] が解析を待っていれば、その始まりを引き取って待つ。**ふだんの画面と全画面が替わるときは、どちらの向きでも渡す** —
+     * 残すと、見出しへの送りが裏の一覧だけに届き、出ている画面は先頭から始まる。
+     *
+     * @return 引き取ったか。
+     */
+    fun takeStart(from: BodyPosition): Boolean {
+        val waiting = from.pendingStart ?: return false
+        from.finishStart()
+        startNote(waiting)
+        return true
     }
 
     /** 縦の流しで、アニメーションで送る。**一覧が組まれていないとき（見開きの間）は [moveTo] を使う** — 初回の配置を待って終わらない。 */

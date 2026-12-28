@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,6 +143,7 @@ internal fun FullscreenNoteScreen(
     val endSpace = rememberCarriedEndSpace(tabPosition, listState)
     // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
     val position = rememberBodyPosition(listState, endSpace)
+    LaunchedEffect(Unit) { position.takeStart(tabPosition) }
     // 閉じ始めた。**閉じる遷移の間もこの画面は組まれている**ので、ここからはシートを出さず、フォーカスも取りにいかない。
     // 取りにいくと戻った先の面とフォーカスを奪い合い、外れたことを「書くのをやめた」と読んでしまう。
     var leaving by remember { mutableStateOf(false) }
