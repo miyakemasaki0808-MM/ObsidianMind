@@ -260,6 +260,10 @@ internal fun NoteReaderTab(
     onCloseSideReading: () -> Unit,
     /** 関連ノートを普通に開く（関連タブと同じ経路）。右で読んでいた位置へ送るのはこの画面が行う。 */
     onOpenNote: (RelatedNote) -> Unit,
+    /** 今の戻る操作で戻す、1つ前のノート（→ [noteToReturn]）。戻さないなら null。 */
+    returnPoint: NoteReturnPoint? = null,
+    /** 1つ前のノートを開く。読んでいた位置へ送るのはこの画面が行う。 */
+    onReturnToNote: (NoteReturnPoint) -> Unit = {},
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。押したときに同期で呼ぶ。 */
     onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
     /** 右のノートの中のリンクを、右のノートを出発点に引く（→ features/desk_foundation.md §5）。押したときに同期で呼ぶ。 */
@@ -972,6 +976,14 @@ internal fun NoteReaderTab(
             onSelectSpread(false)
         }
         BackHandler(enabled = contentsInPane && paneVisible) { closeContents() }
+        // 1つ前のノートへ戻る（→ features/note_return.md §5.2）。見開きと目次が先に開いていたかは [returnPoint] を渡す側が見ているので、
+        // それらより後に置く。並べ読み・片側の1画面・帯はノートを替えた後にしか出ないので、それらより前に置く。
+        BackHandler(enabled = returnPoint != null) {
+            returnPoint?.let { point ->
+                onReturnToNote(point)
+                startNote(point.asStart())
+            }
+        }
         // 戻る操作は内側から — 右で眺めている間は余白へ戻る（→ features/margin_pane.md §5.4）。
         BackHandler(enabled = reading && paneVisible) { returnFromSide() }
         // 右が書きかけなら、戻る操作はまず資料（右のノート）へ戻す。引用と書いた言葉は書きかけに残る（→ features/margin_quote.md §5.6）。

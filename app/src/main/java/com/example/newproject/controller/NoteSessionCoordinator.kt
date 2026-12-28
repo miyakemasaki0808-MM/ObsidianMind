@@ -790,12 +790,17 @@ internal class NoteSessionCoordinator(
 
     // ── 読書痕跡（実装は ReadingTraceController と ReunionCardController）──────
 
-    /** @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。 */
-    fun startReadingTrace(title: String, vaultRelativePath: String?, documentId: String?): Long =
+    /**
+     * [continuing] は、戻る操作で戻ったか（→ ReadingTraceController.onNoteOpened）。
+     *
+     * @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。
+     */
+    fun startReadingTrace(title: String, vaultRelativePath: String?, documentId: String?, continuing: Boolean = false): Long =
         readingTrace.onNoteOpened(
             vaultRelativePath = vaultRelativePath,
             noteTitle = title,
-            documentId = documentId
+            documentId = documentId,
+            continuing = continuing
         )
 
     fun bindReadingTracePath(sessionId: Long, path: String) {

@@ -442,7 +442,12 @@ class NoteViewModel internal constructor(
     /** ページが決まったときに呼ぶ。現在ページを覚え、前後1ページの扉を用意する。 */
     fun onBookletPageSettled(page: Int) = session.onBookletPageSettled(page)
 
-    fun openNote(contentResolver: ContentResolver, note: RelatedNote) {
+    fun openNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note)
+
+    /** 戻る操作で1つ前のノートを開く（→ features/note_return.md）。開き方は [openNote] と同じで、読書だけを離れる前の続きとして数える。 */
+    fun returnToNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note, continuing = true)
+
+    private fun open(contentResolver: ContentResolver, note: RelatedNote, continuing: Boolean = false) {
         session.onNoteChanged()
         noteLoadJob = scope.launch {
             loadingNote(::showLoadFailure) {
@@ -450,7 +455,7 @@ class NoteViewModel internal constructor(
                 // RelatedNote は相対パスを持たない。キャッシュにあれば即使い、無ければ
                 // パス未確定でセッションだけ作る（表示前にVault走査を挟まないため）。
                 // 本文を出す前に呼ぶ理由は presentDrawnNote 側のコメント参照。
-                val sessionId = startReadingTrace(note.title, note.ref, cachedRelativePath(note.ref))
+                val sessionId = startReadingTrace(note.title, note.ref, cachedRelativePath(note.ref), continuing)
                 session.setNotePaperTone(notePaperToneForCandidate(note, cachedNotes))
                 session.setNoteState(loaded)
                 session.recordHistory(note.title, note.ref)
@@ -546,12 +551,13 @@ class NoteViewModel internal constructor(
     fun dismissReadingTraceCard() = session.dismissReadingTraceCard()
 
     /** @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。 */
-    private fun startReadingTrace(title: String, ref: DocumentRef, vaultRelativePath: String?): Long =
+    private fun startReadingTrace(title: String, ref: DocumentRef, vaultRelativePath: String?, continuing: Boolean = false): Long =
         session.startReadingTrace(
             title = title,
             vaultRelativePath = vaultRelativePath,
             // 端末内キャッシュとしてだけ持つ値なので、取れなければ null で構わない。
-            documentId = runCatching { DocumentsContract.getDocumentId(ref.toDocumentUri()) }.getOrNull()
+            documentId = runCatching { DocumentsContract.getDocumentId(ref.toDocumentUri()) }.getOrNull(),
+            continuing = continuing
         )
 
     /**

@@ -37,6 +37,20 @@ class NoteOpenRouteContractTest {
         assertAllThroughBoundary(vaultPickerResult(), listOf("viewModel.loadRandomNote("))
     }
 
+    /**
+     * ノートの画面の中から開くときも、開く前に戻り先を控える（→ features/note_return.md §5.1）。漏れると、その画面で開いたときだけ戻れない。
+     * ほかの経路は、控える口が `openNoteFromTop`・`openNoteAt` の引数にあるので落とせない。
+     */
+    @Test
+    fun `ノートの画面と全画面は、別のノートを開く前に戻り先を控える`() {
+        for (name in listOf("note", "note_fullscreen")) {
+            val lines = route(name).second.lines()
+            val opens = lines.indices.filter { "viewModel.openNote(" in lines[it] }
+            assertTrue("$name ルートにノートを開く呼び出しが見つかりません", opens.isNotEmpty())
+            assertTrue("$name ルートが控えずにノートを開いています", opens.all { "leaveNote(" in lines[it - 1] })
+        }
+    }
+
     /** ノートを開く呼び出しが1つ以上あり、**どれも境界（先頭から・置いた始まりから）と同じ行にある**こと。 */
     private fun assertAllThroughBoundary(route: Pair<String, String>, calls: List<String>) {
         val (name, body) = route

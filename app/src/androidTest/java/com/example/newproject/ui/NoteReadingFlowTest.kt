@@ -280,7 +280,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { _, _, _, _ -> },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -340,7 +340,7 @@ class NoteReadingFlowTest {
                     memoFocusIntent = false,
                     onMemoFocusIntentChange = {},
                     onReadingProgress = { _, _, _, _ -> },
-                    onOpenNote = {},
+                    onOpenNote = { _, _ -> },
                     onResolveNoteLink = { NoteLinkResolution.NotReady }
                 )
             }
@@ -594,7 +594,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { index, _, _, _ -> reports += index },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -681,7 +681,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { _, _, _, _ -> },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -4210,7 +4210,7 @@ class NoteReadingFlowTest {
         // 検索へ移り、別のノートを先頭から開いて戻る。
         leaveSpread { shown = it }
         composeRule.runOnIdle {
-            openNoteFromTop(position) {
+            openNoteFromTop(position, leaving = {}) {
                 note = loadedNote(SPREAD_SIDE_BODY, targetUri = NOTE_B)
                 model = buildNoteSectionModel(SPREAD_SIDE_BODY)
             }
@@ -4572,7 +4572,7 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { assertEquals(20, listState.firstVisibleItemIndex) }
 
         composeRule.runOnIdle {
-            openNoteFromTop(BodyPosition(listState)) {
+            openNoteFromTop(BodyPosition(listState), leaving = {}) {
                 state = loadedNote(LONG_SIDE_BODY, targetUri = NOTE_B)
                 model = buildNoteSectionModel(LONG_SIDE_BODY)
             }

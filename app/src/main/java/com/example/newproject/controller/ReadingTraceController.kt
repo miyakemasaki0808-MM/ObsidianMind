@@ -158,6 +158,12 @@ internal class ReadingTraceController(
     private var session: Session? = null
 
     /**
+     * 離れた読書を、離れた順に新しい [MAX_LEFT_READINGS] 件だけ取っておく。戻る操作で戻ったら続ける（→ features/note_return.md §6）。
+     * **1件では足りない。** 戻る操作は今のノートの読書を先に片付けるので、戻る先の分が押し出される。
+     */
+    private val leftReadings = ArrayDeque<Session>()
+
+    /**
      * いま計測を止めている理由。**空になったときだけ計測を再開する。**
      * セッションをまたいで残す — 冊子を見たまま次のノートへ渡ることはできないが、
      * 背面のままノートが切り替わる経路（通知からの復帰など）はあり得る。
@@ -221,13 +227,27 @@ internal class ReadingTraceController(
      * [vaultRelativePath] は未確定なら null で構わない（[bindPath] で後から埋める）。
      * 最後まで埋まらなければ [flush] は何も記録しない。
      *
+     * [continuing] は、戻る操作で戻ったか。離れる前の読書が残っていれば**新しく始めずに続ける** —
+     * 続けないと、リンクを1回往復するだけで訪問が増え、「前回の読書」が数分前の自分になる。
+     *
      * @return このセッションの識別子。[bindPath] に渡す。
      */
-    fun onNoteOpened(vaultRelativePath: String?, noteTitle: String, documentId: String?): Long {
-        val id = ++sequence
+    fun onNoteOpened(
+        vaultRelativePath: String?,
+        noteTitle: String,
+        documentId: String?,
+        continuing: Boolean = false
+    ): Long {
         // Vault未選択なら保存先が無いので、そもそも追跡しない。
         val vaultKey = currentVaultKey()
         val now = clock()
+        if (continuing) takeLeftReading(vaultRelativePath, documentId)?.let { left ->
+            if (left.vaultRelativePath == null) left.vaultRelativePath = vaultRelativePath?.takeIf { it.isNotBlank() }
+            session = left
+            if (pauseReasons.isEmpty()) restart(left, now)
+            return left.id
+        }
+        val id = ++sequence
         session = vaultKey?.let {
             Session(
                 id = id,
@@ -244,6 +264,12 @@ internal class ReadingTraceController(
         }
         return id
     }
+
+    /** 離れた読書のうち、同じノートの新しいほうを取り出す。無ければ null。Vault を替えると空になるので、Vault は比べない。 */
+    private fun takeLeftReading(vaultRelativePath: String?, documentId: String?): Session? =
+        leftReadings.lastOrNull {
+            (documentId != null && it.documentId == documentId) || (vaultRelativePath != null && it.vaultRelativePath == vaultRelativePath)
+        }?.also { leftReadings.remove(it) }
 
     /**
      * 表示後に判明した相対パスを、[sessionId] のセッションへ結び付ける。
@@ -297,10 +323,35 @@ internal class ReadingTraceController(
      * 一定時間読んでいない表示は記録しない。一瞬引いてすぐ次のノートへ送った分を
      * 訪問に数えると痕跡が濁るうえ、ノートを表示するたびSAF書込が走る
      * （Vaultがクラウドなら同期トラフィックにもなる）。
+     *
+     * 離れた読書は [leftReadings] に取っておく。離れている間は、背面にいるのと同じく時間を数えない。
      */
     fun flush() {
         recordVisit()
+        session?.let { left ->
+            stopCounting(left)
+            // 並べ読みはノートを替えると終わる。見えたままにすると、続けたときに相手の時間が動き出す。
+            left.beside.show(null)
+            leftReadings.addLast(left)
+            if (leftReadings.size > MAX_LEFT_READINGS) leftReadings.removeFirst()
+        }
         session = null
+    }
+
+    /** 今の区間を足して、読書時間と並べた相手の時間を止める。 */
+    private fun stopCounting(reading: Session) {
+        reading.resumedAtMillis?.let { reading.activeMillis += clock() - it }
+        reading.resumedAtMillis = null
+        reading.beside.pause()
+    }
+
+    /** 止めていた読書の時間をまた数え始める。 */
+    private fun restart(reading: Session, now: Long) {
+        reading.beside.resume()
+        if (reading.resumedAtMillis != null) return
+        reading.resumedAtMillis = now
+        // 復帰後に離脱すれば最終閲覧日時は更新すべきなので、書き直す対象とする。
+        reading.dirty = true
     }
 
     /**
@@ -318,12 +369,7 @@ internal class ReadingTraceController(
     fun pause(reason: ReadingPauseReason) {
         pauseReasons += reason
         val active = session ?: return
-        val resumedAt = active.resumedAtMillis
-        if (resumedAt != null) {
-            active.activeMillis += clock() - resumedAt
-            active.resumedAtMillis = null
-        }
-        active.beside.pause()
+        stopCounting(active)
         recordVisit()
     }
 
@@ -337,12 +383,7 @@ internal class ReadingTraceController(
     fun resume(reason: ReadingPauseReason) {
         pauseReasons -= reason
         if (pauseReasons.isNotEmpty()) return
-        val active = session ?: return
-        active.beside.resume()
-        if (active.resumedAtMillis != null) return
-        active.resumedAtMillis = clock()
-        // 復帰後に離脱すれば最終閲覧日時は更新すべきなので、書き直す対象とする。
-        active.dirty = true
+        restart(session ?: return, clock())
     }
 
     /**
@@ -817,6 +858,7 @@ internal class ReadingTraceController(
         // **預かりは捨てない。** 鍵に Vault が入っているので別の Vault へは混ざらない。捨てると、走っている
         // 書き込みが空の預かりを元に端末内の控えを書き換え、控えに在った別のメモを消す。
         session = null
+        leftReadings.clear()
     }
 
     /**
@@ -842,6 +884,9 @@ internal class ReadingTraceController(
 
         /** 記録を頼んだ訪問を何回分の読書まで持つか。今の読書と、その前の読書。 */
         const val MAX_REQUESTED_READINGS = 2
+
+        /** 離れた読書を何件取っておくか。戻る先と、戻るときに片付ける今のノート。 */
+        const val MAX_LEFT_READINGS = 2
     }
 }
 

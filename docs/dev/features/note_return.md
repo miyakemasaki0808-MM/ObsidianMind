@@ -1,9 +1,9 @@
 # 読んでいた所へ戻る — 1つ前のノートと、端末が終わらせた後の続き
 
-**状態:** 構想。2つの区切りで入れる（→ §1）
-**最終検証:** 未実装（実装と突き合わせていない）
-**関連コード:** これから触るのは `MainActivity.kt`（ノートを開く口・画面の保存値）・`ui/screen/NoteStart.kt`（`PendingNoteStart`・`openNoteFromTop`・`openNoteAt`・`rememberNoteStart`）・`ui/screen/BodyPosition.kt`（`takeOver`）・`ui/screen/NoteReaderTab.kt` と `ui/screen/FullscreenNoteScreen.kt`（戻る操作の順）・`NoteViewModel.kt`（`openNote`）・`controller/ReadingTraceController.kt`（`flush`・`onNoteOpened`）
-**関連テスト:** 今あるものは `NoteOpenRouteContractTest`・`BookletRouteContractTest`・`ReadingTraceControllerTest`・androidTest `NoteReadingFlowTest`・`BookletNavigationTest`・`ActivityRecreationTest`。足すものは §10
+**状態:** 区切り1は実装済み・実機未確認。区切り2は未実装（→ §1）
+**最終検証:** 2026-12-29（コードとの突き合わせとエミュレータの画面テスト。実機は未確認）
+**関連コード:** `ui/screen/NoteReturn.kt`（戻り先・戻る順）/ `ui/screen/NoteStart.kt`（`PendingNoteStart`・`openNoteFromTop`・`openNoteAt`）/ `MainActivity.kt`（ノートを開く口）/ `ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`（戻る操作の受け手）/ `NoteViewModel.kt`（`returnToNote`）/ `controller/ReadingTraceController.kt`（離れた読書の続き）
+**関連テスト:** `NoteReturnTest` / `ReadingTraceControllerTest` / `NoteOpenRouteContractTest` / androidTest `NoteReturnUiTest`
 **正本:** この文書（戻る操作でノートが替わる条件と、開き直したときの復元）。画面ごとの戻る操作の一覧は [operations](../system/operations.md) §3 が持つ
 
 **関連:** [note_links](note_links.md)（リンクから開く・見出しへ送る）・[reflect_reading_trace](reflect_reading_trace.md)（1回の閲覧は1訪問）・
@@ -78,6 +78,7 @@
 
 - **控えるのは、本文が出ているノートだけ。** 読み込み中か、読み込みに失敗したノートからさらに開いたときは、前の戻り先を残す
 - **控えは1つで、次に開いたときに置き換える。** 戻ったら消す
+- **読んでいるノートを、さがすや関連からもう一度開いたときも同じ。** 先頭から始まるので、戻る操作で読んでいた所へ戻る
 - **Vault を替えたら捨てる**
 
 ### 5.2 戻る順
@@ -92,6 +93,7 @@
 | 見開きで A → B | A（見開きのまま） | ふだんの画面 | アプリを離れる |
 | 机に目次を出して A → B | A（目次は出たまま） | 目次を閉じて余白へ | アプリを離れる |
 | 冊子から B、B のリンクで C | B | 冊子の同じページ | ふだんの画面の B |
+| 冊子から B、さがすタブへ移って C | B | 冊子の同じページ | ふだんの画面の B |
 
 - 確認の窓・シート・操作の帯・片側だけの1画面・並べ読みは、今どおり先に閉じる。どれもノートを替えると終わるか閉じるので、出ていれば必ず後から開いたものである
 - 戻る先が無ければ、今の順のまま変わらない
@@ -149,12 +151,15 @@
 
 | 層 | 変えるもの |
 |---|---|
-| `ui/screen`（新規 `NoteReturn.kt`） | 戻り先の入れ物と保存の形。戻る順を決める純関数 — ノートを先に戻すのは、**今開いている形が、すべて替える前から開いていたとき**。形は全画面・見開き・机の目次・冊子の4つ |
+| `ui/screen/NoteReturn.kt` | 戻り先の入れ物と保存の形。戻る順を決める純関数（`noteToReturn`）— ノートを先に戻すのは、**今開いている形が、すべて替える前から開いていたとき**。形は全画面・見開き・机の目次・冊子の4つ |
 | `ui/screen/NoteStart.kt` | 始まりの位置に、ブロックの中のずれと末尾の余白を足す。置くときは `BodyPosition.takeOver` を使う |
 | `NoteReaderTab`・`FullscreenNoteScreen` | 戻る操作を1つずつ足す。目次より後、並べ読みより前に置く（後に置いたものほど先に効く） |
-| `MainActivity` | 開く口で控える。最初に組まれたとき、ノートが出ておらず目印があれば復元を頼む |
+| `MainActivity` | 開く口で控える（`rememberNoteReturn`）。最初に組まれたとき、ノートが出ておらず目印があれば復元を頼む |
 | `NoteViewModel` | 戻る口と復元の口。どちらも `openNote` の中身を通し、違うのは「続きとして数えるか」と「失敗の見せ方」だけ |
 | `ReadingTraceController` | 離れた閲覧を取っておき、同じ Vault の同じノートなら続ける。離れていた間は、背面と同じく読書時間に入れない |
+
+**冊子は、ほかのタブにいる間も下にあると数える（`bookletUnderNote`）。** 冊子の上でノートを読んでからタブを移ると、画面の行き先は冊子ごと裏へしまわれ、
+ノートのタブへ戻ると一緒に戻る。無いことにすると、さがすから開いた後の戻る操作が、ノートより先に冊子へ戻る。
 
 **復元のときに守ること**
 
@@ -169,11 +174,13 @@
 
 ### 判断1: 戻る順は時間の順にする
 
+全画面でリンクから開いた後も、全画面のまま前のノートを出す（2026-12-29、オーナー判断）。
+
 全画面でリンクを押した人が戻りたいのは、前のノートの続きであって、ふだんの画面ではない。
 形を先に閉じる順（今の全画面と見開き）だと、前のノートへ戻るのに2回かかり、全画面も失う。
 **「後からしたことを先に戻す」1つの規則にすれば、全画面・見開き・目次・冊子を個別に決めなくて済む。** 冊子から開いたノートが冊子へ戻る今の動きも、この規則から出てくる。
 
-代わりに、[note_links](note_links.md) と [note_fullscreen](note_fullscreen.md) の「全画面の戻る操作は、まず全画面を抜ける」は、全画面の中でノートを替えたときだけ変わる。
+全画面に入った後にノートを替えていなければ、戻る操作は全画面を抜けるだけである。
 
 ### 判断2: 戻ったら戻り先を消す
 
@@ -220,11 +227,10 @@
 ## 10. 検証と受け入れ条件
 
 - **JVMテスト:**
-  - 戻る順の純関数 — §5.2 の表の6行
-  - 戻り先の入れ物 — 読み込み中のノートを控えない・戻ったら消える・Vault が違えば使わない
-  - `ReadingTraceControllerTest` — A → B → A で訪問が1つのまま・離れていた間を読書時間に入れない・「前回の読書」が変わらない・合わせて10秒で数える・整理で痕跡を消した後に戻っても書き戻さない
-  - ノートを開く口の契約（`NoteOpenRouteContractTest` に足す）— どの経路も控える口を通る。1つでも漏れると、その開き方だけ戻れない
-- **instrumentation:** `NoteReadingFlowTest` と同じ組み方で、離れた位置へ戻る・全画面のまま戻る・2回目で全画面を抜ける・画面を作り直しても戻り先が残る。冊子は `BookletNavigationTest`
+  - `NoteReturnTest` — 戻る順（§5.2 の表）・読み込み中のノートを控えない・戻ったら消える・Vault が違えば使わない・ほかのタブにいる間の冊子
+  - `ReadingTraceControllerTest` — A → B → A で訪問が1つのまま・離れていた間を読書時間に入れない・「前回の読書」が変わらない・合わせて10秒で数える・整理で痕跡を消した後に戻っても書き戻さない・Vault を替えたら続けない
+  - `NoteOpenRouteContractTest` — ノートの画面と全画面は、開く前に戻り先を控える。漏れると、その開き方だけ戻れない。ほかの経路は控える口が引数にあるので、落とすとコンパイルできない
+- **instrumentation:** `NoteReturnUiTest` — 本番と同じ行き先と戻り先の口を組み、離れた位置へ戻る・全画面のまま戻る・2回目で全画面を抜ける・画面を作り直しても戻り先が残る・冊子とほかのタブを挟んだ順
 - **実機確認:** 本文のリンクで往復する（スマホ・全画面・見開き・目次・冊子）。
   端末が終わらせた状態は、ホームへ出てから `adb shell am kill` で作る。払って消した後は復元しないことも見る
 - **実機で起こせないので自動テストが持つ順序:**
@@ -234,13 +240,13 @@
 - **保証していないこと:**
   - 離れている間に Obsidian で本文を書き換えたノートの位置。ブロックの番号で戻すので、前に段落が増えればずれる
   - 窓の幅が変わった後の、ブロックの中のずれ。ブロックは合うが、行は前後する
+  - 縦に長い画像の途中と、見開きで何ページも続く段落の途中。画像の寸法と組版はノートを替えると捨てるので、画像の次か、段落の先頭のページから出る
   - 端末が終わらせる直前に読み込み中だったノートの復元
 
 ## 11. 既知の制約・未解決事項
 
 - **`ActivityRecreationTest` は、アプリが終わった後の復元を覆わない。** 同じプロセスの中で作り直すだけだから。復元の通しは実機で確かめる
-- **実装と一緒に直す文書:** [note_links](note_links.md)（§2 の「戻る道は作らない」・§5 の全画面の行・判断5）・[note_fullscreen](note_fullscreen.md)（本文のリンクの行）・
-  [margin_pane](margin_pane.md)（「このノートへ移る」の後）・[operations](../system/operations.md) §3 の戻る操作の表・[booklet_mode](booklet_mode.md)（アプリの再起動の行）・[reflect_reading_trace](reflect_reading_trace.md)（続きとして数える契機）
+- **区切り2と一緒に直す文書:** [booklet_mode](booklet_mode.md)（アプリの再起動の行）
 
 ## 12. 開発経緯
 

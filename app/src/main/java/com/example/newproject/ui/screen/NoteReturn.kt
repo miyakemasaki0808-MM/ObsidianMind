@@ -1,0 +1,149 @@
+package com.example.newproject.ui.screen
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.newproject.model.DocumentRef
+import com.example.newproject.model.RelatedNote
+import com.example.newproject.model.state.NoteState
+import com.example.newproject.ui.markdown.EndSpaceSnapshot
+import java.io.Serializable
+
+/**
+ * 読んでいたノート。画面の保存値に置くので、開き直すのに要る値だけを持つ。
+ *
+ * **[vault] を必ず照合する。** 画面の保存値は、裏へ回ったときの古いものが後から戻ることがある
+ * （Vault を替えた後にアプリが落ちた、など）。照合しないと、前の Vault のノートを今の Vault の中で開く。
+ */
+internal data class ReadingNote(val vault: String, val uri: String, val title: String) : Serializable {
+    /** さがす・関連から開くときと同じ形。更新日時は持たないので、紙の地色は走査の結果から引く。 */
+    fun asCandidate() = RelatedNote(title = title, ref = DocumentRef(uri), isWikilinked = false)
+}
+
+/** 本文が出ているノート。読み込み中・失敗・ノートの無い画面では null。 */
+internal fun readingNoteOf(state: NoteState, vault: String?): ReadingNote? =
+    (state as? NoteState.Success)?.let { note -> vault?.let { ReadingNote(it, note.targetUri, note.title) } }
+
+/** ノートを替えても開いたまま残る画面の形。**ノートを替えると終わるもの（並べ読み・片側の1画面・操作の帯・シート）は入れない。** */
+internal enum class ReaderShape {
+    Fullscreen,
+    Spread,
+
+    /** 机の右に出している目次。 */
+    Contents,
+
+    /** 冊子の「これを読む」で開いたノートの下に、冊子が残っている。 */
+    Booklet
+}
+
+private fun openReaderShapes(fullscreen: Boolean, spread: Boolean, contentsInPane: Boolean, bookletBelow: Boolean): Set<ReaderShape> = buildSet {
+    if (fullscreen) add(ReaderShape.Fullscreen)
+    if (spread) add(ReaderShape.Spread)
+    if (contentsInPane) add(ReaderShape.Contents)
+    if (bookletBelow) add(ReaderShape.Booklet)
+}
+
+/**
+ * ノートの下に冊子が残っているか。[inStack] は今の画面の下に冊子があるか、[last] は前に見たときの答え。
+ *
+ * **ほかのタブにいる間は [last] のままにする。** タブを移ると冊子ごと裏へしまわれ、ノートのタブへ戻ると一緒に戻る。
+ * 無いことにすると、さがすや関連から開いた後の戻る操作が、ノートより先に冊子へ戻る。
+ * 冊子の画面から開くときは数えない — 戻る操作は、まず冊子の同じページへ戻す。
+ */
+internal fun bookletUnderNote(route: String?, inStack: Boolean, last: Boolean): Boolean = when (route) {
+    "note", "note_fullscreen" -> inStack
+    "booklet" -> false
+    else -> last
+}
+
+/** 戻り先。別のノートを開く直前の、読んでいたノートと位置（→ features/note_return.md §6）。 */
+internal data class NoteReturnPoint(
+    val note: ReadingNote,
+    val block: Int,
+    val offset: Int,
+    val endSpace: EndSpaceSnapshot,
+    /** 別のノートを開いた時点で開いていた形。 */
+    val openShapes: Set<ReaderShape>
+) : Serializable {
+    /** 戻ったノートの始まり。読んでいた位置を、その位置を成り立たせていた余白ごと置く。 */
+    fun asStart() = PendingNoteStart(note.uri, block, offset = offset, endSpace = endSpace)
+}
+
+/**
+ * 1つ前のノートの入れ物（→ features/note_return.md）。**持つのは1つだけで、戻ったら空にする** —
+ * 残すと、戻る操作のたびに2冊を往復してアプリを離れられない。
+ */
+@Stable
+internal class NoteReturn(initial: NoteReturnPoint? = null) {
+    var point by mutableStateOf(initial)
+        private set
+
+    /**
+     * 別のノートを開く**直前に**呼ぶ。開いた後では、本文の一覧が新しいノートの始まりへ送られている。
+     * [note] が null（読み込み中か失敗）なら、前の戻り先を残す。
+     */
+    fun leave(note: ReadingNote?, position: BodyPosition, openShapes: Set<ReaderShape>) {
+        if (note == null) return
+        val list = position.listState
+        point = NoteReturnPoint(note, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, position.endSpace.snapshot(list), openShapes)
+    }
+
+    /** 戻った・Vault を替えた。 */
+    fun clear() {
+        point = null
+    }
+}
+
+/**
+ * 今の戻る操作でノートを戻すなら、その戻り先。戻さないなら null で、ほかの戻る操作に任せる。
+ *
+ * **後からしたことを先に戻す**（→ features/note_return.md §5.2）。今開いている形が、どれもノートを替える前から開いていたなら、
+ * 最後にしたのはノートを替えたことなので、ノートを先に戻す。後から開いた形が残っていれば、そちらを閉じるのが先。
+ */
+internal fun noteToReturn(point: NoteReturnPoint?, vault: String?, openShapes: Set<ReaderShape>): NoteReturnPoint? =
+    point?.takeIf { it.note.vault == vault && it.openShapes.containsAll(openShapes) }
+
+/** 戻り先と、今開いている形。**控えるのも戻すかを決めるのも、同じ形を見る。** */
+@Stable
+internal class NoteReturnRoute(
+    private val held: NoteReturn,
+    private val openShapes: () -> Set<ReaderShape>,
+    private val vault: () -> String?
+) {
+    /** 今の戻る操作で戻すノート（→ [noteToReturn]）。 */
+    val point: NoteReturnPoint? get() = noteToReturn(held.point, vault(), openShapes())
+
+    /** **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。 */
+    fun leave(state: NoteState, from: BodyPosition) = held.leave(readingNoteOf(state, vault()), from, openShapes())
+
+    fun clear() = held.clear()
+}
+
+/**
+ * 1つ前のノートへ戻る口。**画面の保存値に置く** — Fold の開閉で画面が作り直されても、端末がアプリを終わらせた後でも残る。
+ * [contentsInPane] は、机の右に目次を出しているか。
+ */
+@Composable
+internal fun rememberNoteReturn(navController: NavHostController, spread: Boolean, contentsInPane: Boolean, vault: () -> String?): NoteReturnRoute {
+    val held = rememberSaveable(saver = NoteReturnSaver) { NoteReturn() }
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val bookletInStack = remember(entry) { runCatching { navController.getBackStackEntry("booklet") }.isSuccess }
+    var lastBookletBelow by rememberSaveable { mutableStateOf(false) }
+    val bookletBelow = bookletUnderNote(route, bookletInStack, lastBookletBelow)
+    SideEffect { lastBookletBelow = bookletBelow }
+    val openShapes = rememberUpdatedState(openReaderShapes(route == "note_fullscreen", spread, contentsInPane, bookletBelow))
+    val currentVault by rememberUpdatedState(vault)
+    return remember(held) { NoteReturnRoute(held, openShapes = { openShapes.value }, vault = { currentVault() }) }
+}
+
+private val NoteReturnSaver = Saver<NoteReturn, NoteReturnPoint>(save = { it.point }, restore = { NoteReturn(it) })

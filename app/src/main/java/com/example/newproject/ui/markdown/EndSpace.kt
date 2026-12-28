@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.takeWhile
+import java.io.Serializable
 import kotlin.math.abs
 
 /**
@@ -87,7 +88,7 @@ internal class EndSpace {
 internal data class EndSpaceRequest(val block: Int, val id: Long)
 
 /** [EndSpace] を運ぶ形。[replace] なら、受け取った側で [block] を上端に置き直す。 */
-internal data class EndSpaceSnapshot(val bottomPx: Int, val block: Int?, val replace: Boolean)
+internal data class EndSpaceSnapshot(val bottomPx: Int, val block: Int?, val replace: Boolean) : Serializable
 
 /**
  * 運ぶ形を決める。**置き直すのは、まだ置いている途中か、一覧がそのブロックの上端にいるときだけ** —

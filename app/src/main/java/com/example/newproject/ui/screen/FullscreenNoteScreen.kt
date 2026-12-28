@@ -108,8 +108,12 @@ internal fun FullscreenNoteScreen(
     memoFocusIntent: Boolean,
     onMemoFocusIntentChange: (Boolean) -> Unit,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit,
-    /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。 */
-    onOpenNote: (RelatedNote) -> Unit,
+    /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。[from] は離れるノートの位置で、開く前のもの。 */
+    onOpenNote: (note: RelatedNote, from: BodyPosition) -> Unit,
+    /** 今の戻る操作で戻す、1つ前のノート（→ [noteToReturn]）。全画面に入る前に替えたノートなら null で、先に全画面を抜ける。 */
+    returnPoint: NoteReturnPoint? = null,
+    /** 1つ前のノートを全画面のまま開く。読んでいた位置へ送るのはこの画面が行う。 */
+    onReturnToNote: (NoteReturnPoint) -> Unit = {},
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。 */
     onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
     /** 今のノートのまとまり（→ features/folder_contents.md）。無ければ null で、「目次へ戻る」は普通のリンクとして開く。 */
@@ -170,6 +174,14 @@ internal fun FullscreenNoteScreen(
     val startNote = rememberNoteStart(position, currentNoteUri, uiState.noteState is NoteState.Loading, sectionModel, imageMeasurements) { heading ->
         showNotice(noteLinkHeadingMissingText(heading, opened = true))
     }
+    // 全画面の中でノートを替えたなら、全画面を抜けるより先に、1つ前のノートへ戻す（→ features/note_return.md §5.2）。
+    // 後に置いたものほど先に効くので、閉じる側より後に置く。閉じる遷移の間は、戻った先の画面に任せる。
+    BackHandler(enabled = returnPoint != null && !leaving) {
+        returnPoint?.let { point ->
+            onReturnToNote(point)
+            startNote(point.asStart())
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     // 配下だけの目次。**全画面の間だけのシート**で、机に出している目次とは別に持つ。
     val contentsClosing = remember { SheetClosing() }
@@ -191,7 +203,7 @@ internal fun FullscreenNoteScreen(
                 }
             }
             is NoteLinkAction.Open -> {
-                onOpenNote(action.note)
+                onOpenNote(action.note, position)
                 startNote(PendingNoteStart(action.note.ref.value, block = 0, heading = action.heading))
             }
             is NoteLinkAction.Notice -> showNotice(action.text)
@@ -293,7 +305,7 @@ internal fun FullscreenNoteScreen(
             FolderContentsSheet(
                 shown = contents,
                 onOpen = { note ->
-                    onOpenNote(note)
+                    onOpenNote(note, position)
                     startNote(PendingNoteStart(note.ref.value, block = 0))
                 },
                 onDismiss = { contentsOpen = false },

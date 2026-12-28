@@ -84,10 +84,11 @@ import com.example.newproject.ui.icon.AppIcons
  */
 internal fun openFromBooklet(
     position: BodyPosition,
+    leaving: () -> Unit,
     open: () -> Unit,
     navigateToNote: () -> Unit
 ) {
-    openNoteFromTop(position, open)
+    openNoteFromTop(position, leaving, open)
     navigateToNote()
 }
 

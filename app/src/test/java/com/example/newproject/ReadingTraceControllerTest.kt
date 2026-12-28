@@ -2457,6 +2457,152 @@ class ReadingTraceControllerTest {
         assertNull(persistence.stored("ideas/next.md")!!.visits.single().beside)
     }
 
+    // ── 戻る操作で戻った読書（→ features/note_return.md 判断4）──────────────────
+
+    @Test
+    fun `リンクを往復して戻った読書は、離れる前と同じ1回の訪問になる`() = runTest {
+        // 離れたときの書き込みが終わってから戻る場合と、終わる前に戻る場合。
+        for (writtenBeforeReturn in listOf(true, false)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            persistence.put(storedTrace(count = 2))
+            val controller = controller(persistence, clock)
+
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+            clock.advance(12_000L)
+            controller.flush()
+            if (writtenBeforeReturn) advanceUntilIdle()
+            controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
+            controller.onReadingProgress(blockIndex = 1, blockFraction = 1f, totalBlocks = 4, sectionTitle = "導入")
+            clock.advance(15_000L)
+            controller.flush()
+            if (writtenBeforeReturn) advanceUntilIdle()
+
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+            assertEquals(
+                "戻っただけで、数分前の自分が前回の読書になっている",
+                PreviousVisit("導入", 2_000L, readToEnd = false),
+                controller.loadMemos("ideas/habit.md").previousVisit
+            )
+            controller.onReadingProgress(blockIndex = 7, blockFraction = 1f, totalBlocks = 10, sectionTitle = "まとめ")
+            clock.advance(5_000L)
+            controller.flush()
+            advanceUntilIdle()
+
+            val trace = persistence.stored("ideas/habit.md")!!
+            assertEquals("往復で訪問が増えている（書き終えてから戻る=$writtenBeforeReturn）", 3, trace.visits.size)
+            assertEquals(3, trace.totalVisitCount)
+            assertEquals("まとめ", trace.visits.last().deepestSectionTitle)
+            assertEquals(1, persistence.stored("ideas/next.md")!!.visits.size)
+        }
+    }
+
+    @Test
+    fun `戻った読書は離れる前と合わせて10秒を数え、離れていた間は数えない`() = runTest {
+        // 前の6秒と合わせて10秒を越えるか。離れていた60秒はどちらの場合も数えない。
+        for ((after, recorded) in listOf(4_000L to true, 3_000L to false)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            val controller = controller(persistence, clock)
+
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+            clock.advance(6_000L)
+            controller.flush()
+            controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
+            clock.advance(60_000L)
+            controller.flush()
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+            clock.advance(after)
+            controller.flush()
+            advanceUntilIdle()
+
+            assertEquals("戻ってから${after}ミリ秒", recorded, persistence.stored("ideas/habit.md") != null)
+        }
+    }
+
+    @Test
+    fun `読んでいた記録を整理で消した後に戻っても、消した記録は作り直さない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+        clock.advance(12_000L)
+        controller.flush()
+        controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
+        advanceUntilIdle()
+        assertTrue(controller.deleteTrace(ReadingTraceStore.keyFor("ideas/habit.md"), VAULT_A, "ideas/habit.md") { true })
+
+        controller.flush()
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+        clock.advance(20_000L)
+        controller.flush()
+        advanceUntilIdle()
+
+        assertNull(persistence.stored("ideas/habit.md"))
+    }
+
+    /** 冊子を見ている間に読み込みが終わったときなど。止めている理由が残っているのに数え始めてはいけない。 */
+    @Test
+    fun `止めている間に戻った読書は、再開するまで時間を数えない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+        clock.advance(6_000L)
+        controller.flush()
+        controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
+        controller.flush()
+
+        controller.pause(ReadingPauseReason.AppBackground)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+        clock.advance(60_000L)
+        controller.flush()
+        advanceUntilIdle()
+
+        assertNull(persistence.stored("ideas/habit.md"))
+    }
+
+    @Test
+    fun `Vaultを替えた後に戻っても、前のVaultの読書は続けない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        val left = controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.flush()
+
+        controller.discard()
+        assertTrue(
+            "前のVaultの読書を続けている",
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true) != left
+        )
+    }
+
+    /** 並べ読みはノートを替えると終わる。戻っても右には何も出ていないので、相手の時間は動かない。 */
+    @Test
+    fun `戻った読書では、離れる前に並べていた相手の時間は進まない`() = runTest {
+        val clock = TestClock()
+        val persistence = FakePersistence()
+        val controller = controller(persistence, clock)
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+        controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "導入")
+        controller.onBesideShown("refs/a.md", "A")
+        clock.advance(20_000L)
+        controller.flush()
+        controller.onNoteOpened("ideas/next.md", "次のノート", "doc-2")
+        controller.flush()
+
+        controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1", continuing = true)
+        clock.advance(20_000L)
+        controller.flush()
+        advanceUntilIdle()
+
+        assertNull(persistence.stored("ideas/habit.md")!!.visits.single().beside)
+    }
+
     /**
      * **相手の値のせいで、訪問と預かったメモの保存を止めない**（→ features/desk_memory.md 判断9）。初読のノートでメモを預かり、
      * 上限を超えた相対パス・上限ちょうどの相対パス・上限を超えたタイトル・制御文字を含む相対パスとタイトルの相手を並べて離れる。
