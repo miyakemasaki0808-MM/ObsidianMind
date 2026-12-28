@@ -4,6 +4,12 @@ import com.example.newproject.ui.component.FocusRing
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import com.example.newproject.ui.component.FocusCircle
 import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -213,11 +219,13 @@ private fun Modifier.exploreRowPadding(): Modifier = padding(horizontal = SCREEN
 @Composable
 private fun ExploreField(text: String, onTextChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     BasicTextField(
         value = text,
         onValueChange = onTextChange,
         // 案内の言葉も、この欄の読み上げに入れる。
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp),
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).focusRequester(focusRequester),
         textStyle = LocalTextStyle.current.copy(color = OnSurface, fontSize = 16.sp),
         cursorBrush = SolidColor(AccentText),
         singleLine = true,
@@ -238,12 +246,37 @@ private fun ExploreField(text: String, onTextChange: (String) -> Unit, placehold
             leadingIcon = {
                 Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
             },
+            // 言葉はタブを離れても残るので、一度に消す口を置く。消したら続けて打てるよう、入力へ戻す。
+            trailingIcon = if (text.isEmpty()) null else {
+                {
+                    ClearQueryButton(
+                        onClick = {
+                            onTextChange("")
+                            focusRequester.requestFocus()
+                            keyboard?.show()
+                        }
+                    )
+                }
+            },
             contentPadding = PaddingValues(end = GROUP_INSET, top = 8.dp, bottom = 8.dp),
             // 面は不透明にする。透かすと、打った文字の読みやすさが下地しだいで変わる。
             container = { Box(modifier = Modifier.background(Panel, RoundedCornerShape(24.dp))) }
         )
     }
 }
+
+@Composable
+private fun ClearQueryButton(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.indication(source, FocusCircle).semantics { contentDescription = CLEAR_QUERY_DESCRIPTION }
+    ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.pressShrink(source).size(18.dp)) }
+}
+
+/** 入力欄の ✕ の読み上げ名。 */
+internal const val CLEAR_QUERY_DESCRIPTION = "ことばを消す"
 
 /** タイトルのモードの、入力欄より下。 */
 private fun LazyListScope.titleResults(
