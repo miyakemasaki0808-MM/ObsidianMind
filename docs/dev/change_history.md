@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-28 | ✎ の読み上げ名を、どの画面でも「メモの欄を出す」「メモの欄をしまう」にそろえた | [margin_pane](features/margin_pane.md) §5.4 |
 | 2026-12-28 | 余白メモのシートのつまみを押すと、半分と画面いっぱいが替わるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-28 | 蒸留の分析と AI でさがす間に、止めるボタンを付けた | [ai_picker](features/ai_picker.md) §6・[reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-28 | 痕跡の整理の行の記号を、✕ からごみ箱に替えた | [operations](system/operations.md) §11 |

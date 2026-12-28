@@ -348,32 +348,32 @@ class NoteReadingFlowTest {
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
 
         fun assertTogglesInPlace() {
-            val at = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
-            composeRule.onNodeWithContentDescription("このノートのメモ").performClick()
+            val at = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
+            composeRule.onNodeWithContentDescription("メモの欄を出す").performClick()
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
 
-            val hide = composeRule.onNodeWithContentDescription("メモをしまう").getUnclippedBoundsInRoot()
+            val hide = composeRule.onNodeWithContentDescription("メモの欄をしまう").getUnclippedBoundsInRoot()
             assertEquals("シートが出たら ✎ が動いた（左右）", at.left.value, hide.left.value, 1f)
             assertEquals("シートが出たら ✎ が動いた（上下）", at.top.value, hide.top.value, 1f)
-            composeRule.onNodeWithContentDescription("メモをしまう").performClick()
+            composeRule.onNodeWithContentDescription("メモの欄をしまう").performClick()
             composeRule.waitForIdle()
 
             composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
-            val back = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+            val back = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
             assertEquals("しまったら ✎ が動いた", at.top.value, back.top.value, 1f)
         }
 
         assertTogglesInPlace()
         assertEquals(1, openCalls)
 
-        val before = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
-        composeRule.onNodeWithContentDescription("このノートのメモ").performTouchInput {
+        val before = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithContentDescription("メモの欄を出す").performTouchInput {
             swipe(start = center, end = center + Offset(-100.dp.toPx(), -200.dp.toPx()), durationMillis = 300)
         }
         composeRule.waitForIdle()
         // 動き始めるまでの遊びがあるので、指の動いた分とは少しずれる。
-        val after = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+        val after = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
         assertTrue("✎ を指で動かせず、下の字を読めない", before.left - after.left > 60.dp && before.top - after.top > 150.dp)
         assertEquals("動かして離しただけでシートが出た", 1, openCalls)
         assertTogglesInPlace()
@@ -383,7 +383,7 @@ class NoteReadingFlowTest {
         try {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
             composeRule.waitForIdle()
-            val memo = composeRule.onNodeWithContentDescription("このノートのメモ")
+            val memo = composeRule.onNodeWithContentDescription("メモの欄を出す")
             memo.performSemanticsAction(SemanticsActions.RequestFocus)
             memo.assertIsFocused()
             memo.performKeyInput { pressKey(Key.Enter) }
@@ -1423,7 +1423,7 @@ class NoteReadingFlowTest {
         assertEquals("ペインを出していないのに出ていると知らせた: $reports", listOf(false), reports.distinct())
 
         // 箱の右端は狭い窓では窓の外へ出るので、座標に頼らず押す。
-        composeRule.onNodeWithContentDescription("このノートのメモ").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("メモの欄を出す").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.runOnIdle { assertEquals("✎ がシートを出さなかった", 1, sheetOpens) }
     }
 
