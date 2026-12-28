@@ -2667,6 +2667,40 @@ class ReadingTraceControllerTest {
         assertEquals(2, trace.totalVisitCount)
     }
 
+    /** 離れている間にノートを別のフォルダへ移すと、文書IDは同じでパスだけが替わる保存先がある。前のパスは、もう別のノートのものかもしれない。 */
+    @Test
+    fun `離れている間に移したノートへ戻ると、訪問もメモも新しいパスへ書く`() = runTest {
+        // 戻った時点で新しいパスが分かっている場合と、後から分かる場合。
+        for (knownAtReturn in listOf(true, false)) {
+            val clock = TestClock()
+            val persistence = FakePersistence()
+            val controller = controller(persistence, clock)
+            controller.onNoteOpened("ideas/habit.md", "習慣について", "doc-1")
+            controller.onReadingProgress(blockIndex = 3, blockFraction = 1f, totalBlocks = 10, sectionTitle = "本論")
+            clock.advance(12_000L)
+            controller.keepForReturn()
+            controller.flush()
+            advanceUntilIdle()
+            val beforeMove = persistence.stored("ideas/habit.md")
+
+            val id = controller.onNoteOpened("other/habit.md".takeIf { knownAtReturn }, "習慣について", "doc-1", continuing = true)
+            if (!knownAtReturn) {
+                assertNull("パスが分かる前に、前のパスを渡している", controller.currentPath())
+                controller.bindPath(id, "other/habit.md")
+            }
+            assertEquals("other/habit.md", controller.currentPath())
+            controller.appendMemo(controller.currentPath()!!, MarginMemo("移した後の言葉", 1_000L))
+            clock.advance(5_000L)
+            controller.flush()
+            advanceUntilIdle()
+
+            assertEquals("前のパスの記録が変わっている", beforeMove, persistence.stored("ideas/habit.md"))
+            val moved = persistence.stored("other/habit.md")!!
+            assertEquals(listOf("移した後の言葉"), moved.memos.map { it.text })
+            assertEquals(1, moved.visits.size)
+        }
+    }
+
     @Test
     fun `控えた読書を、違うノートの読書として続けない`() = runTest {
         val controller = controller(FakePersistence(), TestClock())

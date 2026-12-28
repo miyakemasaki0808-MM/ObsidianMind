@@ -239,7 +239,8 @@ internal class ReadingTraceController(
         val vaultKey = currentVaultKey()
         val now = clock()
         if (continuing) takeKeptReading(vaultRelativePath, documentId)?.let { left ->
-            if (left.vaultRelativePath == null) left.vaultRelativePath = vaultRelativePath?.takeIf { it.isNotBlank() }
+            // **離れる前のパスは残さない。** 離れている間にノートを移すと、前のパスは別のノートのものになりうる。まだ分からなければ [bindPath] を待つ。
+            left.vaultRelativePath = vaultRelativePath?.takeIf { it.isNotBlank() }
             session = left
             if (pauseReasons.isEmpty()) restart(left, now)
             return left.id
