@@ -217,7 +217,7 @@
 | オプション | 「アクセントの色」の丸 | 操作の色を替える | [ui_design_principles](ui_design_principles.md) §0.5 |
 | データ管理 | 「書き出す」「読み戻す」 | 端末のファイル選択を開く。読み戻しは、中身の下見を見せてから決める。走っている間は「止める」が出る | [reading_trace_backup](../features/reading_trace_backup.md) §5 |
 | データ管理 | 「読書痕跡を整理」 | ノートの見つからない痕跡の一覧へ移る | [reflect_reading_trace](../features/reflect_reading_trace.md) |
-| 痕跡の整理 | 行の右の ✕ | 確認の窓を出し、「削除」でその痕跡を消す。まとめて消す操作は無い | [reflect_reading_trace](../features/reflect_reading_trace.md) |
+| 痕跡の整理 | 行の右のごみ箱 | 確認の窓を出し、「削除」でその痕跡を消す。まとめて消す操作は無い | [reflect_reading_trace](../features/reflect_reading_trace.md) |
 | 起動 | アプリを開く | 起動の絵が2秒出て、ノートの無い画面から始まる。前に読んでいたノートは開かない | [opening_animation](../features/opening_animation.md) |
 | 起動 | 起動の絵の間に画面を押す | 絵を飛ばす | [opening_animation](../features/opening_animation.md) |
 

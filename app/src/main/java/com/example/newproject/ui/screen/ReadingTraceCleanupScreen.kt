@@ -238,7 +238,7 @@ private fun CandidateRow(
         }
         // 削除中は押せない。**始まった削除は取り消せない**ので、二度押しを画面側で止める。
         IconPill(
-            icon = if (deleting) AppIcons.More else AppIcons.Close,
+            icon = if (deleting) AppIcons.More else AppIcons.Trash,
             contentDescription = if (deleting) {
                 "${candidate.noteTitle} の読書痕跡を削除しています"
             } else {
