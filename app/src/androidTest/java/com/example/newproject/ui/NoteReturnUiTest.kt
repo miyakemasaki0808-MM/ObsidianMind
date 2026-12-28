@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
@@ -143,6 +144,44 @@ class NoteReturnUiTest {
         back()
         composeRule.runOnIdle { assertEquals("note", route()) }
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 閉じて開き直した全画面は、ノートを替えた後に開いたもの。先に抜けないと、戻る操作で見ていないノートが全画面に出る。 */
+    @Test
+    fun 全画面を閉じて開き直したら_開き直した全画面を先に抜ける() {
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        composeRule.onNodeWithText(NOTE_B).performClick()
+        composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
+        composeRule.waitForIdle()
+        goFullscreen()
+
+        back()
+        composeRule.runOnIdle { assertEquals("note", route()) }
+        assertReading(NOTE_B, block = 0, offset = 0)
+
+        back()
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 作り直した直後は行き先が分からない。全画面を閉じたと数えると、ノートより先に全画面を抜ける。 */
+    @Test
+    fun 全画面でノートを替えた後に画面を作り直しても_全画面のまま前のノートへ戻る() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        composeRule.onNodeWithText(NOTE_B).performClick()
+        composeRule.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        back()
+
+        composeRule.runOnIdle { assertEquals("全画面を抜けた", "note_fullscreen", route()) }
+        composeRule.onNodeWithText("$NOTE_A の段落$READ_BLOCK の", substring = true).assertIsDisplayed()
     }
 
     /** Fold の開閉などで画面が作り直されても、戻り先は残る。 */

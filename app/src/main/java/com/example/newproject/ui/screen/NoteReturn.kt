@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
@@ -34,8 +35,12 @@ internal data class ReadingNote(val vault: String, val uri: String, val title: S
 internal fun readingNoteOf(state: NoteState, vault: String?): ReadingNote? =
     (state as? NoteState.Success)?.let { note -> vault?.let { ReadingNote(it, note.targetUri, note.title) } }
 
-/** ノートを替えても開いたまま残る画面の形。**ノートを替えると終わるもの（並べ読み・片側の1画面・操作の帯・シート）は入れない。** */
-internal enum class ReaderShape {
+/**
+ * 戻る操作で1つずつ取り消すこと。[Note] は別のノートを開いたこと、ほかは**ノートを替えても開いたまま残る画面の形**。
+ * ノートを替えると終わるもの（並べ読み・片側の1画面・操作の帯・シート）は入れない。
+ */
+internal enum class ReaderStep {
+    Note,
     Fullscreen,
     Spread,
 
@@ -46,11 +51,11 @@ internal enum class ReaderShape {
     Booklet
 }
 
-private fun openReaderShapes(fullscreen: Boolean, spread: Boolean, contentsInPane: Boolean, bookletBelow: Boolean): Set<ReaderShape> = buildSet {
-    if (fullscreen) add(ReaderShape.Fullscreen)
-    if (spread) add(ReaderShape.Spread)
-    if (contentsInPane) add(ReaderShape.Contents)
-    if (bookletBelow) add(ReaderShape.Booklet)
+private fun openShapes(fullscreen: Boolean, spread: Boolean, contentsInPane: Boolean, bookletBelow: Boolean): Set<ReaderStep> = buildSet {
+    if (fullscreen) add(ReaderStep.Fullscreen)
+    if (spread) add(ReaderStep.Spread)
+    if (contentsInPane) add(ReaderStep.Contents)
+    if (bookletBelow) add(ReaderStep.Booklet)
 }
 
 /**
@@ -71,22 +76,32 @@ internal data class NoteReturnPoint(
     val note: ReadingNote,
     val block: Int,
     val offset: Int,
-    val endSpace: EndSpaceSnapshot,
-    /** 別のノートを開いた時点で開いていた形。 */
-    val openShapes: Set<ReaderShape>
+    val endSpace: EndSpaceSnapshot
 ) : Serializable {
     /** 戻ったノートの始まり。読んでいた位置を、その位置を成り立たせていた余白ごと置く。 */
     fun asStart() = PendingNoteStart(note.uri, block, offset = offset, endSpace = endSpace)
 }
 
 /**
- * 1つ前のノートの入れ物（→ features/note_return.md）。**持つのは1つだけで、戻ったら空にする** —
- * 残すと、戻る操作のたびに2冊を往復してアプリを離れられない。
+ * 1つ前のノートの入れ物と、戻る順（→ features/note_return.md §5.2）。
+ *
+ * - **戻り先は1つだけで、戻ったら空にする。** 残すと、戻る操作のたびに2冊を往復してアプリを離れられない
+ * - **後からしたことを先に戻す。** した順を [steps] に並べ、いつも末尾から戻す。開いている形の種類だけを見比べない —
+ *   閉じて開き直した形を、ノートを替える前から開いていたものと取り違える
  */
 @Stable
-internal class NoteReturn(initial: NoteReturnPoint? = null) {
-    var point by mutableStateOf(initial)
+internal class NoteReturn(point: NoteReturnPoint? = null, steps: List<ReaderStep> = emptyList()) {
+    var point by mutableStateOf(point)
         private set
+
+    /** まだ戻していないことを、した順に並べる。同じものは1つだけ。 */
+    var steps by mutableStateOf(steps)
+        private set
+
+    /** 今開いている形が替わった。閉じた形は並びから除き、新しく開いた形は末尾へ足す。 */
+    fun onShapes(open: Set<ReaderStep>) {
+        steps = steps.filter { it == ReaderStep.Note || it in open } + open.filter { it !in steps }
+    }
 
     /**
      * 別のノートを開く**直前に**呼ぶ。開いた後では、本文の一覧が新しいノートの始まりへ送られている。
@@ -94,45 +109,40 @@ internal class NoteReturn(initial: NoteReturnPoint? = null) {
      *
      * @return 控えたか。
      */
-    fun leave(note: ReadingNote?, position: BodyPosition, openShapes: Set<ReaderShape>): Boolean {
+    fun leave(note: ReadingNote?, position: BodyPosition): Boolean {
         if (note == null) return false
         val list = position.listState
-        point = NoteReturnPoint(note, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, position.endSpace.snapshot(list), openShapes)
+        point = NoteReturnPoint(note, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, position.endSpace.snapshot(list))
+        steps = steps - ReaderStep.Note + ReaderStep.Note
         return true
     }
 
     /** 戻った・Vault を替えた。 */
     fun clear() {
         point = null
+        steps = steps - ReaderStep.Note
     }
+
+    /** 今の戻る操作で戻すこと。無ければ null で、アプリを離れる。**違う Vault の戻り先は無いものとして数える。** */
+    fun next(vault: String?): ReaderStep? = steps.lastOrNull { it != ReaderStep.Note || (vault != null && point?.note?.vault == vault) }
 }
 
-/**
- * 今の戻る操作でノートを戻すなら、その戻り先。戻さないなら null で、ほかの戻る操作に任せる。
- *
- * **後からしたことを先に戻す**（→ features/note_return.md §5.2）。今開いている形が、どれもノートを替える前から開いていたなら、
- * 最後にしたのはノートを替えたことなので、ノートを先に戻す。後から開いた形が残っていれば、そちらを閉じるのが先。
- */
-internal fun noteToReturn(point: NoteReturnPoint?, vault: String?, openShapes: Set<ReaderShape>): NoteReturnPoint? =
-    point?.takeIf { it.note.vault == vault && it.openShapes.containsAll(openShapes) }
-
-/** 戻り先と、今開いている形。**控えるのも戻すかを決めるのも、同じ形を見る。** */
+/** ノートを開く経路と、戻る操作の受け手が使う口。 */
 @Stable
 internal class NoteReturnRoute(
     private val held: NoteReturn,
-    private val openShapes: () -> Set<ReaderShape>,
     private val vault: () -> String?,
     private val onKept: () -> Unit
 ) {
-    /** 今の戻る操作で戻すノート（→ [noteToReturn]）。 */
-    val point: NoteReturnPoint? get() = noteToReturn(held.point, vault(), openShapes())
+    /** 今の戻る操作でノートを戻すなら、その戻り先。戻さないなら null で、ほかの戻る操作に任せる。 */
+    val point: NoteReturnPoint? get() = held.point?.takeIf { held.next(vault()) == ReaderStep.Note }
 
     /**
      * **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。
      * [bodyShown] は、本文の解析が届いて画面に出ているか。**読み込みが終わっても、届くまで本文は出ない。** 出ていないノートは誰も読んでいない。
      */
     fun leave(state: NoteState, bodyShown: Boolean, from: BodyPosition) {
-        if (held.leave(readingNoteOf(state, vault()).takeIf { bodyShown }, from, openShapes())) onKept()
+        if (held.leave(readingNoteOf(state, vault()).takeIf { bodyShown }, from)) onKept()
     }
 
     fun clear() = held.clear()
@@ -157,15 +167,20 @@ internal fun rememberNoteReturn(
     var lastBookletBelow by rememberSaveable { mutableStateOf(false) }
     val bookletBelow = bookletUnderNote(route, bookletInStack, lastBookletBelow)
     SideEffect { lastBookletBelow = bookletBelow }
-    val openShapes = rememberUpdatedState(openReaderShapes(route == "note_fullscreen", spread, contentsInPane, bookletBelow))
+    // **行き先がまだ分からない間（画面を作り直した直後）は並べ替えない。** 全画面を閉じたと数えてしまう。
+    if (route != null) {
+        val open = openShapes(route == "note_fullscreen", spread, contentsInPane, bookletBelow)
+        SideEffect { held.onShapes(open) }
+    }
     val currentVault by rememberUpdatedState(vault)
     val currentOnKept by rememberUpdatedState(onKept)
-    return remember(held) {
-        NoteReturnRoute(held, openShapes = { openShapes.value }, vault = { currentVault() }, onKept = { currentOnKept() })
-    }
+    return remember(held) { NoteReturnRoute(held, vault = { currentVault() }, onKept = { currentOnKept() }) }
 }
 
-private val NoteReturnSaver = Saver<NoteReturn, NoteReturnPoint>(save = { it.point }, restore = { NoteReturn(it) })
+private val NoteReturnSaver = listSaver<NoteReturn, Any?>(
+    save = { listOf(it.point, ArrayList(it.steps)) },
+    restore = { (point, steps) -> NoteReturn(point as NoteReturnPoint?, (steps as List<*>).filterIsInstance<ReaderStep>()) }
+)
 
 /**
  * 端末がアプリを終わらせた後に開いたとき、読んでいたノートを出し直す（→ features/note_return.md §5.4）。

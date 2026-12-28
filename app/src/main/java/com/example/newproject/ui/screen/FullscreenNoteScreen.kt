@@ -110,7 +110,7 @@ internal fun FullscreenNoteScreen(
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit,
     /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。[from] は離れるノートの位置で、開く前のもの。 */
     onOpenNote: (note: RelatedNote, from: BodyPosition) -> Unit,
-    /** 今の戻る操作で戻す、1つ前のノート（→ [noteToReturn]）。全画面に入る前に替えたノートなら null で、先に全画面を抜ける。 */
+    /** 今の戻る操作で戻す、1つ前のノート（→ [NoteReturnRoute.point]）。全画面に入る前に替えたノートなら null で、先に全画面を抜ける。 */
     returnPoint: NoteReturnPoint? = null,
     /** 1つ前のノートを全画面のまま開く。読んでいた位置へ送るのはこの画面が行う。 */
     onReturnToNote: (NoteReturnPoint) -> Unit = {},

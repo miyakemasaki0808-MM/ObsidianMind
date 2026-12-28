@@ -8,15 +8,15 @@ import com.example.newproject.ui.screen.NoteReturn
 import com.example.newproject.ui.screen.NoteReturnPoint
 import com.example.newproject.ui.screen.NoteReturnRoute
 import com.example.newproject.ui.screen.PendingNoteStart
-import com.example.newproject.ui.screen.ReaderShape
-import com.example.newproject.ui.screen.ReaderShape.Booklet
-import com.example.newproject.ui.screen.ReaderShape.Contents
-import com.example.newproject.ui.screen.ReaderShape.Fullscreen
-import com.example.newproject.ui.screen.ReaderShape.Spread
+import com.example.newproject.ui.screen.ReaderStep
+import com.example.newproject.ui.screen.ReaderStep.Booklet
+import com.example.newproject.ui.screen.ReaderStep.Contents
+import com.example.newproject.ui.screen.ReaderStep.Fullscreen
+import com.example.newproject.ui.screen.ReaderStep.Note
+import com.example.newproject.ui.screen.ReaderStep.Spread
 import com.example.newproject.ui.screen.ReadingNote
 import com.example.newproject.ui.screen.bookletUnderNote
 import com.example.newproject.ui.screen.noteToRestore
-import com.example.newproject.ui.screen.noteToReturn
 import com.example.newproject.ui.screen.readingNoteOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,21 +25,19 @@ import org.junit.Test
 /** 戻る操作で1つ前のノートへ戻す条件（→ docs/dev/features/note_return.md §5）。 */
 class NoteReturnTest {
 
-    /** §5.2 の表。1回目の戻る操作で、ノートが戻るか、今開いているものが閉じるか。 */
+    /** §5.2 の表。[next] の引数は、画面が順に取った形（[NOTE] は別のノートを開いた）。答えは、1回目の戻る操作で戻すもの。 */
     @Test
     fun `ノートを替えた後に開いたものがあれば先に閉じ、無ければノートを戻す`() {
-        assertReturns("ふだんの画面で替えた", atChange = emptySet(), now = emptySet())
-        assertReturns("全画面で替えた", atChange = setOf(Fullscreen), now = setOf(Fullscreen))
-        assertReturns("見開きで替えた", atChange = setOf(Spread), now = setOf(Spread))
-        assertReturns("机に目次を出して替えた", atChange = setOf(Contents), now = setOf(Contents))
-        assertReturns("冊子から開いたノートの中で替えた", atChange = setOf(Booklet), now = setOf(Booklet))
-        assertReturns("替えた後に全画面を抜けた", atChange = setOf(Fullscreen), now = emptySet())
-
-        assertCloses("替えた後に全画面へ入った", atChange = emptySet(), now = setOf(Fullscreen))
-        assertCloses("替えた後に見開きにした", atChange = emptySet(), now = setOf(Spread))
-        assertCloses("替えた後に目次を出した", atChange = emptySet(), now = setOf(Contents))
-        assertCloses("冊子から開いた", atChange = emptySet(), now = setOf(Booklet))
-        assertCloses("冊子から開いたノートの中で替えた後に全画面へ入った", atChange = setOf(Booklet), now = setOf(Booklet, Fullscreen))
+        assertEquals("ふだんの画面で替えた", Note, next(NONE, NOTE))
+        for (shape in listOf(Fullscreen, Spread, Contents, Booklet)) {
+            assertEquals("$shape のまま替えた", Note, next(setOf(shape), NOTE, setOf(shape)))
+            assertEquals("替えた後に $shape を閉じた", Note, next(setOf(shape), NOTE, NONE))
+            assertEquals("替えた後に $shape を開いた", shape, next(NONE, NOTE, setOf(shape)))
+            assertEquals("$shape のまま替え、閉じて開き直した", shape, next(setOf(shape), NOTE, setOf(shape), NONE, setOf(shape)))
+        }
+        assertEquals("冊子から開いたノートの中で替えた後に全画面へ入った", Fullscreen, next(setOf(Booklet), NOTE, setOf(Booklet, Fullscreen)))
+        assertEquals("戻った後は、先に開いていたものを閉じる", Spread, next(setOf(Spread), NOTE, setOf(Spread), RETURNED))
+        assertNull("戻った後に開いているものが無ければ、アプリを離れる", next(NONE, NOTE, RETURNED))
     }
 
     /** ほかのタブで開いたノートへ移ると、裏へしまわれていた冊子が一緒に戻る。後から開いたものと取り違えない。 */
@@ -60,16 +58,16 @@ class NoteReturnTest {
         val returnTo = NoteReturn()
         val position = BodyPosition(LazyListState(firstVisibleItemIndex = 7, firstVisibleItemScrollOffset = 30))
 
-        returnTo.leave(readingNoteOf(success("a"), VAULT), position, setOf(Spread))
-        val left = NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(0, null, replace = false), setOf(Spread))
+        returnTo.leave(readingNoteOf(success("a"), VAULT), position)
+        val left = NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(0, null, replace = false))
         assertEquals(left, returnTo.point)
 
         for (state in listOf(NoteState.Loading, NoteState.Error("読めない"), NoteState.Idle, NoteState.Empty)) {
-            returnTo.leave(readingNoteOf(state, VAULT), position, emptySet())
+            returnTo.leave(readingNoteOf(state, VAULT), position)
             assertEquals("$state", left, returnTo.point)
         }
 
-        returnTo.leave(readingNoteOf(success("b"), VAULT), position, emptySet())
+        returnTo.leave(readingNoteOf(success("b"), VAULT), position)
         assertEquals("次に開いたら置き換える", "ref:b", returnTo.point?.note?.uri)
         returnTo.clear()
         assertNull(returnTo.point)
@@ -83,7 +81,7 @@ class NoteReturnTest {
     fun `読み込めても本文がまだ出ていないノートは、戻り先にも続ける読書にもしない`() {
         val held = NoteReturn()
         var kept = 0
-        val route = NoteReturnRoute(held, openShapes = { emptySet() }, vault = { VAULT }, onKept = { kept++ })
+        val route = NoteReturnRoute(held, vault = { VAULT }, onKept = { kept++ })
         val position = BodyPosition(LazyListState())
 
         route.leave(success("a"), bodyShown = true, position)
@@ -96,16 +94,18 @@ class NoteReturnTest {
 
     /** 画面の保存値は、Vault を替える前の古いものが戻ることがある。 */
     @Test
-    fun `控えたときと違う Vault では戻さない`() {
-        assertNull(noteToReturn(point(emptySet()), "vault-b", emptySet()))
-        assertNull(noteToReturn(point(emptySet()), null, emptySet()))
+    fun `控えたときと違う Vault では戻さず、開いている形を先に閉じる`() {
+        for (vault in listOf("vault-b", null)) {
+            assertNull(next(NONE, NOTE, vault = vault))
+            assertEquals(Spread, next(setOf(Spread), NOTE, setOf(Spread), vault = vault))
+        }
     }
 
     @Test
     fun `戻ったノートは、離れた位置を余白ごと置く`() {
         assertEquals(
             PendingNoteStart("ref:a", block = 7, offset = 30, endSpace = EndSpaceSnapshot(240, 9, replace = true)),
-            point(emptySet()).asStart()
+            NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(240, 9, replace = true)).asStart()
         )
     }
 
@@ -126,18 +126,24 @@ class NoteReturnTest {
         assertNull("控えが無い", noteToRestore(null, NoteState.Idle, VAULT))
     }
 
-    private fun assertReturns(case: String, atChange: Set<ReaderShape>, now: Set<ReaderShape>) =
-        assertEquals(case, point(atChange), noteToReturn(point(atChange), VAULT, now))
-
-    private fun assertCloses(case: String, atChange: Set<ReaderShape>, now: Set<ReaderShape>) =
-        assertNull(case, noteToReturn(point(atChange), VAULT, now))
-
-    private fun point(openShapes: Set<ReaderShape>) =
-        NoteReturnPoint(ReadingNote(VAULT, "ref:a", "a"), 7, 30, EndSpaceSnapshot(240, 9, replace = true), openShapes)
+    private fun next(vararg events: Set<ReaderStep>, vault: String? = VAULT): ReaderStep? {
+        val held = NoteReturn()
+        for (event in events) when {
+            event === NOTE -> held.leave(ReadingNote(VAULT, "ref:a", "a"), BodyPosition(LazyListState()))
+            event === RETURNED -> held.clear()
+            else -> held.onShapes(event)
+        }
+        return held.next(vault)
+    }
 
     private fun success(name: String) = NoteState.Success(title = name, content = "本文", targetUri = "ref:$name")
 
     private companion object {
         const val VAULT = "vault-a"
+        val NONE = emptySet<ReaderStep>()
+
+        /** 別のノートを開いた・1つ前のノートへ戻った。形の集合と見分ける印。 */
+        val NOTE = setOf(Note)
+        val RETURNED = setOf(Note)
     }
 }

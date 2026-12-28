@@ -260,7 +260,7 @@ internal fun NoteReaderTab(
     onCloseSideReading: () -> Unit,
     /** 関連ノートを普通に開く（関連タブと同じ経路）。右で読んでいた位置へ送るのはこの画面が行う。 */
     onOpenNote: (RelatedNote) -> Unit,
-    /** 今の戻る操作で戻す、1つ前のノート（→ [noteToReturn]）。戻さないなら null。 */
+    /** 今の戻る操作で戻す、1つ前のノート（→ [NoteReturnRoute.point]）。戻さないなら null。 */
     returnPoint: NoteReturnPoint? = null,
     /** 1つ前のノートを開く。読んでいた位置へ送るのはこの画面が行う。 */
     onReturnToNote: (NoteReturnPoint) -> Unit = {},
