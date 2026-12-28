@@ -908,6 +908,73 @@ class DistillControllerTest {
         assertTrue(state.value.distillState is DistillState.RecoveryRequired)
     }
 
+    /**
+     * 警告が消えると、保存前の本文へ戻す口も書き出す口も画面から無くなる。
+     * 警告に替わった直後は前の表示のボタンがまだ押せるので、始める前・失敗・競合のどれからも古い操作を届ける。
+     */
+    @Test
+    fun `復旧の警告に替わった後は、前の表示のボタンが届いても警告を残す`() = runTest {
+        for (before in listOf("始める前", "失敗", "競合")) {
+            val state = stateWithNote()
+            val ai = FakeAiClient.returning(if (before == "失敗") "" else "S001")
+            val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+            var reloads = 0
+            val controller = controller(state, ai, persistence = persistence, reloadBody = { _, _ -> reloads++; true })
+            if (before != "始める前") controller.start()
+            advanceUntilIdle()
+            if (before == "競合") controller.saveSelection()
+            advanceUntilIdle()
+            val shown = state.value.distillState
+            assertTrue(
+                "前提: $before の表示: $shown",
+                when (before) {
+                    "失敗" -> shown is DistillState.Error && shown.canRetry
+                    "競合" -> shown is DistillState.Conflict
+                    else -> shown is DistillState.Idle
+                }
+            )
+            val generated = ai.generateCalls
+
+            persistence.assessment = DistillRecoveryAssessment.Diverged(record(), sha256Hex("other".toByteArray()))
+            controller.checkRecovery()
+            advanceUntilIdle()
+            val warning = state.value.distillState
+            assertTrue(warning is DistillState.RecoveryRequired)
+
+            controller.retry()
+            advanceUntilIdle()
+            assertEquals("$before の「やり直す」", warning, state.value.distillState)
+            controller.start()
+            advanceUntilIdle()
+            assertEquals("$before の「始める」", warning, state.value.distillState)
+            assertEquals("$before: 分析を始めない", generated, ai.generateCalls)
+            assertEquals("$before: 本文を読み直さない", 0, reloads)
+        }
+    }
+
+    /** 断る状態を広げすぎると、一時的な不調から「再試行」で抜けられなくなる。 */
+    @Test
+    fun `失敗と端末AIの知らせからは、再試行で分析をやり直せる`() = runTest {
+        val state = stateWithNote()
+        val ai = FakeAiClient.returning("S001")
+        ai.availabilityFailure = { IllegalStateException("AICore not bound") }
+        val controller = controller(state, ai)
+        controller.start()
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Error)
+
+        ai.availabilityFailure = null
+        ai.availability = AiAvailability.TemporarilyUnavailable(IllegalStateException("busy"))
+        controller.retry()
+        advanceUntilIdle()
+        assertTrue("端末AIの知らせ: ${state.value.distillState}", state.value.distillState is DistillState.AiNotice)
+
+        ai.availability = AiAvailability.Ready
+        controller.retry()
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Candidates)
+    }
+
     /** 取り下げられた復旧確認は、I/Oそのものが走らない（重複した確認を残さない）。 */
     @Test
     fun `新しい復旧確認が始まると古い確認は取り下げられる`() = runTest {

@@ -115,12 +115,19 @@ internal class DistillController(
      */
     private var recoveryJob: Job? = null
 
-    /** 分析・ダウンロード・保存のどれかが走っている。ボタンは描き直されるまで続けて押せるので、始める口はどれもこれで断る。 */
-    private val isBusy: Boolean
-        get() = state.current.let { it is DistillState.Analyzing || it is DistillState.Downloading || it is DistillState.Saving }
+    /**
+     * 分析を始めてよい表示か。**始める口（[start]・[retry]）は、表示を書き換える前にどちらもこれを見る。**
+     * 前の表示のボタンは描き直されるまで押せるので、走っている間の連打と、復旧の警告に替わった直後の操作が届く。
+     * 警告を消すと、保存前の本文へ戻す口も書き出す口も画面から無くなる。
+     */
+    private val canBegin: Boolean
+        get() = when (state.current) {
+            is DistillState.Analyzing, is DistillState.Downloading, is DistillState.Saving, is DistillState.RecoveryRequired -> false
+            else -> true
+        }
 
     fun start() {
-        if (isBusy) return
+        if (!canBegin) return
 
         val note = currentNote()
         if (note == null) {
@@ -616,7 +623,7 @@ internal class DistillController(
 
     /** やり直す。**競合の後は、本文を読み直せるまで分析しない。** 画面に残る古い本文から選び直しても、保存した所でまた競合する。 */
     fun retry() {
-        if (isBusy) return
+        if (!canBegin) return
         val conflict = state.current as? DistillState.Conflict
         val conflicted = session
         if (conflict != null && conflicted != null) {

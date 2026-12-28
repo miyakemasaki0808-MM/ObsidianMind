@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | 復旧の警告が、替わる前の表示のボタンで消えないようにした | [reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-29 | 競合の後は、続けて押しても読み直しに失敗しても、古い本文から分析しないようにした | [reflect_distill](features/reflect_distill.md) §5 |
 | 2026-12-29 | さがすの ✕ で消した言葉が、変換の取り消しで戻らないようにした | [ai_picker](features/ai_picker.md) §6 |
 | 2026-12-29 | 競合の後の読み直しを止めたら、競合の表示へ戻すようにした | [reflect_distill](features/reflect_distill.md) §5 |
