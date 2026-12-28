@@ -91,7 +91,9 @@ current_issuesの優先度・feature_ideasの🎯は「その台帳内での重�
 - **やること:** ①どの画面で何をすると何が起きるかを、1枚の設計書にまとめる ②その一覧を自己点検し、食い違い・重なり・見つけにくい操作を洗い出す ③Apple のヒューマンインターフェイスガイドライン（HIG）に沿っているかを照らす。
 - **照らし方の前提:** 外殻は iOS 標準を目標にし、戻る操作・読み上げ・48dp のタップ領域は Android のままと決めてある（→ [ui_design_principles](../dev/system/ui_design_principles.md) §0.5）。HIG と違っていても、この決定による違いは不合格に数えない。
 - **見つかった問題は台帳へ起票し、直す順はその後に決める。**
-- **進み具合（2026-12-28）:** ①〜③は済み。一覧は [operations](../dev/system/operations.md)、結果は [operations_hig_review](operations_hig_review.md)（12件）。残りは、直すものと順番をオーナーが決めること。
+- **進み具合（2026-12-28）:** ①〜③は済み。一覧は [operations](../dev/system/operations.md)、照合の判定は [operations_hig_review](operations_hig_review.md)。見つかった12件は台帳へ起票した。**直す順は未決（オーナーが後で決める）。**
+- **順の案（Claude）:** ①前の判断を変えずに済む小さいもの — SEARCH-9・TRACE-19・AI-12・MEMO-21・MEMO-22 ②開いた Fold の操作をそろえる — FOLD-20・FOLD-21 ③読んでいた所へ戻る、を1つの設計で — UI-68（N-32）・UI-69。
+  UI-70・UI-71 は好みの判断、FOLD-22 は見送りを勧める。
 
 ## 🟡 Next — 次に上がる段
 
