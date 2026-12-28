@@ -1,7 +1,7 @@
 # 配下だけの目次 — フォルダを開いて中の紙を見渡す
 
 **状態:** 実装済み・実機検証済み（2026-12-20。確かめていない範囲は §10）
-**最終検証:** 2026-12-20 / `3ce65692`（入口・シートのバー・横の払い）。ほかのケースは `52fecc03`
+**最終検証:** 2026-12-20 / `3ce65692`（入口・シートのバー・横の払い）。飾りの付いた「目次へ戻る」は 2026-12-28 / `439854bf`（`FOLDER-15`）。ほかのケースは `52fecc03`
 **関連コード:** `domain/FolderContents.kt` / `domain/NoteLinks.kt`（`returnsToContents`） / `ui/screen/FolderContentsPane.kt` / `ui/screen/NoteReaderTab.kt` / `ui/screen/FullscreenNoteScreen.kt` / `NoteViewModel.kt`（`folderContentsPlace`） / `ui/theme/AccentTones.kt`（`FolderTones`）
 **関連テスト:** `FolderContentsTest` / `FolderContentsPaneTest` / `NoteLoadTest` / `AppColorContrastTest` / androidTest: `FolderContentsSheetUiTest`・`NoteReadingFlowTest`（机の目次）
 **正本:** この文書（まとまりの決め方・入口・面の優先）。リンクの引き方は [note_links](note_links.md)、補助の面の約束は [desk_foundation](desk_foundation.md) と [fold_experience](../system/fold_experience.md) が持つ
