@@ -133,6 +133,7 @@
 | [background_ai_ux.md](system/background_ai_ux.md) | AI生成の待ち時間と結果通知 |
 | [markdown_rendering.md](system/markdown_rendering.md) | Markdown解析の準拠先とリスト構造 |
 | [tab_navigation.md](system/tab_navigation.md) | 画面構成・ナビゲーション（Plan C） |
+| [operations.md](system/operations.md) | **操作の一覧** — どの画面で何をすると何が起きるか（スマホ・開いた Fold・全画面の違い）。**操作を足す・変える前に見る** |
 | [ui_design_principles.md](system/ui_design_principles.md) | **UIデザインの指針（国際規約＋好み）。見た目に触る前に読む** |
 | [ui_copy.md](system/ui_copy.md) | **UI の文言の書き方**（状態を言い直さない・内部の数字を出さない・語の組・ブランドの語）。**画面の文を足す・直す前に読む** |
 | [fold_experience.md](system/fold_experience.md) | **Fold の机**（面を役割で呼ぶ・今のノートは主の面の1つ・4つの契約・姿勢の割り当て）。Fold だけの体験を足す前に読む |
@@ -266,6 +267,7 @@
 | `model/NoteUiState.kt` / `model/state/` | [architecture](system/architecture.md) / [tab_navigation](system/tab_navigation.md) |
 | `model/` の共有データ型 | [architecture](system/architecture.md) → 該当機能の設計書 |
 | `ui/theme/`・見た目に触る変更全般 | **[ui_design_principles](system/ui_design_principles.md)（先に読む）** → [theme_and_ui_refactor](system/theme_and_ui_refactor.md) → [dark_mode](features/dark_mode.md) |
+| **押す・払う・戻るの動きと、入口のボタンを足す・変える** | **[operations](system/operations.md)（同じ操作がほかの画面で何をしているか）** → 該当機能の設計書 |
 | **画面に出す文を足す・直す**（見出し・副題・ボタン・注記・確認・失敗の文） | **[ui_copy](system/ui_copy.md)** → Vigilith が話す文は [character_vigilith](features/character_vigilith.md) §5 |
 | **情報を色・形・動きで伝える変更**（装飾を足す・分類を見せる・演出を足す） | **[bearing_channels](system/bearing_channels.md)（どのチャネルが何を意味するか）** → [ui_design_principles](system/ui_design_principles.md) |
 | `ui/theme/` の `panel` 系トークン・読書画面の地色 | [ui_design_principles](system/ui_design_principles.md) → [note_age_paper](features/note_age_paper.md)・[note_typesetting](features/note_typesetting.md) §5.4（ダークの夜の紺） |
