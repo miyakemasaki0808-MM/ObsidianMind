@@ -192,7 +192,9 @@ class MainActivity : ComponentActivity() {
                     vault = { viewModel.vaultUri?.toString() },
                     onKept = { viewModel.keepReadingForReturn() }
                 )
-                val leaveNote: (BodyPosition) -> Unit = { from -> noteReturn.leave(viewModel.uiState.value.noteState, from) }
+                val leaveNote: (BodyPosition) -> Unit = { from ->
+                    noteReturn.leave(viewModel.uiState.value.noteState, bodyShown = viewModel.sectionModel.value != null, from)
+                }
                 val returnToNote: (NoteReturnPoint) -> Unit = { point ->
                     noteReturn.clear()
                     viewModel.returnToNote(contentResolver, point.note.asCandidate())

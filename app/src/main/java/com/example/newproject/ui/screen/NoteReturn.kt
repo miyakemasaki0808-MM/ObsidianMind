@@ -30,7 +30,7 @@ internal data class ReadingNote(val vault: String, val uri: String, val title: S
     fun asCandidate() = RelatedNote(title = title, ref = DocumentRef(uri), isWikilinked = false)
 }
 
-/** 本文が出ているノート。読み込み中・失敗・ノートの無い画面では null。 */
+/** 読み込めているノート。読み込み中・失敗・ノートの無い画面では null。 */
 internal fun readingNoteOf(state: NoteState, vault: String?): ReadingNote? =
     (state as? NoteState.Success)?.let { note -> vault?.let { ReadingNote(it, note.targetUri, note.title) } }
 
@@ -90,7 +90,7 @@ internal class NoteReturn(initial: NoteReturnPoint? = null) {
 
     /**
      * 別のノートを開く**直前に**呼ぶ。開いた後では、本文の一覧が新しいノートの始まりへ送られている。
-     * [note] が null（読み込み中か失敗）なら、前の戻り先を残す。
+     * [note] が null（読み込み中か失敗か、本文がまだ出ていない）なら、前の戻り先を残す。
      *
      * @return 控えたか。
      */
@@ -127,9 +127,12 @@ internal class NoteReturnRoute(
     /** 今の戻る操作で戻すノート（→ [noteToReturn]）。 */
     val point: NoteReturnPoint? get() = noteToReturn(held.point, vault(), openShapes())
 
-    /** **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。 */
-    fun leave(state: NoteState, from: BodyPosition) {
-        if (held.leave(readingNoteOf(state, vault()), from, openShapes())) onKept()
+    /**
+     * **ノートを開く経路はすべて、開く直前にこれを通す。** [from] は、読んでいた本文の一覧の位置。
+     * [bodyShown] は、本文の解析が届いて画面に出ているか。**読み込みが終わっても、届くまで本文は出ない。** 出ていないノートは誰も読んでいない。
+     */
+    fun leave(state: NoteState, bodyShown: Boolean, from: BodyPosition) {
+        if (held.leave(readingNoteOf(state, vault()).takeIf { bodyShown }, from, openShapes())) onKept()
     }
 
     fun clear() = held.clear()

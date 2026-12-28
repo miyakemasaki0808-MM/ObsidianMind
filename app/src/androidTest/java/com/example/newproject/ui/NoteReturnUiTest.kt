@@ -284,7 +284,7 @@ class NoteReturnUiTest {
         val position = remember(listState) { BodyPosition(listState, endSpace) }
         val noteReturn = rememberNoteReturn(nav, spread = false, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
         tabList = listState
-        openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, position) }) { notes.load(name) } }
+        openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, notes.model != null, position) }) { notes.load(name) } }
         val returnTo: (NoteReturnPoint) -> Unit = { point ->
             noteReturn.clear()
             notes.load(point.note.title)
@@ -297,7 +297,7 @@ class NoteReturnUiTest {
                 composable("note") { Tab(notes, position, noteReturn.point, returnTo) }
                 composable("note_fullscreen") {
                     Fullscreen(notes, position, noteReturn.point, returnTo) { name, from ->
-                        noteReturn.leave(notes.state, from)
+                        noteReturn.leave(notes.state, notes.model != null, from)
                         notes.load(name)
                     }
                 }

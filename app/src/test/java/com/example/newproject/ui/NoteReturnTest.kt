@@ -6,6 +6,7 @@ import com.example.newproject.ui.markdown.EndSpaceSnapshot
 import com.example.newproject.ui.screen.BodyPosition
 import com.example.newproject.ui.screen.NoteReturn
 import com.example.newproject.ui.screen.NoteReturnPoint
+import com.example.newproject.ui.screen.NoteReturnRoute
 import com.example.newproject.ui.screen.PendingNoteStart
 import com.example.newproject.ui.screen.ReaderShape
 import com.example.newproject.ui.screen.ReaderShape.Booklet
@@ -72,6 +73,25 @@ class NoteReturnTest {
         assertEquals("次に開いたら置き換える", "ref:b", returnTo.point?.note?.uri)
         returnTo.clear()
         assertNull(returnTo.point)
+    }
+
+    /**
+     * 本文は、読み込みが終わってから解析が届くまで出ない。その間に次を開いて戻り先が替わると、最後に読んでいたノートへ戻れない。
+     * 続ける読書も、控えたときだけ替える。
+     */
+    @Test
+    fun `読み込めても本文がまだ出ていないノートは、戻り先にも続ける読書にもしない`() {
+        val held = NoteReturn()
+        var kept = 0
+        val route = NoteReturnRoute(held, openShapes = { emptySet() }, vault = { VAULT }, onKept = { kept++ })
+        val position = BodyPosition(LazyListState())
+
+        route.leave(success("a"), bodyShown = true, position)
+        route.leave(success("b"), bodyShown = false, position)
+        assertEquals("ref:a" to 1, held.point?.note?.uri to kept)
+
+        route.leave(success("b"), bodyShown = true, position)
+        assertEquals("ref:b" to 2, held.point?.note?.uri to kept)
     }
 
     /** 画面の保存値は、Vault を替える前の古いものが戻ることがある。 */
