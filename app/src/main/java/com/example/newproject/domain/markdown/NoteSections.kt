@@ -208,8 +208,8 @@ class NoteSectionModel internal constructor(
     /**
      * 読み進めたブロックを、読んだ側と読んでいない側に割る。
      *
-     * **近似である。** 見えていた高さの割合を文字数の割合へ読み替え、**文や行の区切りまで手前へ寄せる**
-     * （読んでいない文を読んだ側へ入れない）。文字数と高さが比例しないブロックではずれる。
+     * **近似である。** 見えていた割合を、画面に出る文字の数の割合へ読み替え（リンク先と記号は数えない → [drawnOffsetsIn]）、
+     * **文や行の区切りまで手前へ寄せる**（読んでいない文を読んだ側へ入れない）。縦の流しの割合は高さなので、文字数と比例しないブロックではずれる。
      * 画像・見出し・区切り線は割れないので、全部見えたときだけ読んだ側へ入れる。
      */
     private fun splitRead(block: MarkdownBlock, fraction: Float): Pair<String, String> {
@@ -218,16 +218,8 @@ class NoteSectionModel internal constructor(
         val splittable = block is MarkdownBlock.Paragraph || block is MarkdownBlock.ListBlock ||
             block is MarkdownBlock.CodeBlock || block is MarkdownBlock.Blockquote || block is MarkdownBlock.Table
         if (!splittable || fraction <= 0f) return "" to text
-        val cut = snapBackToBoundary(text, (text.length * fraction).toInt().coerceIn(0, text.length))
+        val cut = drawnOffsetsIn(block, text).cutAt(fraction)
         return text.substring(0, cut).trimEnd() to text.substring(cut).trimStart()
-    }
-
-    private fun snapBackToBoundary(text: String, index: Int): Int {
-        val floor = (index - SPLIT_SNAP_REACH).coerceAtLeast(0)
-        for (i in index downTo floor + 1) {
-            if (text[i - 1] in SPLIT_BOUNDARIES) return i
-        }
-        return index
     }
 
     private fun joinPassageParts(first: String, second: String): String =
@@ -262,12 +254,6 @@ class NoteSectionModel internal constructor(
     companion object {
         /** 続きから読むで、節の見出しまで戻してよい距離（ブロック数）。 */
         const val RESUME_HEADING_REACH = 3
-
-        /** 読み進めたブロックを割るとき、区切りを探して手前へ寄せる距離（文字数）。 */
-        private const val SPLIT_SNAP_REACH = 120
-
-        /** 割るときの区切り。行と文の終わり。 */
-        private const val SPLIT_BOUNDARIES = "\n。！？!?"
     }
 }
 

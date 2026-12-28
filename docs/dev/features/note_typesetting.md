@@ -1,7 +1,7 @@
 # 読む面の組版の型 — 本文をプレートに組み、ノートの型で組み分ける
 
-**状態:** 区切り1と区切り2（技術書の意味の部品）を実装し、実機検証まで終えた。区切り3（読書ノートの意味の部品）は全6段を実装し、実機検証まで終えた（§5.10・判断21〜24。8件中7件成功。残りの1件は、文字の倍率を上げた要点カードで見開きの計測と描画の高さが合わないこと）。ページより高い表の行の手前に空白ができる見開きの割り方は未解決（区切り2より前からある）。題の欄を紙から外し、タグの札を本文の末尾へ移した（§5.3・判断8。2026-11-29 に実機検証まで終えた）
-**最終検証:** 2026-11-29 / `bd8a5c85`（区切り3の実機検証。Pixel 10 Pro Fold の通し版で8件中7件成功、失敗の1件は倍率を上げた要点カードの画面テスト）
+**状態:** 区切り1と区切り2（技術書の意味の部品）を実装し、実機検証まで終えた。区切り3（読書ノートの意味の部品）は全6段を実装し、実機検証まで終えた（§5.10・判断21〜24。8件中7件成功。残りの1件、文字の倍率を上げた要点カードで見開きの計測と描画の高さが合わないことは 2026-12-27 に直し、実機で確かめた）。ページより高い表の行の手前に空白ができる見開きの割り方も同じ日に直し、実機で確かめた（→ [note_spread](note_spread.md) 判断16）。題の欄を紙から外し、タグの札を本文の末尾へ移した（§5.3・判断8。2026-11-29 に実機検証まで終えた）
+**最終検証:** 要点カードと番号付きの箇条の高さは 2026-12-28 / `439854bf`（`N27T-08`。続きの片に番号を出さないことは、端末で途中の分割が起きず未確認）。ほかは 2026-11-29 / `bd8a5c85`（区切り3の実機検証。Pixel 10 Pro Fold の通し版で8件中7件成功、失敗の1件は倍率を上げた要点カードの画面テスト）
 **関連コード:** 型の判定は `model/NoteForm.kt`・`domain/NoteFormJudge.kt`（解析の `buildNoteSectionModel` が呼び、`NoteSectionModel.form` に載せる）、型の部品の役は `domain/FormParts.kt`（`formPartsOf`。`NoteSectionModel.formParts`）・読書ノートの部品は `domain/ReadingNoteParts.kt`（`placeReadingNoteParts`・`infoSplitOf`・`headingNumberOf`）、箱と用語集と読書ノートの部品は `MarkdownRenderer.kt`（`FormBoxSlice`・`MarkdownHeadLabel`・`MarkdownLevelChip`・`MarkdownGlossary`・`MarkdownInfoRows`・`ListLook`・`OwnWords`・`MarkdownIntroBand`）・`ui/markdown/FormPartText.kt`（`glossaryText`・`numberedTitleText`・`infoRowText`・`headingNumberText`）・`SpreadBlocks.kt`（`SpreadPageSlice`）・`SpreadPagination.kt`（`withBoxEdges`）、書式は `ui/markdown/MarkdownBodyStyle.kt`（`isLeadParagraph` を含む）・`ui/markdown/MarkdownRenderer.kt`・`ui/markdown/SpreadBlocks.kt`・`ui/screen/NoteSpread.kt`、プレートは `ui/component/NoteComponents.kt`（`NoteContentPanel`）・`ui/theme/AppShapes.kt`、1行の長さは `MarkdownBodyStyle.columnInset`・`ui/screen/ReaderLayout.kt`、色は `ui/theme/AppColors.kt`（`readingAccent`・`readingPlateRim`・`ReadingGround`）、コールアウトの面は `ui/markdown/CalloutLabel.kt`（`calloutFaceOf`・`CalloutIcon`）・`MarkdownRenderer.kt`（`CalloutFaceFrame`）、コードの枠は `domain/markdown/CodeTokens.kt`（`codeTokensOf`）・`MarkdownBlock.CodeBlock`（`language`・`tokens`）・`MarkdownRenderer.kt`（`MarkdownCodeBlock`・`codeAnnotatedString`）、タグの札の行は `ui/markdown/NoteTitleBlock.kt`（`NoteTagRow`・`noteTagRowHeightPx`）と `ui/screen/SpreadPagination.kt`（`placeSpreadTrailer`）・`domain/markdown/FrontmatterList.kt`（`frontmatterList`）・`NoteSectionModel.tags`。本文への適用は `ui/markdown/InlineMarkdown.kt`・`ui/markdown/CalloutLabel.kt`・`domain/markdown/MarkdownBlocks.kt`（`CodeBlock`）・`ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`・`ui/theme/AppTheme.kt`（`notePaperColor`）・`ui/markdown/EndSpace.kt`
 **関連テスト:** `NoteFormJudgeTest`・`FormPartsTest`・`SpreadBoxEdgesTest`・`FormPartTextTest`・`MarkdownBodyStyleTest`・`AppColorContrastTest`・`NoteTitleBlockTest`・`CodeTokensTest`・`CalloutFaceTest`・`EmptyPlaceTextTest`・`EndSpaceTest`・`SpreadPageSizeTest`・`ReadingPlateLookTest`、画面テストは `TypesetRoundingUiTest`・`FormPartsUiTest`・`SpreadPageWidthUiTest`・`CalloutHeaderUiTest`・`EndSpaceUiTest`
 **正本:** この文書（読む面の紙面の組み方と、ノートの型の決め方）。チャネルの割り当ては [bearing_channels](../system/bearing_channels.md) §11、見開きの割り方は [note_spread](note_spread.md)、Markdown の解析は [markdown_rendering](../system/markdown_rendering.md)
@@ -214,7 +214,8 @@
 
 - **番号を藍の薄い札（22dp 角・角 6dp）に、等幅の藍の字で入れる。** 番号は原文の表記のまま（「1.」の区切りも残す）。
   選択のコピーと余白メモの照らし直しが番号の字を読むので、字は変えずに見た目だけを札にする。札の幅は字に合わせて広がる
-- 札は行の高さ（30sp）の中に収まり、行の高さを変えない。**番号の字は項目の字と同じ高さ（行の頭）から置き**、中ほどに見せるのは行の高さの中で字を中央に寄せる書式と、中ほどに描く札の面でする。選択は字の部品を上から順につなぐので、字を下げて置くと選んだ文字で番号が項目の後ろに回る
+- 札は行の高さ（30sp）の中に収まり、行の高さを変えない。**札の行の高さは、項目の字の1行を測った画素から決める**（要点カードの札も同じ → `badgeTextStyle`）。
+  文字を拡大すると Android は小さい字ほど大きく伸ばし、行の高さは字に付いて伸びるので、同じ 30sp を渡すと札の行だけが高くなり、見開きのページの下端が欠ける。**番号の字は項目の字と同じ高さ（行の頭）から置き**、中ほどに見せるのは行の高さの中で字を中央に寄せる書式と、中ほどに描く札の面でする。選択は字の部品を上から順につなぐので、字を下げて置くと選んだ文字で番号が項目の後ろに回る
 - 番号の無い箇条は藍の点（5.2）、タスクの箇条は今のチェックボックスのまま
 
 #### インラインのコード
@@ -344,7 +345,7 @@
   間はブロックの間（14dp）を箱の面で埋める。左右の余白はどのブロックも同じだけ持ち、中の文字の幅はその分狭い
 - **見開きで箱がページをまたぐときは、箱を閉じない。** ページの下端と次のページの上端では、角を丸めず余白も足さずに面が続く。
   上下の余白は箱の最初と最後のブロックにしか付かないので、どこで割れても計測した高さは変わらない。
-  表は、ページより高い行を割った切れ端の最初と最後にだけ端の余白を足す（行の余白に足すと切れ端ごとに数える → `SpreadBlock.Table.chunks`）
+  表は、行（ページより高い行はセルの1行ずつ）に割った単位の最初と最後にだけ端の余白を足す（行の余白に足すと切れ端ごとに数える → `SpreadTableUnits`）
 - **入れないもの（→ 判断20）:** 実行結果の欄・【件名】の番号・❌ before と ✅ after の札。Mac の写しでは書き方がそろわず
   （実行結果はコードの中の `## 実行結果` や `# 出力:` で9本、【件名】は2本、before と after は2〜5本）、型が読み取る約束にならない
 - **見出しの番号（H2 の頭の `01`）も入れない**（2026-11-29）。番号を添えられるのは、どの H2 も記号を持たないノートだけで、Mac の写しでは型を問わず15本しかない。

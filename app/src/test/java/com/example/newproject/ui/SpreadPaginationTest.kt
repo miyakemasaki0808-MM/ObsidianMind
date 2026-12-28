@@ -30,7 +30,9 @@ import com.example.newproject.ui.screen.maxBlockChars
 import com.example.newproject.ui.screen.paginateSpread
 import com.example.newproject.ui.screen.reconcileSpreadReading
 import com.example.newproject.ui.screen.restoreSpreadReading
-import com.example.newproject.ui.screen.splitTableRow
+import com.example.newproject.ui.screen.SpreadTableUnits
+import com.example.newproject.ui.screen.unitCount
+import com.example.newproject.ui.screen.withBoxEdges
 import com.example.newproject.ui.screen.spreadAllowed
 import com.example.newproject.ui.screen.spreadCount
 import com.example.newproject.ui.screen.spreadIndexOf
@@ -150,26 +152,141 @@ class SpreadPaginationTest {
     }
 
     @Test
-    fun `表は行の境目で割り、ページより高い行はセルの中の行で割る`() {
+    fun `表は行の境目で割り、ページより高い行はセルの1行ずつに割る`() {
         val tall = tableRow(listOf(30, 12), lineHeight = 10f, padding = 6f, firstChar = 0)
-        val chunks = splitTableRow(tall, maxHeight = 100f)
+        val table = SpreadBlock.Table(listOf(tall), textLength = 420)
+        assertEquals("ページに収まる行は割らない", 1, SpreadTableUnits(table, fitHeight = 306f).count)
 
-        assertTrue(chunks.all { it.height <= 100f })
+        val units = SpreadTableUnits(table, fitHeight = 100f)
+        assertEquals(30, units.count)
         // どのセルの行も、欠けず重ならずに1回だけ出る。
-        assertEquals(listOf(0 until 30, 0 until 12), (0..1).map { cell -> chunks.first().cellLines[cell].first until chunks.last().cellLines[cell].last + 1 })
-        tall.cells.indices.forEach { cell ->
-            assertEquals(tall.cells[cell].size, chunks.sumOf { it.cellLines[cell].count() })
+        tall.cells.forEach { cell ->
+            assertEquals(cell.indices.toList(), (0 until 30).flatMap { units.parts(it, it + 1).single().linesOf(cell.size).toList() })
         }
-        // 切れ端ごとに始まりの位置が異なる（読む位置がどの切れ端かを見分けられる）。
-        assertEquals(chunks.size, chunks.map { it.charStart }.distinct().size)
+        // 行の余白は、どこから始まる切れ端にも1度ずつ付く。
+        assertEquals(listOf(16f, 16f, 56f, 306f), listOf(0 to 1, 1 to 2, 20 to 25, 0 to 30).map { (from, to) -> units.height(from, to) })
+        // 単位ごとに始まりの位置が異なる（読む位置がどの切れ端かを見分けられる）。
+        val starts = List(30) { units.charStart(it) }
+        assertEquals(starts.distinct().sorted(), starts)
+    }
+
+    /** 高い行を先にページの高さで切り分けると、最初の切れ端が残りに入らず、手前のページの下が大きく空く。 */
+    @Test
+    fun `ページより高い表の行は、手前のページの残りに1行でも入ればそこから始める`() {
+        val table = SpreadBlock.Table(
+            listOf(tableRow(listOf(1, 1), 10f, 6f, 0), tableRow(listOf(40, 3), 10f, 6f, 20)),
+            textLength = 450,
+            keep = SpreadKeep.Whole
+        )
+        val fits = paginateSpread(listOf(lines(6), table), leftPageHeight = 100f, blockSpacing = 0f)
+        // 段落60・見出しの行16・高い行の最初の1行16で92。もう1行（10）は入らない。
+        assertEquals(0 until 2, fits.first().slices.last().run { unitStart until unitEnd })
+        assertEquals(32f, fits.first().slices.last().height)
+        // 途中から始まるページは、行の余白6をもう一度数えて9行。
+        assertEquals(2 until 11, fits[1].slices.single().run { unitStart until unitEnd })
+        assertEquals(96f, fits[1].slices.single().height)
+        assertCovered(listOf(lines(6), table), fits)
+
+        // 残り10には、高い行の最初の1行（余白込みで16）が入らない。
+        val tallOnly = table.copy(rows = listOf(tableRow(listOf(40, 3), 10f, 6f, 0)), textLength = 430)
+        val full = paginateSpread(listOf(lines(9), tallOnly), leftPageHeight = 100f, blockSpacing = 0f)
+        assertEquals(listOf(0), full.first().slices.map { it.blockIndex })
+        assertCovered(listOf(lines(9), tallOnly), full)
+    }
+
+    /** 詰めた高さより描く高さが大きいとページの下端で欠け、残りに入る行を送ると空白になる。どこで割れても両方が起きないことを見る。 */
+    @Test
+    fun `高い行を混ぜた表をどこで割っても、描く高さは切れ端の高さと合い、入る行を次のページへ送らない`() {
+        val random = Random(9)
+        repeat(500) { round ->
+            var char = 0
+            val rows = List(1 + random.nextInt(5)) {
+                // セルごとに行の高さも変え、ところどころに、切れ端の頭に来ると背が伸びる行を置く。
+                val cells = List(1 + random.nextInt(3)) {
+                    val lineHeight = 8f + random.nextInt(8)
+                    List(1 + random.nextInt(if (random.nextInt(3) == 0) 40 else 4)) { k ->
+                        SpreadLine(lineHeight, char, startExtra = if (k > 0 && random.nextInt(4) == 0) 9f else 0f).also { char += 10 }
+                    }
+                }
+                SpreadTableRow(cells, padding = 6f)
+            }
+            val edge = if (round % 2 == 0) 0f else 7f
+            val table = SpreadBlock.Table(rows, textLength = char, keep = SpreadKeep.Whole).withBoxEdges(top = edge, bottom = edge) as SpreadBlock.Table
+            val blocks = listOf(lines(1 + random.nextInt(12)), table, lines(3))
+            val pages = paginateSpread(blocks, leftPageHeight = 100f, rightPageHeight = 130f, blockSpacing = 4f)
+            assertCovered(blocks, pages)
+
+            // 切れ端に出る行から、描く高さを別に積み直す。
+            val units = SpreadTableUnits(table, fitHeight = 100f)
+            fun drawn(from: Int, to: Int) = units.parts(from, to).sumOf { part ->
+                6.0 + rows[part.row].cells.maxOf { cell ->
+                    val lines = part.linesOf(cell.size)
+                    lines.sumOf { cell[it].height.toDouble() } + (if (lines.isEmpty()) 0f else cell[lines.first].startExtra)
+                }
+            }.toFloat() + (if (from == 0) edge else 0f) + (if (to == units.count) edge else 0f)
+            pages.forEachIndexed { index, page ->
+                val height = if (index % 2 == 0) 100f else 130f
+                val used = page.slices.sumOf { it.height.toDouble() }.toFloat() + 4f * (page.slices.size - 1).coerceAtLeast(0)
+                assertTrue("回$round ページ$index がはみ出す", used <= height)
+                val slice = page.slices.firstOrNull { it.blockIndex == 1 } ?: return@forEachIndexed
+                assertEquals("回$round ページ$index", drawn(slice.unitStart, slice.unitEnd), slice.height, 0.01f)
+                if (slice.unitEnd == units.count) return@forEachIndexed
+                val longer = used - slice.height + drawn(slice.unitStart, slice.unitEnd + 1)
+                assertTrue("回$round ページ$index に行が入るのに送った", longer > height)
+            }
+        }
+    }
+
+    /** セルごとに行の高さが違うとき、行目ごとの最大を足すと実際より高く数え、入る行を次のページへ送る。 */
+    @Test
+    fun `セルごとに行の高さが違う高い行は、最も高いセルの積み上げで詰める`() {
+        val header = SpreadTableRow(listOf(listOf(SpreadLine(68f, 0)), listOf(SpreadLine(68f, 2))), padding = 51f)
+        val tall = SpreadTableRow(listOf(listOf(SpreadLine(98f, 4)), List(46) { SpreadLine(66f, 14 + it * 10) }), padding = 51f)
+        val table = SpreadBlock.Table(listOf(header, tall), textLength = 475)
+        val pages = paginateSpread(listOf(table), leftPageHeight = 1635f, blockSpacing = 0f)
+
+        assertEquals(listOf(1622f, 1635f), pages.map { it.slices.single().height })
     }
 
     /**
-     * 最初のページが題名の分だけ短いと、見出しの行の後ろの切れ端が2つ右ページに入る。
-     * 描くときに見出しの切れ端を1つに絞ると、残りの文字がどのページにも出ない。
+     * 高い行の途中では、左と右のセルの途中が同時に出る。読む位置を「始まりから次の始まりまで」の1本の範囲で照らすと、
+     * 幅を変えた後に、その文字を出していない見開きを開く。
      */
     @Test
-    fun `割れた見出しの行は同じページに入った切れ端を全部描く`() {
+    fun `長いセルが並ぶ表の途中で幅を変えても、読む位置の文字を出している見開きを開く`() {
+        fun table(left: Int, right: Int, charsPerLine: List<Int>): SpreadBlock.Table {
+            fun cell(from: Int, length: Int, perLine: Int) = (0 until length step perLine).map { SpreadLine(10f, from + it) }
+            return SpreadBlock.Table(listOf(SpreadTableRow(listOf(cell(0, left, charsPerLine[0]), cell(left + 1, right, charsPerLine[1])), padding = 6f)), textLength = left + right + 2)
+        }
+        fun drawnAt(table: SpreadBlock.Table, pages: List<SpreadPage>, spread: Int, offset: Int): Boolean {
+            val row = table.rows.single()
+            return listOfNotNull(pages.getOrNull(spread * 2), pages.getOrNull(spread * 2 + 1)).flatMap { it.slices }.any { slice ->
+                row.cells.withIndex().any { (c, lines) ->
+                    val end = row.cells.getOrNull(c + 1)?.first()?.charStart ?: table.textLength
+                    (slice.unitStart until minOf(slice.unitEnd, lines.size)).any { k -> offset in lines[k].charStart until (lines.getOrNull(k + 1)?.charStart ?: end) }
+                }
+            }
+        }
+        // 左のセルが先に終わる場合と、右のセルが先に終わる場合。幅を狭めると、片方のセルだけ行が倍になる。
+        listOf(1800 to 2400, 2400 to 600).forEach { (left, right) ->
+            val widths = listOf(listOf(20, 24), listOf(10, 24), listOf(20, 12)).map { table(left, right, it) }
+            widths.forEach { from ->
+                val before = paginateSpread(listOf(from), leftPageHeight = 200f, blockSpacing = 0f)
+                (0 until spreadCount(before)).forEach { spread ->
+                    val anchor = anchorAfterTurn(before, spread)!!
+                    widths.forEach { to ->
+                        val after = paginateSpread(listOf(to), leftPageHeight = 200f, blockSpacing = 0f)
+                        val shown = spreadIndexOf(after, anchor)
+                        assertTrue("$left・$right の見開き$spread の位置${anchor.charOffset} が見開き$shown に無い", drawnAt(to, after, shown, anchor.charOffset))
+                    }
+                }
+            }
+        }
+    }
+
+    /** 見出しの行がページより高いとき。どのページの切れ端も見出しの書式で描き、描く文字をつなぐと元に戻る。 */
+    @Test
+    fun `割れた見出しの行は、どのページの切れ端も見出しの1行として全文を描く`() {
         val lineCount = 33
         val text = AnnotatedString((0 until lineCount).joinToString("") { "line%02d".format(it) })
         val starts = List(lineCount) { it * 6 }
@@ -179,12 +296,40 @@ class SpreadPaginationTest {
         )
         val render = SpreadBlockRender.Table(listOf(listOf(SpreadTableCell(text, starts))))
         val pages = paginateSpread(listOf(table), leftPageHeight = 450f, firstPageHeight = 410f, blockSpacing = 0f)
-        val fit = 410f
 
-        assertEquals(listOf(0 until 1, 1 until 3), pages.map { page -> page.slices.single().run { unitStart until unitEnd } })
-        val drawn = pages.flatMap { page -> spreadTableLines(table, render, page.slices.single(), fit) }
+        assertEquals(listOf(0 until 16, 16 until 33), pages.map { page -> page.slices.single().run { unitStart until unitEnd } })
+        val drawn = pages.map { page -> spreadTableLines(table, render, page.slices.single(), fitHeightPx = 410f).single() }
         assertTrue(drawn.all { it.header })
         assertEquals(text.text, drawn.joinToString("") { it.cells.single().text })
+    }
+
+    /** 読書の記録は、原文の順でそこまでを読んだとみなして前後の文章を引き直す。まだ出していない文字を読んだ側に数えない。 */
+    @Test
+    fun `表の行の途中で終わる見開きは、原文の順で手前を全部出した所までを読んだと数える`() {
+        val cells = List(2) { c -> List(50) { SpreadLine(10f, c * 1001 + it * 20) } }
+        val table = SpreadBlock.Table(listOf(SpreadTableRow(cells, padding = 0f)), textLength = 2002)
+        val pages = paginateSpread(listOf(table), leftPageHeight = 100f, blockSpacing = 0f)
+
+        // 両方のセルを20行ずつ出した。左のセルの残りは、まだ出していない。
+        assertEquals(400f / 2002, spreadProgress(pages, 0, listOf(table))!!.fraction, 0.0001f)
+        assertEquals(1f, spreadProgress(pages, 2, listOf(table))!!.fraction)
+    }
+
+    /** 切れ端を描くたびに表の長さの手間がかかると、長いセルの表をめくるたびに引っかかる。時間ではなく、読んだ行の数で固定する。 */
+    @Test
+    fun `高い表の切れ端を描くのに、表の全部の行を読まない`() {
+        val lineCount = 7_000
+        val lines = CountingList(List(lineCount) { SpreadLine(24f, it) })
+        val starts = CountingList(List(lineCount) { it })
+        val table = SpreadBlock.Table(listOf(SpreadTableRow(listOf(lines), padding = 13f)), textLength = lineCount + 1)
+        val render = SpreadBlockRender.Table(listOf(listOf(SpreadTableCell(AnnotatedString("あ".repeat(lineCount)), starts))))
+        val slice = paginateSpread(listOf(table), leftPageHeight = 800f, blockSpacing = 0f)[100].slices.single()
+        lines.reads = 0
+        starts.reads = 0
+
+        assertEquals(lineCount, table.unitCount(fitHeight = 800f))
+        assertEquals(slice.unitEnd - slice.unitStart, spreadTableLines(table, render, slice, fitHeightPx = 800f).single().cells.single().length)
+        assertTrue("読んだ行: ${lines.reads}・${starts.reads}", lines.reads + starts.reads < 20)
     }
 
     /** レビューの受理条件: ページより高い1行の表でも終わり、全セルの全文へ届き、空のページを作らない。 */
@@ -427,7 +572,7 @@ class SpreadPaginationTest {
             listOf(true, false).forEach { body ->
                 val blocks = listOf(lines(15)) + List(count) { heading(lineHeight = 32f, level = 2) } + if (body) listOf(lines(3)) else emptyList()
                 listOf(true, false).forEach { complete ->
-                    val counted = CountingBlocks(blocks)
+                    val counted = CountingList(blocks)
                     val pages = paginateSpread(counted, leftPageHeight = 600f, firstPageHeight = 540f, blockSpacing = 8f, complete = complete)
 
                     val label = "見出し$count 本文$body 測り終え$complete"
@@ -444,7 +589,7 @@ class SpreadPaginationTest {
     @Test(timeout = 20_000)
     fun `まとまりが続いても、空の見開きへ詰めてみるのはそのブロックだけ`() {
         val blocks = List(20_000) { whole(1) }
-        val counted = CountingBlocks(blocks)
+        val counted = CountingList(blocks)
         paginateSpread(counted, leftPageHeight = 600f, firstPageHeight = 540f, blockSpacing = 8f)
 
         assertTrue("参照 ${counted.reads}", counted.reads <= READS_PER_BLOCK * blocks.size)
@@ -889,11 +1034,11 @@ class SpreadPaginationTest {
     /** 組版がブロックを読む回数の上限（1ブロックあたり）。実測は見出しの連なりで6回、まとまりの連なりで7回。 */
     private val READS_PER_BLOCK = 20L
 
-    /** ブロックを読んだ回数を数える本文。組版の手間を、時間ではなく参照の数で固定する。 */
-    private class CountingBlocks(private val inner: List<SpreadBlock>) : AbstractList<SpreadBlock>() {
+    /** 読んだ回数を数える並び。組版の手間を、時間ではなく参照の数で固定する。 */
+    private class CountingList<T>(private val inner: List<T>) : AbstractList<T>() {
         var reads = 0L
         override val size: Int get() = inner.size
-        override fun get(index: Int): SpreadBlock {
+        override fun get(index: Int): T {
             reads++
             return inner[index]
         }

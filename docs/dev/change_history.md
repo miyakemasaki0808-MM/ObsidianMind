@@ -17,6 +17,12 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-28 | 見開きの高い表・番号の札・目次へ戻るリンクを実機で確かめ、新しい指摘なしで課題6件を閉じた（判定は Codex） | [レビュー一覧](../review/README.md) |
+| 2026-12-27 | 途中まで読んだノートの「前回読んだところ」に、まだ出していない文やリンクの途中が入らないようにした | [reunion_card](features/reunion_card.md) 判断6 |
+| 2026-12-27 | 見開きの続きのページが背の高い文字（チベット文字など）の行から始まっても、下端の行が欠けないようにした | [note_spread](features/note_spread.md) §8 |
+| 2026-12-27 | `ℹ️` の付いた「目次へ戻る」のリンクでも、配下だけの目次を開くようにした | [folder_contents](features/folder_contents.md) |
+| 2026-12-27 | 見開きで、ページより高い表の行を手前のページの残りから始め、手前の大きな空白をなくした | [note_spread](features/note_spread.md) §8 |
+| 2026-12-27 | 文字を拡大しても、要点カードと番号付きの箇条の見開きのページの下端が欠けないようにした | [note_typesetting](features/note_typesetting.md) §5.4 |
 | 2026-12-27 | 余白メモの保護・痕跡の整理・確認の窓などを実機で確かめ、新しい指摘なしで課題5件を閉じた（判定は Codex） | [レビュー一覧](../review/README.md) |
 | 2026-12-27 | 保存先が読み込みの途中で返した一覧を全部とみなさず、見えないだけの痕跡やノートを無いと判断しないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断14 |
 | 2026-12-27 | 整理で消した痕跡が作り直されず、離れた訪問の時間と回数がずれないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) 判断18・§5 |

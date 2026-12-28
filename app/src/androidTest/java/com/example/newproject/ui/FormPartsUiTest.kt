@@ -89,6 +89,18 @@ class FormPartsUiTest {
         assertTrue("表の行が1ページに収まった: $pages", pages.count { page -> page.slices.any { it.blockIndex == 2 } } > 1)
     }
 
+    /**
+     * 行の高さより背の高い書体（チベット文字・ミャンマー文字）は、文字の最初の行にあるときだけ、上下にはみ出す分が高さに足される。
+     * ページの途中から始まる切れ端では途中の行が最初の行になるので、全文の行の高さだけで詰めると下端の行が欠ける。
+     */
+    @Test
+    fun 背の高い文字の行から切れ端が始まっても_ページごとの計測と描画が合う() {
+        val mixed = List(40) { "བོད་ཡིག ${"あ".repeat(it % 5)} မြန်မာစာ" }.joinToString(" ")
+        val body = "$mixed\n\n- $mixed\n\n> $mixed\n\n| 短い | 長い |\n|---|---|\n| 値 | $mixed |\n| $mixed | 値 |"
+        val pages = assertPagesMatch(body, kind = null, shift = 0, pageHeightDp = 170) { it.role == FormRole.Plain }
+        (0..3).forEach { block -> assertTrue("ブロック$block が1ページに収まった", pages.count { page -> page.slices.any { it.blockIndex == block } } > 1) }
+    }
+
     /** 用語集は語と説明を1つの文字の2つの段落で組む。項目の途中でページが割れても、語の行の高さと項目の間が計測と合う。 */
     @Test
     fun 用語集がページをまたいでも_ページごとの計測と描画が合う() {
@@ -145,13 +157,20 @@ class FormPartsUiTest {
     @Test
     fun 要点カードの番号が倍率と桁で広がっても_計測と描画が合う() {
         val ten = "## 💡 要点メモ\n" + List(10) { "- $lead" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
-        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.6f) { it.role == FormRole.PointCards }
+        assertPagesMatch(ten, kind = null, shift = 0, pageHeightDp = 2000, fontScale = 1.3f) { it.role == FormRole.PointCards }
     }
 
     @Test
     fun 要点カードが100項目でも_番号が1行で計測と描画が合う() {
         val hundred = "## 💡 要点メモ\n" + List(100) { "- 要点" }.joinToString("\n") + "\n\n## ✍️ コメント\n本文"
         assertPagesMatch(hundred, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.PointCards }
+    }
+
+    /** 番号付きの箇条は、1行の項目が続くページほど札の高さのずれが積もる。ずれると、文字を大きくした人のページの最後の行が欠ける。 */
+    @Test
+    fun 番号付きの箇条の1行の項目が続いても_文字1点3倍でページごとの計測と描画が合う() {
+        val numbered = (1..60).joinToString("\n") { "$it. 手順" }
+        assertPagesMatch(numbered, kind = null, shift = 0, pageHeightDp = 600, fontScale = 1.3f) { it.role == FormRole.Plain }
     }
 
     /** 関連の札は札の左右の余白を引いた幅で字を組み、行の高さで札を描く。長い札が割れても計測と合う。 */

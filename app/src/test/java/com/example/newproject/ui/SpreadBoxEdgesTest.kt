@@ -5,7 +5,7 @@ import com.example.newproject.ui.screen.SpreadKeep
 import com.example.newproject.ui.screen.SpreadLine
 import com.example.newproject.ui.screen.SpreadTableRow
 import com.example.newproject.ui.screen.paginateSpread
-import com.example.newproject.ui.screen.chunks
+import com.example.newproject.ui.screen.SpreadTableUnits
 import com.example.newproject.ui.screen.unitCount
 import com.example.newproject.ui.screen.withBoxEdges
 import org.junit.Assert.assertEquals
@@ -67,23 +67,18 @@ class SpreadBoxEdgesTest {
         )
         val edged = table.withBoxEdges(top = 16f, bottom = 14f) as SpreadBlock.Table
         assertEquals(listOf(18f, 18f, 18f), edged.rows.map { it.padding })
-        assertEquals(listOf(54f, 38f, 52f), edged.chunks(fitHeight = 1000f).map { it.second.height })
+        val units = SpreadTableUnits(edged, fitHeight = 1000f)
+        assertEquals(listOf(54f, 38f, 52f), List(units.count) { units.height(it, it + 1) })
     }
 
     @Test
     fun `箱の末尾のページより高い行を割っても、箱の下の余白は最後の切れ端にだけ付く`() {
-        // セル12行×30・行の余白18・箱の下の余白16・ページの高さ360。割った2つの切れ端の合計は 360＋18×2＋16＝412。
+        // セル12行×30・行の余白18・箱の下の余白16・ページの高さ360。2ページに割れた切れ端の合計は 360＋18×2＋16＝412。
         val tall = SpreadTableRow(listOf((0 until 12).map { SpreadLine(30f, it) }), padding = 18f)
         val table = SpreadBlock.Table(rows = listOf(tall), textLength = 12).withBoxEdges(top = 0f, bottom = 16f) as SpreadBlock.Table
-        val chunks = table.chunks(fitHeight = 360f)
-        assertEquals(2, chunks.size)
-        assertEquals(412f, chunks.sumOf { it.second.height.toDouble() }.toFloat())
-        assertTrue("どの切れ端もページに収まる", chunks.all { it.second.height <= 360f })
+        assertEquals(12, table.unitCount(fitHeight = 360f))
         val placed = paginateSpread(listOf(table), leftPageHeight = 360f, blockSpacing = 0f).flatMap { it.slices }
-        assertEquals(412f, placed.sumOf { it.height.toDouble() }.toFloat())
-        assertEquals(chunks.size, table.unitCount(fitHeight = 360f))
-        // セルの行は欠けも重なりも無く、全部の切れ端に1度ずつ出る。
-        assertEquals((0 until 12).toList(), chunks.flatMap { it.second.cellLines.single().toList() })
+        assertEquals(listOf(348f, 64f), placed.map { it.height })
     }
 
     @Test

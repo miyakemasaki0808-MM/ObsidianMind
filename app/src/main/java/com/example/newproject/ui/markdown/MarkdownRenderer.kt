@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.example.newproject.domain.NoteLink
 import com.example.newproject.domain.markdown.ListItem
 import com.example.newproject.domain.markdown.ListMarker
@@ -972,7 +973,7 @@ internal fun MarkdownListRows(
                 if (checked == null) {
                     val marker: @Composable () -> Unit = {
                         if (item.marker is ListMarker.Ordered) {
-                            OrderedBadge(listMarkerText(item), lineHeight = style.lineHeight, modifier = markerAlpha)
+                            OrderedBadge(listMarkerText(item), itemStyle = style, modifier = markerAlpha)
                         } else {
                             Text(
                                 text = listMarkerText(item),
@@ -1023,9 +1024,7 @@ internal fun MarkdownListRows(
 private fun PointCards(rows: List<MarkdownListRow>, style: TextStyle, itemCount: Int) {
     val surface = PointCard
     val badge = ReadingAccent
-    val badgeStyle = LocalTextStyle.current.merge(MarkdownBodyStyle.PointBadgeText).merge(
-        TextStyle(lineHeight = style.lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-    )
+    val badgeStyle = badgeTextStyle(MarkdownBodyStyle.PointBadgeText, style)
     val measurer = rememberTextMeasurer()
     val baseStyle = LocalTextStyle.current
     val density = LocalDensity.current
@@ -1090,17 +1089,15 @@ private fun RelatedChips(rows: List<MarkdownListRow>) {
 
 /**
  * 番号付きの箇条の番号の札。番号は原文の表記をそのまま出す（自動採番すると `1. 1. 1.` と書かれたノートで原文と食い違う）。
- * 札は行の高さ [lineHeight] の中で上下の中ほどに置き、行の高さを変えない。幅は見開きの計測（`orderedBadgeWidthPx`）と同じ式で決まる。
+ * 札は項目の字 [itemStyle] の行の高さの中で上下の中ほどに置き、行の高さを変えない（→ [badgeTextStyle]）。幅は見開きの計測（`orderedBadgeWidthPx`）と同じ式で決まる。
  * **番号の字の部品は、項目の字と同じ高さ（行の頭）から置く。** 選択は字の部品を上から順に並べてつなぐので、
  * 字を行の中ほどへ下げて置くと、選んだ文字で番号が項目の後ろに回り、照らし直しの文字（番号が先）と一致しない。
  * 中ほどに見せるのは、行の高さの中で字を中央に寄せる書式（[LineHeightStyle]）と、中ほどに描く札の面でする。
  */
 @Composable
-private fun OrderedBadge(text: String, lineHeight: TextUnit, modifier: Modifier = Modifier) {
+private fun OrderedBadge(text: String, itemStyle: TextStyle, modifier: Modifier = Modifier) {
     val badge = ReadingBadge
-    val style = LocalTextStyle.current.merge(MarkdownBodyStyle.OrderedBadgeText).merge(
-        TextStyle(lineHeight = lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-    )
+    val style = badgeTextStyle(MarkdownBodyStyle.OrderedBadgeText, itemStyle)
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = MarkdownBodyStyle.OrderedBadgeMinSize)
@@ -1117,6 +1114,25 @@ private fun OrderedBadge(text: String, lineHeight: TextUnit, modifier: Modifier 
         contentAlignment = Alignment.TopCenter
     ) {
         Text(text = text, color = ReadingAccent, style = style)
+    }
+}
+
+/**
+ * 番号の札の字の書式。行の高さを、項目の字 [itemStyle] の1行と同じ画素にそろえる。
+ * **`itemStyle.lineHeight` をそのまま渡さない** — 文字を拡大すると小さい字ほど倍率が大きく、行の高さは字に付いて伸びるので、
+ * 札の行が項目の行より高くなり、1行の項目が続くページの下端が見開きの計測からはみ出す。
+ * [itemStyle] が行の上下を切り詰めない（`Trim.None`）ことを前提にする。切り詰めると、インラインコードだけの項目の行が、ここで測る本文の字の行より低くなる。
+ */
+@Composable
+private fun badgeTextStyle(badge: TextStyle, itemStyle: TextStyle): TextStyle {
+    val base = LocalTextStyle.current.merge(badge)
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    return remember(base, itemStyle, density) {
+        val linePx = measurer.measure(AnnotatedString("1"), itemStyle, density = density).size.height
+        // 行の高さは画素へ切り上げられる。割って掛け直した端数で1画素高くならないよう、少しだけ低く渡す。
+        val lineHeight = ((linePx - 0.01f) / with(density) { badge.fontSize.toPx() }).em
+        base.merge(TextStyle(lineHeight = lineHeight, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)))
     }
 }
 
