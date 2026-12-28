@@ -1430,11 +1430,11 @@ class NoteReadingFlowTest {
     // ── 机の画面（→ features/margin_pane.md §5.1）───────────────────────────
 
     /**
-     * **✎ の後の机の画面では、見出しと操作の行を出さない。** つまみを指で押しても帯は出ず、下へ払うと出る。
+     * **✎ の後の机の画面では、見出しと操作の行を出さない。** つまみを押すと帯が出る。
      * 帯のボタンを押すと、その操作をしてから帯がしまう。
      */
     @Test
-    fun 机の画面では操作を出さず_つまみを押しても帯は出ず_下へ払うと出て_ボタンを押すとしまう() {
+    fun 机の画面では操作を出さず_つまみを押すと帯が出て_ボタンを押すとしまう() {
         var randoms = 0
         setDesk(onRandomNote = { randoms++ })
         composeRule.onNodeWithText("Rediscover").assertDoesNotExist()
@@ -1442,9 +1442,6 @@ class NoteReadingFlowTest {
 
         composeRule.onNodeWithContentDescription("操作を出す").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("別のノートをひらく").assertDoesNotExist()
-
-        openDeskBar()
         composeRule.onNodeWithText("Rediscover").assertIsDisplayed()
         composeRule.onNodeWithText("別のノートをひらく").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
@@ -1556,7 +1553,7 @@ class NoteReadingFlowTest {
 
     /**
      * **読み上げ（TalkBack）からは「操作を出す」の操作で開く。** 読み上げ中は画面をなぞる操作が読み上げの移動に使われて払えず、
-     * これが無いと帯の ✎ にも届かず、机の画面から抜けられない。指で押したときは呼ばれない（上の検査）。
+     * これが無いと帯の ✎ にも届かず、机の画面から抜けられない。
      */
     @Test
     fun 机の画面では読み上げの操作で帯が開く() {

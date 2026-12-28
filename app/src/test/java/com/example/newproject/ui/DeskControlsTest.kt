@@ -16,7 +16,7 @@ import org.junit.Test
 // 机の画面のつまみに触れて離したとき（→ features/margin_pane.md §5.1）。
 class DeskControlsTest {
 
-    /** 動かさずに離せば押した扱い（帯を開く側では何もしない）。 */
+    /** 動かさずに離せば押した扱い。 */
     @Test
     fun `動かさずに離せば押した扱い`() {
         assertEquals(DeskBarGesture.Tap, deskBarGestureFor(moved = false, vertical = false, dragDp = 3f, velocityDpPerSec = 0f))

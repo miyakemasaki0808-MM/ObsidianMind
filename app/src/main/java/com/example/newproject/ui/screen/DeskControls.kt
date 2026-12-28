@@ -66,7 +66,7 @@ import kotlin.math.abs
 
 // 開いた Fold で ✎ を押した後の「机の画面」の操作（→ features/margin_pane.md §5.1）。
 // 机の画面では本文とペインを同じ大きさで並べ、見出しと操作の行は出さない。
-// 折り目の右の面の上のつまみを下へ払うと、操作の帯が面の上に重なって出る（指で押しても開かない）。帯の出し入れで本文とペインの大きさは変えない。
+// 折り目の右の面の上のつまみを押すか下へ払うと、操作の帯が面の上に重なって出る。帯の出し入れで本文とペインの大きさは変えない。
 // つまみと帯は面の外に置く — 片側を1画面にしても、同じ場所に残して2面へ戻す口を隠さない（→ features/margin_pane.md §5.1）。
 
 /** つまみに触れて離したときの扱い。 */
@@ -123,10 +123,9 @@ internal const val DESK_BAR_HIDE_MILLIS = 200
 internal val DeskStripHeight = 48.dp
 
 /**
- * 折り目の右の面の上のつまみ。**下へ払うと帯を出す。指で押しても開かない**（→ features/margin_pane.md §5.1）。
+ * 折り目の右の面の上のつまみ。**押すか、下へ払うと帯を出す**（→ features/margin_pane.md §5.1）。
  * 本文の縦のスクロールと取り合わないよう、縦の払いはここでだけ受ける（横の払いは面のどこからでも受ける → [detectDeskSpread]）。
- * **読み上げ（TalkBack）からは「操作を出す」の操作で開く。** 読み上げ中は画面をなぞる操作が読み上げの移動に使われて払えず、
- * これを外すと帯の ✎ にも届かず、机の画面から抜けられない。この操作は読み上げ機能だけが呼び、指で押しても呼ばれない。
+ * **読み上げ（TalkBack）からは「操作を出す」の操作で開く。** これを外すと帯の ✎ にも届かず、机の画面から抜けられない。
  * 読み込み中は端にくるくるを出す — 帯がしまわれている間も、次のノートを読んでいることが分かるように。
  */
 @Composable
@@ -145,7 +144,7 @@ internal fun DeskGripStrip(
             .fillMaxWidth()
             .height(DeskStripHeight)
             .pointerInput(Unit) {
-                detectDeskGrip { gesture -> if (gesture == DeskBarGesture.Show) currentOnShow() }
+                detectDeskGrip { gesture -> if (gesture.opensBarOnGrip()) currentOnShow() }
             }
             .semantics {
                 role = Role.Button
@@ -180,6 +179,8 @@ internal fun DeskGripStrip(
  *
  * つまみの真上に置き、[reachAbove] だけ上へはみ出させる。余白ペインの中身はシートの器（切り取りをする面）の内側にあるので、
  * **器の外に置かないと、はみ出した分が指を受け取らない。** 帯が出ている間は置かない — 帯の上の操作を横取りする。
+ *
+ * **押して開くのは、つまみの段だけ。** 上の余白は見た目に何も無いので、触れただけで開くと驚く。
  */
 @Composable
 internal fun DeskGripReach(reachAbove: Dp, start: Dp, width: Dp, onShow: () -> Unit, onSpread: (DeskSpreadGesture) -> Unit) {
@@ -192,11 +193,22 @@ internal fun DeskGripReach(reachAbove: Dp, start: Dp, width: Dp, onShow: () -> U
             .height(reachAbove + DeskStripHeight)
             // 面の上に重ねて置くので、ここで払い始めた指は面へ届かない。横の払いもここで受ける。
             .pointerInput(Unit) { detectDeskSpread { gesture -> currentOnSpread(gesture) } }
-            .pointerInput(Unit) {
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(reachAbove).pointerInput(Unit) {
                 detectDeskGrip { gesture -> if (gesture == DeskBarGesture.Show) currentOnShow() }
             }
-    )
+        )
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(DeskStripHeight).pointerInput(Unit) {
+                detectDeskGrip { gesture -> if (gesture.opensBarOnGrip()) currentOnShow() }
+            }
+        )
+    }
 }
+
+/** つまみの段で、帯を出す扱いか。 */
+private fun DeskBarGesture.opensBarOnGrip(): Boolean = this == DeskBarGesture.Show || this == DeskBarGesture.Tap
 
 /**
  * 本文の上に重なって出る操作の帯。中身は今の見出しの行と同じ並びで、**ボタンの位置を探し直さない。**
