@@ -129,7 +129,8 @@ Rediscover で引いた1冊から、書いた本人が張ったリンクを辿�
   見出しへ送るとき（`BodyPosition.placeAtTop`・右の面の `placeBlockAtTop`）だけ足し、ほかの送り（`BodyPosition.moveTo`、右の面の明示の送り）で消す（→ 判断6）。
   置いている間は窓ごとに測り直し、窓で要る分を超えた余白は減らす（全画面から戻ったとき → [note_typesetting](note_typesetting.md) 判断12）。
   **位置だけが戻ると、末尾の上限で前の節が戻る。** 画面を作り直したら余白も戻し、見出しを置いたままなら置き直す（窓の寸法が変われば足りない分を足す）。
-  全画面へは余白を運び（`rememberCarriedEndSpace`）、戻るときは位置と余白を返す（`BodyPosition.takeOver`）
+  全画面へは余白を運び（`rememberCarriedEndSpace`）、戻るときは位置と余白を返す（`BodyPosition.takeOver`）。
+  本文の解析を待つ間に全画面を閉じたら、待っている見出しもふだんの画面へ渡す
 
 ## 7. システム設計
 

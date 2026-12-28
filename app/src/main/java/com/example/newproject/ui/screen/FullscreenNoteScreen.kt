@@ -140,6 +140,8 @@ internal fun FullscreenNoteScreen(
         tabListState.firstVisibleItemScrollOffset
     )
     val endSpace = rememberCarriedEndSpace(tabPosition, listState)
+    // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
+    val position = rememberBodyPosition(listState, endSpace)
     // 閉じ始めた。**閉じる遷移の間もこの画面は組まれている**ので、ここからはシートを出さず、フォーカスも取りにいかない。
     // 取りにいくと戻った先の面とフォーカスを奪い合い、外れたことを「書くのをやめた」と読んでしまう。
     var leaving by remember { mutableStateOf(false) }
@@ -154,7 +156,7 @@ internal fun FullscreenNoteScreen(
         // 無反応で全画面を解除できなくなった。非suspendの requestScrollToItem で保留位置を
         // 積むだけにし、書き戻しをベストエフォート化して閉じる導線から切り離す
         // （pop でルートが破棄されてもキャンセルの影響を受けない）。
-        tabPosition.takeOver(listState, endSpace)
+        tabPosition.takeOver(position)
         action()
     }
     // システムバックでもスクロール位置を書き戻してから閉じる。シートが出ている間はシートの側が先に受ける。
@@ -164,8 +166,6 @@ internal fun FullscreenNoteScreen(
     SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements, listState)
 
     // 面の節は全画面の本文についていく。通常画面と同じ規則で作る。
-    // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
-    val position = rememberBodyPosition(listState, endSpace)
     val face = rememberMarginFaceInputs(sectionModel, position, uiState.marginMemoState, imageMeasurements)
 
     // 本文のリンク（→ features/note_links.md）。**全画面は面が1つなので、リンク先は今のノートとして開く**（→ noteLinkActionFor）。

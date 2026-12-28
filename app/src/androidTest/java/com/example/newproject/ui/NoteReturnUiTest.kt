@@ -96,6 +96,9 @@ class NoteReturnUiTest {
     private var notes = Notes()
     private var spread by mutableStateOf(false)
 
+    /** 全画面の本文のリンクの先と、その見出し。 */
+    private var link: Pair<RelatedNote, String?> = RelatedNote(NOTE_B, DocumentRef("ref:$NOTE_B"), isWikilinked = true) to null
+
     /** 読み込みを終わらせない。読み込みの途中の操作を作る。 */
     private var holdLoading by mutableStateOf(false)
     private val reports = mutableListOf<Int>()
@@ -216,6 +219,24 @@ class NoteReturnUiTest {
 
         back()
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 見出しは、本文の解析が届くまで探せない。待っている間に全画面を閉じても、頼んだ見出しは残る。 */
+    @Test
+    fun 全画面でリンクを押し_本文が出る前に閉じても_見出しから始まる() {
+        composeRule.setContent { Reader() }
+        link = RelatedNote(NOTE_WITH_HEADING, DocumentRef("ref:$NOTE_WITH_HEADING"), isWikilinked = true) to HEADING
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        holdLoading = true
+        composeRule.onNodeWithText(NOTE_B).performClick()
+        composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals("note", route()) }
+        holdLoading = false
+
+        assertReading(NOTE_WITH_HEADING, READ_BLOCK, offset = 0)
     }
 
     /** 作り直した直後は行き先が分からない。全画面を閉じたと数えると、ノートより先に全画面を抜ける。 */
@@ -521,7 +542,7 @@ class NoteReturnUiTest {
         onOpenNote = { opened, from -> onOpen(opened.title, from) },
         returnPoint = returnPoint,
         onReturnToNote = onReturn,
-        onResolveNoteLink = { NoteLinkResolution.Open(RelatedNote(NOTE_B, DocumentRef("ref:$NOTE_B"), isWikilinked = true), heading = null) }
+        onResolveNoteLink = { NoteLinkResolution.Open(link.first, heading = link.second) }
     )
 
     private fun route(): String? = nav.currentBackStackEntry?.destination?.route
@@ -563,14 +584,17 @@ class NoteReturnUiTest {
         const val NOTE_B = "ノートB"
         const val NOTE_C = "ノートC"
         const val NOTE_WITH_IMAGE = "画像のあるノート"
+        const val NOTE_WITH_HEADING = "見出しのあるノート"
+        const val HEADING = "途中の節"
         const val READ_BLOCK = 20
         const val READ_OFFSET = 15
 
         /** 離れた位置が短いノートの一覧に縮められていれば、戻った位置がずれるよう、ほかは短くする。[NOTE_A] は読んでいる所の先に [NOTE_B] へのリンクを置く。 */
-        fun bodyOf(name: String) = (0 until if (name == NOTE_A || name == NOTE_WITH_IMAGE) 60 else 4).joinToString("\n\n") {
+        fun bodyOf(name: String) = (0 until if (name == NOTE_B || name == NOTE_C) 4 else 60).joinToString("\n\n") {
             when {
                 name == NOTE_A && it == READ_BLOCK + 2 -> "[[$NOTE_B]]"
                 name == NOTE_WITH_IMAGE && it == 5 -> "![[図.png]]"
+                name == NOTE_WITH_HEADING && it == READ_BLOCK -> "## $HEADING"
                 else -> "$name の段落$it の本文です。"
             }
         }

@@ -90,9 +90,20 @@ internal class BodyPosition(
      */
     fun returnTo(block: Int, offset: Int) = listState.requestScrollToItem(block, offset)
 
-    /** [from] の一覧（全画面）の今の位置と、その一覧の余白 [space] を引き継ぐ。 */
-    fun takeOver(from: LazyListState, space: EndSpace) =
-        takeOver(from.firstVisibleItemIndex, from.firstVisibleItemScrollOffset, space.snapshot(from))
+    /**
+     * [from]（全画面）の今の位置を、余白ごと引き継ぐ。**解析を待つ始まりがあれば、それも引き取って待つ** —
+     * [from] は全画面と一緒に捨てられるので、残すと、リンクの見出しへ行かずに先頭から始まる。
+     */
+    fun takeOver(from: BodyPosition) {
+        val waiting = from.pendingStart
+        if (waiting == null) {
+            val list = from.listState
+            takeOver(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, from.endSpace.snapshot(list))
+        } else {
+            from.finishStart()
+            startNote(waiting)
+        }
+    }
 
     /** 縦の流しで、アニメーションで送る。**一覧が組まれていないとき（見開きの間）は [moveTo] を使う** — 初回の配置を待って終わらない。 */
     fun animateTo(scope: CoroutineScope, block: Int) {
