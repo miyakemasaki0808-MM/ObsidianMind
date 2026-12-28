@@ -301,7 +301,7 @@ internal fun NoteReaderTab(
     val previousReadingAt = face.previousReadingAt
     val jumpToSection = face.jumpToSection
 
-    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
+    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements, noteListState)
 
     // ノートを引くたびに本文パネルをふわっと出す（フェード＋0.95→1.0のスケール）。
     // AnimatedContent だと新旧リストが1つの listState を共有してしまうため graphicsLayer で行う。

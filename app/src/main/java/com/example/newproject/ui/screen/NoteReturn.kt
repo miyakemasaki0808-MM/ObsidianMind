@@ -1,6 +1,7 @@
 package com.example.newproject.ui.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -147,3 +148,28 @@ internal fun rememberNoteReturn(navController: NavHostController, spread: Boolea
 }
 
 private val NoteReturnSaver = Saver<NoteReturn, NoteReturnPoint>(save = { it.point }, restore = { NoteReturn(it) })
+
+/**
+ * 端末がアプリを終わらせた後に開いたとき、読んでいたノートを出し直す（→ features/note_return.md §5.4）。
+ *
+ * - 目印は、**保存する時点の [state] から書く。** 開いたときに書いておくと、読み込みに失敗した後や Vault を替えた後に、出ていないノートが残る
+ * - **位置は置き直さない。** 本文の一覧の位置も画面の保存値から戻り、本文が届くまで一覧は組まれないので縮められない
+ */
+@Composable
+internal fun RestoreReadingNote(state: () -> NoteState, vault: () -> String?, restore: (ReadingNote) -> Unit) {
+    val mark = rememberSaveable(
+        saver = Saver<ReadingMark, ReadingNote>(save = { readingNoteOf(state(), vault()) }, restore = { ReadingMark(it) })
+    ) { ReadingMark(null) }
+    LaunchedEffect(Unit) { noteToRestore(mark.note, state(), vault())?.let(restore) }
+}
+
+/** 画面の保存値から受け取った、読んでいたノート。 */
+private class ReadingMark(val note: ReadingNote?)
+
+/**
+ * 出し直すノート。出し直さないなら null。
+ * **何も出ていないときだけ。** 回転や Fold の開閉ではノートが残っているので、読み直すと画面の状態が消える。
+ * Vault を選び直した直後は、選んだ Vault のノートがもう読み込まれているか、Vault が違う。
+ */
+internal fun noteToRestore(mark: ReadingNote?, state: NoteState, vault: String?): ReadingNote? =
+    mark?.takeIf { state is NoteState.Idle && it.vault == vault }

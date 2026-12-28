@@ -161,7 +161,7 @@ internal fun FullscreenNoteScreen(
     BackHandler { leaveWith(onExit) }
 
     // 通常表示で依頼された「飛び越した画像」の測定を、全画面でも引き継いで測る（→ NoteImageMeasurements）。
-    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
+    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements, listState)
 
     // 面の節は全画面の本文についていく。通常画面と同じ規則で作る。
     // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。

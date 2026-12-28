@@ -14,6 +14,7 @@ import com.example.newproject.ui.screen.ReaderShape.Fullscreen
 import com.example.newproject.ui.screen.ReaderShape.Spread
 import com.example.newproject.ui.screen.ReadingNote
 import com.example.newproject.ui.screen.bookletUnderNote
+import com.example.newproject.ui.screen.noteToRestore
 import com.example.newproject.ui.screen.noteToReturn
 import com.example.newproject.ui.screen.readingNoteOf
 import org.junit.Assert.assertEquals
@@ -86,6 +87,23 @@ class NoteReturnTest {
             PendingNoteStart("ref:a", block = 7, offset = 30, endSpace = EndSpaceSnapshot(240, 9, replace = true)),
             point(emptySet()).asStart()
         )
+    }
+
+    /**
+     * 回転や Fold の開閉ではノートが出たままなので、読み直さない。Vault を選び直した直後に復元が届いても、
+     * 古い Vault のノートを新しい Vault の中で開かない。
+     */
+    @Test
+    fun `読んでいたノートを出し直すのは、何も出ておらず Vault も同じときだけ`() {
+        val mark = ReadingNote(VAULT, "ref:a", "a")
+        assertEquals(mark, noteToRestore(mark, NoteState.Idle, VAULT))
+
+        for (state in listOf(success("a"), NoteState.Loading, NoteState.Error("読めない"), NoteState.Empty)) {
+            assertNull("$state", noteToRestore(mark, state, VAULT))
+        }
+        assertNull("Vault が違う", noteToRestore(mark, NoteState.Idle, "vault-b"))
+        assertNull("Vault を選んでいない", noteToRestore(mark, NoteState.Idle, null))
+        assertNull("控えが無い", noteToRestore(null, NoteState.Idle, VAULT))
     }
 
     private fun assertReturns(case: String, atChange: Set<ReaderShape>, now: Set<ReaderShape>) =

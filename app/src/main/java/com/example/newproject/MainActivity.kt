@@ -21,6 +21,7 @@ import com.example.newproject.ui.screen.openNoteAt
 import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
 import com.example.newproject.ui.screen.NoteReturnPoint
+import com.example.newproject.ui.screen.RestoreReadingNote
 import com.example.newproject.ui.screen.rememberNoteReturn
 import android.content.Intent
 import android.widget.Toast
@@ -224,6 +225,11 @@ class MainActivity : ComponentActivity() {
                 // 余白メモの入力欄で書いているつもりか。**通常表示と全画面で共有する** — 全画面のシートで書いたまま戻ると、
                 // 戻った先の面へフォーカスを引き継ぐ（→ features/margin_pane.md §5.4）。画面の作り直しもまたいで保つ。
                 var memoFocusIntent by rememberSaveable { mutableStateOf(false) }
+                RestoreReadingNote(state = { viewModel.uiState.value.noteState }, vault = { viewModel.vaultUri?.toString() }) { reading ->
+                    // 書いていた面はもう出ていない。残すと、✎ を押していないのにキーボードが出る。
+                    memoFocusIntent = false
+                    viewModel.restoreNote(contentResolver, reading.asCandidate())
+                }
                 // 書きかけに付けた引用の欄の操作。通常画面と全画面で同じ一組を使う。
                 val marginQuoteActions = remember {
                     DraftQuoteActions(

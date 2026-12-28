@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.newproject.domain.NoteLinkResolution
+import com.example.newproject.domain.markdown.MarkdownBlock
 import com.example.newproject.domain.markdown.NoteSectionModel
 import com.example.newproject.domain.markdown.buildNoteSectionModel
 import com.example.newproject.model.DocumentRef
@@ -29,16 +31,22 @@ import com.example.newproject.model.NoteUiState
 import com.example.newproject.model.RelatedNote
 import com.example.newproject.model.state.MarginMemoDraft
 import com.example.newproject.model.state.NoteState
+import com.example.newproject.ui.markdown.NoteImageContent
+import com.example.newproject.ui.markdown.NoteImageLoader
+import com.example.newproject.ui.markdown.NoteImageMeasurement
+import com.example.newproject.ui.markdown.NoteImageMeasurements
 import com.example.newproject.ui.markdown.rememberEndSpace
 import com.example.newproject.ui.screen.BodyPosition
 import com.example.newproject.ui.screen.FullscreenNoteScreen
 import com.example.newproject.ui.screen.NoteReaderTab
 import com.example.newproject.ui.screen.NoteReturnPoint
 import com.example.newproject.ui.screen.ReaderFoldInfo
+import com.example.newproject.ui.screen.RestoreReadingNote
 import com.example.newproject.ui.screen.openNoteFromTop
 import com.example.newproject.ui.screen.rememberNoteReturn
 import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,8 +64,29 @@ class NoteReturnUiTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private var note by mutableStateOf<NoteState>(NoteState.Idle)
-    private var model by mutableStateOf<NoteSectionModel?>(null)
+    /** 画面の作り直しでは生き残り、端末がアプリを終わらせると消えるもの（本番では ViewModel）。 */
+    private class Notes {
+        var state by mutableStateOf<NoteState>(NoteState.Idle)
+        var model by mutableStateOf<NoteSectionModel?>(null)
+        val images = NoteImageMeasurements()
+        var loading = ""
+        var loads = 0
+
+        fun load(name: String) {
+            loading = name
+            loads++
+            state = NoteState.Loading
+            model = null
+        }
+
+        fun finish() {
+            state = NoteState.Success(title = loading, content = bodyOf(loading), targetUri = "ref:$loading")
+            model = buildNoteSectionModel(bodyOf(loading))
+        }
+    }
+
+    private var notes = Notes()
+    private val reports = mutableListOf<Int>()
     private lateinit var nav: NavHostController
     private lateinit var tabList: LazyListState
     private lateinit var backDispatcher: OnBackPressedDispatcher
@@ -124,9 +153,66 @@ class NoteReturnUiTest {
         composeRule.waitForIdle()
 
         restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle { assertEquals("出ているノートを読み直した", 2, notes.loads) }
 
         back()
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    // ── 端末がアプリを終わらせた後（→ features/note_return.md §5.4）───────────────────
+
+    @Test
+    fun 端末がアプリを終わらせた後に開くと_同じノートの同じ所から始まり_1つ前のノートへも戻れる() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader(processDies = true) }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+
+        restoration.emulateSavedInstanceStateRestore()
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+
+        composeRule.runOnIdle { openFromTop(NOTE_B) }
+        composeRule.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        assertReading(NOTE_B, block = 0, offset = 0)
+
+        back()
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 全画面の一覧は、ふだんの画面の一覧と別に持つ。どちらの位置も戻る。 */
+    @Test
+    fun 全画面で読んでいる間に終わらせられたら_全画面の同じ所から始まる() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader(processDies = true) }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.runOnIdle { assertEquals("note_fullscreen", route()) }
+        composeRule.onNodeWithText("$NOTE_A の段落$READ_BLOCK の", substring = true).assertIsDisplayed()
+        back()
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /**
+     * 画面を作り直すと画像の寸法は捨てられ、位置だけが戻る。手前の画像は描かれないので、頼まないと測られず、
+     * 読み進めても読書の記録が進まない。
+     */
+    @Test
+    fun 画像より先を読んでいる間に終わらせられても_続きを読んだ所が記録される() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader(processDies = true) }
+        open(NOTE_WITH_IMAGE)
+        scrollTo(READ_BLOCK, READ_OFFSET, NOTE_WITH_IMAGE)
+        composeRule.runOnIdle { reports.clear() }
+
+        restoration.emulateSavedInstanceStateRestore()
+        assertReading(NOTE_WITH_IMAGE, READ_BLOCK, READ_OFFSET)
+
+        composeRule.runOnIdle { assertTrue("読書の報告が止まった: $reports", reports.any { it >= READ_BLOCK }) }
     }
 
     /**
@@ -185,7 +271,9 @@ class NoteReturnUiTest {
     // ── 足場 ────────────────────────────────────────────────────────
 
     @Composable
-    private fun Reader() {
+    private fun Reader(processDies: Boolean = false) {
+        // 画面の保存値に入れないので、作り直すと新しい入れ物になる。
+        val notes = if (processDies) remember { Notes().also { notes = it } } else notes
         nav = rememberNavController()
         backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         val listState = rememberLazyListState()
@@ -193,25 +281,21 @@ class NoteReturnUiTest {
         val position = remember(listState) { BodyPosition(listState, endSpace) }
         val noteReturn = rememberNoteReturn(nav, spread = false, contentsInPane = false, vault = { VAULT })
         tabList = listState
-        openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(note, position) }) { load(name) } }
+        openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, position) }) { notes.load(name) } }
         val returnTo: (NoteReturnPoint) -> Unit = { point ->
             noteReturn.clear()
-            load(point.note.title)
+            notes.load(point.note.title)
         }
         // 本番と同じく、開いた直後は読み込み中で本文が無く、後から届く。
-        LaunchedEffect(note) {
-            if (note is NoteState.Loading) {
-                note = NoteState.Success(title = loading, content = bodyOf(loading), targetUri = "ref:$loading")
-                model = buildNoteSectionModel(bodyOf(loading))
-            }
-        }
+        LaunchedEffect(notes.state) { if (notes.state is NoteState.Loading) notes.finish() }
+        RestoreReadingNote(state = { notes.state }, vault = { VAULT }) { reading -> notes.load(reading.title) }
         AppTheme(darkTheme = false) {
             NavHost(navController = nav, startDestination = "note") {
-                composable("note") { Tab(position, noteReturn.point, returnTo) }
+                composable("note") { Tab(notes, position, noteReturn.point, returnTo) }
                 composable("note_fullscreen") {
-                    Fullscreen(position, noteReturn.point, returnTo) { name, from ->
-                        noteReturn.leave(note, from)
-                        load(name)
+                    Fullscreen(notes, position, noteReturn.point, returnTo) { name, from ->
+                        noteReturn.leave(notes.state, from)
+                        notes.load(name)
                     }
                 }
                 composable("booklet") { Text("冊子") }
@@ -220,20 +304,12 @@ class NoteReturnUiTest {
         }
     }
 
-    private var loading = ""
-
-    private fun load(name: String) {
-        loading = name
-        note = NoteState.Loading
-        model = null
-    }
-
     @Composable
-    private fun Tab(position: BodyPosition, returnPoint: NoteReturnPoint?, onReturn: (NoteReturnPoint) -> Unit) = NoteReaderTab(
-        uiState = NoteUiState(vaultSelected = true, noteState = note),
-        sectionModel = model,
-        imageLoader = null,
-        imageMeasurements = null,
+    private fun Tab(notes: Notes, position: BodyPosition, returnPoint: NoteReturnPoint?, onReturn: (NoteReturnPoint) -> Unit) = NoteReaderTab(
+        uiState = NoteUiState(vaultSelected = true, noteState = notes.state),
+        sectionModel = notes.model,
+        imageLoader = TallImages,
+        imageMeasurements = notes.images,
         onSelectVault = {},
         onRandomNote = {},
         onOpenBooklet = {},
@@ -262,7 +338,7 @@ class NoteReturnUiTest {
         onDismissMarginMemo = {},
         memoFocusIntent = false,
         onMemoFocusIntentChange = {},
-        onReadingProgress = { _, _, _, _ -> },
+        onReadingProgress = { index, _, _, _ -> reports += index },
         onDismissReadingTrace = {},
         sideReadingBlocks = null,
         onOpenSideReading = {},
@@ -277,15 +353,16 @@ class NoteReturnUiTest {
 
     @Composable
     private fun Fullscreen(
+        notes: Notes,
         tabPosition: BodyPosition,
         returnPoint: NoteReturnPoint?,
         onReturn: (NoteReturnPoint) -> Unit,
         onOpen: (name: String, from: BodyPosition) -> Unit
     ) = FullscreenNoteScreen(
-        uiState = NoteUiState(vaultSelected = true, noteState = note),
-        sectionModel = model,
-        imageLoader = null,
-        imageMeasurements = null,
+        uiState = NoteUiState(vaultSelected = true, noteState = notes.state),
+        sectionModel = notes.model,
+        imageLoader = TallImages,
+        imageMeasurements = notes.images,
         tabListState = tabPosition.listState,
         tabPosition = tabPosition,
         onExit = { nav.popBackStack() },
@@ -298,7 +375,7 @@ class NoteReturnUiTest {
         onDeleteMarginMemo = {},
         memoFocusIntent = false,
         onMemoFocusIntentChange = {},
-        onReadingProgress = { _, _, _, _ -> },
+        onReadingProgress = { index, _, _, _ -> reports += index },
         onOpenNote = { opened, from -> onOpen(opened.title, from) },
         returnPoint = returnPoint,
         onReturnToNote = onReturn,
@@ -312,9 +389,9 @@ class NoteReturnUiTest {
         composeRule.waitForIdle()
     }
 
-    private fun scrollTo(block: Int, offset: Int) {
+    private fun scrollTo(block: Int, offset: Int, name: String = NOTE_A) {
         composeRule.runOnIdle { tabList.requestScrollToItem(block, offset) }
-        assertReading(NOTE_A, block, offset)
+        assertReading(name, block, offset)
     }
 
     private fun goFullscreen() {
@@ -331,7 +408,7 @@ class NoteReturnUiTest {
     private fun assertReading(name: String, block: Int, offset: Int) {
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            assertEquals(name, (note as? NoteState.Success)?.title)
+            assertEquals(name, (notes.state as? NoteState.Success)?.title)
             assertEquals("ブロック", block, tabList.firstVisibleItemIndex)
             assertEquals("ブロックの中のずれ", offset, tabList.firstVisibleItemScrollOffset)
         }
@@ -342,12 +419,23 @@ class NoteReturnUiTest {
         const val NOTE_A = "ノートA"
         const val NOTE_B = "ノートB"
         const val NOTE_C = "ノートC"
+        const val NOTE_WITH_IMAGE = "画像のあるノート"
         const val READ_BLOCK = 20
         const val READ_OFFSET = 15
 
-        /** [NOTE_A] だけ長い。離れた位置が短いノートの一覧に縮められていれば、戻った位置がずれる。読んでいる所の先に [NOTE_B] へのリンクを置く。 */
-        fun bodyOf(name: String) = (0 until if (name == NOTE_A) 60 else 4).joinToString("\n\n") {
-            if (name == NOTE_A && it == READ_BLOCK + 2) "[[$NOTE_B]]" else "$name の段落$it の本文です。"
+        /** 離れた位置が短いノートの一覧に縮められていれば、戻った位置がずれるよう、ほかは短くする。[NOTE_A] は読んでいる所の先に [NOTE_B] へのリンクを置く。 */
+        fun bodyOf(name: String) = (0 until if (name == NOTE_A || name == NOTE_WITH_IMAGE) 60 else 4).joinToString("\n\n") {
+            when {
+                name == NOTE_A && it == READ_BLOCK + 2 -> "[[$NOTE_B]]"
+                name == NOTE_WITH_IMAGE && it == 5 -> "![[図.png]]"
+                else -> "$name の段落$it の本文です。"
+            }
+        }
+
+        /** 寸法だけを返す画像。 */
+        val TallImages = object : NoteImageLoader {
+            override suspend fun measure(image: MarkdownBlock.Image) = NoteImageMeasurement.Measured(width = 800, height = 600)
+            override suspend fun load(image: MarkdownBlock.Image, targetWidthPx: Int) = NoteImageContent.Loaded(ImageBitmap(8, 6))
         }
     }
 }

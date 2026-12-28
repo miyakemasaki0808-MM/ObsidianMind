@@ -447,10 +447,22 @@ class NoteViewModel internal constructor(
     /** 戻る操作で1つ前のノートを開く（→ features/note_return.md）。開き方は [openNote] と同じで、読書だけを離れる前の続きとして数える。 */
     fun returnToNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note, continuing = true)
 
-    private fun open(contentResolver: ContentResolver, note: RelatedNote, continuing: Boolean = false) {
+    /**
+     * 端末がアプリを終わらせる前に読んでいたノートを出し直す（→ features/note_return.md §5.4）。読書は新しい1回として数える。
+     * **読めなくても失敗を見せず、ノートの無い画面へ戻す。** 利用者が頼んだ読み込みではないので、失敗だけが出ると理由が分からない。
+     */
+    fun restoreNote(contentResolver: ContentResolver, note: RelatedNote) =
+        open(contentResolver, note, onFailure = { session.setNoteState(NoteState.Idle) })
+
+    private fun open(
+        contentResolver: ContentResolver,
+        note: RelatedNote,
+        continuing: Boolean = false,
+        onFailure: (Exception) -> Unit = ::showLoadFailure
+    ) {
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            loadingNote(::showLoadFailure) {
+            loadingNote(onFailure) {
                 val loaded = loadNoteForDistill(contentResolver, note.title, note.ref)
                 // RelatedNote は相対パスを持たない。キャッシュにあれば即使い、無ければ
                 // パス未確定でセッションだけ作る（表示前にVault走査を挟まないため）。

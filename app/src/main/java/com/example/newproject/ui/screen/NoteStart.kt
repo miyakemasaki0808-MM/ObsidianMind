@@ -86,7 +86,7 @@ internal fun rememberNoteStart(
                 // 見出しへ送るときは、末尾に近くても見出しを上端に置く（→ BodyPosition.placeAtTop）。
                 if (start.heading != null && !headingMissing) {
                     position.placeAtTop(block)
-                } else if (position.listState.firstVisibleItemIndex != block || start.endSpace != null) {
+                } else if (position.listState.firstVisibleItemIndex != block) {
                     position.start(start.copy(block = block))
                 }
                 // 飛び越した画像は描画されないので測られない。測らないと、その先の読書の報告が止まり続ける。
