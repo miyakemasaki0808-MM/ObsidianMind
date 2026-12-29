@@ -1,5 +1,9 @@
 package com.example.newproject.ui
 
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -8,6 +12,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -145,6 +150,31 @@ class SearchTabTest {
         assertEquals(listOf("読", "読書"), titleQueries)
     }
 
+    /**
+     * 消した言葉が戻ると、続けて打った言葉が前の言葉と混ざる。変換の途中で ✕ を押し、**欄が描き直される前に**変換が取り消される順を作る。
+     * キーボードと同じ口（InputConnection）から送る。
+     */
+    @Test
+    fun 変換の途中で消した言葉は_描き直す前に変換が取り消されても戻らない() {
+        show()
+        input().performTextInput("確定")
+        val clear = composeRule.onNodeWithContentDescription("ことばを消す").fetchSemanticsNode().config[SemanticsActions.OnClick]
+
+        composeRule.runOnUiThread {
+            // 端末のキーボードは描き直しのたびに変換を確定させるので、変換から取り消しまでを1回の実行で送る。
+            val connection = checkNotNull(checkNotNull(rootView).onCreateInputConnection(EditorInfo()))
+            connection.setComposingText("ことば", 1)
+            assertEquals("前提: 確定した文字と変換中の文字がある", "確定ことば", query.text)
+            clear.action?.invoke()
+            connection.setComposingText("", 1)
+        }
+        composeRule.runOnIdle { assertEquals("", query.text) }
+        assertEquals("タイトルの照合も空へ戻す", "", titleQueries.last())
+
+        input().performTextInput("読書")
+        assertEquals("続けて打った言葉だけが残る", "読書", query.text)
+    }
+
     @Test
     fun 範囲のチップは選択中か未選択かを読み上げに出す() {
         val folder = NoteFolder("ideas", "doc-ideas")
@@ -177,8 +207,12 @@ class SearchTabTest {
 
     private fun input() = composeRule.onNode(hasSetTextAction())
 
+    /** 画面の根の View。キーボードと同じ口（InputConnection）を開くのに使う。 */
+    private var rootView: View? = null
+
     private fun show(initial: NoteUiState = NoteUiState()) {
         composeRule.setContent {
+            rootView = LocalView.current
             AppTheme(darkTheme = false) {
                 SearchTab(
                     uiState = initial,
@@ -187,6 +221,7 @@ class SearchTabTest {
                     onSearchTitle = { titleQueries += it },
                     onSearch = { aiQueries += it },
                     onSearchWholeVault = { wholeVaultQueries += it },
+                    onStopSearch = {},
                     onOpenNote = { opened += it }
                 )
             }

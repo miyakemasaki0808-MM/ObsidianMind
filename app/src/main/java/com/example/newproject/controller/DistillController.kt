@@ -94,7 +94,9 @@ internal class DistillController(
          * **自由範囲のドラッグは指の動きに合わせて候補状態を作り直す**ので、
          * ここで毎回引くと大きなノートでフレームごとに候補数×文数が走る。
          */
-        val presetOptionsById: Map<String, List<DistillRangeOption>>
+        val presetOptionsById: Map<String, List<DistillRangeOption>>,
+        /** 競合の後に本文を読み直している間だけ持つ、元の競合の表示。読み直しを止めたら、ここへ戻す。 */
+        val reloadingAfter: DistillState.Conflict? = null
     )
 
     private var activeRequestId = 0L
@@ -113,11 +115,19 @@ internal class DistillController(
      */
     private var recoveryJob: Job? = null
 
+    /**
+     * 分析を始めてよい表示か。**始める口（[start]・[retry]）は、表示を書き換える前にどちらもこれを見る。**
+     * 前の表示のボタンは描き直されるまで押せるので、走っている間の連打と、復旧の警告に替わった直後の操作が届く。
+     * 警告を消すと、保存前の本文へ戻す口も書き出す口も画面から無くなる。
+     */
+    private val canBegin: Boolean
+        get() = when (state.current) {
+            is DistillState.Analyzing, is DistillState.Downloading, is DistillState.Saving, is DistillState.RecoveryRequired -> false
+            else -> true
+        }
+
     fun start() {
-        if (state.current is DistillState.Analyzing ||
-            state.current is DistillState.Downloading ||
-            state.current is DistillState.Saving
-        ) return
+        if (!canBegin) return
 
         val note = currentNote()
         if (note == null) {
@@ -198,6 +208,7 @@ internal class DistillController(
                     }
                     is DownloadStatus.DownloadCompleted -> {
                         pendingDownload = null
+                        update(DistillState.Analyzing(input.title))
                         analyze(requestId, input)
                     }
                     is DownloadStatus.DownloadFailed -> update(
@@ -610,23 +621,51 @@ internal class DistillController(
         ) setOf(topCandidate.id) else emptySet()
     }
 
+    /** やり直す。**競合の後は、本文を読み直せるまで分析しない。** 画面に残る古い本文から選び直しても、保存した所でまた競合する。 */
     fun retry() {
-        val target = session?.input?.targetUri
-        if (state.current is DistillState.Conflict && target != null) {
+        if (!canBegin) return
+        val conflict = state.current as? DistillState.Conflict
+        val conflicted = session
+        if (conflict != null && conflicted != null) {
             val requestId = ++activeRequestId
             job?.cancel()
-            update(DistillState.Analyzing(session?.input?.title.orEmpty()))
+            session = conflicted.copy(reloadingAfter = conflict)
+            update(DistillState.Analyzing(conflicted.input.title))
             job = scope.launch {
-                val reloaded = reloadBody(target, null)
+                val reloaded = reloadBody(conflicted.input.targetUri, null)
                 if (!isCurrent(requestId)) return@launch
+                if (!reloaded) {
+                    update(DistillState.Conflict("最新の本文を読み直せませんでした。"))
+                    return@launch
+                }
                 session = null
                 update(DistillState.Idle)
-                if (reloaded) start() else update(DistillState.Error("最新の本文を再読込できませんでした。"))
+                start()
             }
         } else {
             update(DistillState.Idle)
             start()
         }
+    }
+
+    /**
+     * 分析を止め、始める前の表示へ戻す。
+     * **分析の間だけ効く。** 押す直前に候補が届いていたら消さず、保存と復旧には触れない。
+     *
+     * **競合の後の読み直しを止めたら、競合の表示へ戻す。** 画面の本文はまだ古いので、
+     * 競合を忘れると次の分析が古い本文から始まり、選び終えて保存した所でまた競合する。
+     */
+    fun stopAnalysis() {
+        if (state.current !is DistillState.Analyzing) return
+        val conflict = session?.reloadingAfter
+        if (conflict == null) {
+            cancelForNoteChange()
+            return
+        }
+        activeRequestId++
+        job?.cancel()
+        job = null
+        update(conflict)
     }
 
     fun dismissResult() {

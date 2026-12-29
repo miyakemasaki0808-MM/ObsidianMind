@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.takeWhile
+import java.io.Serializable
 import kotlin.math.abs
 
 /**
@@ -66,13 +67,13 @@ internal class EndSpace {
         if (wanted == request) wanted = null
     }
 
-    /** 保存値や別の一覧へ運ぶ形。[listState] はこの余白を使っている一覧。 */
-    fun snapshot(listState: LazyListState): EndSpaceSnapshot = endSpaceSnapshot(
+    /** 保存値や別の一覧へ運ぶ形。[firstIndex] と [firstOffset] は、余白と一緒に運ぶ位置。 */
+    fun snapshot(firstIndex: Int, firstOffset: Int): EndSpaceSnapshot = endSpaceSnapshot(
         bottomPx = bottomPx,
         placedBlock = placedBlock,
         placing = wanted != null,
-        firstIndex = listState.firstVisibleItemIndex,
-        firstOffset = listState.firstVisibleItemScrollOffset
+        firstIndex = firstIndex,
+        firstOffset = firstOffset
     )
 
     /** [snapshot] から戻す。置き直す印があれば、窓の寸法が違っても足りない分を足せるよう、同じブロックをもう一度頼む。 */
@@ -87,7 +88,7 @@ internal class EndSpace {
 internal data class EndSpaceRequest(val block: Int, val id: Long)
 
 /** [EndSpace] を運ぶ形。[replace] なら、受け取った側で [block] を上端に置き直す。 */
-internal data class EndSpaceSnapshot(val bottomPx: Int, val block: Int?, val replace: Boolean)
+internal data class EndSpaceSnapshot(val bottomPx: Int, val block: Int?, val replace: Boolean) : Serializable
 
 /**
  * 運ぶ形を決める。**置き直すのは、まだ置いている途中か、一覧がそのブロックの上端にいるときだけ** —
@@ -107,7 +108,7 @@ internal fun rememberEndSpace(listState: LazyListState, key: Any? = null, init: 
 
 private fun endSpaceSaver(listState: LazyListState): Saver<EndSpace, IntArray> = Saver(
     save = { space ->
-        val snapshot = space.snapshot(listState)
+        val snapshot = space.snapshot(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
         intArrayOf(snapshot.bottomPx, snapshot.block ?: -1, if (snapshot.replace) 1 else 0)
     },
     restore = { saved ->

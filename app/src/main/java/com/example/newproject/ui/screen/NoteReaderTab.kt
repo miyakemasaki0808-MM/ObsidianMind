@@ -192,7 +192,7 @@ internal fun NoteReaderTab(
     onCancelSectionSummary: (SectionRef) -> Unit,
     noteListState: LazyListState,
     /** 本文の位置を書く口。Activity で [noteListState] と一緒に1つだけ作って渡す（→ [BodyPosition]）。 */
-    bodyPosition: BodyPosition = remember(noteListState) { BodyPosition(noteListState) },
+    bodyPosition: BodyPosition = rememberBodyPosition(noteListState),
     onEnterFullscreen: () -> Unit,
     /** シートを出す。読み込み済みなら読み直さない（ペインの書きかけをシートへ移すときにも使う）。 */
     onOpenMarginMemo: () -> Unit,
@@ -260,6 +260,12 @@ internal fun NoteReaderTab(
     onCloseSideReading: () -> Unit,
     /** 関連ノートを普通に開く（関連タブと同じ経路）。右で読んでいた位置へ送るのはこの画面が行う。 */
     onOpenNote: (RelatedNote) -> Unit,
+    /** 今の戻る操作で戻す、1つ前のノート（→ [NoteReturnRoute.point]）。戻さないなら null。 */
+    returnPoint: NoteReturnPoint? = null,
+    /** 1つ前のノートを開く。読んでいた位置へ送るのはこの画面が行う。 */
+    onReturnToNote: (NoteReturnPoint) -> Unit = {},
+    /** 今の戻る操作で冊子へ戻るか（→ [NoteReturnRoute.bookletNext]）。見開きと目次は冊子より前から開いているので、ここでは閉じない。 */
+    bookletNext: Boolean = false,
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。押したときに同期で呼ぶ。 */
     onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
     /** 右のノートの中のリンクを、右のノートを出発点に引く（→ features/desk_foundation.md §5）。押したときに同期で呼ぶ。 */
@@ -297,7 +303,7 @@ internal fun NoteReaderTab(
     val previousReadingAt = face.previousReadingAt
     val jumpToSection = face.jumpToSection
 
-    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
+    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements, noteListState)
 
     // ノートを引くたびに本文パネルをふわっと出す（フェード＋0.95→1.0のスケール）。
     // AnimatedContent だと新旧リストが1つの listState を共有してしまうため graphicsLayer で行う。
@@ -863,13 +869,11 @@ internal fun NoteReaderTab(
         val keyboardInsets = WindowInsets.ime
         @OptIn(ExperimentalMaterial3Api::class)
         val readingHold = rememberReadingHold(
-            listState = listState,
+            position = bodyPosition,
             covered = hideControls || uiState.isMarginMemoSheetVisible || (contents != null && contentsPlace == FolderContentsPlace.Sheet),
             coveredNow = remember(memoSheetState, keyboardInsets, density) {
                 { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
-            },
-            request = { bodyPosition.lastRequest.request },
-            onReturn = bodyPosition::returnTo
+            }
         )
         // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
         // 見開きは自分で記録を送る（→ NoteSpread）。
@@ -967,11 +971,19 @@ internal fun NoteReaderTab(
         }
         // 見開きのタブでは、戻る操作でノートのタブへ戻る（→ features/note_spread.md §5「見開きのタブ」）。内側（帯・1画面・並べ読み）が先に効くよう、
         // それらより前に置く。見開きから入った机では、内側を閉じた後に机をしまってノートのタブへ戻る（レールの「ノート」と同じ）。
-        BackHandler(enabled = spreadSelected) {
+        BackHandler(enabled = spreadSelected && !bookletNext) {
             if (paneVisible) closeDesk()
             onSelectSpread(false)
         }
-        BackHandler(enabled = contentsInPane && paneVisible) { closeContents() }
+        BackHandler(enabled = contentsInPane && paneVisible && !bookletNext) { closeContents() }
+        // 1つ前のノートへ戻る（→ features/note_return.md §5.2）。見開きと目次が先に開いていたかは [returnPoint] を渡す側が見ているので、
+        // それらより後に置く。並べ読み・片側の1画面・帯はノートを替えた後にしか出ないので、それらより前に置く。
+        BackHandler(enabled = returnPoint != null) {
+            returnPoint?.let { point ->
+                onReturnToNote(point)
+                startNote(point.asStart())
+            }
+        }
         // 戻る操作は内側から — 右で眺めている間は余白へ戻る（→ features/margin_pane.md §5.4）。
         BackHandler(enabled = reading && paneVisible) { returnFromSide() }
         // 右が書きかけなら、戻る操作はまず資料（右のノート）へ戻す。引用と書いた言葉は書きかけに残る（→ features/margin_quote.md §5.6）。

@@ -442,15 +442,35 @@ class NoteViewModel internal constructor(
     /** ページが決まったときに呼ぶ。現在ページを覚え、前後1ページの扉を用意する。 */
     fun onBookletPageSettled(page: Int) = session.onBookletPageSettled(page)
 
-    fun openNote(contentResolver: ContentResolver, note: RelatedNote) {
+    fun openNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note)
+
+    /** 画面が今のノートを戻り先に控えた。戻ったら、今の読書の続きとして数える（→ features/note_return.md §6）。 */
+    fun keepReadingForReturn() = session.keepReadingForReturn()
+
+    /** 戻る操作で1つ前のノートを開く（→ features/note_return.md）。開き方は [openNote] と同じで、読書だけを離れる前の続きとして数える。 */
+    fun returnToNote(contentResolver: ContentResolver, note: RelatedNote) = open(contentResolver, note, continuing = true)
+
+    /**
+     * 端末がアプリを終わらせる前に読んでいたノートを出し直す（→ features/note_return.md §5.4）。読書は新しい1回として数える。
+     * **読めなくても失敗を見せず、ノートの無い画面へ戻す。** 利用者が頼んだ読み込みではないので、失敗だけが出ると理由が分からない。
+     */
+    fun restoreNote(contentResolver: ContentResolver, note: RelatedNote) =
+        open(contentResolver, note, onFailure = { session.setNoteState(NoteState.Idle) })
+
+    private fun open(
+        contentResolver: ContentResolver,
+        note: RelatedNote,
+        continuing: Boolean = false,
+        onFailure: (Exception) -> Unit = ::showLoadFailure
+    ) {
         session.onNoteChanged()
         noteLoadJob = scope.launch {
-            loadingNote(::showLoadFailure) {
+            loadingNote(onFailure) {
                 val loaded = loadNoteForDistill(contentResolver, note.title, note.ref)
                 // RelatedNote は相対パスを持たない。キャッシュにあれば即使い、無ければ
                 // パス未確定でセッションだけ作る（表示前にVault走査を挟まないため）。
                 // 本文を出す前に呼ぶ理由は presentDrawnNote 側のコメント参照。
-                val sessionId = startReadingTrace(note.title, note.ref, cachedRelativePath(note.ref))
+                val sessionId = startReadingTrace(note.title, note.ref, cachedRelativePath(note.ref), continuing)
                 session.setNotePaperTone(notePaperToneForCandidate(note, cachedNotes))
                 session.setNoteState(loaded)
                 session.recordHistory(note.title, note.ref)
@@ -546,12 +566,13 @@ class NoteViewModel internal constructor(
     fun dismissReadingTraceCard() = session.dismissReadingTraceCard()
 
     /** @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。 */
-    private fun startReadingTrace(title: String, ref: DocumentRef, vaultRelativePath: String?): Long =
+    private fun startReadingTrace(title: String, ref: DocumentRef, vaultRelativePath: String?, continuing: Boolean = false): Long =
         session.startReadingTrace(
             title = title,
             vaultRelativePath = vaultRelativePath,
             // 端末内キャッシュとしてだけ持つ値なので、取れなければ null で構わない。
-            documentId = runCatching { DocumentsContract.getDocumentId(ref.toDocumentUri()) }.getOrNull()
+            documentId = runCatching { DocumentsContract.getDocumentId(ref.toDocumentUri()) }.getOrNull(),
+            continuing = continuing
         )
 
     /**
@@ -613,6 +634,8 @@ class NoteViewModel internal constructor(
         session.searchWholeVault(query) { collectAllNotesCached(contentResolver, uri) }
     }
 
+    fun stopSearch() = session.stopSearch()
+
     /** 読書痕跡の孤児候補を洗い出す（整理画面を開いたとき）。 */
     fun assessReadingTraceOrphans() = session.assessReadingTraceOrphans()
 
@@ -667,6 +690,7 @@ class NoteViewModel internal constructor(
     fun nudgeDistillRangeEdge(id: String, move: DistillRangeEdgeMove) =
         session.nudgeDistillRangeEdge(id, move)
     fun saveDistillSelection() = session.saveDistillSelection()
+    fun stopDistill() = session.stopDistill()
     fun retryDistill() = session.retryDistill()
     fun dismissDistillResult() = session.dismissDistillResult()
     fun keepCurrentAfterDistillRecovery() = session.keepCurrentAfterDistillRecovery()

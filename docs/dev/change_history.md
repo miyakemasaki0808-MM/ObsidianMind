@@ -17,6 +17,33 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | 操作の小さい課題と読んでいた所へ戻る形を実機で確かめ、課題15件を閉じた（検証は Codex、直した後の確かめ直しは Claude） | [レビュー一覧](../review/README.md) |
+| 2026-12-29 | 画面を作り直した後にさがすから開いても先頭から始まることを、画面テストで見るようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | 書いている間に一覧だけが動いても、全画面を閉じた後や前のノートへ戻った後は読んでいた位置から出るようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | ノートを開いた直後に画面が作り直されても、離れる前の位置ではなく先頭から始まるようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | シートやキーボードが消えた直後に送った先が、前の位置で上書きされないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | 更新前に保存した読む位置が残っていても、読書画面が落ちないようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | 書きかけを残して全画面を閉じるとき、見ていない末尾が「読んだ」と記録されないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) §5 |
+| 2026-12-29 | 痕跡の整理のごみ箱の絵を、少し大きくした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) |
+| 2026-12-29 | キーボードを出したままさがすの結果を開いても、ノートが先頭から始まるようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-29 | 全画面でリンクを押し、本文が出る前に閉じても、入り直しても、指定した見出しから始まるようにした | [本文のリンク](features/note_links.md) §6 |
+| 2026-12-29 | 戻る操作で、同じノートの開き直し・移したノート・開き直した画面・冊子と見開きの重なりを取り違えないようにした | [読んでいた所へ戻る](features/note_return.md) §5.2・§6 |
+| 2026-12-29 | 裏にいる間に端末がアプリを終わらせても、開くと読んでいたノートの同じ所から始まるようにした | [読んでいた所へ戻る](features/note_return.md) §5.4 |
+| 2026-12-29 | 別のノートを開いた後、戻る操作で1つ前のノートの読んでいた所へ戻り、読書の記録も続きとして数えるようにした | [読んでいた所へ戻る](features/note_return.md) |
+| 2026-12-29 | 1つ前のノートの読んでいた所へ戻る形と、アプリが終わった後の復元を、1つの設計書に構想で起こした | [読んでいた所へ戻る](features/note_return.md) |
+| 2026-12-29 | 復旧の警告が、替わる前の表示のボタンで消えないようにした | [reflect_distill](features/reflect_distill.md) §5 |
+| 2026-12-29 | 競合の後は、続けて押しても読み直しに失敗しても、古い本文から分析しないようにした | [reflect_distill](features/reflect_distill.md) §5 |
+| 2026-12-29 | さがすの ✕ で消した言葉が、変換の取り消しで戻らないようにした | [ai_picker](features/ai_picker.md) §6 |
+| 2026-12-29 | 競合の後の読み直しを止めたら、競合の表示へ戻すようにした | [reflect_distill](features/reflect_distill.md) §5 |
+| 2026-12-29 | モデルのダウンロードの後に始まった蒸留の分析も、分析中と見せて止められるようにした | [reflect_distill](features/reflect_distill.md) §5 |
+| 2026-12-28 | 机と見開きのつまみを、押しても操作の帯が開くようにした | [margin_pane](features/margin_pane.md) §5.1 |
+| 2026-12-28 | ✎ の読み上げ名を、どの画面でも「メモの欄を出す」「メモの欄をしまう」にそろえた | [margin_pane](features/margin_pane.md) §5.4 |
+| 2026-12-28 | 余白メモのシートのつまみを押すと、半分と画面いっぱいが替わるようにした | [margin_pane](features/margin_pane.md) §5.5 |
+| 2026-12-28 | 蒸留の分析と AI でさがす間に、止めるボタンを付けた | [ai_picker](features/ai_picker.md) §6・[reflect_distill](features/reflect_distill.md) §5 |
+| 2026-12-28 | 痕跡の整理の行の記号を、✕ からごみ箱に替えた | [operations](system/operations.md) §11 |
+| 2026-12-28 | さがすの入力欄に、打ったことばを1回で消すボタンを付けた | [ai_picker](features/ai_picker.md) §6 |
+| 2026-12-28 | どの画面で何をすると何が起きるかを、スマホ・開いた Fold・全画面の違いと一緒に1枚の一覧にした | [operations](system/operations.md) |
+| 2026-12-28 | ロードマップと課題台帳を今の状態に合わせ、Codex とのレビューの往復を正式な形として続けると決めた | [harness](harness/README.md) §3 |
 | 2026-12-28 | 見開きの高い表・番号の札・目次へ戻るリンクを実機で確かめ、新しい指摘なしで課題6件を閉じた（判定は Codex） | [レビュー一覧](../review/README.md) |
 | 2026-12-27 | 途中まで読んだノートの「前回読んだところ」に、まだ出していない文やリンクの途中が入らないようにした | [reunion_card](features/reunion_card.md) 判断6 |
 | 2026-12-27 | 見開きの続きのページが背の高い文字（チベット文字など）の行から始まっても、下端の行が欠けないようにした | [note_spread](features/note_spread.md) §8 |

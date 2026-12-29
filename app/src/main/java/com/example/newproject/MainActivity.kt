@@ -20,6 +20,10 @@ import com.example.newproject.ui.screen.PendingNoteStart
 import com.example.newproject.ui.screen.openNoteAt
 import com.example.newproject.ui.screen.noteLinkHeadingMissingText
 import com.example.newproject.ui.screen.rememberNoteStart
+import com.example.newproject.ui.screen.NoteReturnPoint
+import com.example.newproject.ui.screen.RestoreReadingNote
+import com.example.newproject.ui.screen.rememberBodyPosition
+import com.example.newproject.ui.screen.rememberNoteReturn
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.graphics.drawable.toDrawable
@@ -180,7 +184,22 @@ class MainActivity : ComponentActivity() {
                 // 本文の位置を書く口。**本文の位置を書く経路はすべてここを通す**（→ BodyPosition）。
                 // 見出しを上端に置くための末尾の余白は、位置と一緒に画面の保存値に置く（→ EndSpace）。
                 val bodyEndSpace = rememberEndSpace(noteListState)
-                val bodyPosition = remember(noteListState) { BodyPosition(noteListState, bodyEndSpace) }
+                val bodyPosition = rememberBodyPosition(noteListState, bodyEndSpace)
+                // 1つ前のノート（→ features/note_return.md）。
+                val noteReturn = rememberNoteReturn(
+                    navController,
+                    spread = spreadSelected,
+                    contentsInPane = marginPaneOpen && folderContentsPlace == FolderContentsPlace.Pane,
+                    vault = { viewModel.vaultUri?.toString() },
+                    onKept = { viewModel.keepReadingForReturn() }
+                )
+                val leaveNote: (BodyPosition) -> Unit = { from ->
+                    noteReturn.leave(viewModel.uiState.value.noteState, bodyShown = viewModel.sectionModel.value != null, from)
+                }
+                val returnToNote: (NoteReturnPoint) -> Unit = { point ->
+                    noteReturn.clear()
+                    viewModel.returnToNote(contentResolver, point.note.asCandidate())
+                }
                 // Vault を選ぶ画面の結果。選び直した直後に引くノートも、ほかの経路と同じく先頭から開く（→ features/rediscover.md §5）。
                 // 本文の位置の口を使うので、Activity ではなくこのスコープで受ける。
                 val openVault = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -188,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     contentResolver.takePersistableUriPermission(uri, flags)
                     viewModel.saveVault(uri)
-                    openNoteFromTop(bodyPosition) { viewModel.loadRandomNote(contentResolver) }
+                    openNoteFromTop(bodyPosition, leaving = { noteReturn.clear() }) { viewModel.loadRandomNote(contentResolver) }
                 }
                 // 画像の寸法も同じスコープで持つ。**位置だけ引き継いで寸法を捨てると、
                 // 全画面へ入った瞬間に未計測へ戻り、後続ブロックが可視になって到達率が
@@ -210,6 +229,11 @@ class MainActivity : ComponentActivity() {
                 // 余白メモの入力欄で書いているつもりか。**通常表示と全画面で共有する** — 全画面のシートで書いたまま戻ると、
                 // 戻った先の面へフォーカスを引き継ぐ（→ features/margin_pane.md §5.4）。画面の作り直しもまたいで保つ。
                 var memoFocusIntent by rememberSaveable { mutableStateOf(false) }
+                RestoreReadingNote(state = { viewModel.uiState.value.noteState }, vault = { viewModel.vaultUri?.toString() }) { reading ->
+                    // 書いていた面はもう出ていない。残すと、✎ を押していないのにキーボードが出る。
+                    memoFocusIntent = false
+                    viewModel.restoreNote(contentResolver, reading.asCandidate())
+                }
                 // 書きかけに付けた引用の欄の操作。通常画面と全画面で同じ一組を使う。
                 val marginQuoteActions = remember {
                     DraftQuoteActions(
@@ -262,7 +286,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectVault = { openVault.launch(null) },
                                 onRandomNote = {
                                     if (viewModel.vaultUri != null) {
-                                        openNoteFromTop(bodyPosition) { viewModel.loadRandomNote(contentResolver) }
+                                        openNoteFromTop(bodyPosition, { leaveNote(bodyPosition) }) { viewModel.loadRandomNote(contentResolver) }
                                     } else {
                                         openVault.launch(null)
                                     }
@@ -326,7 +350,13 @@ class MainActivity : ComponentActivity() {
                                 onBesideShownChange = { note -> viewModel.reportBesideShown(note) },
                                 onResolveBesideNote = { beside -> viewModel.resolveBesideNote(beside) },
                                 // 関連タブと同じ経路で開く。ノートタブの中なので画面は移らない。
-                                onOpenNote = { note -> viewModel.openNote(contentResolver, note) },
+                                onOpenNote = { note ->
+                                    leaveNote(bodyPosition)
+                                    viewModel.openNote(contentResolver, note)
+                                },
+                                returnPoint = noteReturn.point,
+                                onReturnToNote = returnToNote,
+                                bookletNext = noteReturn.bookletNext,
                                 onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
                                 onResolveSideNoteLink = { link, sideNote -> viewModel.resolveSideNoteLink(link, sideNote) },
                                 contentsPlace = folderContentsPlace,
@@ -366,6 +396,7 @@ class MainActivity : ComponentActivity() {
                                     // （→ features/booklet_mode.md 判断8）。
                                     openFromBooklet(
                                         position = bodyPosition,
+                                        leaving = { leaveNote(bodyPosition) },
                                         open = { viewModel.openBookletEntry(contentResolver, entry) },
                                         navigateToNote = { navController.navigate("note") }
                                     )
@@ -403,7 +434,12 @@ class MainActivity : ComponentActivity() {
                                     viewModel.reportReadingProgress(blockIndex, blockFraction, totalBlocks, sectionTitle)
                                 },
                                 // リンク先は全画面のまま今のノートとして開く（→ features/note_links.md §5）。
-                                onOpenNote = { note -> viewModel.openNote(contentResolver, note) },
+                                onOpenNote = { note, from ->
+                                    leaveNote(from)
+                                    viewModel.openNote(contentResolver, note)
+                                },
+                                returnPoint = noteReturn.point,
+                                onReturnToNote = returnToNote,
                                 onResolveNoteLink = { link -> viewModel.resolveNoteLink(link) },
                                 onFindContents = findContents
                             )
@@ -420,8 +456,9 @@ class MainActivity : ComponentActivity() {
                                 onSearchTitle = { q -> viewModel.searchTitle(q) },
                                 onSearch = { q -> viewModel.searchByKeyword(contentResolver, q) },
                                 onSearchWholeVault = { q -> viewModel.searchWholeVault(contentResolver, q) },
+                                onStopSearch = { viewModel.stopSearch() },
                                 onOpenNote = { note ->
-                                    openNoteFromTop(bodyPosition) { viewModel.openNote(contentResolver, note) }
+                                    openNoteFromTop(bodyPosition, { leaveNote(bodyPosition) }) { viewModel.openNote(contentResolver, note) }
                                     navController.navigateToTab(AppDestination.Note)
                                 }
                             )
@@ -431,7 +468,7 @@ class MainActivity : ComponentActivity() {
                             RelatedTab(
                                 uiState = uiState,
                                 onOpenNote = { note ->
-                                    openNoteFromTop(bodyPosition) { viewModel.openNote(contentResolver, note) }
+                                    openNoteFromTop(bodyPosition, { leaveNote(bodyPosition) }) { viewModel.openNote(contentResolver, note) }
                                     navController.navigateToTab(AppDestination.Note)
                                 },
                                 onOpenBacklink = { row ->
@@ -441,7 +478,7 @@ class MainActivity : ComponentActivity() {
                                         heading = row.sectionHeading,
                                         headingOccurrence = row.sectionHeadingOccurrence
                                     )
-                                    openNoteAt(start, startNoteFromTab) { viewModel.openNote(contentResolver, row.note) }
+                                    openNoteAt(start, startNoteFromTab, { leaveNote(bodyPosition) }) { viewModel.openNote(contentResolver, row.note) }
                                     navController.navigateToTab(AppDestination.Note)
                                 }
                             )
@@ -461,6 +498,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onNudgeDistillRangeEdge = { id, move -> viewModel.nudgeDistillRangeEdge(id, move) },
                                 onSaveDistill = { viewModel.saveDistillSelection() },
+                                onStopDistill = { viewModel.stopDistill() },
                                 onRetryDistill = { viewModel.retryDistill() },
                                 onDismissDistill = { viewModel.dismissDistillResult() },
                                 onKeepCurrentRecovery = { viewModel.keepCurrentAfterDistillRecovery() },
@@ -481,7 +519,7 @@ class MainActivity : ComponentActivity() {
                                 onLoad = { viewModel.openCrystalList(contentResolver) },
                                 onFormationShown = viewModel::markCrystalFormationShown,
                                 onOpenSource = { path ->
-                                    openNoteFromTop(bodyPosition) { viewModel.openCrystalSource(contentResolver, path) }
+                                    openNoteFromTop(bodyPosition, { leaveNote(bodyPosition) }) { viewModel.openCrystalSource(contentResolver, path) }
                                     navController.navigateToTab(AppDestination.Note)
                                 },
                                 onBack = { navController.popBackStack() }

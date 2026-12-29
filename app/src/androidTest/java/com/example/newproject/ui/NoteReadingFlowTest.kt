@@ -280,7 +280,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { _, _, _, _ -> },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -340,7 +340,7 @@ class NoteReadingFlowTest {
                     memoFocusIntent = false,
                     onMemoFocusIntentChange = {},
                     onReadingProgress = { _, _, _, _ -> },
-                    onOpenNote = {},
+                    onOpenNote = { _, _ -> },
                     onResolveNoteLink = { NoteLinkResolution.NotReady }
                 )
             }
@@ -348,32 +348,32 @@ class NoteReadingFlowTest {
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
 
         fun assertTogglesInPlace() {
-            val at = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
-            composeRule.onNodeWithContentDescription("このノートのメモ").performClick()
+            val at = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
+            composeRule.onNodeWithContentDescription("メモの欄を出す").performClick()
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
 
-            val hide = composeRule.onNodeWithContentDescription("メモをしまう").getUnclippedBoundsInRoot()
+            val hide = composeRule.onNodeWithContentDescription("メモの欄をしまう").getUnclippedBoundsInRoot()
             assertEquals("シートが出たら ✎ が動いた（左右）", at.left.value, hide.left.value, 1f)
             assertEquals("シートが出たら ✎ が動いた（上下）", at.top.value, hide.top.value, 1f)
-            composeRule.onNodeWithContentDescription("メモをしまう").performClick()
+            composeRule.onNodeWithContentDescription("メモの欄をしまう").performClick()
             composeRule.waitForIdle()
 
             composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
-            val back = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+            val back = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
             assertEquals("しまったら ✎ が動いた", at.top.value, back.top.value, 1f)
         }
 
         assertTogglesInPlace()
         assertEquals(1, openCalls)
 
-        val before = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
-        composeRule.onNodeWithContentDescription("このノートのメモ").performTouchInput {
+        val before = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithContentDescription("メモの欄を出す").performTouchInput {
             swipe(start = center, end = center + Offset(-100.dp.toPx(), -200.dp.toPx()), durationMillis = 300)
         }
         composeRule.waitForIdle()
         // 動き始めるまでの遊びがあるので、指の動いた分とは少しずれる。
-        val after = composeRule.onNodeWithContentDescription("このノートのメモ").getUnclippedBoundsInRoot()
+        val after = composeRule.onNodeWithContentDescription("メモの欄を出す").getUnclippedBoundsInRoot()
         assertTrue("✎ を指で動かせず、下の字を読めない", before.left - after.left > 60.dp && before.top - after.top > 150.dp)
         assertEquals("動かして離しただけでシートが出た", 1, openCalls)
         assertTogglesInPlace()
@@ -383,7 +383,7 @@ class NoteReadingFlowTest {
         try {
             InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
             composeRule.waitForIdle()
-            val memo = composeRule.onNodeWithContentDescription("このノートのメモ")
+            val memo = composeRule.onNodeWithContentDescription("メモの欄を出す")
             memo.performSemanticsAction(SemanticsActions.RequestFocus)
             memo.assertIsFocused()
             memo.performKeyInput { pressKey(Key.Enter) }
@@ -594,7 +594,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { index, _, _, _ -> reports += index },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -681,7 +681,7 @@ class NoteReadingFlowTest {
                         memoFocusIntent = false,
                         onMemoFocusIntentChange = {},
                         onReadingProgress = { _, _, _, _ -> },
-                        onOpenNote = {},
+                        onOpenNote = { _, _ -> },
                         onResolveNoteLink = { NoteLinkResolution.NotReady }
                     )
                 } else {
@@ -1423,18 +1423,18 @@ class NoteReadingFlowTest {
         assertEquals("ペインを出していないのに出ていると知らせた: $reports", listOf(false), reports.distinct())
 
         // 箱の右端は狭い窓では窓の外へ出るので、座標に頼らず押す。
-        composeRule.onNodeWithContentDescription("このノートのメモ").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("メモの欄を出す").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.runOnIdle { assertEquals("✎ がシートを出さなかった", 1, sheetOpens) }
     }
 
     // ── 机の画面（→ features/margin_pane.md §5.1）───────────────────────────
 
     /**
-     * **✎ の後の机の画面では、見出しと操作の行を出さない。** つまみを指で押しても帯は出ず、下へ払うと出る。
+     * **✎ の後の机の画面では、見出しと操作の行を出さない。** つまみを押すと帯が出る。
      * 帯のボタンを押すと、その操作をしてから帯がしまう。
      */
     @Test
-    fun 机の画面では操作を出さず_つまみを押しても帯は出ず_下へ払うと出て_ボタンを押すとしまう() {
+    fun 机の画面では操作を出さず_つまみを押すと帯が出て_ボタンを押すとしまう() {
         var randoms = 0
         setDesk(onRandomNote = { randoms++ })
         composeRule.onNodeWithText("Rediscover").assertDoesNotExist()
@@ -1442,9 +1442,6 @@ class NoteReadingFlowTest {
 
         composeRule.onNodeWithContentDescription("操作を出す").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("別のノートをひらく").assertDoesNotExist()
-
-        openDeskBar()
         composeRule.onNodeWithText("Rediscover").assertIsDisplayed()
         composeRule.onNodeWithText("別のノートをひらく").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
@@ -1556,7 +1553,7 @@ class NoteReadingFlowTest {
 
     /**
      * **読み上げ（TalkBack）からは「操作を出す」の操作で開く。** 読み上げ中は画面をなぞる操作が読み上げの移動に使われて払えず、
-     * これが無いと帯の ✎ にも届かず、机の画面から抜けられない。指で押したときは呼ばれない（上の検査）。
+     * これが無いと帯の ✎ にも届かず、机の画面から抜けられない。
      */
     @Test
     fun 机の画面では読み上げの操作で帯が開く() {
@@ -4213,7 +4210,7 @@ class NoteReadingFlowTest {
         // 検索へ移り、別のノートを先頭から開いて戻る。
         leaveSpread { shown = it }
         composeRule.runOnIdle {
-            openNoteFromTop(position) {
+            openNoteFromTop(position, leaving = {}) {
                 note = loadedNote(SPREAD_SIDE_BODY, targetUri = NOTE_B)
                 model = buildNoteSectionModel(SPREAD_SIDE_BODY)
             }
@@ -4575,7 +4572,7 @@ class NoteReadingFlowTest {
         composeRule.runOnIdle { assertEquals(20, listState.firstVisibleItemIndex) }
 
         composeRule.runOnIdle {
-            openNoteFromTop(BodyPosition(listState)) {
+            openNoteFromTop(BodyPosition(listState), leaving = {}) {
                 state = loadedNote(LONG_SIDE_BODY, targetUri = NOTE_B)
                 model = buildNoteSectionModel(LONG_SIDE_BODY)
             }

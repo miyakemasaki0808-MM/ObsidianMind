@@ -239,7 +239,7 @@ internal data class ReadingTrace(
      *
      * 既定値が `visits.size` なのは、v1 から移行した痕跡と新しく作る痕跡の
      * 初期値がどちらもそれになるため。**`copy()` は既定値を再評価しない**ので、
-     * 訪問を外すときは [withoutLastVisit] を使うこと（手で `copy(visits = ...)` すると
+     * 訪問を外すときは [withoutVisit] を使うこと（手で `copy(visits = ...)` すると
      * 累計だけ取り残される）。
      */
     val totalVisitCount: Int = visits.size,
@@ -278,13 +278,13 @@ internal fun ReadingTrace.withVisit(visit: ReadingVisit): ReadingTrace = copy(
 )
 
 /**
- * 末尾の訪問を外す。**この閲覧で自分が書いた訪問を差し替えるためだけに使う。**
+ * [index] の訪問を外す。**この閲覧で自分が書いた訪問を差し替えるためだけに使う。**
  *
  * 累計も一緒に戻すのが要点。戻さずに [withVisit] で書き直すと、
  * 背面化のたびに累計が増える（保持件数は30で頭打ちになるので、件数だけ見ていると気づけない）。
  */
-internal fun ReadingTrace.withoutLastVisit(): ReadingTrace = copy(
-    visits = visits.dropLast(1),
+internal fun ReadingTrace.withoutVisit(index: Int): ReadingTrace = copy(
+    visits = visits.filterIndexed { at, _ -> at != index },
     totalVisitCount = (totalVisitCount - 1).coerceAtLeast(0)
 )
 

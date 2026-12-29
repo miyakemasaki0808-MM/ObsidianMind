@@ -1,7 +1,7 @@
 # Explore（タイトル検索・AIピッカー・閲覧履歴）
 
 **状態:** 実装済み・稼働中
-**最終検証:** 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`）
+**最終検証:** 言葉を消すボタンと検索の停止は 2026-12-29 / `03465f7c`（`EXPLORE-29`・`DIST-35`）。それ以外は 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`）
 **関連コード:** `controller/SearchController.kt` / `domain/NoteTitleSearch.kt` / `domain/SearchPickerUseCase.kt` / `domain/SearchKeywordMatching.kt` / `domain/RelatedCandidateId.kt` / `data/NoteHistoryStore.kt` / `NoteScanCache.kt` / `ui/screen/SearchScreen.kt` / `ui/ExploreBody.kt`
 **関連テスト:** `SearchControllerTest` / `NoteTitleSearchTest` / `ExploreBodyTest` / `NoteScanCacheTest` / `SearchKeywordMatchingTest` / `SearchPickerIdContractTest` / `SearchPickerBudgetTest` / `SearchPickerExtensionTest` / `SearchPickerSameNameTest` / androidTest: `SearchTabTest`
 **正本:** この文書
@@ -118,10 +118,13 @@ false になるのは、Nano が使えないときと、動いて候補のIDを1
 **打った言葉・範囲・AI の結果は、タブを離れても残し、Vault 切替でだけ捨てる**（2026-11-07、オーナー判断）。
 3つを揃えて残すので、戻ったときに言葉と結果が食い違わず、結果のノートを開いて戻っても残りの候補が消えない。
 走行中の AI の検索もタブを離れただけでは止めず、戻ったときに結果が出ている。
+**止めるのは、範囲のチップを替えたときと、進み具合の行の「止める」を押したとき。** どちらも始める前の表示へ戻し、言葉は残す。
 
 - **打った言葉は ViewModel が Compose の状態で持つ**（`ExploreQueryStore`）。入力中の文字を StateFlow 経由で描くと、
   日本語の変換中に入力が崩れやすいため、`NoteUiState` には置かない（→ [architecture](../system/architecture.md) の「状態が `NoteUiState` の外に出るもの」）。
   開き直すと、残っている言葉でタイトルを照らし直す
+- **残る言葉を1回で消す口を、欄の右端に置く**（✕。言葉がある間だけ）。タイトルのモードなら「今日読んだノート」へ戻り、AI のモードでは範囲と出ている結果を残す。消してから欄が描き直されるまでに届いた編集は受け取らない（変換の取り消しで、消した言葉が戻るため）。
+  消した後は入力へ戻り、続けて打てる
 - **範囲と AI の結果は `NoteUiState` にある。** 開き直しても触れない。外で消えたフォルダだけは「すべて」へ戻す（→ §5）
 - **モードだけは画面の `remember` で、タブを離れると最初へ戻る。** 開くたびにタイトルのモードから始まるのはこのため。
   AI の結果は、AI のモードへ移せば同じ言葉と一緒に見える

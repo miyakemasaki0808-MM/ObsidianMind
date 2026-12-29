@@ -218,16 +218,16 @@ class BookletScreenTest {
         composeRule.waitForIdle()
         assertEquals(3, listState.firstVisibleItemIndex)
 
-        composeRule.runOnUiThread { openFromBooklet(BodyPosition(listState), open = {}, navigateToNote = {}) }
+        composeRule.runOnUiThread { openFromBooklet(BodyPosition(listState), leaving = {}, open = {}, navigateToNote = {}) }
         composeRule.waitForIdle()
 
         assertEquals(0, listState.firstVisibleItemIndex)
         assertEquals(0, listState.firstVisibleItemScrollOffset)
     }
 
-    /** 渡す順序も固定する。**読込を始めてから遷移する**（逆だと表示が先に切り替わる）。 */
+    /** 渡す順序も固定する。**戻り先を控えてから読込を始め、その後に遷移する**（遷移が先だと、表示が先に切り替わる）。 */
     @Test
-    fun 冊子から渡すと読込を始めてから遷移する() {
+    fun 冊子から渡すと_戻り先を控え_読込を始めてから遷移する() {
         val calls = mutableListOf<String>()
         lateinit var listState: LazyListState
         composeRule.setContent {
@@ -238,12 +238,13 @@ class BookletScreenTest {
         composeRule.runOnUiThread {
             openFromBooklet(
                 BodyPosition(listState),
+                leaving = { calls += "leaving" },
                 open = { calls += "open" },
                 navigateToNote = { calls += "navigate" }
             )
         }
 
-        assertEquals(listOf("open", "navigate"), calls)
+        assertEquals(listOf("leaving", "open", "navigate"), calls)
     }
 
     /**

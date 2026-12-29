@@ -73,6 +73,7 @@
 | 組版の型の部品（見た目の変更・初回は通し版） | [note_typesetting.md](note_typesetting.md) | `N27T-01` `N27T-06` `N27R-01` `N27R-06` `N27T-08` |
 | 結晶の展示室（見た目の変更・初回は通し版） | [crystal_gallery.md](crystal_gallery.md) | `GAL-01` `GAL-03` `GAL-06` `GAL-07` `GAL-08` |
 | 配下だけの目次（初回は通し版） | [folder_contents.md](folder_contents.md) | `FOLDER-01` `FOLDER-02` `FOLDER-04` `FOLDER-05` `FOLDER-07` |
+| 読んでいた所へ戻る（初回は通し版） | [note_return.md](note_return.md) | `BACK-01` `BACK-02` `BACK-08` `BACK-10` `BACK-14` |
 | 外殻（見た目の変更・初回は通し版） | [app_chrome.md](app_chrome.md) | `CHROME-04` `CHROME-08` `CHROME-11` `CHROME-12` `CHROME-30` |
 
 **ネットワーク権限の行は `PERM-01` だけを置く。** 1コマンドで終わり、

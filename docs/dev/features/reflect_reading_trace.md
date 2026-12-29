@@ -1,7 +1,7 @@
 # 読書痕跡（ReadingTrace）
 
 **状態:** 実装済み・稼働中。サイドカーは **schema v9**。孤児掃除は手動削除まで（自動化は未着手）
-**最終検証:** 2026-12-27 / `b7ae5dd6`（保存の守りと整理 `MEMO-08`・`16`・`17`・`CLEAN-01`〜`03`・`06`・`07`・`09`）。それ以外は 2026-10-06 / `6b39f134`
+**最終検証:** 整理のごみ箱は 2026-12-29 / `03465f7c`（`CLEAN-02`・`10`）、全画面を閉じるときの到達率は 2026-12-29 / `8e363b0b`。それ以外は 2026-12-27 / `b7ae5dd6`（保存の守りと整理 `MEMO-08`・`16`・`17`・`CLEAN-01`〜`03`・`06`・`07`・`09`）。それ以外は 2026-10-06 / `6b39f134`
 **関連コード:** `controller/ReadingTraceController.kt` / `controller/ReunionCardController.kt` / `controller/ReadingTraceCleanupController.kt` / `data/ReadingTraceStore.kt` / `data/ReadingTraceJson.kt` / `domain/ReadingTraceOrphans.kt` / `ui/component/ReadingTraceCard.kt` / `ui/screen/ReadingTraceCleanupScreen.kt`
 **関連テスト:** `ReadingTraceControllerTest` / `ReunionCardControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceJsonTest` / `ReadingTraceOrphansTest` / `ReadingTraceCleanupControllerTest` / `ReadingTraceCleanupTextTest` / `ReadingTraceHeadlineTest` / `ReadingTraceLimitsTest` / `ReadingProgressGeometryTest` / `ReadingTraceListingInstrumentationTest`（実機）
 **正本:** この文書
@@ -130,6 +130,7 @@ Vault 内のサイドカー `_ReadingTraces/*.json` に残す。
 - **報告は `READING_FRACTION_STEPS` 段階へ量子化**してから `distinctUntilChanged` に掛ける
 - 最深判定は「index が深い、または同じ index でより深くまで見えた」。**巻き戻しでは下がらない**
 - 高さが測れていないブロック（`size <= 0`）は**全可視扱い**
+- **全画面は、閉じ始めたら報告しない。** 閉じる遷移の間はシートだけが先に消え、見ていない末尾まで見えたことになる。続きは戻った先の画面が報告する
 
 ### 索引の再走査
 
@@ -332,8 +333,13 @@ Rediscover か冊子で引かれる ──> 生の痕跡を即表示 ──> 裏
 新しいセッションにしないのは、**ホームボタンを押すたび回数が増えてしまう**ため —
 訪問回数は「ノートを開いた回数」であって「背面往復の回数」ではない。
 
+**戻る操作で1つ前のノートへ戻ったときも、同じ訪問を続ける**（→ [note_return](note_return.md) 判断4）。離れていた間は背面と同じく数えない。
+画面が戻り先を控えるときに、Controller も今の読書を1件だけ取っておき、戻ったらそれを続きにする。ほかの開き方で同じノートを開けば、今どおり新しい訪問になる。
+
 差し替えは「保存済みの末尾が自分の書いた訪問と構造的に一致する場合」に限る
 （別端末が同期で追記していれば末尾が一致しないので、追記へフォールバックし他端末の記録を消さない）。
+**例外は、同じノートを開き直した後に戻る操作で前の読書へ戻ったとき。** 自分の訪問の後ろが、このアプリで開き直した読書の訪問だけなら、
+追記せずに差し替える。1回の読書を2回に数えない。
 
 #### 判断4: 到達率は「最終可視ブロック＋そのブロックの可視割合」で測る
 
@@ -440,8 +446,8 @@ SAF の書き込みは原子更新にできない。`renameDocument()` はプロ
 `visits` は「どこで止まったかの傾向」を見る直近分として維持する（AIへ渡すのもこちら）。
 
 > **落とし穴:** Kotlin の `copy()` は既定値を再評価しない。背面化→復帰→離脱で訪問を差し替える経路は
-> 「末尾を落として `withVisit` で足し直す」ので、素直に `copy(visits = ...)` と書くと**累計だけ二重に増える**。
-> この不変条件は `withoutLastVisit()` に閉じ込めてある。**保持件数の頭打ちがこの誤りを隠す**ため、
+> 「自分の訪問を落として `withVisit` で足し直す」ので、素直に `copy(visits = ...)` と書くと**累計だけ二重に増える**。
+> この不変条件は `withoutVisit()` に閉じ込めてある。**保持件数の頭打ちがこの誤りを隠す**ため、
 > 回帰テストは累計そのものを見る。
 
 **v1 → v2 の移行**は decode 側で行う。**v1 の checksum は v1 の正規形で計算されている**ので、
@@ -676,6 +682,7 @@ Gateway が書き込み直前に照合し、不一致なら書かずに捨てる
 |---|---|
 | 孤児掃除は手動のみ | 自動化は未着手 |
 | 書き込みが原子的でない | SAF の制約。端末内の控えで補う（→ 判断8） |
+| 移した直後のノートを開くと、訪問と余白メモが前のパスの痕跡へ入ることがある | **移しても文書IDが替わらない保存先だけで起きる。** 相対パスは60秒使い回す Vault の一覧から引き、一度決まったパスは替えないため。端末の中の Vault では、移すと文書IDも替わり、古い一覧からは開けない（エミュレータで確認）。直すと、開くたびに余白メモを書けるまでの待ちが出るので、このままにする（2026-12-29、オーナー判断） |
 
 ## 12. 開発経緯
 

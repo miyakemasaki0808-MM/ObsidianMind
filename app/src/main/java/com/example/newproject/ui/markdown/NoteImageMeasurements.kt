@@ -1,5 +1,6 @@
 package com.example.newproject.ui.markdown
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -73,13 +74,20 @@ internal suspend fun measureSkippedImages(
  * 飛び越すと決まった画像を測る（→ [NoteImageMeasurements.requestSkippedMeasurement]）。
  * **通常表示と全画面の両方に置く。** 依頼はノート単位の入れ物に残るので、測っている途中で画面が
  * 破棄されても、移った先の画面が同じ依頼を拾って測り終える。測り終えた画像は選び直さない。
+ *
+ * **本文が届いたときに [listState] がもう途中にいれば、その手前の画像も頼む。** 画面を作り直すと寸法は捨てられ、
+ * 位置だけが保存値から戻る。頼まないと、手前の画像は描かれないまま測られず、そこから先の読書の報告が止まり続ける。
  */
 @Composable
 internal fun SkippedImageMeasurement(
     sectionModel: NoteSectionModel?,
     loader: NoteImageLoader?,
-    measurements: NoteImageMeasurements?
+    measurements: NoteImageMeasurements?,
+    listState: LazyListState
 ) {
+    LaunchedEffect(sectionModel, measurements) {
+        if (sectionModel != null) measurements?.requestSkippedMeasurement(listState.firstVisibleItemIndex)
+    }
     val target = measurements?.skipTarget
     LaunchedEffect(sectionModel, loader, measurements, target) {
         if (sectionModel == null || loader == null || measurements == null) return@LaunchedEffect

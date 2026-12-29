@@ -113,6 +113,7 @@
 | [margin_pane.md](features/margin_pane.md) | この部分 — 余白のペインとシート。開いた Fold で本文の隣に今の節の余白メモ・前回の跡・部分要約を置き、関連ノートを右で並べ読みする |
 | [note_field_color.md](features/note_field_color.md) | 冊子の分野色（AIが分野を判定し、紙の地色で伝える） |
 | [note_links.md](features/note_links.md) | ノート内のリンクを押して開く（開いた Fold では補助の面、スマホでは今のノート。見出しへ送る） |
+| [note_return.md](features/note_return.md) | 読んでいた所へ戻る — 戻る操作で1つ前のノートの読んでいた所へ戻り、端末がアプリを終わらせた後も同じ所から始める |
 | [folder_contents.md](features/folder_contents.md) | 配下だけの目次 — 今のノートと同じフォルダの配下だけを、フォルダを開いて中の紙を見渡す形で出し、紙を押して移る |
 | [desk_foundation.md](features/desk_foundation.md) | 机の土台 — 右（補助の面）のノートの中のリンクを右のまま辿り、Fold を閉じても並べ読みを保って開き直すと戻す |
 | [note_spread.md](features/note_spread.md) | 本文の見開き — 開いた Fold の本の形で、左のレールの見開きのタブを選ぶと本文を左右2ページに組み、横に払ってめくる |
@@ -133,6 +134,7 @@
 | [background_ai_ux.md](system/background_ai_ux.md) | AI生成の待ち時間と結果通知 |
 | [markdown_rendering.md](system/markdown_rendering.md) | Markdown解析の準拠先とリスト構造 |
 | [tab_navigation.md](system/tab_navigation.md) | 画面構成・ナビゲーション（Plan C） |
+| [operations.md](system/operations.md) | **操作の一覧** — どの画面で何をすると何が起きるか（スマホ・開いた Fold・全画面の違い）。**操作を足す・変える前に見る** |
 | [ui_design_principles.md](system/ui_design_principles.md) | **UIデザインの指針（国際規約＋好み）。見た目に触る前に読む** |
 | [ui_copy.md](system/ui_copy.md) | **UI の文言の書き方**（状態を言い直さない・内部の数字を出さない・語の組・ブランドの語）。**画面の文を足す・直す前に読む** |
 | [fold_experience.md](system/fold_experience.md) | **Fold の机**（面を役割で呼ぶ・今のノートは主の面の1つ・4つの契約・姿勢の割り当て）。Fold だけの体験を足す前に読む |
@@ -255,7 +257,7 @@
 | `domain/NoteExcerptBuilder.kt` / `model/NoteExcerptLimits.kt` / `model/PromptLimits.kt` / `ai/PromptBudget.kt` | [ai_input_excerpt](system/ai_input_excerpt.md) |
 | `debug/testing/`（要約の採点器・抜粋の変種・実機の計画）/ `androidTest/assets/ai_corpus/` | [ai_quality_measurement](system/ai_quality_measurement.md) |
 | `domain/markdown/` / `ui/markdown/` | [markdown_rendering](system/markdown_rendering.md) → [ai_input_excerpt](system/ai_input_excerpt.md)（同じパーサがAI入力にも効くため） |
-| `domain/NoteLinks.kt`・`ui/markdown/NoteLinkTaps.kt`・`ui/screen/NoteLinkActions.kt`・`ui/screen/NoteStart.kt`・本文のリンク | [note_links](features/note_links.md)（押せる記法・引き方・開く面・長押しの見張り） → [markdown_rendering](system/markdown_rendering.md) |
+| `domain/NoteLinks.kt`・`ui/markdown/NoteLinkTaps.kt`・`ui/screen/NoteLinkActions.kt`・`ui/screen/NoteStart.kt`・本文のリンク | [note_links](features/note_links.md)（押せる記法・引き方・開く面・長押しの見張り） → [markdown_rendering](system/markdown_rendering.md)。戻る操作と開き直しの復元（`ui/screen/NoteReturn.kt`）は [note_return](features/note_return.md) |
 | `domain/FolderContents.kt`・`ui/screen/FolderContentsPane.kt`・「目次へ戻る」を押した先 | [folder_contents](features/folder_contents.md)（まとまりの決め方・補助の面の譲り合い） → [note_links](features/note_links.md) |
 | `ui/markdown/` の画像・画像索引・復号 | [note_image_rendering](features/note_image_rendering.md) → [markdown_rendering](system/markdown_rendering.md) |
 | `domain/` | [related_notes_ai](features/related_notes_ai.md) / [reflect_distill](features/reflect_distill.md) |
@@ -266,6 +268,7 @@
 | `model/NoteUiState.kt` / `model/state/` | [architecture](system/architecture.md) / [tab_navigation](system/tab_navigation.md) |
 | `model/` の共有データ型 | [architecture](system/architecture.md) → 該当機能の設計書 |
 | `ui/theme/`・見た目に触る変更全般 | **[ui_design_principles](system/ui_design_principles.md)（先に読む）** → [theme_and_ui_refactor](system/theme_and_ui_refactor.md) → [dark_mode](features/dark_mode.md) |
+| **押す・払う・戻るの動きと、入口のボタンを足す・変える** | **[operations](system/operations.md)（同じ操作がほかの画面で何をしているか）** → 該当機能の設計書 |
 | **画面に出す文を足す・直す**（見出し・副題・ボタン・注記・確認・失敗の文） | **[ui_copy](system/ui_copy.md)** → Vigilith が話す文は [character_vigilith](features/character_vigilith.md) §5 |
 | **情報を色・形・動きで伝える変更**（装飾を足す・分類を見せる・演出を足す） | **[bearing_channels](system/bearing_channels.md)（どのチャネルが何を意味するか）** → [ui_design_principles](system/ui_design_principles.md) |
 | `ui/theme/` の `panel` 系トークン・読書画面の地色 | [ui_design_principles](system/ui_design_principles.md) → [note_age_paper](features/note_age_paper.md)・[note_typesetting](features/note_typesetting.md) §5.4（ダークの夜の紺） |

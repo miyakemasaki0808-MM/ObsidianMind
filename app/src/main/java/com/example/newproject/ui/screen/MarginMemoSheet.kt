@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.newproject.ui.component.pressShrink
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
@@ -250,16 +251,28 @@ internal fun MarginMemoSheetHost(
             delay(SHEET_SWIPE_RESUME_MILLIS)
             heightSettled = true
         }
+        // 書いている間は止まる位置が中身（引用・行数）でも変わる。指を置いたまま変わると、離しただけで閉じる（上と同じ `updateAnchors`）。
+        val movable = heightSettled && !frame.writing
         BottomSheetScaffold(
             scaffoldState = scaffoldState,
             sheetPeekHeight = restHeight,
             sheetShape = SheetTopShape,
-            // 書いている間は止まる位置が中身（引用・行数）でも変わる。指を置いたまま変わると、離しただけで閉じる（上と同じ `updateAnchors`）。
-            sheetSwipeEnabled = heightSettled && !frame.writing,
+            sheetSwipeEnabled = movable,
             sheetContainerColor = if (sheetShown) Panel else Color.Transparent,
             sheetShadowElevation = if (sheetShown) BottomSheetDefaults.Elevation else 0.dp,
             sheetDragHandle = if (sheetShown) {
-                { SheetHandle(writing = frame.writing) }
+                {
+                    SheetHandle(
+                        writing = frame.writing,
+                        onPress = {
+                            // 払えない間は、押しても高さを変えない。画面いっぱいの止まりどころが無いときも頼まない（→ 上の送る依頼）。
+                            if (movable) scope.launch {
+                                if (sheetState.currentValue == SheetValue.Expanded) sheetState.partialExpand()
+                                else if (sheetState.hasExpandedState) sheetState.expand()
+                            }
+                        }
+                    )
+                }
             } else {
                 null
             },
@@ -319,14 +332,18 @@ internal class SheetFrame(private val offset: () -> Float?) {
 }
 
 /**
- * シートのつまみ。**書いている間に下へ引いたら、キーボードだけを閉じる。** 戻る操作と同じ順にし、書きかけを見失わせない。
+ * シートのつまみ。書いていない間は、押すたびに [onPress] で半分と画面いっぱいを切り替える（Material3 1.3.0 のつまみは押す動作を持たない）。
+ * 読み上げには、同じことをシートの器が「広げる」「折りたたむ」の操作で渡すので、ここでは押す操作を名乗らない。
+ *
+ * **書いている間に下へ引いたら、キーボードだけを閉じる。** 戻る操作と同じ順にし、書きかけを見失わせない。
  * 読み上げでは引けないので、同じことを操作として渡す。シートの器は、払えない間は自分の操作（閉じる・広げる）を出さない。
  * **中身をまとめたノードに付ける。** まとめないと、操作だけが読み上げの止まらないノードに付き、選べない。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetHandle(writing: Boolean) {
+private fun SheetHandle(writing: Boolean, onPress: () -> Unit) {
     val focusManager = LocalFocusManager.current
+    val currentOnPress by rememberUpdatedState(onPress)
     val closeKeyboard = Modifier.pointerInput(focusManager) {
         var pulled = 0f
         detectVerticalDragGestures(onDragStart = { pulled = 0f }) { change, dragAmount ->
@@ -347,7 +364,7 @@ private fun SheetHandle(writing: Boolean) {
                         }
                     }
                 } else {
-                    Modifier
+                    Modifier.pointerInput(Unit) { detectTapGestures { currentOnPress() } }
                 }
             ),
         contentAlignment = Alignment.Center

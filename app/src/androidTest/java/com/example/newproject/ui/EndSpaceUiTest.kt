@@ -308,7 +308,7 @@ class EndSpaceUiTest {
         assertAtHeading(fullscreenList)
 
         composeRule.runOnIdle {
-            position.takeOver(fullscreenList, fullscreenSpace)
+            position.takeOver(BodyPosition(fullscreenList, fullscreenSpace))
             fullscreen = false
         }
         assertAtHeading(position.listState)

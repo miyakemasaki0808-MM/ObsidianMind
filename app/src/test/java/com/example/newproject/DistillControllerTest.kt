@@ -29,8 +29,11 @@ import com.example.newproject.ai.AiAvailability
 import com.example.newproject.ai.AiClient
 import com.google.mlkit.genai.common.DownloadStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import com.example.newproject.model.NoteUiStateStore
 import com.example.newproject.fakes.FakeAiClient
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -173,6 +176,153 @@ class DistillControllerTest {
         advanceUntilIdle()
 
         assertTrue(state.value.distillState is DistillState.Idle)
+    }
+
+    /** 止めた分析の候補が後から出ると、止めたつもりの画面が勝手に替わる。もう一度始められることも見る。 */
+    @Test
+    fun `分析を止めると、遅れた応答で候補を出さず、もう一度始められる`() = runTest {
+        val ai = FakeAiClient.deferred()
+        val state = stateWithNote()
+        val controller = controller(state, ai)
+        controller.start()
+        runCurrent()
+
+        controller.stopAnalysis()
+        ai.completeAll("S001")
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Idle)
+
+        controller.start()
+        runCurrent()
+        ai.completeAll("S001")
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Candidates)
+
+        // 候補が出た後に届いた「止める」は、候補を消さない。
+        controller.stopAnalysis()
+        assertTrue(state.value.distillState is DistillState.Candidates)
+    }
+
+    /**
+     * モデルを落とした後に始まった分析も、分析中と見せて止められる。落とし終えたのに「ダウンロード中」のままだと、終わるまで待つしかない。
+     * 落としている間の「止める」は効かず、そのまま候補まで進む。
+     */
+    @Test
+    fun `モデルを落とした後に始まった分析も、分析中と見せて止められる`() = runTest {
+        val downloads = Channel<DownloadStatus>(Channel.UNLIMITED)
+        val response = CompletableDeferred<String>()
+        val ai = FakeAiClient(AiAvailability.NeedsDownload, downloads) { response.await() }
+        val state = stateWithNote()
+        val controller = controller(state, ai)
+        controller.start()
+        advanceUntilIdle()
+        controller.downloadModelAndResume()
+        runCurrent()
+
+        controller.stopAnalysis()
+        assertTrue("落としている間は止めない: ${state.value.distillState}", state.value.distillState is DistillState.Downloading)
+
+        downloads.send(DownloadStatus.DownloadCompleted)
+        advanceUntilIdle()
+        assertEquals(1, ai.generateCalls)
+        assertTrue("落とし終えたら分析中と見せる: ${state.value.distillState}", state.value.distillState is DistillState.Analyzing)
+
+        controller.stopAnalysis()
+        response.complete("S001")
+        downloads.close()
+        advanceUntilIdle()
+        assertTrue("止めた分の結果を出さない: ${state.value.distillState}", state.value.distillState is DistillState.Idle)
+    }
+
+    /** 読み直しを止めた後に古い本文から選び直すと、選んで保存を押した所でまた競合し、選んだ手間が無駄になる。 */
+    @Test
+    fun `競合の後の読み直しを止めると競合の表示へ戻り、次も読み直してから分析する`() = runTest {
+        val latest = noteContent() + "\n最新の追記文章です。"
+        val state = stateWithNote()
+        val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+        val reloads = mutableListOf<CompletableDeferred<Unit>>()
+        val controller = controller(state, FakeAiClient.returning("S001"), persistence = persistence, reloadBody = { _, _ ->
+            val gate = CompletableDeferred<Unit>().also { reloads += it }
+            // 端末の読み取りは取り消しても途中で止まらない。止めた後に終わる形にする。
+            withContext(NonCancellable) { gate.await() }
+            state.setNoteState(
+                (state.value.noteState as NoteState.Success).copy(content = latest, originalHash = sha256Hex(latest.toByteArray()))
+            )
+            true
+        })
+        try {
+            controller.start()
+            advanceUntilIdle()
+            controller.saveSelection()
+            advanceUntilIdle()
+            controller.retry()
+            runCurrent()
+
+            controller.stopAnalysis()
+            assertEquals("読み直す前の競合の表示へ戻る", DistillState.Conflict("競合"), state.value.distillState)
+            reloads.single().complete(Unit)
+            advanceUntilIdle()
+            assertEquals("止めた読み直しが後から表示を変えない", DistillState.Conflict("競合"), state.value.distillState)
+
+            controller.retry()
+            runCurrent()
+            reloads.last().complete(Unit)
+            advanceUntilIdle()
+            assertEquals("もう一度読み直す", 2, reloads.size)
+            assertTrue(state.value.distillState is DistillState.Candidates)
+            controller.saveSelection()
+            advanceUntilIdle()
+            assertEquals("読み直した本文を基準に保存する", sha256Hex(latest.toByteArray()), persistence.lastWrite?.baselineHash)
+        } finally {
+            // 取り消せない読み取りを残すと、失敗したときにテストが終わらない。
+            reloads.forEach { it.complete(Unit) }
+        }
+    }
+
+    /**
+     * 描き直される前のボタンは続けて押せる。読み直しに失敗したときも、画面には古い本文が残る。
+     * どちらも古い本文から選び直させると、保存した所でまた競合して、選んだ手間が無駄になる。
+     */
+    @Test
+    fun `競合の後は、続けて押しても読み直しに失敗しても、古い本文から分析しない`() = runTest {
+        val latest = noteContent() + "\n最新の追記文章です。"
+        val state = stateWithNote()
+        val ai = FakeAiClient.returning("S001")
+        val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+        val reloads = mutableListOf<CompletableDeferred<Boolean>>()
+        val controller = controller(state, ai, persistence = persistence, reloadBody = { _, _ ->
+            CompletableDeferred<Boolean>().also { reloads += it }.await().also { succeeded ->
+                if (succeeded) state.setNoteState(
+                    (state.value.noteState as NoteState.Success).copy(content = latest, originalHash = sha256Hex(latest.toByteArray()))
+                )
+            }
+        })
+        controller.start()
+        advanceUntilIdle()
+        controller.saveSelection()
+        advanceUntilIdle()
+
+        controller.retry()
+        controller.retry()
+        advanceUntilIdle()
+        assertEquals("続けて押しても読み直しは1回", 1, reloads.size)
+        assertEquals(1, ai.generateCalls)
+        assertTrue(state.value.distillState is DistillState.Analyzing)
+
+        reloads.last().complete(false)
+        advanceUntilIdle()
+        assertTrue("読み直せなければ競合のまま: ${state.value.distillState}", state.value.distillState is DistillState.Conflict)
+
+        controller.retry()
+        advanceUntilIdle()
+        assertEquals("もう一度読み直す", 2, reloads.size)
+        assertEquals("読み直すまで分析しない", 1, ai.generateCalls)
+        reloads.last().complete(true)
+        advanceUntilIdle()
+        assertEquals(2, ai.generateCalls)
+        controller.saveSelection()
+        advanceUntilIdle()
+        assertEquals("読み直した本文を基準に保存する", sha256Hex(latest.toByteArray()), persistence.lastWrite?.baselineHash)
     }
 
     @Test
@@ -756,6 +906,73 @@ class DistillControllerTest {
         advanceUntilIdle()
 
         assertTrue(state.value.distillState is DistillState.RecoveryRequired)
+    }
+
+    /**
+     * 警告が消えると、保存前の本文へ戻す口も書き出す口も画面から無くなる。
+     * 警告に替わった直後は前の表示のボタンがまだ押せるので、始める前・失敗・競合のどれからも古い操作を届ける。
+     */
+    @Test
+    fun `復旧の警告に替わった後は、前の表示のボタンが届いても警告を残す`() = runTest {
+        for (before in listOf("始める前", "失敗", "競合")) {
+            val state = stateWithNote()
+            val ai = FakeAiClient.returning(if (before == "失敗") "" else "S001")
+            val persistence = FakePersistence().apply { writeResult = { DistillWriteResult.Conflict(null, "競合") } }
+            var reloads = 0
+            val controller = controller(state, ai, persistence = persistence, reloadBody = { _, _ -> reloads++; true })
+            if (before != "始める前") controller.start()
+            advanceUntilIdle()
+            if (before == "競合") controller.saveSelection()
+            advanceUntilIdle()
+            val shown = state.value.distillState
+            assertTrue(
+                "前提: $before の表示: $shown",
+                when (before) {
+                    "失敗" -> shown is DistillState.Error && shown.canRetry
+                    "競合" -> shown is DistillState.Conflict
+                    else -> shown is DistillState.Idle
+                }
+            )
+            val generated = ai.generateCalls
+
+            persistence.assessment = DistillRecoveryAssessment.Diverged(record(), sha256Hex("other".toByteArray()))
+            controller.checkRecovery()
+            advanceUntilIdle()
+            val warning = state.value.distillState
+            assertTrue(warning is DistillState.RecoveryRequired)
+
+            controller.retry()
+            advanceUntilIdle()
+            assertEquals("$before の「やり直す」", warning, state.value.distillState)
+            controller.start()
+            advanceUntilIdle()
+            assertEquals("$before の「始める」", warning, state.value.distillState)
+            assertEquals("$before: 分析を始めない", generated, ai.generateCalls)
+            assertEquals("$before: 本文を読み直さない", 0, reloads)
+        }
+    }
+
+    /** 断る状態を広げすぎると、一時的な不調から「再試行」で抜けられなくなる。 */
+    @Test
+    fun `失敗と端末AIの知らせからは、再試行で分析をやり直せる`() = runTest {
+        val state = stateWithNote()
+        val ai = FakeAiClient.returning("S001")
+        ai.availabilityFailure = { IllegalStateException("AICore not bound") }
+        val controller = controller(state, ai)
+        controller.start()
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Error)
+
+        ai.availabilityFailure = null
+        ai.availability = AiAvailability.TemporarilyUnavailable(IllegalStateException("busy"))
+        controller.retry()
+        advanceUntilIdle()
+        assertTrue("端末AIの知らせ: ${state.value.distillState}", state.value.distillState is DistillState.AiNotice)
+
+        ai.availability = AiAvailability.Ready
+        controller.retry()
+        advanceUntilIdle()
+        assertTrue(state.value.distillState is DistillState.Candidates)
     }
 
     /** 取り下げられた復旧確認は、I/Oそのものが走らない（重複した確認を残さない）。 */

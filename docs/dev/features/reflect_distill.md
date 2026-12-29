@@ -1,7 +1,7 @@
 # 蒸留（Distill）
 
 **状態:** 実装済み・稼働中・実機確認済み
-**最終検証:** 2026-11-03 / `6dd72062`（太字率の警告と範囲の調整 `DIST-02`・`19`・`21`〜`25`・`32`〜`34`。警告の色は未確認）。それ以外は 2026-09-20 / `b2bed77`
+**最終検証:** 外で書き換えられたときと分析の停止は 2026-12-29 / `03465f7c`（`DIST-12`・`35`。モデルを取得した直後の停止は未確認）。それ以外は 2026-11-03 / `6dd72062`（太字率の警告と範囲の調整 `DIST-02`・`19`・`21`〜`25`・`32`〜`34`。警告の色は未確認）。それ以外は 2026-09-20 / `b2bed77`
 **関連コード:** `controller/DistillController.kt` / `domain/Distill*.kt` / `data/DistillWriteRepository.kt` / `data/DistillRecoveryStore.kt` / `data/DistillHashing.kt` / `model/DistillModels.kt` / `model/state/DistillRangeEdit.kt` / `ui/screen/DistillRangeSheet.kt`
 **関連テスト:** `DistillControllerTest` / `DistillSourceModelTest` / `DistillTransformerTest` / `DistillResponseParserTest` / `DistillCandidateScoringTest` / `DistillWriteRepositoryTest` / `NoteSnapshotTest` / `NoteByteOrderMarkTest` / `DistillRecoveryStoreTest` / `DistillPromptBuilderTest` / `DistillRangeAdjustTest` / `DistillRangeSnapTest` / `DistillRangeHighlightTest` / `DistillRangeHandleTest` / `DistillRangeNoticeTest` / `DistillProtectedScanTest` / `DistillCandidateUnitCopyTest` / `DistillRangeAdjustUiTest`（androidTest）
 **正本:** この文書
@@ -486,10 +486,14 @@ v1で確立した境界（記法をまたがない・リンクだけを避ける
 | 未ダウンロード | 明示確認（**自動DLしない**） |
 | 他タブへ移動 | バックグラウンド継続＋候補を保持 |
 | ノート切替 | ジョブをキャンセルし候補を即破棄（requestIdガード） |
-| 競合検知 | **「再解析」を主アクション**に |
+| ダウンロードが終わった | 分析中の表示へ移してから分析を始める（ダウンロード中のままだと「止める」が出ない）。ダウンロードそのものは止めない |
+| 分析中の「止める」 | ノート切替と同じ形で止め、始める前の表示へ戻す。**失敗とは言わない。** 押す直前に候補が届いていたら消さない |
+| 競合の後の読み直し中の「止める」 | 競合の表示へ戻し、次も必ず読み直してから分析する。競合を忘れると、画面に残った古い本文から選び直させることになる |
+| 競合検知 | **「最新の本文で選び直す」を主アクション**に。本文を読み直せるまで分析しない — 続けて押しても読み直しは1回、読み直せなければ競合の表示のまま |
 | 保存対象0件 | 保存ボタンを無効化 |
 | 太字率が目安を超える | 候補一覧に太字率、調整シートと保存確認に警告（数は言わない）を出す。**保存は止めない** |
 | 保存失敗 | 復旧画面へ |
+| 復旧の警告が出ている | 選択肢を選ぶまで警告を残す。前の表示のボタンから「やり直す」「始める」が届いても、分析を始めない |
 
 ## 6. 状態とデータ
 

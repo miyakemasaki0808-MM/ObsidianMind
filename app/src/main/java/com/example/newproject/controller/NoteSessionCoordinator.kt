@@ -790,13 +790,21 @@ internal class NoteSessionCoordinator(
 
     // ── 読書痕跡（実装は ReadingTraceController と ReunionCardController）──────
 
-    /** @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。 */
-    fun startReadingTrace(title: String, vaultRelativePath: String?, documentId: String?): Long =
+    /**
+     * [continuing] は、戻る操作で戻ったか（→ ReadingTraceController.onNoteOpened）。
+     *
+     * @return 読書セッションの識別子（[bindReadingTracePath] に渡す）。
+     */
+    fun startReadingTrace(title: String, vaultRelativePath: String?, documentId: String?, continuing: Boolean = false): Long =
         readingTrace.onNoteOpened(
             vaultRelativePath = vaultRelativePath,
             noteTitle = title,
-            documentId = documentId
+            documentId = documentId,
+            continuing = continuing
         )
+
+    /** 今の読書を、戻る操作で戻ったら続ける1件にする（→ ReadingTraceController.keepForReturn）。 */
+    fun keepReadingForReturn() = readingTrace.keepForReturn()
 
     fun bindReadingTracePath(sessionId: Long, path: String) {
         readingTrace.bindPath(sessionId, path)
@@ -849,6 +857,7 @@ internal class NoteSessionCoordinator(
         search.searchByKeyword(query, collectNotes)
     fun searchWholeVault(query: String, collectNotes: suspend () -> List<NoteFile>) =
         search.searchWholeVault(query, collectNotes)
+    fun stopSearch() = search.stopSearch()
 
     // ── 余白メモ（実装は MarginMemoController）───────────────────────────────
 
@@ -925,6 +934,7 @@ internal class NoteSessionCoordinator(
     fun nudgeDistillRangeEdge(id: String, move: DistillRangeEdgeMove) =
         distill.nudgeRangeEdge(id, move)
     fun saveDistillSelection() = distill.saveSelection()
+    fun stopDistill() = distill.stopAnalysis()
     fun retryDistill() = distill.retry()
     fun dismissDistillResult() = distill.dismissResult()
     fun keepCurrentAfterDistillRecovery() = distill.keepCurrentAndFinishRecovery()

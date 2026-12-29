@@ -149,6 +149,14 @@ internal object AppIcons {
         )
     }
     val Accent: ImageVector by lazy { line("Accent", "M12 3.6c3.1 3.4 6 6.6 6 10.4a6 6 0 0 1-12 0c0-3.8 2.9-7 6-10.4z") }
+    /** 取り消せない削除。閉じる・外すの [Close] と分ける。 */
+    val Trash: ImageVector by lazy {
+        line(
+            "Trash",
+            "M4.8 6.9h14.4", "M9.3 6.6V5.2a1.5 1.5 0 0 1 1.5-1.5h2.4a1.5 1.5 0 0 1 1.5 1.5v1.4",
+            "M6.6 7.1l.8 11.5a1.9 1.9 0 0 0 1.9 1.8h5.4a1.9 1.9 0 0 0 1.9-1.8l.8-11.5", "M10.2 10.8v5.8 M13.8 10.8v5.8"
+        )
+    }
     val Sweep: ImageVector by lazy {
         line(
             "Sweep",

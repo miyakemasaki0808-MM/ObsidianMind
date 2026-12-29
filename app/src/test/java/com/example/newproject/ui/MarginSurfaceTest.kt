@@ -56,8 +56,8 @@ class MarginSurfaceTest {
     fun `全画面の ✎ はシートが出ている間だけ、しまう記号と読み上げ名になる`() {
         assertSame(AppIcons.Memo, fullscreenMemoIcon(sheetShown = false))
         assertSame(AppIcons.ChevronDown, fullscreenMemoIcon(sheetShown = true))
-        assertEquals("このノートのメモ", fullscreenMemoDescription(sheetShown = false))
-        assertEquals("メモをしまう", fullscreenMemoDescription(sheetShown = true))
+        assertEquals("メモの欄を出す", fullscreenMemoDescription(sheetShown = false))
+        assertEquals("メモの欄をしまう", fullscreenMemoDescription(sheetShown = true))
     }
 
     @Test

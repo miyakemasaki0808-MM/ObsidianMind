@@ -46,11 +46,10 @@ internal fun marginToggleFor(
     else -> MarginToggle.ShowSheet
 }
 
-/** ✎ の読み上げ名。押したときに起きることを言う。 */
+/** ✎ の読み上げ名。押したときに起きることを言う。**シートでもペインでも同じ名前にする** — 利用者には、どちらもメモの欄である。 */
 internal fun marginToggleDescription(toggle: MarginToggle): String = when (toggle) {
-    MarginToggle.ClosePane -> "メモの欄をしまう"
-    MarginToggle.OpenPane -> "メモの欄を出す"
-    MarginToggle.HideSheet, MarginToggle.ShowSheet -> "このノートのメモ"
+    MarginToggle.ClosePane, MarginToggle.HideSheet -> "メモの欄をしまう"
+    MarginToggle.OpenPane, MarginToggle.ShowSheet -> "メモの欄を出す"
 }
 
 /**
@@ -61,7 +60,7 @@ internal fun fullscreenMemoIcon(sheetShown: Boolean): ImageVector = if (sheetSho
 
 /** 全画面の ✎ の読み上げ名。 */
 internal fun fullscreenMemoDescription(sheetShown: Boolean): String =
-    if (sheetShown) "メモをしまう" else marginToggleDescription(MarginToggle.ShowSheet)
+    marginToggleDescription(if (sheetShown) MarginToggle.HideSheet else MarginToggle.ShowSheet)
 
 /** 見出しの要約ボタンを押したときに、要約をどの面に出すか（→ features/margin_pane.md §5.4）。 */
 internal enum class SummaryEntry {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,7 +91,7 @@ internal fun FullscreenNoteScreen(
     imageMeasurements: NoteImageMeasurements?,
     tabListState: LazyListState,
     /** タブ側の本文の位置を書く口。戻るときの書き戻しはここを通す（→ [BodyPosition]）。 */
-    tabPosition: BodyPosition = remember(tabListState) { BodyPosition(tabListState) },
+    tabPosition: BodyPosition = rememberBodyPosition(tabListState),
     onExit: () -> Unit,
     /** シートを出す。読み込み済みなら読み直さない。 */
     onOpenMarginMemo: () -> Unit,
@@ -108,8 +109,12 @@ internal fun FullscreenNoteScreen(
     memoFocusIntent: Boolean,
     onMemoFocusIntentChange: (Boolean) -> Unit,
     onReadingProgress: (blockIndex: Int, blockFraction: Float, totalBlocks: Int, sectionTitle: String?) -> Unit,
-    /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。 */
-    onOpenNote: (RelatedNote) -> Unit,
+    /** リンク先を今のノートとして開く（関連タブと同じ経路）。全画面のまま続ける。[from] は離れるノートの位置で、開く前のもの。 */
+    onOpenNote: (note: RelatedNote, from: BodyPosition) -> Unit,
+    /** 今の戻る操作で戻す、1つ前のノート（→ [NoteReturnRoute.point]）。全画面に入る前に替えたノートなら null で、先に全画面を抜ける。 */
+    returnPoint: NoteReturnPoint? = null,
+    /** 1つ前のノートを全画面のまま開く。読んでいた位置へ送るのはこの画面が行う。 */
+    onReturnToNote: (NoteReturnPoint) -> Unit = {},
     /** 本文のリンクを今の走査結果から引く（→ features/note_links.md）。 */
     onResolveNoteLink: (NoteLink) -> NoteLinkResolution,
     /** 今のノートのまとまり（→ features/folder_contents.md）。無ければ null で、「目次へ戻る」は普通のリンクとして開く。 */
@@ -131,11 +136,12 @@ internal fun FullscreenNoteScreen(
     // 遷移アニメーション中は通常タブと全画面が同時にコンポーズされ、同一 LazyListState を
     // 2つの LazyColumn に装着すると例外になる。全画面は専用stateを持ち、開いた時点で
     // タブ側の位置から開始し、離脱時にタブ側へ書き戻すことでスクロール位置を継承する。
-    val listState = rememberLazyListState(
-        tabListState.firstVisibleItemIndex,
-        tabListState.firstVisibleItemScrollOffset
-    )
+    val start = remember { tabPosition.place }
+    val listState = rememberLazyListState(start.block, start.offset)
     val endSpace = rememberCarriedEndSpace(tabPosition, listState)
+    // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
+    val position = rememberBodyPosition(listState, endSpace)
+    LaunchedEffect(Unit) { position.takeStart(tabPosition) }
     // 閉じ始めた。**閉じる遷移の間もこの画面は組まれている**ので、ここからはシートを出さず、フォーカスも取りにいかない。
     // 取りにいくと戻った先の面とフォーカスを奪い合い、外れたことを「書くのをやめた」と読んでしまう。
     var leaving by remember { mutableStateOf(false) }
@@ -150,18 +156,16 @@ internal fun FullscreenNoteScreen(
         // 無反応で全画面を解除できなくなった。非suspendの requestScrollToItem で保留位置を
         // 積むだけにし、書き戻しをベストエフォート化して閉じる導線から切り離す
         // （pop でルートが破棄されてもキャンセルの影響を受けない）。
-        tabPosition.takeOver(listState, endSpace)
+        tabPosition.takeOver(position)
         action()
     }
     // システムバックでもスクロール位置を書き戻してから閉じる。シートが出ている間はシートの側が先に受ける。
     BackHandler { leaveWith(onExit) }
 
     // 通常表示で依頼された「飛び越した画像」の測定を、全画面でも引き継いで測る（→ NoteImageMeasurements）。
-    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements)
+    SkippedImageMeasurement(sectionModel, imageLoader, imageMeasurements, listState)
 
     // 面の節は全画面の本文についていく。通常画面と同じ規則で作る。
-    // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
-    val position = remember(listState) { BodyPosition(listState, endSpace) }
     val face = rememberMarginFaceInputs(sectionModel, position, uiState.marginMemoState, imageMeasurements)
 
     // 本文のリンク（→ features/note_links.md）。**全画面は面が1つなので、リンク先は今のノートとして開く**（→ noteLinkActionFor）。
@@ -169,6 +173,14 @@ internal fun FullscreenNoteScreen(
     val currentNoteUri = (uiState.noteState as? NoteState.Success)?.targetUri
     val startNote = rememberNoteStart(position, currentNoteUri, uiState.noteState is NoteState.Loading, sectionModel, imageMeasurements) { heading ->
         showNotice(noteLinkHeadingMissingText(heading, opened = true))
+    }
+    // 全画面の中でノートを替えたなら、全画面を抜けるより先に、1つ前のノートへ戻す（→ features/note_return.md §5.2）。
+    // 後に置いたものほど先に効くので、閉じる側より後に置く。閉じる遷移の間は、戻った先の画面に任せる。
+    BackHandler(enabled = returnPoint != null && !leaving) {
+        returnPoint?.let { point ->
+            onReturnToNote(point)
+            startNote(point.asStart())
+        }
     }
     val coroutineScope = rememberCoroutineScope()
     // 配下だけの目次。**全画面の間だけのシート**で、机に出している目次とは別に持つ。
@@ -191,7 +203,7 @@ internal fun FullscreenNoteScreen(
                 }
             }
             is NoteLinkAction.Open -> {
-                onOpenNote(action.note)
+                onOpenNote(action.note, position)
                 startNote(PendingNoteStart(action.note.ref.value, block = 0, heading = action.heading))
             }
             is NoteLinkAction.Notice -> showNotice(action.text)
@@ -201,15 +213,14 @@ internal fun FullscreenNoteScreen(
     val density = LocalDensity.current
     val keyboardInsets = WindowInsets.ime
     val readingHold = rememberReadingHold(
-        listState = listState,
+        position = position,
         covered = sheetShown || contents != null,
-        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
-        request = { position.lastRequest.request },
-        onReturn = position::returnTo
+        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } }
     )
     // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
     // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
-    ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress = onReadingProgress)
+    // **閉じ始めたら報告しない。** 閉じる遷移の間はシートだけが先に消え、その下にあった見ていない末尾まで見えたことになる。
+    if (!leaving) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress = onReadingProgress)
     // ✎ を指で動かした位置。キーボードの間は隠すだけなので、外で持って忘れない。
     var memoButtonOffset by remember { mutableStateOf(Offset.Zero) }
     val keyboardShown = keyboardInsets.getBottom(density) > 0
@@ -293,7 +304,7 @@ internal fun FullscreenNoteScreen(
             FolderContentsSheet(
                 shown = contents,
                 onOpen = { note ->
-                    onOpenNote(note)
+                    onOpenNote(note, position)
                     startNote(PendingNoteStart(note.ref.value, block = 0))
                 },
                 onDismiss = { contentsOpen = false },
@@ -363,4 +374,4 @@ internal fun Context.findActivity(): Activity? {
  */
 @Composable
 internal fun rememberCarriedEndSpace(from: BodyPosition, listState: LazyListState): EndSpace =
-    rememberEndSpace(listState) { EndSpace().apply { restore(from.endSpace.snapshot(from.listState)) } }
+    rememberEndSpace(listState) { EndSpace().apply { restore(from.endSpace.snapshot(from.place.block, from.place.offset)) } }

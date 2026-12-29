@@ -7,12 +7,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import com.example.newproject.ui.screen.BodyPlace
+import com.example.newproject.ui.screen.BodyPosition
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -26,9 +27,12 @@ import kotlinx.coroutines.launch
  *
  * - 報告は [held] の間、利用者が送った分だけ通す（→ [ReadingProgressReporter]・NoteSpread）
  * - 利用者が最後に置いた位置を覚え、何も重ならなくなったら、動いた分をそこへ戻す
+ *
+ * 位置は、本文の位置のどの番号の書き込みまで見たか（[seenRequest]）と一組で覚える。
+ * **画面を離れている間に別のノートが開くことがある** — 番号を見ないと、離れたノートの位置を開いたノートへ当てる。
  */
 @Stable
-internal class ReadingHold(private var block: Int, private var offset: Int) {
+internal class ReadingHold(private var block: Int, private var offset: Int, private var seenRequest: Long) {
     /** 組んだ時点で重なっているか。 */
     var covered by mutableStateOf(false)
 
@@ -41,10 +45,15 @@ internal class ReadingHold(private var block: Int, private var offset: Int) {
     val held: Boolean get() = covered || coveredNow() || settling
 
     /**
-     * [request] は本文の位置を書いた要求の番号。進んだら、その送り先を利用者が置いた位置として扱う。
-     * [onReturn] は動いた位置を戻す口（位置を書く経路は BodyPosition に1本化している）。
+     * 重なっている間に一覧が動いた分を除いた、利用者が最後に置いた位置。一覧の今の位置がそのまま正しければ null
+     * （重なっていないか、[request] の書き込みをまだ見ていない）。
      */
-    suspend fun follow(listState: LazyListState, request: () -> Long, onReturn: (block: Int, offset: Int) -> Unit) = coroutineScope {
+    fun kept(request: Long): BodyPlace? = if (held && request == seenRequest) BodyPlace(block, offset) else null
+
+    /** 本文の位置に新しい書き込みがあれば、その送り先を利用者が置いた位置として扱う。 */
+    suspend fun follow(position: BodyPosition) = coroutineScope {
+        val listState = position.listState
+        val request = { position.lastRequest.request }
         launch {
             snapshotFlow { covered || coveredNow() }.collectLatest { over ->
                 if (over) {
@@ -53,30 +62,41 @@ internal class ReadingHold(private var block: Int, private var offset: Int) {
                     // 上の操作と再会カードは、重なりが無くなった後の組み直しで戻る。戻る前の配置はまだ高い。
                     repeat(SETTLE_FRAMES) { withFrameNanos { } }
                     val moved = listState.firstVisibleItemIndex != block || listState.firstVisibleItemScrollOffset != offset
-                    if (moved && !listState.isScrollInProgress) onReturn(block, offset)
+                    // 待っている間に新しい送りが来ていれば、そちらが勝つ。下の見張りは、まだ気づいていないことがある。
+                    if (moved && request() == seenRequest && !listState.isScrollInProgress) position.returnTo(block, offset)
                     settling = false
                 }
             }
         }
         val reader = ReaderScroll()
-        var lastRequest = request()
-        snapshotFlow { Triple(held, request(), listState.placement()) }.collect { (held, request, now) ->
+        snapshotFlow { Triple(held, position.lastRequest, listState.placement()) }.collect { (held, request, now) ->
             val byReader = reader.moved(now)
-            if (!held || byReader || request != lastRequest) {
+            if (!held || byReader) {
                 block = now.block
                 offset = now.offset
+            } else if (request.request != seenRequest) {
+                // 一覧からは読まない。気づいた時点で、もう高さに合わせて手前へ縮んでいることがある。
+                block = request.blockIndex
+                offset = request.offset
             }
-            lastRequest = request
+            seenRequest = request.request
         }
     }
 
     companion object {
         private const val SETTLE_FRAMES = 2
 
-        val Saver: Saver<ReadingHold, IntArray> = Saver(
-            save = { intArrayOf(it.block, it.offset) },
-            restore = { ReadingHold(it[0], it[1]) }
+        /** **保存値は型を確かめて受け取る** — アプリの更新をまたぐと形の違う値が届き、そのまま受けると読書画面を開けない。 */
+        val Saver: Saver<ReadingHold, Any> = Saver(
+            save = { longArrayOf(it.block.toLong(), it.offset.toLong(), it.seenRequest) },
+            restore = { saved ->
+                (saved as? LongArray)?.takeIf { it.size == SAVED_SIZE }?.let { (block, offset, seen) ->
+                    ReadingHold(block.toInt(), offset.toInt(), seen)
+                }
+            }
         )
+
+        private const val SAVED_SIZE = 3
     }
 }
 
@@ -103,24 +123,25 @@ internal class ReaderScroll {
     }
 }
 
-/** 覚えた位置は画面の保存値に置く。窓の大きさが変わると画面ごと作り直され、縮んだ後の位置だけが残るため。 */
+/**
+ * 覚えた位置は画面の保存値に置く。窓の大きさが変わると画面ごと作り直され、縮んだ後の位置だけが残るため。
+ * [position] にも覚えた位置を渡す（→ [BodyPosition.place]）。
+ */
 @Composable
 internal fun rememberReadingHold(
-    listState: LazyListState,
+    position: BodyPosition,
     covered: Boolean,
-    coveredNow: () -> Boolean,
-    request: () -> Long,
-    onReturn: (block: Int, offset: Int) -> Unit
+    coveredNow: () -> Boolean
 ): ReadingHold {
+    val listState = position.listState
     val hold = rememberSaveable(listState, saver = ReadingHold.Saver) {
-        ReadingHold(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        ReadingHold(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, position.lastRequest.request)
     }
-    val currentRequest by rememberUpdatedState(request)
-    val currentOnReturn by rememberUpdatedState(onReturn)
     SideEffect {
         hold.covered = covered
         hold.coveredNow = coveredNow
+        position.hold = hold
     }
-    LaunchedEffect(hold, listState) { hold.follow(listState, { currentRequest() }) { block, offset -> currentOnReturn(block, offset) } }
+    LaunchedEffect(hold, position) { hold.follow(position) }
     return hold
 }

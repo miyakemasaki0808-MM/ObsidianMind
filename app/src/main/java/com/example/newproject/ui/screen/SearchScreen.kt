@@ -4,6 +4,12 @@ import com.example.newproject.ui.component.FocusRing
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import com.example.newproject.ui.component.FocusCircle
 import com.example.newproject.ui.component.pressShrink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -53,6 +59,7 @@ import androidx.compose.material3.Text
 import com.example.newproject.ui.component.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -118,6 +125,7 @@ fun SearchTab(
     onSearchTitle: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSearchWholeVault: (String) -> Unit,
+    onStopSearch: () -> Unit,
     onOpenNote: (RelatedNote) -> Unit
 ) {
     var mode by remember { mutableStateOf(ExploreMode.Title) }
@@ -195,6 +203,7 @@ fun SearchTab(
                     item(key = "result") {
                         SearchResultPanel(
                             state = uiState.searchState,
+                            onStop = onStopSearch,
                             onNoteClick = onOpenNote,
                             modifier = Modifier.exploreRowPadding().padding(top = 16.dp)
                         )
@@ -213,11 +222,17 @@ private fun Modifier.exploreRowPadding(): Modifier = padding(horizontal = SCREEN
 @Composable
 private fun ExploreField(text: String, onTextChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // ✕ で消しても、欄は描き直すまで消す前の文字を持っている。その間に変換の取り消しなどが届くと、
+    // 残っていた文字が打った言葉として戻る。消す前に描いた欄からの編集は受け取らない。
+    var clearCount by remember { mutableIntStateOf(0) }
+    val drawnClearCount = clearCount
     BasicTextField(
         value = text,
-        onValueChange = onTextChange,
+        onValueChange = { if (drawnClearCount == clearCount) onTextChange(it) },
         // 案内の言葉も、この欄の読み上げに入れる。
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp),
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).focusRequester(focusRequester),
         textStyle = LocalTextStyle.current.copy(color = OnSurface, fontSize = 16.sp),
         cursorBrush = SolidColor(AccentText),
         singleLine = true,
@@ -238,12 +253,38 @@ private fun ExploreField(text: String, onTextChange: (String) -> Unit, placehold
             leadingIcon = {
                 Icon(AppIcons.Search, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.size(20.dp))
             },
+            // 言葉はタブを離れても残るので、一度に消す口を置く。消したら続けて打てるよう、入力へ戻す。
+            trailingIcon = if (text.isEmpty()) null else {
+                {
+                    ClearQueryButton(
+                        onClick = {
+                            clearCount++
+                            onTextChange("")
+                            focusRequester.requestFocus()
+                            keyboard?.show()
+                        }
+                    )
+                }
+            },
             contentPadding = PaddingValues(end = GROUP_INSET, top = 8.dp, bottom = 8.dp),
             // 面は不透明にする。透かすと、打った文字の読みやすさが下地しだいで変わる。
             container = { Box(modifier = Modifier.background(Panel, RoundedCornerShape(24.dp))) }
         )
     }
 }
+
+@Composable
+private fun ClearQueryButton(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.indication(source, FocusCircle).semantics { contentDescription = CLEAR_QUERY_DESCRIPTION }
+    ) { Icon(AppIcons.Close, contentDescription = null, tint = OnSurfaceMuted, modifier = Modifier.pressShrink(source).size(18.dp)) }
+}
+
+/** 入力欄の ✕ の読み上げ名。 */
+internal const val CLEAR_QUERY_DESCRIPTION = "ことばを消す"
 
 /** タイトルのモードの、入力欄より下。 */
 private fun LazyListScope.titleResults(
@@ -334,11 +375,12 @@ private fun MessagePanel(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun LoadingRow(text: String) {
+private fun LoadingRow(text: String, onStop: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentText)
         Spacer(modifier = Modifier.width(8.dp))
-        Text(text, fontSize = 13.sp, color = OnSurfaceMuted)
+        Text(text, fontSize = 13.sp, color = OnSurfaceMuted, modifier = Modifier.weight(1f))
+        if (onStop != null) AppTextButton(onClick = onStop) { Text("止める", color = OnSurface) }
     }
 }
 
@@ -442,6 +484,7 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SearchResultPanel(
     state: SearchState,
+    onStop: () -> Unit,
     onNoteClick: (RelatedNote) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -456,7 +499,7 @@ private fun SearchResultPanel(
                         fontSize = 13.sp,
                         color = OnSurfaceFaint
                     )
-                    is SearchState.Loading -> LoadingRow("さがしています…")
+                    is SearchState.Loading -> LoadingRow("さがしています…", onStop = onStop)
                     is SearchState.Success -> {
                         // AIが選ばなかったことだけを添える。**理由は書かない** —
                         // 使えなかったのか、動いてIDを返さなかったのかで、ここに出ているものは変わらないから。
