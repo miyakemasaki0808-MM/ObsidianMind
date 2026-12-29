@@ -1,7 +1,11 @@
 package com.example.newproject.ui
 
+import android.os.Build
+import android.view.View
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -12,12 +16,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -51,9 +60,11 @@ import com.example.newproject.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 /**
  * 端末の戻る操作で1つ前のノートへ戻る（→ features/note_return.md §5.2）。
@@ -98,6 +109,7 @@ class NoteReturnUiTest {
 
     private var notes = Notes()
     private var spread by mutableStateOf(false)
+    private var memoSheet by mutableStateOf(false)
 
     /** 全画面の本文のリンクの先と、その見出し。 */
     private var link: Pair<RelatedNote, String?> = RelatedNote(NOTE_B, DocumentRef("ref:$NOTE_B"), isWikilinked = true) to null
@@ -112,6 +124,8 @@ class NoteReturnUiTest {
     /** 続ける読書として渡されたノート（渡された順）。 */
     private val kept = mutableListOf<String>()
     private lateinit var nav: NavHostController
+    private lateinit var view: View
+    private lateinit var keyboardHeight: () -> Int
     private lateinit var tabList: LazyListState
     private lateinit var backDispatcher: OnBackPressedDispatcher
 
@@ -186,6 +200,46 @@ class NoteReturnUiTest {
         holdLoading = false
 
         assertReading(NOTE_A, block = 0, offset = 0)
+    }
+
+    /** キーボードが閉じるとき、離れたノートで覚えた位置を開いたノートへ当てると、読んでいない所から始まる。 */
+    @Test
+    fun キーボードを出したままさがすから別のノートを開いても_先頭から始まる() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Search) }
+        composeRule.waitForIdle()
+        keyboard(heightDp = 260)
+
+        composeRule.runOnIdle {
+            openFromTop(NOTE_WITH_HEADING)
+            nav.navigateToTab(AppDestination.Note)
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertTrue("ノートの画面へ移る前にキーボードが閉じた", keyboardHeight() > 0) }
+        keyboard(heightDp = 0)
+
+        assertReading(NOTE_WITH_HEADING, block = 0, offset = 0)
+    }
+
+    /** 書いている間の Fold の開閉では、縮んだ一覧の位置だけが残る。覚えた位置まで捨てると、読んでいた所を失う。 */
+    @Test
+    fun メモの欄を出したまま画面を作り直しても_閉じると読んでいた位置へ戻る() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        memoSheet = true
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { tabList.requestScrollToItem(READ_BLOCK - 5) }
+
+        composeRule.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        memoSheet = false
+
+        assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
     }
 
     /** 待っている始まりを失うと、飛び越した画像を測る依頼が出ず、その先の読書の記録が止まる。 */
@@ -460,6 +514,11 @@ class NoteReturnUiTest {
     private fun Reader(processDies: Boolean = false) {
         // 画面の保存値に入れないので、作り直すと新しい入れ物になる。
         val notes = if (processDies) remember { Notes().also { notes = it } } else notes
+        view = LocalView.current
+        // 本番の外殻と同じく、画面を移る間もキーボードの高さを受け取り続ける。受け手が居なくなると、配った高さは本物の値へ戻る。
+        val ime = WindowInsets.ime
+        val density = LocalDensity.current
+        keyboardHeight = { ime.getBottom(density) }
         nav = rememberNavController()
         backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         val listState = rememberLazyListState()
@@ -495,7 +554,7 @@ class NoteReturnUiTest {
 
     @Composable
     private fun Tab(notes: Notes, position: BodyPosition, noteReturn: NoteReturnRoute, onReturn: (NoteReturnPoint) -> Unit) = NoteReaderTab(
-        uiState = NoteUiState(vaultSelected = true, noteState = notes.state),
+        uiState = NoteUiState(vaultSelected = true, noteState = notes.state, isMarginMemoSheetVisible = memoSheet),
         sectionModel = notes.model,
         imageLoader = TallImages,
         imageMeasurements = notes.images,
@@ -588,6 +647,15 @@ class NoteReturnUiTest {
 
     private fun goFullscreen() {
         composeRule.runOnIdle { nav.navigate("note_fullscreen") }
+        composeRule.waitForIdle()
+    }
+
+    private fun keyboard(heightDp: Int) {
+        composeRule.runOnUiThread {
+            val height = (heightDp * view.resources.displayMetrics.density).roundToInt()
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height)).build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
         composeRule.waitForIdle()
     }
 
