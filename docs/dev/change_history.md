@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | ノートを開いた直後に画面が作り直されても、離れる前の位置ではなく先頭から始まるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-29 | シートやキーボードが消えた直後に送った先が、前の位置で上書きされないようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-29 | 更新前に保存した読む位置が残っていても、読書画面が落ちないようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-29 | 書きかけを残して全画面を閉じるとき、見ていない末尾が「読んだ」と記録されないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) §5 |

@@ -253,6 +253,26 @@ class NoteReturnUiTest {
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
     }
 
+    /** 開いたことを読書画面が知る前に作り直されると、離れる前の位置だけが残り、読んでいない所から始まる。 */
+    @Test
+    fun さがすから開いてノートの画面へ移る前に画面を作り直しても_先頭から始まる() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Search) }
+        composeRule.waitForIdle()
+        open(NOTE_A)
+
+        restoration.emulateSavedInstanceStateRestore()
+        memoSheet = true
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Note) }
+        composeRule.waitForIdle()
+        memoSheet = false
+
+        assertReading(NOTE_A, block = 0, offset = 0)
+    }
+
     /** 最深到達点は下がらないので、閉じる動きで広がって見えただけの所が、読んだ所として残る。 */
     @Test
     fun 書きかけを残して全画面を閉じても_閉じる間に見えた所は読んだことにならない() {

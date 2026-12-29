@@ -18,7 +18,7 @@ class ReadingHoldTest {
 
     private val listState = LazyListState(20, 15)
     private val position = BodyPosition(listState)
-    private val hold = ReadingHold(20, 15, position.port, seenRequest = position.lastRequest.request)
+    private val hold = ReadingHold(20, 15, seenRequest = position.lastRequest.request)
     private val clock = BroadcastFrameClock()
 
     /** 戻すと、押した見出しではなく、押す前に読んでいた所が出る。 */
@@ -52,9 +52,8 @@ class ReadingHoldTest {
     /** 端末が保存値を持ったままアプリを更新すると、型の違いで読書画面を開けない。 */
     @Test
     fun `形の違う保存値は使わず、今の一覧の位置から始める`() {
-        val saver = ReadingHold.saver(position.port)
-        assertNull(saver.restore(intArrayOf(20, 15)))
-        assertNull(saver.restore(longArrayOf(20, 15)))
+        assertNull(ReadingHold.Saver.restore(intArrayOf(20, 15)))
+        assertNull(ReadingHold.Saver.restore(longArrayOf(20, 15)))
     }
 
     private fun following(steps: () -> Unit) = runBlocking {

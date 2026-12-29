@@ -874,7 +874,6 @@ internal fun NoteReaderTab(
             coveredNow = remember(memoSheetState, keyboardInsets, density) {
                 { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
             },
-            port = bodyPosition.port,
             request = { bodyPosition.lastRequest.request },
             onReturn = bodyPosition::returnTo
         )

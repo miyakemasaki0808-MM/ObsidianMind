@@ -13,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import com.example.newproject.ui.screen.FIRST_BODY_REQUEST
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -28,11 +27,11 @@ import kotlinx.coroutines.launch
  * - 報告は [held] の間、利用者が送った分だけ通す（→ [ReadingProgressReporter]・NoteSpread）
  * - 利用者が最後に置いた位置を覚え、何も重ならなくなったら、動いた分をそこへ戻す
  *
- * 位置は、本文の位置の口（[port]）のどの番号の書き込みまで見たか（[seenRequest]）と一組で覚える。
+ * 位置は、本文の位置のどの番号の書き込みまで見たか（[seenRequest]）と一組で覚える。
  * **画面を離れている間に別のノートが開くことがある** — 番号を見ないと、離れたノートの位置を開いたノートへ当てる。
  */
 @Stable
-internal class ReadingHold(private var block: Int, private var offset: Int, private val port: Long, private var seenRequest: Long) {
+internal class ReadingHold(private var block: Int, private var offset: Int, private var seenRequest: Long) {
     /** 組んだ時点で重なっているか。 */
     var covered by mutableStateOf(false)
 
@@ -77,20 +76,17 @@ internal class ReadingHold(private var block: Int, private var offset: Int, priv
     companion object {
         private const val SETTLE_FRAMES = 2
 
-        /**
-         * 口が作り直されていれば番号は最初から数え直しなので、[FIRST_BODY_REQUEST] より後を新しい書き込みとみなす。
-         * **保存値は型を確かめて受け取る** — アプリの更新をまたぐと形の違う値が届き、そのまま受けると読書画面を開けない。
-         */
-        fun saver(port: Long): Saver<ReadingHold, Any> = Saver(
-            save = { longArrayOf(it.block.toLong(), it.offset.toLong(), it.port, it.seenRequest) },
+        /** **保存値は型を確かめて受け取る** — アプリの更新をまたぐと形の違う値が届き、そのまま受けると読書画面を開けない。 */
+        val Saver: Saver<ReadingHold, Any> = Saver(
+            save = { longArrayOf(it.block.toLong(), it.offset.toLong(), it.seenRequest) },
             restore = { saved ->
-                (saved as? LongArray)?.takeIf { it.size == SAVED_SIZE }?.let { (block, offset, savedPort, seen) ->
-                    ReadingHold(block.toInt(), offset.toInt(), port, if (savedPort == port) seen else FIRST_BODY_REQUEST)
+                (saved as? LongArray)?.takeIf { it.size == SAVED_SIZE }?.let { (block, offset, seen) ->
+                    ReadingHold(block.toInt(), offset.toInt(), seen)
                 }
             }
         )
 
-        private const val SAVED_SIZE = 4
+        private const val SAVED_SIZE = 3
     }
 }
 
@@ -119,19 +115,18 @@ internal class ReaderScroll {
 
 /**
  * 覚えた位置は画面の保存値に置く。窓の大きさが変わると画面ごと作り直され、縮んだ後の位置だけが残るため。
- * [port] と [request] は、本文の位置の口を見分ける値と、その口の最後の書き込みの番号（→ BodyPosition）。
+ * [request] は、本文の位置の最後の書き込みの番号（→ BodyPosition）。
  */
 @Composable
 internal fun rememberReadingHold(
     listState: LazyListState,
     covered: Boolean,
     coveredNow: () -> Boolean,
-    port: Long,
     request: () -> Long,
     onReturn: (block: Int, offset: Int) -> Unit
 ): ReadingHold {
-    val hold = rememberSaveable(listState, saver = ReadingHold.saver(port)) {
-        ReadingHold(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, port, request())
+    val hold = rememberSaveable(listState, saver = ReadingHold.Saver) {
+        ReadingHold(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, request())
     }
     val currentRequest by rememberUpdatedState(request)
     val currentOnReturn by rememberUpdatedState(onReturn)

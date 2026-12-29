@@ -655,7 +655,7 @@ internal data class SpreadReading(val noteKey: String, val anchor: SpreadAnchor,
  * - ノートが違えば、一覧の位置（[listBlock]。新しいノートを開いた経路が書いたもの）から始める
  * - 同じノートで解析結果が替わっていれば、ブロックを保って文字の位置を0に戻す（→ [anchorAfterReparse]）。[parse] は解析結果の中身から作る鍵で、
  *   幅や画像の寸法が替わっただけの組み直しでは替わらない
- * - 口が作り直されていれば、番号は最初から数え直しなので、[FIRST_BODY_REQUEST] より後を新しい書き込みとみなす
+ * - 口が違えば（番号を引き継げなかった）、番号は最初から数え直しなので、[FIRST_BODY_REQUEST] より後を新しい書き込みとみなす
  * - 処理していない外からの書き込みがあれば、その送り先のブロックの先頭へ替える（→ [anchorAfterRequest]）。解析し直しと重なれば送りを採る
  */
 internal fun reconcileSpreadReading(

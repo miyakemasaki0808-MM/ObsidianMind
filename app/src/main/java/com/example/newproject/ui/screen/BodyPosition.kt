@@ -7,6 +7,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.newproject.ui.markdown.EndSpace
@@ -23,7 +24,8 @@ import kotlin.random.Random
  * - 書き込みは `requestScrollToItem` — 一覧が一度も組まれていなくても効く。`scrollToItem` は一覧の初回の配置を待つので、見開きの間に呼ぶと効かない
  * - 書くたびに要求の番号を進める（[lastRequest]）。同じ値の送りも見開きが見分けられるように
  * - アニメーションで送る口（[animateTo]）の Job は1本だけ持ち、次の書き込みで取り消す。遅れて終わった送りが新しい位置を上書きしない
- * - [port] はこの口を見分ける値。Activity を作り直すと口も作り直され、番号は [FIRST_BODY_REQUEST] から数え直す
+ * - **番号は、口を見分ける値（[port]）と一緒に画面の保存値に置き、作り直しても続きから数える**（→ [BodyPositionRequests]）。
+ *   数え直すと、作り直す直前の書き込みと、作り直しで戻っただけの位置を見分けられない
  * - 見出しへ送るときは [placeAtTop] を使う。末尾に近い見出しでも上端に置けるよう、[endSpace] に末尾の余白を足す。
  *   余白は次の書き込み（[moveTo]）で消すので、ほかのノートや先頭からの読み直しには残らない。
  *   **[endSpace] は画面の保存値に置いたものを渡す**（→ rememberEndSpace）。別の一覧（全画面）から戻るときは [takeOver] で余白ごと引き継ぐ
@@ -36,13 +38,14 @@ internal class BodyPosition(
     /** 見出しを上端に置くための本文の末尾の余白。本文の一覧へ渡す（→ [EndSpace]）。 */
     val endSpace: EndSpace = EndSpace(),
     pendingStart: MutableState<PendingNoteStart?> = mutableStateOf(null),
-    val port: Long = Random.nextLong()
+    private val requests: BodyPositionRequests = BodyPositionRequests(listState.firstVisibleItemIndex)
 ) {
     /** 解析が届いたら置き直す始まり（→ [rememberNoteStart]）。待っていなければ null。 */
     var pendingStart by pendingStart
         private set
 
-    private val requests = BodyPositionRequests(listState.firstVisibleItemIndex)
+    val port: Long get() = requests.port
+
     private var animation: Job? = null
 
     /** 最後の書き込み。見開きはこの番号が進んだのを見て、外からの送りなら読む位置を替える。 */
@@ -129,11 +132,12 @@ internal class BodyPosition(
     }
 }
 
-/** 本文の位置を書く口を [listState] と並べて持つ。**待っている始まりは画面の保存値に置く**（読み込みの途中で画面が作り直されても失わない）。 */
+/** 本文の位置を書く口を [listState] と並べて持つ。**待っている始まりと書き込みの番号は画面の保存値に置く**（読み込みの途中で画面が作り直されても失わない）。 */
 @Composable
 internal fun rememberBodyPosition(listState: LazyListState, endSpace: EndSpace = remember(listState) { EndSpace() }): BodyPosition {
     val pendingStart = rememberSaveable { mutableStateOf<PendingNoteStart?>(null) }
-    return remember(listState) { BodyPosition(listState, endSpace, pendingStart) }
+    val requests = rememberSaveable(listState, saver = BodyPositionRequests.Saver) { BodyPositionRequests(listState.firstVisibleItemIndex) }
+    return remember(listState) { BodyPosition(listState, endSpace, pendingStart, requests) }
 }
 
 /** 本文の一覧の位置の書き込みの出どころ。 */
@@ -151,13 +155,24 @@ internal data class BodyPositionRequest(val request: Long, val blockIndex: Int, 
 /** 口を作った時点の番号。この番号はまだ何も書いていないことを表す。 */
 internal const val FIRST_BODY_REQUEST = 0L
 
-/** 書き込みの番号を数える。番号は位置の値と別に持つ — 同じ値を書いても位置の値は変わらない。 */
-internal class BodyPositionRequests(initialBlock: Int) {
-    var last by mutableStateOf(BodyPositionRequest(FIRST_BODY_REQUEST, initialBlock, BodyPositionSource.External))
+/** 書き込みの番号を数える。番号は位置の値と別に持つ — 同じ値を書いても位置の値は変わらない。[port] は、どの数え始めの番号かを見分ける値。 */
+internal class BodyPositionRequests private constructor(val port: Long, first: BodyPositionRequest) {
+    constructor(initialBlock: Int) : this(Random.nextLong(), BodyPositionRequest(FIRST_BODY_REQUEST, initialBlock, BodyPositionSource.External))
+
+    var last by mutableStateOf(first)
         private set
 
     fun record(block: Int, source: BodyPositionSource): BodyPositionRequest {
         last = BodyPositionRequest(last.request + 1, block, source)
         return last
+    }
+
+    companion object {
+        val Saver: Saver<BodyPositionRequests, LongArray> = Saver(
+            save = { longArrayOf(it.port, it.last.request, it.last.blockIndex.toLong(), it.last.source.ordinal.toLong()) },
+            restore = { (port, request, block, source) ->
+                BodyPositionRequests(port, BodyPositionRequest(request, block.toInt(), BodyPositionSource.entries[source.toInt()]))
+            }
+        )
     }
 }

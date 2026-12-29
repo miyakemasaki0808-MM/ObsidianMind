@@ -218,7 +218,6 @@ internal fun FullscreenNoteScreen(
         listState = listState,
         covered = sheetShown || contents != null,
         coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
-        port = position.port,
         request = { position.lastRequest.request },
         onReturn = position::returnTo
     )
