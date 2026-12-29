@@ -257,22 +257,16 @@ class NoteReturnUiTest {
 
     /** 開いたことを読書画面が知る前に作り直されると、離れる前の位置だけが残り、読んでいない所から始まる。 */
     @Test
-    fun さがすから開いてノートの画面へ移る前に画面を作り直しても_先頭から始まる() {
-        val restoration = StateRestorationTester(composeRule)
-        restoration.setContent { Reader() }
+    fun さがすから開いてノートの画面へ移る前に画面を作り直しても_先頭から始まる() = reopenFromSearch { recreate ->
         open(NOTE_A)
-        scrollTo(READ_BLOCK, READ_OFFSET)
-        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Search) }
-        composeRule.waitForIdle()
+        recreate()
+    }
+
+    /** 作り直しで書き込みの番号が戻ると、読んでいた頃と同じ番号になり、新しく開いたことに気づかない。 */
+    @Test
+    fun さがすにいる間に画面を作り直してから開いても_先頭から始まる() = reopenFromSearch { recreate ->
+        recreate()
         open(NOTE_A)
-
-        restoration.emulateSavedInstanceStateRestore()
-        memoSheet = true
-        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Note) }
-        composeRule.waitForIdle()
-        memoSheet = false
-
-        assertReading(NOTE_A, block = 0, offset = 0)
     }
 
     /** 全画面のほうが本文の領域が高いので、キーボードが閉じると一覧は手前へ縮む。それを渡すと、末尾まで読んだのに手前から出る。 */
@@ -751,6 +745,24 @@ class NoteReturnUiTest {
         composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals("note", route()) }
+    }
+
+    /** 途中まで読んだノートを、さがすで [steps] のとおりに開き直す。書く面が重なったまま戻り、しまった後が先頭であること。 */
+    private fun reopenFromSearch(steps: (recreate: () -> Unit) -> Unit) {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Search) }
+        composeRule.waitForIdle()
+
+        steps { restoration.emulateSavedInstanceStateRestore() }
+        memoSheet = true
+        composeRule.runOnIdle { nav.navigateToTab(AppDestination.Note) }
+        composeRule.waitForIdle()
+        memoSheet = false
+
+        assertReading(NOTE_A, block = 0, offset = 0)
     }
 
     private fun keyboard(heightDp: Int) {
