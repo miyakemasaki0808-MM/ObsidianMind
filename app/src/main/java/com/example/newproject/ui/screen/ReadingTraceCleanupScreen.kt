@@ -245,6 +245,7 @@ private fun CandidateRow(
                 "${candidate.noteTitle} の読書痕跡を削除"
             },
             enabled = !deleting,
+            iconSize = 24.dp,
             onClick = onDelete
         )
     }

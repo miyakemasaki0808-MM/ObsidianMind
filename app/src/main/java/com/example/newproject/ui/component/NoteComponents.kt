@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.drawBehind
 import com.example.newproject.ui.theme.ReadingPlateLight
 import com.example.newproject.ui.markdown.MarkdownBodyStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.newproject.model.state.NoteState
@@ -216,6 +217,8 @@ internal fun IconPill(
      * 止まっていることは記号と読み上げ文が伝える。
      */
     enabled: Boolean = true,
+    /** 白い面の上では丸が見えず、記号だけが小さく残る。そこに置くときだけ大きくする。 */
+    iconSize: Dp = ICON_PILL_ICON_SIZE,
     onClick: () -> Unit
 ) {
     // contentDescription は面へ設定し、記号と添えた文字は読み上げ対象から外す。
@@ -256,14 +259,14 @@ internal fun IconPill(
         ) {
             if (look == IconPillLook.Floating) Box(modifier = Modifier.matchParentSize().floatingShadow(PILL_SHADOW))
             if (label == null) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
             } else {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_PILL_ICON_SIZE))
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
                     Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
