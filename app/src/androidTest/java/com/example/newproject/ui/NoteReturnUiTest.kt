@@ -15,15 +15,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -110,6 +117,7 @@ class NoteReturnUiTest {
     private var notes = Notes()
     private var spread by mutableStateOf(false)
     private var memoSheet by mutableStateOf(false)
+    private var draftText by mutableStateOf("")
 
     /** 全画面の本文のリンクの先と、その見出し。 */
     private var link: Pair<RelatedNote, String?> = RelatedNote(NOTE_B, DocumentRef("ref:$NOTE_B"), isWikilinked = true) to null
@@ -120,6 +128,9 @@ class NoteReturnUiTest {
     /** 読み込みは終わらせ、解析だけを届かせない。本文はまだ出ない。 */
     private var holdParsing by mutableStateOf(false)
     private val reports = mutableListOf<Int>()
+
+    /** [reports] のうち、全画面から届いた分。 */
+    private val fullscreenReports = mutableListOf<Int>()
 
     /** 続ける読書として渡されたノート（渡された順）。 */
     private val kept = mutableListOf<String>()
@@ -240,6 +251,28 @@ class NoteReturnUiTest {
         memoSheet = false
 
         assertReading(NOTE_A, READ_BLOCK, READ_OFFSET)
+    }
+
+    /** 最深到達点は下がらないので、閉じる動きで広がって見えただけの所が、読んだ所として残る。 */
+    @Test
+    fun 書きかけを残して全画面を閉じても_閉じる間に見えた所は読んだことにならない() {
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        writeInSheet()
+        composeRule.onNode(body(READ_BLOCK + 1)).performTouchInput {
+            swipe(Offset(centerX, 240.dp.toPx()), Offset(centerX, 60.dp.toPx()), durationMillis = 600)
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertTrue("書きながら送った分が記録されない", fullscreenReports.isNotEmpty())
+            fullscreenReports.clear()
+        }
+
+        closeFullscreen()
+
+        composeRule.runOnIdle { assertEquals(emptyList<Int>(), fullscreenReports) }
     }
 
     /** 待っている始まりを失うと、飛び越した画像を測る依頼が出ず、その先の読書の記録が止まる。 */
@@ -610,7 +643,7 @@ class NoteReturnUiTest {
         onReturn: (NoteReturnPoint) -> Unit,
         onOpen: (name: String, from: BodyPosition) -> Unit
     ) = FullscreenNoteScreen(
-        uiState = NoteUiState(vaultSelected = true, noteState = notes.state),
+        uiState = NoteUiState(vaultSelected = true, noteState = notes.state, isMarginMemoSheetVisible = memoSheet),
         sectionModel = notes.model,
         imageLoader = TallImages,
         imageMeasurements = notes.images,
@@ -619,14 +652,17 @@ class NoteReturnUiTest {
         onExit = { nav.popBackStack() },
         onOpenMarginMemo = {},
         onDismissMarginMemo = {},
-        memoDraft = MarginMemoDraft(),
+        memoDraft = MarginMemoDraft(text = draftText),
         onEditMarginMemo = { _, _, _ -> },
         onQuoteMarginMemo = { _, _, _ -> },
         onSubmitMarginMemo = {},
         onDeleteMarginMemo = {},
         memoFocusIntent = false,
         onMemoFocusIntentChange = {},
-        onReadingProgress = { index, _, _, _ -> reports += index },
+        onReadingProgress = { index, _, _, _ ->
+            reports += index
+            fullscreenReports += index
+        },
         onOpenNote = { opened, from -> onOpen(opened.title, from) },
         returnPoint = returnPoint,
         onReturnToNote = onReturn,
@@ -648,6 +684,22 @@ class NoteReturnUiTest {
     private fun goFullscreen() {
         composeRule.runOnIdle { nav.navigate("note_fullscreen") }
         composeRule.waitForIdle()
+    }
+
+    /** 本文の一覧。[block] は、いま見えている段落。 */
+    private fun body(block: Int) = hasScrollToIndexAction() and hasAnyDescendant(hasText("$NOTE_A の段落$block の本文です。"))
+
+    /** 全画面でシートを出して書きかける。 */
+    private fun writeInSheet() {
+        draftText = "書きかけ"
+        memoSheet = true
+        composeRule.waitForIdle()
+    }
+
+    private fun closeFullscreen() {
+        composeRule.onNodeWithContentDescription("全画面表示を閉じる").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals("note", route()) }
     }
 
     private fun keyboard(heightDp: Int) {

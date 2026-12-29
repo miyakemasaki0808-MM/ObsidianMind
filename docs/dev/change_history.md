@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | 書きかけを残して全画面を閉じるとき、見ていない末尾が「読んだ」と記録されないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) §5 |
 | 2026-12-29 | 痕跡の整理のごみ箱の絵を、少し大きくした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) |
 | 2026-12-29 | キーボードを出したままさがすの結果を開いても、ノートが先頭から始まるようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-29 | 全画面でリンクを押し、本文が出る前に閉じても、入り直しても、指定した見出しから始まるようにした | [本文のリンク](features/note_links.md) §6 |

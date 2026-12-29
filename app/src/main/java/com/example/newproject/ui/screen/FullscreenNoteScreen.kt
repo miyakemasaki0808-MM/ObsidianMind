@@ -224,7 +224,8 @@ internal fun FullscreenNoteScreen(
     )
     // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
     // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
-    ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress = onReadingProgress)
+    // **閉じ始めたら報告しない。** 閉じる遷移の間はシートだけが先に消え、その下にあった見ていない末尾まで見えたことになる。
+    if (!leaving) ReadingProgressReporter(sectionModel, listState, imageMeasurements, readingHold, onReadingProgress = onReadingProgress)
     // ✎ を指で動かした位置。キーボードの間は隠すだけなので、外で持って忘れない。
     var memoButtonOffset by remember { mutableStateOf(Offset.Zero) }
     val keyboardShown = keyboardInsets.getBottom(density) > 0
