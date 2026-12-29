@@ -76,13 +76,20 @@ internal class ReadingHold(private var block: Int, private var offset: Int, priv
     companion object {
         private const val SETTLE_FRAMES = 2
 
-        /** 口が作り直されていれば番号は最初から数え直しなので、[FIRST_BODY_REQUEST] より後を新しい書き込みとみなす。 */
-        fun saver(port: Long): Saver<ReadingHold, LongArray> = Saver(
+        /**
+         * 口が作り直されていれば番号は最初から数え直しなので、[FIRST_BODY_REQUEST] より後を新しい書き込みとみなす。
+         * **保存値は型を確かめて受け取る** — アプリの更新をまたぐと形の違う値が届き、そのまま受けると読書画面を開けない。
+         */
+        fun saver(port: Long): Saver<ReadingHold, Any> = Saver(
             save = { longArrayOf(it.block.toLong(), it.offset.toLong(), it.port, it.seenRequest) },
-            restore = { (block, offset, savedPort, seen) ->
-                ReadingHold(block.toInt(), offset.toInt(), port, if (savedPort == port) seen else FIRST_BODY_REQUEST)
+            restore = { saved ->
+                (saved as? LongArray)?.takeIf { it.size == SAVED_SIZE }?.let { (block, offset, savedPort, seen) ->
+                    ReadingHold(block.toInt(), offset.toInt(), port, if (savedPort == port) seen else FIRST_BODY_REQUEST)
+                }
             }
         )
+
+        private const val SAVED_SIZE = 4
     }
 }
 

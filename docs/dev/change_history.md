@@ -17,6 +17,7 @@
 
 | 日付 | 変更内容 | 設計メモ |
 |---|---|---|
+| 2026-12-29 | 更新前に保存した読む位置が残っていても、読書画面が落ちないようにした | [margin_pane](features/margin_pane.md) §5.5 |
 | 2026-12-29 | 書きかけを残して全画面を閉じるとき、見ていない末尾が「読んだ」と記録されないようにした | [reflect_reading_trace](features/reflect_reading_trace.md) §5 |
 | 2026-12-29 | 痕跡の整理のごみ箱の絵を、少し大きくした | [theme_and_ui_refactor](system/theme_and_ui_refactor.md) |
 | 2026-12-29 | キーボードを出したままさがすの結果を開いても、ノートが先頭から始まるようにした | [margin_pane](features/margin_pane.md) §5.5 |
