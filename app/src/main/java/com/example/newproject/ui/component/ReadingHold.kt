@@ -57,7 +57,8 @@ internal class ReadingHold(private var block: Int, private var offset: Int, priv
                     // 上の操作と再会カードは、重なりが無くなった後の組み直しで戻る。戻る前の配置はまだ高い。
                     repeat(SETTLE_FRAMES) { withFrameNanos { } }
                     val moved = listState.firstVisibleItemIndex != block || listState.firstVisibleItemScrollOffset != offset
-                    if (moved && !listState.isScrollInProgress) onReturn(block, offset)
+                    // 待っている間に新しい送りが来ていれば、そちらが勝つ。下の見張りは、まだ気づいていないことがある。
+                    if (moved && request() == seenRequest && !listState.isScrollInProgress) onReturn(block, offset)
                     settling = false
                 }
             }
