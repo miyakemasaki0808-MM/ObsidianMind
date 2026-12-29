@@ -1,7 +1,7 @@
 # 読書痕跡（ReadingTrace）
 
 **状態:** 実装済み・稼働中。サイドカーは **schema v9**。孤児掃除は手動削除まで（自動化は未着手）
-**最終検証:** 2026-12-27 / `b7ae5dd6`（保存の守りと整理 `MEMO-08`・`16`・`17`・`CLEAN-01`〜`03`・`06`・`07`・`09`）。それ以外は 2026-10-06 / `6b39f134`
+**最終検証:** 整理のごみ箱は 2026-12-29 / `03465f7c`（`CLEAN-02`・`10`）、全画面を閉じるときの到達率は 2026-12-29 / `8e363b0b`。それ以外は 2026-12-27 / `b7ae5dd6`（保存の守りと整理 `MEMO-08`・`16`・`17`・`CLEAN-01`〜`03`・`06`・`07`・`09`）。それ以外は 2026-10-06 / `6b39f134`
 **関連コード:** `controller/ReadingTraceController.kt` / `controller/ReunionCardController.kt` / `controller/ReadingTraceCleanupController.kt` / `data/ReadingTraceStore.kt` / `data/ReadingTraceJson.kt` / `domain/ReadingTraceOrphans.kt` / `ui/component/ReadingTraceCard.kt` / `ui/screen/ReadingTraceCleanupScreen.kt`
 **関連テスト:** `ReadingTraceControllerTest` / `ReunionCardControllerTest` / `ReadingTraceStoreTest` / `ReadingTraceJsonTest` / `ReadingTraceOrphansTest` / `ReadingTraceCleanupControllerTest` / `ReadingTraceCleanupTextTest` / `ReadingTraceHeadlineTest` / `ReadingTraceLimitsTest` / `ReadingProgressGeometryTest` / `ReadingTraceListingInstrumentationTest`（実機）
 **正本:** この文書

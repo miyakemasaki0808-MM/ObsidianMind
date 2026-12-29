@@ -1,7 +1,7 @@
 # 読んでいた所へ戻る — 1つ前のノートと、端末が終わらせた後の続き
 
-**状態:** 2つの区切りとも実装済み・実機未確認（→ §1）
-**最終検証:** 2026-12-29（コードとの突き合わせと、エミュレータでの画面テスト・アプリの終了と復元。実機は未確認）
+**状態:** 実装済み・稼働中・実機確認済み
+**最終検証:** 2026-12-29 / `03465f7c`（`BACK-01`〜`21`。起動の演出の全フレームは未観測。`BACK-17` は体感だけで、合否は付けていない）
 **関連コード:** `ui/screen/NoteReturn.kt`（戻り先・戻る順・復元 `RestoreReadingNote`）/ `ui/screen/NoteStart.kt`（`PendingNoteStart`・`openNoteFromTop`・`openNoteAt`）/ `MainActivity.kt`（ノートを開く口）/ `ui/screen/NoteReaderTab.kt`・`ui/screen/FullscreenNoteScreen.kt`（戻る操作の受け手）/ `NoteViewModel.kt`（`returnToNote`・`restoreNote`）/ `ui/markdown/NoteImageMeasurements.kt`（`SkippedImageMeasurement`）/ `controller/ReadingTraceController.kt`（離れた読書の続き）
 **関連テスト:** `NoteReturnTest` / `ReadingTraceControllerTest` / `NoteOpenRouteContractTest` / androidTest `NoteReturnUiTest`
 **正本:** この文書（戻る操作でノートが替わる条件と、開き直したときの復元）。画面ごとの戻る操作の一覧は [operations](../system/operations.md) §3 が持つ

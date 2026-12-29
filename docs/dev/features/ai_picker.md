@@ -1,7 +1,7 @@
 # Explore（タイトル検索・AIピッカー・閲覧履歴）
 
 **状態:** 実装済み・稼働中
-**最終検証:** 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`）
+**最終検証:** 言葉を消すボタンと検索の停止は 2026-12-29 / `03465f7c`（`EXPLORE-29`・`DIST-35`）。それ以外は 2026-11-03 / `6dd72062`（`EXPLORE-01`〜`21`）
 **関連コード:** `controller/SearchController.kt` / `domain/NoteTitleSearch.kt` / `domain/SearchPickerUseCase.kt` / `domain/SearchKeywordMatching.kt` / `domain/RelatedCandidateId.kt` / `data/NoteHistoryStore.kt` / `NoteScanCache.kt` / `ui/screen/SearchScreen.kt` / `ui/ExploreBody.kt`
 **関連テスト:** `SearchControllerTest` / `NoteTitleSearchTest` / `ExploreBodyTest` / `NoteScanCacheTest` / `SearchKeywordMatchingTest` / `SearchPickerIdContractTest` / `SearchPickerBudgetTest` / `SearchPickerExtensionTest` / `SearchPickerSameNameTest` / androidTest: `SearchTabTest`
 **正本:** この文書
