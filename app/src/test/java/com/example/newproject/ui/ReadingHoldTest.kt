@@ -5,7 +5,10 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.snapshots.Snapshot
 import com.example.newproject.ui.component.ReadingHold
 import com.example.newproject.ui.markdown.EndSpaceSnapshot
+import com.example.newproject.ui.screen.BodyPlace
 import com.example.newproject.ui.screen.BodyPosition
+import com.example.newproject.ui.screen.NoteReturn
+import com.example.newproject.ui.screen.ReadingNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -49,6 +52,40 @@ class ReadingHoldTest {
         assertEquals(20 to 15, place())
     }
 
+    /** 縮んだほうを覚えると、全画面で末尾まで読んだのに、戻った画面では手前から出る。 */
+    @Test
+    fun `シートが重なっている間に届いた送り先は、気づく前に一覧が縮んでいても覚える`() = following {
+        cover(true)
+        position.takeOver(53, 9, EndSpaceSnapshot(bottomPx = 0, block = null, replace = false))
+        listState.requestScrollToItem(45)
+        settle()
+        cover(false)
+        frame()
+        frame()
+
+        assertEquals(53 to 9, place())
+    }
+
+    /** 縮んだ位置を渡すと、全画面を閉じた後も、1つ前のノートへ戻ったときも、読んでいた所を失う。 */
+    @Test
+    fun `シートが重なっている間に一覧だけが動いても、運ぶのは読んでいた位置`() = following {
+        position.hold = hold
+        cover(true)
+        listState.requestScrollToItem(12)
+        settle()
+        val tab = BodyPosition(LazyListState())
+        val leaving = NoteReturn()
+
+        tab.takeOver(from = position)
+        leaving.leave(ReadingNote("vault", "ref:a", "a"), position)
+
+        assertEquals(20 to 15, tab.listState.firstVisibleItemIndex to tab.listState.firstVisibleItemScrollOffset)
+        assertEquals(20 to 15, leaving.point?.let { it.block to it.offset })
+
+        position.moveTo(30)
+        assertEquals("書いている間に送った先", BodyPlace(30, 0), position.place)
+    }
+
     /** 端末が保存値を持ったままアプリを更新すると、型の違いで読書画面を開けない。 */
     @Test
     fun `形の違う保存値は使わず、今の一覧の位置から始める`() {
@@ -59,7 +96,7 @@ class ReadingHoldTest {
     private fun following(steps: () -> Unit) = runBlocking {
         // Unconfined なので、フレームと書き込みの知らせを受けた側は、その場で動く。
         val job = launch(Dispatchers.Unconfined + clock) {
-            hold.follow(listState, { position.lastRequest.request }, position::returnTo)
+            hold.follow(position)
         }
         steps()
         job.cancel()

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -138,6 +139,7 @@ class NoteReturnUiTest {
     private lateinit var view: View
     private lateinit var keyboardHeight: () -> Int
     private lateinit var tabList: LazyListState
+    private lateinit var tabPosition: BodyPosition
     private lateinit var backDispatcher: OnBackPressedDispatcher
 
     /** さがすと同じ口で、別のノートを先頭から開く。 */
@@ -271,6 +273,31 @@ class NoteReturnUiTest {
         memoSheet = false
 
         assertReading(NOTE_A, block = 0, offset = 0)
+    }
+
+    /** 全画面のほうが本文の領域が高いので、キーボードが閉じると一覧は手前へ縮む。それを渡すと、末尾まで読んだのに手前から出る。 */
+    @Test
+    fun 全画面で書きながら末尾まで読み_キーボードを閉じてから戻っても_読んでいた位置へ戻る() {
+        assumeTrue("Insets の注入は API 30 以上でだけ Compose へ届く", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        composeRule.setContent { Reader() }
+        open(NOTE_A)
+        scrollTo(READ_BLOCK, READ_OFFSET)
+        goFullscreen()
+        writeInSheet()
+        keyboard(heightDp = 260)
+        repeat(12) {
+            composeRule.onNode(hasScrollToIndexAction()).performTouchInput { swipe(Offset(centerX, 160.dp.toPx()), Offset(centerX, 40.dp.toPx()), durationMillis = 60) }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals("全画面で末尾まで送れていない", 59, fullscreenReports.last()) }
+        val readAt = topBlock()
+        keyboard(heightDp = 0)
+        assertTrue("一覧が手前へ縮んでいない（$readAt）", topBlock() < readAt)
+
+        closeFullscreen()
+
+        // シートを閉じると、ここへ戻す。閉じた後の一覧で比べると、ナビゲーションバーが出てくる途中の高さで結果が替わる。
+        composeRule.runOnIdle { assertEquals("戻った先が覚えている位置", readAt, tabPosition.place.block) }
     }
 
     /** 最深到達点は下がらないので、閉じる動きで広がって見えただけの所が、読んだ所として残る。 */
@@ -579,6 +606,7 @@ class NoteReturnUiTest {
         val position = rememberBodyPosition(listState, endSpace)
         val noteReturn = rememberNoteReturn(nav, spread = spread, contentsInPane = false, vault = { VAULT }, onKept = { kept += notes.loading })
         tabList = listState
+        tabPosition = position
         openFromTop = { name -> openNoteFromTop(position, leaving = { noteReturn.leave(notes.state, notes.model != null, position) }) { notes.load(name) } }
         val returnTo: (NoteReturnPoint) -> Unit = { point ->
             noteReturn.clear()
@@ -708,6 +736,9 @@ class NoteReturnUiTest {
 
     /** 本文の一覧。[block] は、いま見えている段落。 */
     private fun body(block: Int) = hasScrollToIndexAction() and hasAnyDescendant(hasText("$NOTE_A の段落$block の本文です。"))
+
+    /** 出ている本文のいちばん上の段落。 */
+    private fun topBlock() = (0 until 60).first { composeRule.onAllNodesWithText("$NOTE_A の段落$it の本文です。").fetchSemanticsNodes().isNotEmpty() }
 
     /** 全画面でシートを出して書きかける。 */
     private fun writeInSheet() {

@@ -111,8 +111,8 @@ internal class NoteReturn(point: NoteReturnPoint? = null, steps: List<ReaderStep
      */
     fun leave(note: ReadingNote?, position: BodyPosition): Boolean {
         if (note == null) return false
-        val list = position.listState
-        point = NoteReturnPoint(note, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, position.endSpace.snapshot(list))
+        val place = position.place
+        point = NoteReturnPoint(note, place.block, place.offset, position.endSpace.snapshot(place.block, place.offset))
         steps = steps - ReaderStep.Note + ReaderStep.Note
         return true
     }

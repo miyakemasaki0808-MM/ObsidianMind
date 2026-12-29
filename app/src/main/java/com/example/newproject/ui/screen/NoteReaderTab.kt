@@ -869,13 +869,11 @@ internal fun NoteReaderTab(
         val keyboardInsets = WindowInsets.ime
         @OptIn(ExperimentalMaterial3Api::class)
         val readingHold = rememberReadingHold(
-            listState = listState,
+            position = bodyPosition,
             covered = hideControls || uiState.isMarginMemoSheetVisible || (contents != null && contentsPlace == FolderContentsPlace.Sheet),
             coveredNow = remember(memoSheetState, keyboardInsets, density) {
                 { memoSheetState.isVisible || keyboardInsets.getBottom(density) > 0 }
-            },
-            request = { bodyPosition.lastRequest.request },
-            onReturn = bodyPosition::returnTo
+            }
         )
         // **見開きの間は、縦の流しの本文の記録を組まない。** 一覧が最後に組まれたときの見えている範囲を読み、古い範囲を記録へ混ぜうる。
         // 見開きは自分で記録を送る（→ NoteSpread）。

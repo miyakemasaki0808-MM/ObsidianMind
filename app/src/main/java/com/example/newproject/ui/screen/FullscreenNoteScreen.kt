@@ -136,10 +136,8 @@ internal fun FullscreenNoteScreen(
     // 遷移アニメーション中は通常タブと全画面が同時にコンポーズされ、同一 LazyListState を
     // 2つの LazyColumn に装着すると例外になる。全画面は専用stateを持ち、開いた時点で
     // タブ側の位置から開始し、離脱時にタブ側へ書き戻すことでスクロール位置を継承する。
-    val listState = rememberLazyListState(
-        tabListState.firstVisibleItemIndex,
-        tabListState.firstVisibleItemScrollOffset
-    )
+    val start = remember { tabPosition.place }
+    val listState = rememberLazyListState(start.block, start.offset)
     val endSpace = rememberCarriedEndSpace(tabPosition, listState)
     // 全画面の一覧は全画面だけのもの。口も全画面の中で作る。
     val position = rememberBodyPosition(listState, endSpace)
@@ -215,11 +213,9 @@ internal fun FullscreenNoteScreen(
     val density = LocalDensity.current
     val keyboardInsets = WindowInsets.ime
     val readingHold = rememberReadingHold(
-        listState = listState,
+        position = position,
         covered = sheetShown || contents != null,
-        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } },
-        request = { position.lastRequest.request },
-        onReturn = position::returnTo
+        coveredNow = remember(keyboardInsets, density) { { keyboardInsets.getBottom(density) > 0 } }
     )
     // 全画面でも読んだ位置を報告する。全画面は専用の listState を持つため、
     // ここで報告しないと「全画面で読み進めてそのままアプリを離れた」分が記録から漏れる。
@@ -378,4 +374,4 @@ internal fun Context.findActivity(): Activity? {
  */
 @Composable
 internal fun rememberCarriedEndSpace(from: BodyPosition, listState: LazyListState): EndSpace =
-    rememberEndSpace(listState) { EndSpace().apply { restore(from.endSpace.snapshot(from.listState)) } }
+    rememberEndSpace(listState) { EndSpace().apply { restore(from.endSpace.snapshot(from.place.block, from.place.offset)) } }
